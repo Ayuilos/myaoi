@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 — macOS Menu Bar Tray</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-container": "#7a4c3d",
+            "surface-tint": "#9b4425",
+            "on-surface-variant": "#55423c",
+            "on-secondary-fixed": "#321207",
+            "surface-dim": "#dbdad8",
+            "surface-container": "#efeeec",
+            "on-tertiary": "#ffffff",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "on-primary-container": "#fffbff",
+            "inverse-primary": "#ffb59c",
+            "error-container": "#ffdad6",
+            "surface": "#faf9f7",
+            "inverse-on-surface": "#f1f1ef",
+            "tertiary-fixed": "#89f4f3",
+            "on-background": "#1a1c1b",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed": "#002020",
+            "primary-container": "#b75a39",
+            "primary-fixed": "#ffdbd0",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-primary-fixed": "#390c00",
+            "on-surface": "#1a1c1b",
+            "surface-container-high": "#e9e8e6",
+            "tertiary": "#006767",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary": "#984223",
+            "primary-fixed-dim": "#ffb59c",
+            "secondary": "#815343",
+            "surface-container-highest": "#e3e2e0",
+            "on-error-container": "#93000a",
+            "secondary-container": "#fec1ad",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "outline-variant": "#dcc1b9",
+            "outline": "#89726b",
+            "secondary-fixed": "#ffdbd0",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "background": "#faf9f7",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-container": "#008282",
+            "surface-bright": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "inverse-surface": "#2f3130",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "surface-variant": "#e3e2e0"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans", "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .macos-menubar {
+      background: rgba(250, 249, 247, 0.72);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+    }
+    .macos-popover {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(32px) saturate(190%);
+      -webkit-backdrop-filter: blur(32px) saturate(190%);
+      box-shadow:
+        0 20px 44px -10px rgba(26, 28, 27, 0.14),
+        0 4px 12px -2px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(26, 28, 27, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen w-full overflow-hidden select-none">
+<!-- 1440x900 macOS Desktop Canvas -->
+<div class="relative w-full h-screen min-h-[720px] overflow-hidden bg-surface-container-low">
+<!-- Softly Blurred Light-Neutral Desktop Wallpaper -->
+<div class="absolute inset-0 pointer-events-none">
+<div class="absolute -top-32 -left-24 w-[680px] h-[680px] rounded-full bg-primary-fixed/35 blur-[120px]"></div>
+<div class="absolute top-1/4 right-1/4 w-[540px] h-[540px] rounded-full bg-surface-container-lowest/90 blur-[100px]"></div>
+<div class="absolute -bottom-32 right-0 w-[720px] h-[720px] rounded-full bg-secondary-fixed/30 blur-[130px]"></div>
+<div class="absolute bottom-1/3 left-1/3 w-[480px] h-[480px] rounded-full bg-surface-dim/40 blur-[110px]"></div>
+</div>
+<!-- Top macOS Menu Bar -->
+<header class="macos-menubar relative z-30 w-full h-7 px-4 flex items-center justify-between text-[13px] text-on-surface border-b border-outline-variant/25">
+<!-- Left: Apple Logo & Active App Menu -->
+<div class="flex items-center gap-4">
+<svg aria-hidden="true" class="w-3.5 h-3.5 fill-on-surface" viewbox="0 0 170 170">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.04-7.91-9.19-17.07-12.44-27.49-3.25-10.42-4.88-20.54-4.88-30.36 0-11.53 2.94-21.14 8.83-28.83 5.89-7.69 13.28-11.75 22.18-12.18 4.58 0 10.11 1.44 16.59 4.32 6.47 2.88 10.64 4.37 12.5 4.47 1.44 0 5.93-1.74 13.46-5.21 7.54-3.48 13.92-4.96 19.14-4.44 14.12 1.14 24.75 6.71 31.89 16.71-12.66 7.68-18.92 18.43-18.78 32.25.13 10.79 4.02 19.77 11.67 26.93 5.26 4.94 11.45 7.98 18.58 9.12-1.45 4.35-3.06 8.51-4.84 12.49zM119.22 31.01c0 8.39-3.06 16.22-9.19 23.48-7.38 8.64-16.33 13.62-26.05 12.83-.13-1-.2-2.06-.2-3.18 0-8.04 3.49-16.64 9.75-23.75 3.12-3.58 7.09-6.55 11.91-8.91 4.82-2.36 9.39-3.66 13.71-3.91.05 1.15.07 2.3.07 3.44z"></path>
+</svg>
+<span class="font-semibold tracking-tight">Finder</span>
+<nav class="hidden sm:flex items-center gap-4 text-on-surface/85 font-normal">
+<span>File</span>
+<span>Edit</span>
+<span>View</span>
+<span>Go</span>
+<span>Window</span>
+<span>Help</span>
+</nav>
+</div>
+<!-- Right: Miffan Tray Icon (Active Highlighted Pill) + macOS System Icons -->
+<div class="flex items-center gap-1.5">
+<!-- Active Highlighted Pill for Miffan Translator Rice Bowl Glyph -->
+<button aria-expanded="true" aria-label="Miffan 翻译" class="h-[22px] px-2 rounded-md bg-on-surface/10 flex items-center justify-center transition-colors hover:bg-on-surface/15" id="tray-trigger" type="button">
+<!-- Minimalist Monochrome Line-Art Rice Bowl Glyph -->
+<svg aria-hidden="true" class="w-4 h-4 text-on-surface" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24">
+<!-- Puffy Rice Top -->
+<path d="M5.5 12C5.5 8.5 8.3 6 12 6C15.7 6 18.5 8.5 18.5 12"></path>
+<!-- Two Tiny Vertical Dot Eyes -->
+<line stroke-width="1.9" x1="10" x2="10" y1="9.2" y2="10.2"></line>
+<line stroke-width="1.9" x1="14" x2="14" y1="9.2" y2="10.2"></line>
+<!-- Bowl Rim & Body -->
+<path d="M4 12H20C20 16.4 16.4 19.5 12 19.5C7.6 19.5 4 16.4 4 12Z"></path>
+<!-- Bowl Base -->
+<path d="M9.5 19.5V21H14.5V19.5"></path>
+</svg>
+</button>
+<!-- Wi-Fi Icon -->
+<div class="h-[22px] px-1.5 flex items-center justify-center text-on-surface/90">
+<svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+<path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+<path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+<line stroke-width="2.5" x1="12" x2="12.01" y1="20" y2="20"></line>
+</svg>
+</div>
+<!-- Control Center Icon -->
+<div class="h-[22px] px-1.5 flex items-center justify-center text-on-surface/90">
+<svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<rect height="6" rx="3" width="18" x="3" y="5"></rect>
+<circle cx="8" cy="8" fill="currentColor" r="1.5"></circle>
+<rect height="6" rx="3" width="18" x="3" y="13"></rect>
+<circle cx="16" cy="16" fill="currentColor" r="1.5"></circle>
+</svg>
+</div>
+<!-- macOS Clock -->
+<span class="pl-1.5 pr-1 font-medium text-on-surface/90 tracking-tight">Tue 9:41 AM</span>
+</div>
+</header>
+<!-- Open Frosted Glass Tray Dropdown Menu (Anchored beneath the rice bowl icon) -->
+<div aria-label="Miffan 翻译 菜单" class="macos-popover absolute top-9 right-[122px] z-40 w-[260px] rounded-xl p-1.5 text-[13px] text-on-surface" id="tray-popover" role="menu">
+<!-- Compact Header Row -->
+<div class="flex items-center justify-between px-2.5 py-2">
+<div class="flex items-center gap-2">
+<!-- Tiny Rice Bowl Icon -->
+<svg aria-hidden="true" class="w-4 h-4 text-on-surface shrink-0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M5.5 12C5.5 8.5 8.3 6 12 6C15.7 6 18.5 8.5 18.5 12"></path>
+<line stroke-width="1.9" x1="10" x2="10" y1="9.2" y2="10.2"></line>
+<line stroke-width="1.9" x1="14" x2="14" y1="9.2" y2="10.2"></line>
+<path d="M4 12H20C20 16.4 16.4 19.5 12 19.5C7.6 19.5 4 16.4 4 12Z"></path>
+<path d="M9.5 19.5V21H14.5V19.5"></path>
+</svg>
+<span class="font-semibold text-on-surface tracking-tight">Miffan 翻译</span>
+</div>
+<div class="flex items-center gap-1.5 px-1.5 py-0.5 rounded-full bg-tertiary/10">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="text-[11px] font-medium text-tertiary">就绪</span>
+</div>
+</div>
+<!-- Hairline Divider -->
+<div class="my-1 h-px bg-outline-variant/45 mx-1.5"></div>
+<!-- Action Row 1 & 2 -->
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">打开翻译面板</span>
+<kbd class="font-mono text-[11px] text-on-surface-variant/80 tracking-tight">⌥Space</kbd>
+</button>
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">截图识别并翻译</span>
+<kbd class="font-mono text-[11px] text-on-surface-variant/80 tracking-tight">⌥⇧S</kbd>
+</button>
+<!-- Hairline Divider -->
+<div class="my-1 h-px bg-outline-variant/45 mx-1.5"></div>
+<!-- Toggle Row (Currently OFF) -->
+<div class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-on-surface/5 transition-colors">
+<span class="font-normal text-on-surface">划词悬浮小图标</span>
+<button aria-checked="false" aria-label="划词悬浮小图标" class="relative inline-flex h-[18px] w-[32px] shrink-0 cursor-pointer items-center rounded-full bg-surface-container-highest border border-outline-variant/60 transition-colors duration-150 focus:outline-none" id="selection-toggle" role="switch" type="button">
+<span class="pointer-events-none inline-block h-[14px] w-[14px] translate-x-[1px] rounded-full bg-surface-container-lowest shadow-sm transition-transform duration-150" id="selection-toggle-knob"></span>
+</button>
+</div>
+<!-- Submenu Row 1 -->
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface truncate pr-2">当前模型：Claude 3.7 Sonnet</span>
+<span class="text-[11px] text-on-surface-variant/70 shrink-0">▸</span>
+</button>
+<!-- Submenu Row 2 -->
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">最近历史记录</span>
+<span class="text-[11px] text-on-surface-variant/70 shrink-0">▸</span>
+</button>
+<!-- Hairline Divider -->
+<div class="my-1 h-px bg-outline-variant/45 mx-1.5"></div>
+<!-- Action Row 3, 4, 5 -->
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">偏好设置…</span>
+<kbd class="font-mono text-[11px] text-on-surface-variant/80 tracking-tight">⌘,</kbd>
+</button>
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">关于 Miffan 翻译</span>
+</button>
+<button class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left hover:bg-on-surface/5 active:scale-[0.99] transition-all" role="menuitem" type="button">
+<span class="font-normal text-on-surface">退出 Miffan 翻译</span>
+<kbd class="font-mono text-[11px] text-on-surface-variant/80 tracking-tight">⌘Q</kbd>
+</button>
+</div>
+</div>
+<script>
+    const toggleBtn = document.getElementById('selection-toggle');
+    const toggleKnob = document.getElementById('selection-toggle-knob');
+
+    toggleBtn.addEventListener('click', () => {
+      const isChecked = toggleBtn.getAttribute('aria-checked') === 'true';
+      const nextState = !isChecked;
+      toggleBtn.setAttribute('aria-checked', String(nextState));
+
+      if (nextState) {
+        toggleBtn.classList.remove('bg-surface-container-highest', 'border-outline-variant/60');
+        toggleBtn.classList.add('bg-primary', 'border-primary');
+        toggleKnob.classList.remove('translate-x-[1px]');
+        toggleKnob.classList.add('translate-x-[15px]');
+      } else {
+        toggleBtn.classList.add('bg-surface-container-highest', 'border-outline-variant/60');
+        toggleBtn.classList.remove('bg-primary', 'border-primary');
+        toggleKnob.classList.add('translate-x-[1px]');
+        toggleKnob.classList.remove('translate-x-[15px]');
+      }
+    });
+  </script>
+</body></html>

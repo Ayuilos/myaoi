@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 - 设置</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-container": "#b75a39",
+            "surface-container-low": "#f4f3f1",
+            "error-container": "#ffdad6",
+            "surface": "#faf9f7",
+            "outline": "#89726b",
+            "secondary": "#815343",
+            "background": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "on-surface": "#1a1c1b",
+            "on-surface-variant": "#55423c",
+            "surface-tint": "#9b4425",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-container-high": "#e9e8e6",
+            "inverse-primary": "#ffb59c",
+            "primary": "#984223",
+            "on-primary-fixed": "#390c00",
+            "on-tertiary-fixed": "#002020",
+            "on-primary": "#ffffff",
+            "surface-bright": "#faf9f7",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#fffbff",
+            "secondary-container": "#fec1ad",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-container-lowest": "#ffffff",
+            "on-error-container": "#93000a",
+            "inverse-surface": "#2f3130",
+            "on-secondary-fixed": "#321207",
+            "tertiary-container": "#008282",
+            "on-error": "#ffffff",
+            "surface-container": "#efeeec",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary-fixed-dim": "#ffb59c",
+            "on-primary-fixed-variant": "#7c2e10",
+            "error": "#ba1a1a",
+            "on-secondary-fixed-variant": "#663c2d",
+            "secondary-fixed": "#ffdbd0",
+            "on-background": "#1a1c1b",
+            "surface-dim": "#dbdad8",
+            "on-secondary-container": "#7a4c3d",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#ffdbd0",
+            "outline-variant": "#dcc1b9",
+            "tertiary": "#006767",
+            "surface-container-highest": "#e3e2e0",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-variant": "#e3e2e0"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "Noto Sans", "PingFang SC", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+    }
+
+    .macos-window-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.08),
+        0 0 0 1px rgba(220, 193, 185, 0.45);
+    }
+
+    .desktop-wallpaper {
+      background:
+        radial-gradient(circle at 18% 22%, rgba(254, 193, 173, 0.28) 0%, transparent 48%),
+        radial-gradient(circle at 82% 76%, rgba(137, 244, 243, 0.18) 0%, transparent 50%),
+        radial-gradient(circle at 55% 40%, rgba(255, 219, 208, 0.22) 0%, transparent 55%),
+        linear-gradient(135deg, #f4f3f1 0%, #efeeec 52%, #e9e8e6 100%);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: rgba(137, 114, 107, 0.22);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(137, 114, 107, 0.38);
+    }
+  </style>
+</head>
+<body class="desktop-wallpaper min-h-screen w-full flex items-center justify-center p-6 text-on-surface select-none overflow-hidden">
+<!-- Centered macOS Settings Window (760px x 540px) -->
+<main class="w-[760px] h-[540px] rounded-2xl bg-surface-container-lowest/80 backdrop-blur-2xl macos-window-shadow flex overflow-hidden">
+<!-- Left Sidebar Navigation (~200px) -->
+<aside class="w-[200px] shrink-0 bg-surface-container-low/75 backdrop-blur-xl border-r border-outline-variant/40 flex flex-col">
+<!-- macOS Traffic Lights & Compact Brand Header -->
+<div class="px-4 pt-4 pb-3 flex flex-col gap-4">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 border border-error/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-secondary-fixed-dim border border-secondary/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-fixed-dim border border-tertiary/20 inline-block"></span>
+</div>
+<div class="flex items-center gap-2.5 px-1.5 pt-1">
+<!-- Minimalist Line-Art Rice Bowl Glyph -->
+<div class="w-6 h-6 rounded-lg bg-primary-fixed/50 border border-outline-variant/50 flex items-center justify-center text-primary">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M4 12h16a8 8 0 0 1-16 0Z"></path>
+<path d="M8 19.5h8"></path>
+<path d="M7.5 12c.5-2.5 2-4 4.5-4s4 1.5 4.5 4"></path>
+<path d="M10.5 6.5c0-.8.5-1.5 1.5-2"></path>
+<path d="M14 7c0-.7.4-1.2 1-1.6"></path>
+</svg>
+</div>
+<span class="text-sm font-semibold tracking-tight text-on-surface">Miffan 翻译</span>
+</div>
+</div>
+<!-- 5 Navigation Items -->
+<nav aria-label="设置导航" class="px-2.5 py-2 flex flex-col gap-1 flex-1">
+<button class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium bg-primary-container/15 text-primary transition-colors" data-nav="general" type="button">
+<span class="material-symbols-outlined text-[19px]">tune</span>
+<span>通用</span>
+</button>
+<button class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-normal text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface transition-colors" data-nav="providers" type="button">
+<span class="material-symbols-outlined text-[19px]">neurology</span>
+<span>模型服务商</span>
+</button>
+<button class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-normal text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface transition-colors" data-nav="templates" type="button">
+<span class="material-symbols-outlined text-[19px]">description</span>
+<span>模板</span>
+</button>
+<button class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-normal text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface transition-colors" data-nav="appearance" type="button">
+<span class="material-symbols-outlined text-[19px]">palette</span>
+<span>外观</span>
+</button>
+<button class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-normal text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface transition-colors" data-nav="about" type="button">
+<span class="material-symbols-outlined text-[19px]">info</span>
+<span>关于</span>
+</button>
+</nav>
+<!-- Subtle Version Footer -->
+<div class="px-4 py-3 border-t border-outline-variant/30 text-[11px] text-on-surface-variant/70 flex items-center justify-between">
+<span>v1.2.0</span>
+<span class="font-mono">macOS</span>
+</div>
+</aside>
+<!-- Right Content Pane ("通用" General Settings) -->
+<section class="flex-1 flex flex-col min-w-0 bg-surface/60">
+<!-- Pane Header -->
+<header class="px-7 pt-5 pb-3.5 border-b border-outline-variant/35 flex items-center justify-between shrink-0">
+<h1 class="text-base font-semibold text-on-surface tracking-tight">通用</h1>
+</header>
+<!-- Scrollable Settings Content -->
+<div class="flex-1 overflow-y-auto custom-scrollbar px-7 py-5 space-y-6">
+<!-- Section 1: 全局快捷键 -->
+<div class="space-y-2.5">
+<h2 class="text-xs font-medium text-on-surface-variant px-1">全局快捷键</h2>
+<div class="rounded-xl bg-surface-container-lowest/90 border border-outline-variant/45 divide-y divide-outline-variant/30">
+<!-- Row 1 -->
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="text-sm text-on-surface">唤出翻译面板</span>
+<button class="keycap-btn px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/60 text-xs font-mono font-medium text-on-surface hover:border-primary/60 hover:text-primary active:scale-[0.98] transition-all" data-shortcut="⌥ Space" type="button">
+                ⌥ Space
+              </button>
+</div>
+<!-- Row 2 -->
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<span class="text-sm text-on-surface">截图识别并翻译</span>
+<button class="keycap-btn px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/60 text-xs font-mono font-medium text-on-surface hover:border-primary/60 hover:text-primary active:scale-[0.98] transition-all" data-shortcut="⌥ ⇧ S" type="button">
+                ⌥ ⇧ S
+              </button>
+</div>
+</div>
+</div>
+<!-- Section 2: 划词悬浮图标 -->
+<div class="space-y-2.5">
+<h2 class="text-xs font-medium text-on-surface-variant px-1">划词悬浮图标</h2>
+<div class="rounded-xl bg-surface-container-lowest/90 border border-outline-variant/45 divide-y divide-outline-variant/30">
+<!-- Row 3 -->
+<div class="px-4 py-3.5 flex items-start justify-between gap-4">
+<div class="space-y-1">
+<div class="text-sm text-on-surface">选中文字时显示悬浮小图标</div>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+                  开启后在光标旁显示米饭碗小图标，点击后打开中央面板（默认关闭）
+                </p>
+</div>
+<button aria-checked="false" class="toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none mt-0.5" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+</button>
+</div>
+<!-- Row 4 -->
+<div class="px-4 py-3.5 flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<span class="text-sm text-on-surface">应用黑名单</span>
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-primary bg-primary-fixed/40 hover:bg-primary-fixed/70 active:scale-[0.98] transition-all" id="add-app-btn" type="button">
+<span>+ 添加应用</span>
+</button>
+</div>
+<div class="flex flex-wrap items-center gap-1.5" id="blacklist-tags">
+<span class="app-tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface">
+<span>Terminal</span>
+<button aria-label="移除 Terminal" class="remove-tag text-on-surface-variant hover:text-primary transition-colors flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="app-tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface">
+<span>VS Code</span>
+<button aria-label="移除 VS Code" class="remove-tag text-on-surface-variant hover:text-primary transition-colors flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="app-tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface">
+<span>Xcode</span>
+<button aria-label="移除 Xcode" class="remove-tag text-on-surface-variant hover:text-primary transition-colors flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="app-tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface">
+<span>Figma</span>
+<button aria-label="移除 Figma" class="remove-tag text-on-surface-variant hover:text-primary transition-colors flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Section 3: 系统行为 -->
+<div class="space-y-2.5 pb-2">
+<h2 class="text-xs font-medium text-on-surface-variant px-1">系统行为</h2>
+<div class="rounded-xl bg-surface-container-lowest/90 border border-outline-variant/45">
+<!-- Row 5 -->
+<div class="px-4 py-3.5 flex items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="text-sm text-on-surface">登录时自动启动</div>
+<p class="text-xs text-on-surface-variant">常驻菜单栏（不显示程序坞图标）</p>
+</div>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow-sm ring-0 transition duration-200 ease-in-out translate-x-4"></span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<script>
+    // Toggle switches interaction
+    document.querySelectorAll('.toggle-switch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('.toggle-knob');
+
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-primary-container');
+          knob.classList.remove('translate-x-0');
+          knob.classList.add('translate-x-4');
+        } else {
+          btn.classList.remove('bg-primary-container');
+          btn.classList.add('bg-surface-container-highest');
+          knob.classList.remove('translate-x-4');
+          knob.classList.add('translate-x-0');
+        }
+      });
+    });
+
+    // Removable app tags
+    const tagsContainer = document.getElementById('blacklist-tags');
+    tagsContainer.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('.remove-tag');
+      if (removeBtn) {
+        const tag = removeBtn.closest('.app-tag');
+        if (tag) tag.remove();
+      }
+    });
+
+    // Add sample app button
+    const sampleApps = ['iTerm2', 'Warp', 'Cursor', 'Sketch', 'Notion'];
+    let appIndex = 0;
+    document.getElementById('add-app-btn').addEventListener('click', () => {
+      const appName = sampleApps[appIndex % sampleApps.length];
+      appIndex++;
+      const tag = document.createElement('span');
+      tag.className = 'app-tag inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface';
+      tag.innerHTML = `
+        <span>${appName}</span>
+        <button type="button" class="remove-tag text-on-surface-variant hover:text-primary transition-colors flex items-center" aria-label="移除 ${appName}">
+          <span class="material-symbols-outlined text-[14px]">close</span>
+        </button>
+      `;
+      tagsContainer.appendChild(tag);
+    });
+
+    // Editable keycap pills
+    document.querySelectorAll('.keycap-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const original = btn.getAttribute('data-shortcut');
+        if (btn.textContent.trim() === '按下快捷键...') {
+          btn.textContent = original;
+          btn.classList.remove('border-primary', 'text-primary', 'bg-primary-fixed/30');
+        } else {
+          btn.textContent = '按下快捷键...';
+          btn.classList.add('border-primary', 'text-primary', 'bg-primary-fixed/30');
+        }
+      });
+    });
+  </script>
+</body></html>

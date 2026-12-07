@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 (Myaoi) — macOS 菜单栏与托盘弹出菜单</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#008282",
+            "on-surface": "#1a1c1b",
+            "on-primary-container": "#fffbff",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-container-highest": "#e3e2e0",
+            "inverse-surface": "#2f3130",
+            "surface-container": "#efeeec",
+            "surface-tint": "#9b4425",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface-bright": "#faf9f7",
+            "on-tertiary-fixed": "#002020",
+            "surface-container-high": "#e9e8e6",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-primary-fixed": "#390c00",
+            "on-secondary-fixed-variant": "#663c2d",
+            "background": "#faf9f7",
+            "secondary": "#815343",
+            "primary-container": "#b75a39",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "secondary-fixed": "#ffdbd0",
+            "on-secondary-fixed": "#321207",
+            "on-surface-variant": "#55423c",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-variant": "#e3e2e0",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container-low": "#f4f3f1",
+            "on-error-container": "#93000a",
+            "surface": "#faf9f7",
+            "on-secondary": "#ffffff",
+            "outline": "#89726b",
+            "outline-variant": "#dcc1b9",
+            "inverse-primary": "#ffb59c",
+            "primary": "#984223",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#dbdad8",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#f3fffe",
+            "tertiary-fixed": "#89f4f3",
+            "primary-fixed": "#ffdbd0",
+            "primary-fixed-dim": "#ffb59c",
+            "error": "#ba1a1a",
+            "secondary-container": "#fec1ad",
+            "on-primary": "#ffffff",
+            "on-background": "#1a1c1b",
+            "tertiary": "#006767"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans SC", "Noto Sans", "sans-serif"],
+            "display": ["Noto Sans SC", "Noto Sans", "sans-serif"],
+            "body": ["Noto Sans SC", "Noto Sans", "sans-serif"],
+            "label": ["Noto Sans SC", "Noto Sans", "sans-serif"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased min-h-screen relative overflow-hidden select-none">
+<!-- Soft Warm Desktop Wallpaper Backdrop -->
+<div class="fixed inset-0 pointer-events-none">
+<div class="absolute inset-0 bg-gradient-to-br from-surface-bright via-surface to-surface-container"></div>
+<div class="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-primary-fixed/20 blur-3xl"></div>
+<div class="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-secondary-fixed/20 blur-3xl"></div>
+</div>
+<!-- macOS Top Menu Bar -->
+<header class="relative z-30 w-full h-7 bg-surface-container-lowest/75 backdrop-blur-xl border-b border-outline-variant/30 px-4 flex items-center justify-between text-xs text-on-surface">
+<!-- Left: Apple Logo & Active App Menu -->
+<div class="flex items-center gap-4">
+<span class="font-semibold tracking-tight text-on-surface"></span>
+<span class="font-semibold text-on-surface">访达</span>
+<span class="text-on-surface/80 hidden sm:inline">文件</span>
+<span class="text-on-surface/80 hidden sm:inline">编辑</span>
+<span class="text-on-surface/80 hidden sm:inline">显示</span>
+<span class="text-on-surface/80 hidden sm:inline">前往</span>
+<span class="text-on-surface/80 hidden sm:inline">窗口</span>
+<span class="text-on-surface/80 hidden sm:inline">帮助</span>
+</div>
+<!-- Right: System Tray Icons + Active Book-Cat Tray Icon -->
+<div class="flex items-center gap-1.5">
+<!-- Active Highlighted Pill for Book-Cat Tray Icon -->
+<button aria-label="喵译托盘菜单" class="h-5 px-2 rounded bg-on-surface/10 flex items-center justify-center transition-colors hover:bg-on-surface/15" id="tray-trigger" type="button">
+<!-- Simplified Book-Cat Monochrome Tray Icon (18x18px) -->
+<svg class="text-on-surface" fill="none" height="18" viewbox="0 0 18 18" width="18" xmlns="http://www.w3.org/2000/svg">
+<!-- Two blunt rounded cat ears peeking behind top -->
+<path d="M4.2 5.2L5.1 2.7C5.25 2.3 5.75 2.25 6.0 2.6L7.3 4.4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"></path>
+<path d="M13.8 5.2L12.9 2.7C12.75 2.3 12.25 2.25 12.0 2.6L10.7 4.4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"></path>
+<!-- Clean open-book outline silhouette -->
+<path d="M2.5 5.6C2.5 5.05 2.95 4.6 3.5 4.6H7.2C8.1 4.6 8.85 5.2 9 6.0C9.15 5.2 9.9 4.6 10.8 4.6H14.5C15.05 4.6 15.5 5.05 15.5 5.6V13.1C15.5 13.65 15.05 14.1 14.5 14.1H10.6C9.75 14.1 9.15 14.55 9 15.1C8.85 14.55 8.25 14.1 7.4 14.1H3.5C2.95 14.1 2.5 13.65 2.5 13.1V5.6Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.35"></path>
+<!-- Center spine -->
+<path d="M9 6.0V14.8" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"></path>
+<!-- Two tiny eyes + nose dot cutouts -->
+<circle cx="6.2" cy="9.0" fill="currentColor" r="0.85"></circle>
+<circle cx="11.8" cy="9.0" fill="currentColor" r="0.85"></circle>
+<circle cx="9.0" cy="10.6" fill="currentColor" r="0.65"></circle>
+</svg>
+</button>
+<!-- System Tray Icons -->
+<div class="flex items-center gap-2.5 pl-1 text-on-surface/85">
+<span aria-hidden="true" class="material-symbols-outlined text-[15px] leading-none">wifi</span>
+<span aria-hidden="true" class="material-symbols-outlined text-[16px] leading-none rotate-90">battery_full</span>
+<span class="text-xs font-medium tabular-nums tracking-tight">14:28</span>
+</div>
+</div>
+</header>
+<!-- Floating macOS Popover Menu Card (264px wide, anchored directly beneath Book-Cat tray icon) -->
+<main class="relative z-20 w-full flex justify-end pr-16 sm:pr-24 pt-2">
+<div class="w-[264px] bg-surface-container-lowest/95 backdrop-blur-xl border border-surface-variant rounded-xl shadow-[0_18px_40px_-12px_rgba(26,28,27,0.16),0_4px_12px_-2px_rgba(26,28,27,0.06)] overflow-hidden transition-all duration-150" id="tray-popover">
+<!-- Top Header Section -->
+<div class="px-3.5 py-2.5 border-b border-surface-container-high flex items-center justify-between">
+<div class="flex items-center gap-2">
+<!-- Small Simplified Book-Cat Icon (rice-cream #F6DE9C pages + terracotta #C76644 rim & ears + pill eyes) -->
+<svg class="shrink-0" fill="none" height="20" viewbox="0 0 20 20" width="20" xmlns="http://www.w3.org/2000/svg">
+<!-- Ears -->
+<path d="M4.6 5.8L5.6 2.9C5.75 2.45 6.35 2.4 6.65 2.8L8.1 4.8" fill="#C76644" stroke="#C76644" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M15.4 5.8L14.4 2.9C14.25 2.45 13.65 2.4 13.35 2.8L11.9 4.8" fill="#C76644" stroke="#C76644" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"></path>
+<!-- Open Book Pages -->
+<path d="M2.8 6.2C2.8 5.6 3.3 5.1 3.9 5.1H8.0C9.0 5.1 9.85 5.75 10 6.6C10.15 5.75 11.0 5.1 12.0 5.1H16.1C16.7 5.1 17.2 5.6 17.2 6.2V14.4C17.2 15.0 16.7 15.5 16.1 15.5H11.8C10.85 15.5 10.15 16.0 10 16.6C9.85 16.0 9.15 15.5 8.2 15.5H3.9C3.3 15.5 2.8 15.0 2.8 14.4V6.2Z" fill="#F6DE9C" stroke="#C76644" stroke-linejoin="round" stroke-width="1.4"></path>
+<!-- Spine -->
+<path d="M10 6.6V16.2" stroke="#C76644" stroke-linecap="round" stroke-width="1.2"></path>
+<!-- Pill Eyes -->
+<rect fill="#1A1C1B" height="2.4" rx="0.75" width="1.5" x="6.1" y="9.2"></rect>
+<rect fill="#1A1C1B" height="2.4" rx="0.75" width="1.5" x="12.4" y="9.2"></rect>
+<!-- Tiny Nose -->
+<circle cx="10" cy="11.7" fill="#C76644" r="0.7"></circle>
+</svg>
+<span class="text-sm font-semibold text-on-surface tracking-tight">喵译</span>
+</div>
+<!-- Right-aligned Green Status Badge -->
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/40 text-tertiary">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+          就绪
+        </span>
+</div>
+<!-- Primary Menu Items -->
+<div class="p-1.5 space-y-0.5">
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">translate</span>
+<span>打开翻译面板</span>
+</span>
+<span class="text-xs font-mono text-on-surface-variant/75">⌥M</span>
+</button>
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">crop_free</span>
+<span>截图识别并翻译</span>
+</span>
+<span class="text-xs font-mono text-on-surface-variant/75">⌥⇧M</span>
+</button>
+</div>
+<!-- Subtle Divider -->
+<div class="h-px bg-surface-container-high mx-2.5"></div>
+<!-- Interactive Toggle & Model Status Section -->
+<div class="p-1.5 space-y-0.5">
+<!-- Row 3: Compact Toggle Switch OFF -->
+<div aria-checked="false" class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low cursor-pointer transition-colors" id="selection-toggle-row" role="switch" tabindex="0">
+<span>划词悬浮小图标</span>
+<span class="w-7 h-4 rounded-full bg-surface-container-highest p-0.5 flex items-center transition-colors duration-200" id="selection-toggle-track">
+<span class="w-3 h-3 rounded-full bg-surface-container-lowest shadow-sm transform translate-x-0 transition-transform duration-200" id="selection-toggle-thumb"></span>
+</span>
+</div>
+<!-- Row 4: Muted Metadata Row -->
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-xs text-on-surface-variant/85 hover:bg-surface-container-low transition-colors" type="button">
+<span class="truncate">当前模型：Anthropic · 默认模型</span>
+<span class="material-symbols-outlined text-[15px] text-on-surface-variant/60 shrink-0">chevron_right</span>
+</button>
+</div>
+<!-- Subtle Divider -->
+<div class="h-px bg-surface-container-high mx-2.5"></div>
+<!-- Standard Footer Menu Items -->
+<div class="p-1.5 space-y-0.5">
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span>偏好设置...</span>
+<span class="text-xs font-mono text-on-surface-variant/75">⌘,</span>
+</button>
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span>关于喵译</span>
+</button>
+<button class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[13px] text-on-surface hover:bg-surface-container-low active:scale-[0.99] transition-all" type="button">
+<span>退出喵译</span>
+<span class="text-xs font-mono text-on-surface-variant/75">⌘Q</span>
+</button>
+</div>
+</div>
+</main>
+<script>
+    (function () {
+      const toggleRow = document.getElementById('selection-toggle-row');
+      const toggleTrack = document.getElementById('selection-toggle-track');
+      const toggleThumb = document.getElementById('selection-toggle-thumb');
+      let isOn = false;
+
+      function updateToggle() {
+        toggleRow.setAttribute('aria-checked', String(isOn));
+        if (isOn) {
+          toggleTrack.classList.remove('bg-surface-container-highest');
+          toggleTrack.classList.add('bg-primary-container');
+          toggleThumb.classList.remove('translate-x-0');
+          toggleThumb.classList.add('translate-x-3');
+        } else {
+          toggleTrack.classList.remove('bg-primary-container');
+          toggleTrack.classList.add('bg-surface-container-highest');
+          toggleThumb.classList.remove('translate-x-3');
+          toggleThumb.classList.add('translate-x-0');
+        }
+      }
+
+      toggleRow.addEventListener('click', () => {
+        isOn = !isOn;
+        updateToggle();
+      });
+
+      toggleRow.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          isOn = !isOn;
+          updateToggle();
+        }
+      });
+    })();
+  </script>
+</body></html>

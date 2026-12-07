@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface-variant": "#dbc1b9",
+            "primary": "#ffb59b",
+            "on-secondary-container": "#e3ac99",
+            "on-tertiary-fixed-variant": "#005049",
+            "tertiary-fixed-dim": "#62d9cb",
+            "on-secondary-fixed": "#311307",
+            "surface-container": "#1f1f23",
+            "tertiary-container": "#1aa598",
+            "on-surface": "#e4e1e7",
+            "inverse-surface": "#e4e1e7",
+            "tertiary": "#62d9cb",
+            "on-primary-container": "#551700",
+            "surface-container-highest": "#353439",
+            "error-container": "#93000a",
+            "on-secondary": "#4a271a",
+            "secondary": "#f2baa6",
+            "background": "#131317",
+            "outline-variant": "#55433d",
+            "on-error": "#690005",
+            "primary-fixed-dim": "#ffb59b",
+            "tertiary-fixed": "#80f6e7",
+            "on-tertiary-fixed": "#00201d",
+            "surface-variant": "#353439",
+            "on-primary-fixed-variant": "#793013",
+            "surface-container-lowest": "#0e0e12",
+            "surface": "#131317",
+            "secondary-fixed-dim": "#f2baa6",
+            "surface-bright": "#39393d",
+            "error": "#ffb4ab",
+            "on-tertiary": "#003732",
+            "surface-tint": "#ffb59b",
+            "primary-fixed": "#ffdbcf",
+            "inverse-primary": "#974728",
+            "primary-container": "#d97a57",
+            "on-error-container": "#ffdad6",
+            "surface-container-low": "#1b1b1f",
+            "on-primary-fixed": "#380d00",
+            "on-secondary-fixed-variant": "#643d2f",
+            "on-background": "#e4e1e7",
+            "surface-dim": "#131317",
+            "secondary-container": "#673f31",
+            "secondary-fixed": "#ffdbcf",
+            "surface-container-high": "#2a2a2e",
+            "on-tertiary-container": "#00332e",
+            "outline": "#a38c84",
+            "inverse-on-surface": "#303034",
+            "on-primary": "#5b1b01"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "display": ["Noto Sans", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "body": ["Noto Sans", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "label": ["Noto Sans", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    @keyframes blink-caret {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .caret-blink {
+      animation: blink-caret 1.1s infinite;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container/30 selection:text-on-surface min-h-screen w-full overflow-hidden flex items-center justify-center relative">
+<!-- Softly blurred abstract dark charcoal macOS desktop wallpaper -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden bg-surface-container-lowest">
+<div class="absolute -top-32 -left-24 w-[620px] h-[620px] rounded-full bg-surface-container-high/40 blur-[130px]"></div>
+<div class="absolute -bottom-40 -right-20 w-[680px] h-[680px] rounded-full bg-primary-container/10 blur-[150px]"></div>
+<div class="absolute top-1/3 left-1/2 -translate-x-1/2 w-[540px] h-[340px] rounded-full bg-surface-bright/20 blur-[120px]"></div>
+</div>
+<!-- Centered Floating Spotlight Command Panel (~680px wide, compact ~220px height) -->
+<main class="relative z-10 w-full max-w-[680px] mx-4 rounded-2xl bg-surface-container/85 backdrop-blur-2xl border border-on-surface/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden flex flex-col">
+<!-- 1. Top Input Bar -->
+<div class="flex items-center gap-3 px-4 py-3.5">
+<!-- Minimalist line-art rice bowl icon (ivory/terracotta with two tiny vertical dot eyes) -->
+<div class="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-surface-container-high/60 border border-on-surface/10">
+<svg aria-hidden="true" fill="none" height="18" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<!-- Rice mound -->
+<path d="M5.5 11.5C5.5 7.91015 8.41015 5 12 5C15.5899 5 18.5 7.91015 18.5 11.5" stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.5"></path>
+<!-- Two tiny vertical dot eyes -->
+<line stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.5" x1="10.2" x2="10.2" y1="8.7" y2="9.9"></line>
+<line stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.5" x1="13.8" x2="13.8" y1="8.7" y2="9.9"></line>
+<!-- Bowl body -->
+<path d="M4 11.5H20C19.6 15.8 16.3 18.5 12 18.5C7.7 18.5 4.4 15.8 4 11.5Z" stroke="#d97a57" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Bowl base -->
+<path d="M9.5 18.5L9 20H15L14.5 18.5" stroke="#d97a57" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"></path>
+</svg>
+</div>
+<!-- Borderless text input with subtle blinking cursor -->
+<div class="relative flex-1 flex items-center min-w-0">
+<span class="caret-blink w-[1.5px] h-5 bg-primary-container rounded-full mr-1 flex-shrink-0" id="fake-caret"></span>
+<input autocomplete="off" class="w-full bg-transparent border-none p-0 text-[15px] text-on-surface placeholder:text-outline focus:ring-0 focus:outline-none" id="spotlight-input" placeholder="输入或粘贴需要翻译、重排的文字…" spellcheck="false" type="text"/>
+</div>
+<!-- Right: Language pill dropdown + Settings gear icon -->
+<div class="flex items-center gap-1.5 flex-shrink-0">
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high/80 hover:bg-surface-container-highest border border-on-surface/10 text-xs text-on-surface/90 transition-colors active:scale-[0.98]" id="lang-pill" type="button">
+          译为：简体中文 ▾
+        </button>
+<button aria-label="设置" class="w-7 h-7 flex items-center justify-center rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high/70 transition-colors active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+</button>
+</div>
+</div>
+<!-- 2. Middle Capability Capsules Row -->
+<div class="flex items-center justify-between px-4 pb-3 pt-0.5 gap-2">
+<div class="flex items-center gap-1.5" id="mode-tabs">
+<button class="mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-surface shadow-sm transition-all active:scale-[0.98]" data-mode="translate" type="button">
+<span>翻译</span>
+<span class="px-1.5 py-0.2 rounded bg-on-primary-fixed/25 text-[10px] font-normal text-on-surface/90">⌘1</span>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-outline hover:text-on-surface hover:bg-surface-container-high transition-all active:scale-[0.98]" data-mode="rewrite" type="button">
+<span>重排</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-lowest/70 text-[10px] font-normal text-outline">⌘2</span>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-outline hover:text-on-surface hover:bg-surface-container-high transition-all active:scale-[0.98]" data-mode="ocr" type="button">
+<span>截图识别</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-lowest/70 text-[10px] font-normal text-outline">⌘3</span>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-outline hover:text-on-surface hover:bg-surface-container-high transition-all active:scale-[0.98]" data-mode="template" type="button">
+<span>模板</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-lowest/70 text-[10px] font-normal text-outline">⌘4</span>
+</button>
+</div>
+<div class="text-[11px] text-outline/80 tracking-wide select-none">
+        GPT-4o · ⌥Space
+      </div>
+</div>
+<!-- Subtle Hairline Divider -->
+<div class="h-px w-full bg-on-surface/10"></div>
+<!-- 3. Subtle Empty Hint / Mascot Strip -->
+<div class="px-4 py-4 flex flex-col items-center justify-center text-center gap-1.5">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-high/50 border border-on-surface/5">
+<svg aria-hidden="true" fill="none" height="13" viewbox="0 0 24 24" width="13" xmlns="http://www.w3.org/2000/svg">
+<path d="M5.5 11.5C5.5 7.91015 8.41015 5 12 5C15.5899 5 18.5 7.91015 18.5 11.5" stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.6"></path>
+<line stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.6" x1="10.2" x2="10.2" y1="8.7" y2="9.9"></line>
+<line stroke="#e4e1e7" stroke-linecap="round" stroke-width="1.6" x1="13.8" x2="13.8" y1="8.7" y2="9.9"></line>
+<path d="M4 11.5H20C19.6 15.8 16.3 18.5 12 18.5C7.7 18.5 4.4 15.8 4 11.5Z" stroke="#d97a57" stroke-linejoin="round" stroke-width="1.6"></path>
+</svg>
+<span class="text-xs font-medium text-on-surface/90">Miffan 翻译就绪</span>
+</div>
+<p class="text-xs text-outline">
+        选中文字后按 ⌥Space 自动填入并执行 · 支持自然语言指令
+      </p>
+</div>
+<!-- 4. Bottom Keyboard Hint Bar -->
+<div class="px-4 py-2 bg-surface-container-low/70 border-t border-on-surface/10 flex items-center justify-end gap-4 text-[11px] text-outline">
+<div class="flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high border border-on-surface/10 text-[10px] text-on-surface/80 font-sans">Tab</kbd>
+<span>切换模式</span>
+</div>
+<div class="flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high border border-on-surface/10 text-[10px] text-on-surface/80 font-sans">↵</kbd>
+<span>执行</span>
+</div>
+<div class="flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high border border-on-surface/10 text-[10px] text-on-surface/80 font-sans">Esc</kbd>
+<span>关闭</span>
+</div>
+</div>
+</main>
+<script>
+    const input = document.getElementById('spotlight-input');
+    const fakeCaret = document.getElementById('fake-caret');
+    const tabs = Array.from(document.querySelectorAll('.mode-tab'));
+    const langPill = document.getElementById('lang-pill');
+
+    const langs = ['译为：简体中文 ▾', '译为：English ▾', '译为：日本語 ▾'];
+    let langIdx = 0;
+
+    langPill.addEventListener('click', () => {
+      langIdx = (langIdx + 1) % langs.length;
+      langPill.textContent = langs[langIdx];
+    });
+
+    input.addEventListener('input', () => {
+      fakeCaret.style.display = input.value.length > 0 ? 'none' : 'block';
+    });
+
+    input.addEventListener('focus', () => {
+      fakeCaret.style.display = 'none';
+    });
+
+    input.addEventListener('blur', () => {
+      if (input.value.length === 0) {
+        fakeCaret.style.display = 'block';
+      }
+    });
+
+    function setActiveTab(index) {
+      tabs.forEach((tab, i) => {
+        const badge = tab.querySelector('span:last-child');
+        if (i === index) {
+          tab.className = 'mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-surface shadow-sm transition-all active:scale-[0.98]';
+          badge.className = 'px-1.5 py-0.2 rounded bg-on-primary-fixed/25 text-[10px] font-normal text-on-surface/90';
+        } else {
+          tab.className = 'mode-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-outline hover:text-on-surface hover:bg-surface-container-high transition-all active:scale-[0.98]';
+          badge.className = 'px-1.5 py-0.2 rounded bg-surface-container-lowest/70 text-[10px] font-normal text-outline';
+        }
+      });
+    }
+
+    let currentTab = 0;
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => {
+        currentTab = idx;
+        setActiveTab(currentTab);
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        currentTab = (currentTab + 1) % tabs.length;
+        setActiveTab(currentTab);
+      }
+    });
+  </script>
+</body></html>

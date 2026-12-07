@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 - 外观与快捷键</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#faf9f7",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-fixed-variant": "#663c2d",
+            "inverse-primary": "#ffb59c",
+            "secondary-fixed": "#ffdbd0",
+            "on-primary-fixed": "#390c00",
+            "tertiary-container": "#008282",
+            "on-tertiary-fixed": "#002020",
+            "surface-tint": "#9b4425",
+            "on-surface": "#1a1c1b",
+            "error-container": "#ffdad6",
+            "on-surface-variant": "#55423c",
+            "primary-fixed": "#ffdbd0",
+            "surface-container": "#efeeec",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "outline": "#89726b",
+            "secondary-container": "#fec1ad",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-bright": "#faf9f7",
+            "tertiary": "#006767",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary-container": "#b75a39",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#dbdad8",
+            "outline-variant": "#dcc1b9",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed": "#89f4f3",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#7a4c3d",
+            "on-background": "#1a1c1b",
+            "surface-container-low": "#f4f3f1",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "secondary": "#815343",
+            "surface-container-highest": "#e3e2e0",
+            "on-secondary-fixed": "#321207",
+            "primary": "#984223",
+            "surface-variant": "#e3e2e0",
+            "on-primary-container": "#fffbff",
+            "inverse-on-surface": "#f1f1ef"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mac-window-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.14), 0 4px 16px -4px rgba(26, 28, 27, 0.06), 0 0 0 1px rgba(26, 28, 27, 0.06);
+    }
+    input[type="range"].custom-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].custom-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 1.5px solid #984223;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].custom-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex items-center justify-center p-6 select-none">
+<!-- Desktop Settings Window (760x540px) -->
+<div class="w-[760px] h-[540px] rounded-xl overflow-hidden flex mac-window-shadow bg-surface-container-lowest">
+<!-- Left Sidebar (~185px) -->
+<aside class="w-[185px] shrink-0 bg-surface-container-low border-r border-outline-variant/40 flex flex-col justify-between p-3.5">
+<div>
+<!-- macOS Traffic Lights -->
+<div class="flex items-center gap-2 px-1 pt-0.5 pb-4">
+<span class="w-3 h-3 rounded-full bg-error/85 border border-error/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-secondary-fixed-dim border border-outline-variant/40 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-container/80 border border-tertiary/20 inline-block"></span>
+</div>
+<!-- Brand Block: Book-Cat Mascot SVG + 喵译 -->
+<div class="flex items-center gap-2.5 px-1.5 pb-4 mb-2 border-b border-outline-variant/30">
+<svg class="shrink-0" fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<!-- Two blunt terracotta cat ears behind top -->
+<path d="M5.5 8.5L6.8 4.2C7.1 3.4 8.1 3.3 8.6 4L10.8 7.2H5.5V8.5Z" fill="#C76644"></path>
+<path d="M18.5 8.5L17.2 4.2C16.9 3.4 15.9 3.3 15.4 4L13.2 7.2H18.5V8.5Z" fill="#C76644"></path>
+<!-- Lower terracotta cover rim -->
+<path d="M3 16.5C3 16.5 7.5 18.2 12 18.2C16.5 18.2 21 16.5 21 16.5V18.4C21 18.4 16.5 20.2 12 20.2C7.5 20.2 3 18.4 3 18.4V16.5Z" fill="#C76644"></path>
+<!-- Open book with warm rice-cream #F6DE9C curving pages -->
+<path d="M3.5 8.2C3.5 7.5 4.1 7 4.8 7.1C7.6 7.4 10.2 8.2 12 9.4C13.8 8.2 16.4 7.4 19.2 7.1C19.9 7 20.5 7.5 20.5 8.2V16.1C20.5 16.1 16.2 17.5 12 17.5C7.8 17.5 3.5 16.1 3.5 16.1V8.2Z" fill="#F6DE9C" stroke="#C76644" stroke-linejoin="round" stroke-width="1.1"></path>
+<!-- Center book spine crease -->
+<path d="M12 9.4V17.5" stroke="#C76644" stroke-opacity="0.45" stroke-width="0.9"></path>
+<!-- Tiny dark vertical pill eyes -->
+<rect fill="#1D1D1F" height="2.4" rx="0.65" width="1.3" x="8.3" y="11.2"></rect>
+<rect fill="#1D1D1F" height="2.4" rx="0.65" width="1.3" x="14.4" y="11.2"></rect>
+<!-- Tiny nose dot -->
+<circle cx="12" cy="14" fill="#1D1D1F" r="0.75"></circle>
+</svg>
+<span class="text-base font-bold tracking-tight text-on-surface">喵译</span>
+</div>
+<!-- Navigation Items -->
+<nav class="space-y-1">
+<button class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">
+            通用设置
+          </button>
+<button class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">
+            服务商与模型
+          </button>
+<button class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">
+            提示词模板
+          </button>
+<button class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] font-semibold bg-primary text-on-primary shadow-sm transition-colors" type="button">
+            外观与快捷键
+          </button>
+<button class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">
+            关于喵译
+          </button>
+</nav>
+</div>
+<!-- Footer -->
+<div class="px-2 pt-2 text-[11px] font-medium text-on-surface-variant/70">
+        v0.1.0 · macOS
+      </div>
+</aside>
+<!-- Right Main Content Area -->
+<main class="flex-1 bg-surface-container-lowest flex flex-col overflow-hidden">
+<!-- Header -->
+<header class="px-7 pt-5 pb-3.5 border-b border-outline-variant/40 shrink-0">
+<h1 class="text-[17px] font-semibold text-on-surface tracking-tight">外观与快捷键</h1>
+</header>
+<!-- Scrollable Content -->
+<div class="flex-1 px-7 py-5 space-y-6 overflow-y-auto">
+<!-- Section 1: 主题模式 -->
+<section>
+<h2 class="text-xs font-semibold text-on-surface-variant mb-3">主题模式</h2>
+<div class="grid grid-cols-3 gap-3.5" id="theme-cards">
+<!-- Card 1: 浅色 (Selected) -->
+<button class="theme-card group text-left focus:outline-none" data-theme="light" type="button">
+<div class="relative h-[74px] rounded-lg border-2 border-primary bg-surface-container-lowest p-2 shadow-sm transition-all">
+<div class="flex items-center gap-1 mb-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
+</div>
+<div class="space-y-1.5">
+<div class="h-2 w-12 rounded-full bg-surface-container-high"></div>
+<div class="h-2 w-20 rounded-full bg-surface-container"></div>
+<div class="h-2 w-16 rounded-full bg-primary-fixed"></div>
+</div>
+<!-- Tiny check dot -->
+<span class="check-dot absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary flex items-center justify-center">
+<svg class="w-2 h-2" fill="none" viewbox="0 0 12 12">
+<path d="M2.5 6.5L5 9L9.5 3.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</span>
+</div>
+<div class="mt-1.5 text-center text-xs font-semibold text-primary">浅色</div>
+</button>
+<!-- Card 2: 深色 -->
+<button class="theme-card group text-left focus:outline-none" data-theme="dark" type="button">
+<div class="relative h-[74px] rounded-lg border border-outline-variant/60 bg-inverse-surface p-2 transition-all group-hover:border-outline">
+<div class="flex items-center gap-1 mb-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant/50"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant/50"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant/50"></span>
+</div>
+<div class="space-y-1.5">
+<div class="h-2 w-12 rounded-full bg-on-surface-variant/40"></div>
+<div class="h-2 w-20 rounded-full bg-on-surface-variant/25"></div>
+<div class="h-2 w-16 rounded-full bg-primary-container/60"></div>
+</div>
+<span class="check-dot hidden absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary items-center justify-center">
+<svg class="w-2 h-2" fill="none" viewbox="0 0 12 12">
+<path d="M2.5 6.5L5 9L9.5 3.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</span>
+</div>
+<div class="mt-1.5 text-center text-xs font-medium text-on-surface-variant">深色</div>
+</button>
+<!-- Card 3: 跟随系统 -->
+<button class="theme-card group text-left focus:outline-none" data-theme="system" type="button">
+<div class="relative h-[74px] rounded-lg border border-outline-variant/60 overflow-hidden flex transition-all group-hover:border-outline">
+<div class="w-1/2 bg-surface-container-lowest p-2">
+<div class="flex items-center gap-1 mb-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
+</div>
+<div class="space-y-1.5">
+<div class="h-2 w-10 rounded-full bg-surface-container-high"></div>
+<div class="h-2 w-12 rounded-full bg-surface-container"></div>
+</div>
+</div>
+<div class="w-1/2 bg-inverse-surface p-2">
+<div class="h-2.5 mb-1.5"></div>
+<div class="space-y-1.5">
+<div class="h-2 w-10 rounded-full bg-on-surface-variant/40"></div>
+<div class="h-2 w-8 rounded-full bg-primary-container/60"></div>
+</div>
+</div>
+<span class="check-dot hidden absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary items-center justify-center">
+<svg class="w-2 h-2" fill="none" viewbox="0 0 12 12">
+<path d="M2.5 6.5L5 9L9.5 3.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</span>
+</div>
+<div class="mt-1.5 text-center text-xs font-medium text-on-surface-variant">跟随系统</div>
+</button>
+</div>
+</section>
+<!-- Section 2: 界面细节 -->
+<section>
+<h2 class="text-xs font-semibold text-on-surface-variant mb-3">界面细节</h2>
+<div class="rounded-xl border border-outline-variant/40 bg-surface-container-low/40 divide-y divide-outline-variant/30">
+<!-- Row 1: 结果字号 -->
+<div class="flex items-center justify-between px-4 py-3">
+<span class="text-[13px] font-medium text-on-surface">结果字号</span>
+<div class="inline-flex items-center p-0.5 rounded-full bg-surface-container-high border border-outline-variant/30" id="font-size-control">
+<button class="size-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-size="sm" type="button">小</button>
+<button class="size-btn px-3 py-1 rounded-full text-xs font-semibold bg-primary text-on-primary shadow-sm transition-all" data-size="md" type="button">中</button>
+<button class="size-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-size="lg" type="button">大</button>
+</div>
+</div>
+<!-- Row 2: 面板毛玻璃透明度 -->
+<div class="flex items-center justify-between px-4 py-3 gap-4">
+<span class="text-[13px] font-medium text-on-surface shrink-0">面板毛玻璃透明度</span>
+<div class="flex items-center gap-3 w-56">
+<div class="relative flex-1 h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary rounded-full" id="opacity-fill" style="width: 85%;"></div>
+<input aria-label="面板毛玻璃透明度" class="custom-slider absolute inset-0 w-full h-full opacity-100" id="opacity-slider" max="100" min="40" type="range" value="85"/>
+</div>
+<span class="text-xs font-medium text-on-surface-variant w-8 text-right tabular-nums" id="opacity-value">85%</span>
+</div>
+</div>
+<!-- Row 3: 动画效果 -->
+<div class="flex items-center justify-between px-4 py-3">
+<div>
+<div class="text-[13px] font-medium text-on-surface">动画效果</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">为面板展开与流式输出启用柔和过渡</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full bg-primary transition-colors duration-200 ease-in-out focus:outline-none" id="anim-toggle" role="switch" type="button">
+<span class="pointer-events-none inline-block h-4 w-4 translate-x-4 translate-y-0.5 rounded-full bg-surface-container-lowest shadow-sm transition duration-200 ease-in-out" id="anim-knob"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Section 3: 快捷键参考 -->
+<section>
+<h2 class="text-xs font-semibold text-on-surface-variant mb-2.5">快捷键参考</h2>
+<div class="flex flex-wrap items-center gap-2.5">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/40 text-xs">
+<span class="text-on-surface-variant font-medium">唤出面板</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-[11px] font-mono font-semibold text-on-surface shadow-2xs">⌥M</kbd>
+</div>
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/40 text-xs">
+<span class="text-on-surface-variant font-medium">截图识别</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-[11px] font-mono font-semibold text-on-surface shadow-2xs">⌥⇧M</kbd>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+    // Theme card selection
+    const themeCards = document.querySelectorAll('.theme-card');
+    themeCards.forEach(card => {
+      card.addEventListener('click', () => {
+        themeCards.forEach(c => {
+          const box = c.querySelector('div');
+          const dot = c.querySelector('.check-dot');
+          const label = c.querySelector('div.mt-1\\.5');
+          box.classList.remove('border-2', 'border-primary', 'shadow-sm');
+          box.classList.add('border', 'border-outline-variant/60');
+          dot.classList.add('hidden');
+          dot.classList.remove('flex');
+          label.classList.remove('font-semibold', 'text-primary');
+          label.classList.add('font-medium', 'text-on-surface-variant');
+        });
+        const box = card.querySelector('div');
+        const dot = card.querySelector('.check-dot');
+        const label = card.querySelector('div.mt-1\\.5');
+        box.classList.remove('border', 'border-outline-variant/60');
+        box.classList.add('border-2', 'border-primary', 'shadow-sm');
+        dot.classList.remove('hidden');
+        dot.classList.add('flex');
+        label.classList.remove('font-medium', 'text-on-surface-variant');
+        label.classList.add('font-semibold', 'text-primary');
+      });
+    });
+
+    // Font size segmented control
+    const sizeBtns = document.querySelectorAll('.size-btn');
+    sizeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        sizeBtns.forEach(b => {
+          b.classList.remove('bg-primary', 'text-on-primary', 'font-semibold', 'shadow-sm');
+          b.classList.add('text-on-surface-variant', 'font-medium');
+        });
+        btn.classList.remove('text-on-surface-variant', 'font-medium');
+        btn.classList.add('bg-primary', 'text-on-primary', 'font-semibold', 'shadow-sm');
+      });
+    });
+
+    // Opacity slider
+    const slider = document.getElementById('opacity-slider');
+    const fill = document.getElementById('opacity-fill');
+    const val = document.getElementById('opacity-value');
+    slider.addEventListener('input', (e) => {
+      const v = e.target.value;
+      fill.style.width = `${v}%`;
+      val.textContent = `${v}%`;
+    });
+
+    // Animation toggle
+    const toggle = document.getElementById('anim-toggle');
+    const knob = document.getElementById('anim-knob');
+    toggle.addEventListener('click', () => {
+      const isChecked = toggle.getAttribute('aria-checked') === 'true';
+      toggle.setAttribute('aria-checked', String(!isChecked));
+      if (isChecked) {
+        toggle.classList.remove('bg-primary');
+        toggle.classList.add('bg-surface-container-highest');
+        knob.classList.remove('translate-x-4');
+        knob.classList.add('translate-x-0.5');
+      } else {
+        toggle.classList.remove('bg-surface-container-highest');
+        toggle.classList.add('bg-primary');
+        knob.classList.remove('translate-x-0.5');
+        knob.classList.add('translate-x-4');
+      }
+    });
+  </script>
+</body></html>

@@ -1,0 +1,122 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
+)
+
+// appInfo names the app the user is in: its bundle identifier on macOS,
+// its executable elsewhere.
+type appInfo struct {
+	ID   string
+	Name string
+}
+
+// desktop is what the app reaches of the desktop around it, which each
+// platform implements (desktop_darwin.go, desktop_windows.go,
+// desktop_linux.go) and tests fake.
+type desktop interface {
+	// selectedText returns the text selected in the app the user is in,
+	// without changing anything: "" when it does not tell.
+	selectedText() (string, error)
+	// pressCopy and pressPaste press Cmd/Ctrl+C and +V in that app.
+	pressCopy() error
+	pressPaste() error
+	frontmostApp() appInfo
+	// trusted reports whether the system lets the app read selections and
+	// press keys (Accessibility on macOS).
+	trusted() bool
+	// captureRegion lets the user select an area of the screen and
+	// returns it as a PNG, or errCaptureCanceled.
+	captureRegion(ctx context.Context) ([]byte, error)
+	// recognizeText returns the text in a PNG, or errors.ErrUnsupported
+	// where the system cannot, for an AI model to read it instead.
+	recognizeText(ctx context.Context, png []byte) (string, error)
+	// watchMouse calls fn on the main thread as the user presses the left
+	// mouse button in another app ("press") and as they end a drag or a
+	// double press ("select"); errors.ErrUnsupported where it cannot.
+	watchMouse(fn func(gesture string)) (stop func(), err error)
+}
+
+var errCaptureCanceled = errors.New("capture canceled")
+
+// clipboard is the system clipboard (systemClipboard).
+type clipboard interface {
+	Read(formats ...transfer.Format) (transfer.Data, error)
+	Write(data transfer.Data) error
+	ReadText() string
+}
+
+// systemClipboard is mygo.Clipboard as a clipboard.
+type systemClipboard struct{}
+
+func (systemClipboard) Read(formats ...transfer.Format) (transfer.Data, error) {
+	return mygo.Clipboard.Read(formats...)
+}
+func (systemClipboard) Write(data transfer.Data) error { return mygo.Clipboard.Write(data) }
+func (systemClipboard) ReadText() string               { return mygo.Clipboard.ReadText() }
+
+// copySelection presses Cmd/Ctrl+C in the app the user is in and returns
+// what it copies, then puts back what the clipboard held.
+func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error) {
+	saved, err := cb.Read()
+	if err != nil {
+		return "", err
+	}
+	if err := cb.Write(transfer.Data{}); err != nil {
+		return "", err
+	}
+	defer cb.Write(saved)
+	if err := d.pressCopy(); err != nil {
+		return "", err
+	}
+	for range 20 {
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(25 * time.Millisecond):
+		}
+		if t := cb.ReadText(); t != "" {
+			return t, nil
+		}
+	}
+	return "", nil
+}
+
+// readSelection returns the text selected in the app the user is in, by
+// asking the system and, if allowed, by copying it.
+func readSelection(ctx context.Context, d desktop, cb clipboard, useClipboard bool) string {
+	if t, err := d.selectedText(); err == nil && strings.TrimSpace(t) != "" {
+		return t
+	}
+	if !useClipboard || !d.trusted() {
+		return ""
+	}
+	t, _ := copySelection(ctx, d, cb)
+	return t
+}
+
+// pasteText replaces the selection of the app the user is in with text,
+// through the clipboard, which it then puts back.
+func pasteText(d desktop, cb clipboard, text string) error {
+	saved, err := cb.Read()
+	if err != nil {
+		return err
+	}
+	if err := cb.Write(transfer.TextData(text)); err != nil {
+		return err
+	}
+	time.Sleep(40 * time.Millisecond)
+	if err := d.pressPaste(); err != nil {
+		cb.Write(saved)
+		return err
+	}
+	// The app reads the clipboard as it handles the key.
+	time.Sleep(400 * time.Millisecond)
+	return cb.Write(saved)
+}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>The Craft of Calm Desktop Utilities — Safari</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "on-background": "#1a1c1b",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface-bright": "#faf9f7",
+            "error": "#ba1a1a",
+            "surface-dim": "#dbdad8",
+            "primary": "#984223",
+            "inverse-primary": "#ffb59c",
+            "secondary-fixed": "#ffdbd0",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-tertiary-container": "#f3fffe",
+            "on-surface": "#1a1c1b",
+            "surface-container-high": "#e9e8e6",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "inverse-on-surface": "#f1f1ef",
+            "primary-fixed-dim": "#ffb59c",
+            "inverse-surface": "#2f3130",
+            "tertiary-container": "#008282",
+            "error-container": "#ffdad6",
+            "outline-variant": "#dcc1b9",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "background": "#faf9f7",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary": "#006767",
+            "surface-container-low": "#f4f3f1",
+            "surface-container": "#efeeec",
+            "surface-tint": "#9b4425",
+            "surface": "#faf9f7",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-tertiary-fixed": "#002020",
+            "on-surface-variant": "#55423c",
+            "outline": "#89726b",
+            "on-secondary-fixed": "#321207",
+            "primary-fixed": "#ffdbd0",
+            "secondary-container": "#fec1ad",
+            "on-primary-fixed": "#390c00",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#b75a39",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-container": "#fffbff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "secondary": "#815343",
+            "surface-variant": "#e3e2e0",
+            "tertiary-fixed": "#89f4f3",
+            "on-secondary-container": "#7a4c3d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .editorial-serif {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+  </style>
+</head>
+<body class="bg-surface-container text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden">
+<!-- 1440x900 macOS Desktop Canvas -->
+<div class="relative w-screen h-screen min-h-[900px] flex flex-col bg-gradient-to-br from-surface-container-low via-surface to-surface-container-high overflow-hidden">
+<!-- Subtle macOS Top Menu Bar -->
+<header class="w-full h-7 px-4 bg-surface-container-lowest/75 backdrop-blur-xl border-b border-outline-variant/40 flex items-center justify-between text-xs text-on-surface select-none z-20 shrink-0">
+<!-- Left Menu Items -->
+<div class="flex items-center gap-4">
+<!-- Apple Glyph -->
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-on-surface fill-current" viewbox="0 0 170 170">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.11-8.04-9.31-17.24-12.6-27.6-3.3-10.36-4.95-19.99-4.95-28.89 0-10.87 2.75-19.99 8.24-27.36 5.49-7.37 12.46-11.17 20.9-11.4 4.12 0 9.01 1.28 14.66 3.84 5.65 2.56 9.3 3.89 10.95 4 1.37 0 5.36-1.5 11.97-4.5 6.61-3 12.19-4.27 16.73-3.82 12.56 1.01 22.01 5.98 28.34 14.9-11.23 6.81-16.73 16.34-16.5 28.59.22 9.53 3.68 17.46 10.37 23.79 6.69 6.33 14.41 9.61 23.16 9.84-.91 2.79-1.91 5.51-3.01 8.17zM119.22 31.01c0 7.45-2.72 14.42-8.17 20.9-6.56 7.7-14.49 12.14-23.11 11.44-.11-.9-.17-1.85-.17-2.85 0-7.15 3.09-14.81 8.6-21.02 2.74-3.13 6.23-5.73 10.48-7.81 4.25-2.08 8.28-3.23 12.09-3.44.19.93.28 1.86.28 2.78z"></path>
+</svg>
+<span class="font-semibold">Safari</span>
+<span class="text-on-surface/85">File</span>
+<span class="text-on-surface/85">Edit</span>
+<span class="text-on-surface/85">View</span>
+<span class="text-on-surface/85">History</span>
+<span class="text-on-surface/85">Bookmarks</span>
+</div>
+<!-- Right Status Icons -->
+<div class="flex items-center gap-3.5 text-on-surface/85">
+<span class="material-symbols-outlined text-[15px]">wifi</span>
+<span class="material-symbols-outlined text-[15px]">search</span>
+<span class="material-symbols-outlined text-[15px]">tune</span>
+<span class="font-medium text-on-surface">Tue 9:41 AM</span>
+</div>
+</header>
+<!-- Desktop Workspace -->
+<main class="flex-1 flex items-center justify-center p-6 md:p-10">
+<!-- Centered Safari Browser Window -->
+<div class="w-full max-w-[1060px] h-[780px] bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
+<!-- Safari Toolbar -->
+<div class="h-12 px-4 bg-surface-container-low/80 backdrop-blur-md border-b border-outline-variant/50 flex items-center justify-between shrink-0">
+<!-- Left: Traffic Lights & Navigation -->
+<div class="flex items-center gap-5">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 border border-error/30"></span>
+<span class="w-3 h-3 rounded-full bg-primary-fixed-dim border border-primary/20"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary/70 border border-tertiary/20"></span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button aria-label="Back" class="p-1 rounded hover:bg-surface-container-high/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<button aria-label="Forward" class="p-1 rounded hover:bg-surface-container-high/60 transition-colors opacity-40" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Center: URL Bar -->
+<div class="w-full max-w-[420px] h-7 px-3 bg-surface-container-highest/50 border border-outline-variant/50 rounded-lg flex items-center justify-center gap-1.5 text-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-on-surface-variant/70">lock</span>
+<span class="font-medium text-on-surface/85 tracking-tight">quietcraft.design/calm-utilities</span>
+</div>
+<!-- Right: Share & New Tab -->
+<div class="flex items-center gap-2 text-on-surface-variant">
+<button aria-label="Share" class="p-1.5 rounded hover:bg-surface-container-high/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">ios_share</span>
+</button>
+<button aria-label="New Tab" class="p-1.5 rounded hover:bg-surface-container-high/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Safari Article Viewport -->
+<div class="flex-1 bg-surface-container-lowest overflow-y-auto px-8 py-14 md:px-20">
+<article class="max-w-[640px] mx-auto">
+<!-- Editorial Metadata -->
+<div class="text-[11px] font-medium tracking-widest uppercase text-on-surface-variant mb-4">
+              DESIGN ESSAY · NOVEMBER 2024 · 5 MIN READ
+            </div>
+<!-- Article Title -->
+<h1 class="editorial-serif text-4xl font-semibold text-on-surface tracking-tight leading-tight mb-4">
+              The Craft of Calm Desktop Utilities
+            </h1>
+<!-- Author Byline -->
+<div class="text-sm text-on-surface-variant pb-8 mb-8 border-b border-outline-variant/40">
+              Elena Lindqvist · Software Designer &amp; Essayist
+            </div>
+<!-- Article Body -->
+<div class="editorial-serif text-[18px] leading-[1.78] text-on-surface/90 space-y-6">
+<p>
+                Most modern software competes for our attention with persistent sidebars, floating badges, and unsolicited prompts. Yet the most enduring desktop tools—launchers, quick-look previews, and clipboard managers—operate by an entirely different ethos. They live quietly beneath the surface of the operating system, surfacing only at the exact moment of intent.
+              </p>
+<p>
+                A calm utility respects the user's primary workspace. Instead of forcing a context switch into a separate full-screen window, it meets the user wherever their cursor or focus already rests.
+                <!-- Highlighted Text Selection + Tiny 28x28 Book-Cat Trigger Icon -->
+<span class="relative inline">
+<span class="bg-primary-fixed/85 text-on-primary-fixed px-0.5 py-0.5 rounded-[2px]">When software stays out of the way until summoned, users build muscle memory and trust.</span>
+<!-- Tiny 28x28px Floating Book-Cat Trigger Button ONLY -->
+<button aria-label="Miffan Translator" class="inline-flex items-center justify-center w-[28px] h-[28px] rounded-full bg-surface-container-lowest/85 backdrop-blur-md border border-outline-variant/80 shadow-md align-middle ml-1.5 -mt-1 hover:scale-105 transition-transform cursor-default" type="button">
+<!-- Minimalist Flat Book-Cat Glyph SVG -->
+<svg aria-hidden="true" class="w-4 h-4 text-on-surface" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<!-- Open book silhouette whose top outer corners form two short blunt rounded cat ears -->
+<path d="M4 6.5C4 5.2 5.2 4.8 6.4 5.6L9.5 7.5C10.9 8.2 13.1 8.2 14.5 7.5L17.6 5.6C18.8 4.8 20 5.2 20 6.5V16.8C20 17.6 19.3 18.2 18.5 18.2H14C12.9 18.2 12 19 12 19C12 19 11.1 18.2 10 18.2H5.5C4.7 18.2 4 17.6 4 16.8V6.5Z"></path>
+<!-- Subtle center fold line -->
+<line x1="12" x2="12" y1="8.2" y2="18.6"></line>
+<!-- Two tiny vertical pill eyes -->
+<line x1="8.5" x2="8.5" y1="12.2" y2="13.8"></line>
+<line x1="15.5" x2="15.5" y1="12.2" y2="13.8"></line>
+</svg>
+</button>
+<!-- Subtle macOS Mouse Pointer Arrow near the trigger -->
+<svg aria-hidden="true" class="inline-block w-4 h-4 -ml-1 mt-3 text-on-surface drop-shadow-sm pointer-events-none" fill="currentColor" stroke="#ffffff" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.36Z"></path>
+</svg>
+</span>
+                Every millisecond saved in visual parsing compounds into a sense of effortless flow.
+              </p>
+<p>
+                Designing for this kind of restraint requires discipline. It means removing chrome until only the essential gesture remains: a single keystroke, a brief selection, or a whisper-quiet glyph that waits patiently without demanding a click.
+              </p>
+</div>
+</article>
+</div>
+</div>
+</main>
+</div>
+</body></html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 — 系统权限设置</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#89f4f3",
+            "primary-fixed": "#ffdbd0",
+            "on-tertiary-container": "#f3fffe",
+            "primary-container": "#b75a39",
+            "on-secondary-container": "#7a4c3d",
+            "on-primary-container": "#fffbff",
+            "tertiary-container": "#008282",
+            "background": "#faf9f7",
+            "on-background": "#1a1c1b",
+            "inverse-on-surface": "#f1f1ef",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "surface-tint": "#9b4425",
+            "on-tertiary-fixed": "#002020",
+            "surface-container-high": "#e9e8e6",
+            "surface-container": "#efeeec",
+            "on-surface-variant": "#55423c",
+            "inverse-primary": "#ffb59c",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "outline-variant": "#dcc1b9",
+            "on-surface": "#1a1c1b",
+            "on-secondary-fixed": "#321207",
+            "on-primary-fixed": "#390c00",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-bright": "#faf9f7",
+            "surface-variant": "#e3e2e0",
+            "surface": "#faf9f7",
+            "on-primary": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "outline": "#89726b",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary": "#984223",
+            "on-secondary-fixed-variant": "#663c2d",
+            "secondary-fixed": "#ffdbd0",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary": "#815343",
+            "surface-container-low": "#f4f3f1",
+            "surface-container-highest": "#e3e2e0",
+            "surface-dim": "#dbdad8",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "tertiary": "#006767"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-window {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.06),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+    }
+    .keycap {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-container-low text-on-surface flex items-center justify-center p-6 relative overflow-hidden select-none">
+<!-- Softly blurred light-neutral macOS desktop workspace backdrop -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-primary-fixed/40 blur-3xl opacity-70"></div>
+<div class="absolute top-1/3 -right-24 w-[480px] h-[480px] rounded-full bg-surface-container-high blur-3xl opacity-90"></div>
+<div class="absolute -bottom-32 left-1/3 w-[560px] h-[420px] rounded-full bg-secondary-fixed/35 blur-3xl opacity-60"></div>
+</div>
+<!-- Centered Native Desktop Onboarding Wizard Window (~640px x 480px) -->
+<main class="relative z-10 w-[640px] min-h-[480px] rounded-2xl bg-surface-container-lowest/80 backdrop-blur-2xl border border-outline-variant/40 glass-window flex flex-col justify-between overflow-hidden">
+<!-- 1. Top Stepper Progress Bar -->
+<header class="px-7 pt-6 pb-4 border-b border-outline-variant/25 bg-surface-container-lowest/40">
+<nav aria-label="安装步骤" class="flex items-center justify-between gap-2">
+<!-- Step 1: Completed -->
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded-full bg-primary-fixed/70 text-primary flex items-center justify-center text-xs font-semibold">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</span>
+<span class="text-xs font-medium text-on-surface-variant">1 欢迎</span>
+</div>
+<div class="flex-1 h-px bg-outline-variant/40 mx-1"></div>
+<!-- Step 2: Active -->
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-xs font-semibold shadow-sm">
+            2
+          </span>
+<span class="text-xs font-semibold text-primary">2 系统权限</span>
+</div>
+<div class="flex-1 h-px bg-outline-variant/40 mx-1"></div>
+<!-- Step 3: Upcoming -->
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant/70 flex items-center justify-center text-xs font-medium">
+            3
+          </span>
+<span class="text-xs font-medium text-on-surface-variant/70">3 配置模型</span>
+</div>
+<div class="flex-1 h-px bg-outline-variant/40 mx-1"></div>
+<!-- Step 4: Upcoming -->
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant/70 flex items-center justify-center text-xs font-medium">
+            4
+          </span>
+<span class="text-xs font-medium text-on-surface-variant/70">4 试用快捷键</span>
+</div>
+</nav>
+</header>
+<!-- Main Content Area -->
+<div class="px-8 py-6 flex-1 flex flex-col justify-center gap-6">
+<!-- 2. Hero / Header Area -->
+<div class="flex items-start gap-4">
+<!-- Minimalist Line-Art Rice Bowl Mascot -->
+<div class="w-12 h-12 rounded-xl bg-surface-container-low border border-outline-variant/35 flex items-center justify-center shrink-0">
+<svg aria-label="Miffan 米饭碗图标" fill="none" height="30" viewbox="0 0 32 32" width="30" xmlns="http://www.w3.org/2000/svg">
+<!-- Fluffy rice top -->
+<path d="M7.5 15.5C7.5 11.8 10.2 9.5 13 9.5C14.1 8.4 15.8 8 17.5 8.5C19.5 8 21.8 9.2 22.8 11C24 11.8 24.5 13.5 24.5 15.5" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+<!-- Bowl body -->
+<path d="M5.5 15.5H26.5C26.5 21 22.5 24.5 16 24.5C9.5 24.5 5.5 21 5.5 15.5Z" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="1.6"></path>
+<!-- Bowl base -->
+<path d="M12.5 24.5L13 26.5H19L19.5 24.5" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+<!-- Two vertical dot eyes -->
+<line stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.7" x1="13.2" x2="13.2" y1="18.2" y2="19.8"></line>
+<line stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.7" x1="18.8" x2="18.8" y1="18.2" y2="19.8"></line>
+<!-- Tiny dot mouth -->
+<circle cx="16" cy="20.6" fill="#1a1c1b" r="0.85"></circle>
+</svg>
+</div>
+<div class="space-y-1">
+<h1 class="text-lg font-semibold text-on-surface tracking-tight">授予必要的系统权限</h1>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+            Miffan 翻译仅在本地读取你的选区文字与框选截图，不会上传隐私数据。
+          </p>
+</div>
+</div>
+<!-- 3. Two Clean Permission Cards -->
+<div class="space-y-3">
+<!-- Card 1: Accessibility -->
+<div class="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-container-low/80 border border-outline-variant/35">
+<div class="flex items-start gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant/30 flex items-center justify-center text-on-surface-variant shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">accessibility_new</span>
+</div>
+<div class="space-y-0.5">
+<div class="text-sm font-semibold text-on-surface">辅助功能权限</div>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+                用于响应全局快捷键（<kbd class="keycap px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-[11px] text-on-surface">⌥Space</kbd>）与划词自动填入/替换原文
+              </p>
+</div>
+</div>
+<button class="shrink-0 px-3.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-xs font-medium text-tertiary flex items-center gap-1 cursor-default" type="button">
+<span>已授权 ✓</span>
+</button>
+</div>
+<!-- Card 2: Screen Recording -->
+<div class="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-container-low/80 border border-outline-variant/35">
+<div class="flex items-start gap-3.5">
+<div class="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant/30 flex items-center justify-center text-on-surface-variant shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">screenshot_region</span>
+</div>
+<div class="space-y-0.5">
+<div class="text-sm font-semibold text-on-surface">屏幕录制权限</div>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+                用于截图 OCR 框选识别（<kbd class="keycap px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-[11px] text-on-surface">⌥⇧S</kbd>）
+              </p>
+</div>
+</div>
+<button class="shrink-0 px-3.5 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container text-xs font-medium transition-all active:scale-[0.98] shadow-sm" id="screen-perm-btn" type="button">
+            前往系统设置授权
+          </button>
+</div>
+</div>
+</div>
+<!-- 4. Bottom Navigation Footer -->
+<footer class="px-7 py-4 border-t border-outline-variant/25 bg-surface-container-lowest/40 flex items-center justify-between">
+<button class="text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors px-2 py-1.5 rounded-lg hover:bg-surface-container-low" type="button">
+        稍后配置
+      </button>
+<button class="px-4 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container text-xs font-medium transition-all active:scale-[0.98] shadow-sm flex items-center gap-1.5" type="button">
+<span>下一步：配置模型 →</span>
+</button>
+</footer>
+</main>
+<script>
+    const screenPermBtn = document.getElementById('screen-perm-btn');
+    if (screenPermBtn) {
+      screenPermBtn.addEventListener('click', () => {
+        screenPermBtn.textContent = '已授权 ✓';
+        screenPermBtn.className = 'shrink-0 px-3.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-xs font-medium text-tertiary flex items-center gap-1 cursor-default transition-all';
+      });
+    }
+  </script>
+</body></html>

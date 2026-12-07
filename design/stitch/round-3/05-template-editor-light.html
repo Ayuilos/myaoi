@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — 编辑模板 · API 文档本地化</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#faf9f7",
+            "inverse-on-surface": "#f1f1ef",
+            "on-background": "#1a1c1b",
+            "outline-variant": "#dcc1b9",
+            "inverse-primary": "#ffb59c",
+            "primary-fixed": "#ffdbd0",
+            "secondary-container": "#fec1ad",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-tertiary": "#ffffff",
+            "primary-container": "#b75a39",
+            "inverse-surface": "#2f3130",
+            "surface-container-low": "#f4f3f1",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-secondary-fixed-variant": "#663c2d",
+            "tertiary-container": "#008282",
+            "surface-container-highest": "#e3e2e0",
+            "tertiary": "#006767",
+            "on-primary-container": "#fffbff",
+            "surface-container-high": "#e9e8e6",
+            "secondary-fixed": "#ffdbd0",
+            "error-container": "#ffdad6",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed": "#89f4f3",
+            "surface-bright": "#faf9f7",
+            "secondary": "#815343",
+            "primary-fixed-dim": "#ffb59c",
+            "on-surface-variant": "#55423c",
+            "surface-dim": "#dbdad8",
+            "on-secondary-fixed": "#321207",
+            "primary": "#984223",
+            "on-tertiary-fixed": "#002020",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container": "#efeeec",
+            "on-tertiary-container": "#f3fffe",
+            "error": "#ba1a1a",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-primary-fixed": "#390c00",
+            "surface-variant": "#e3e2e0",
+            "on-surface": "#1a1c1b",
+            "surface-tint": "#9b4425",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "surface": "#faf9f7",
+            "outline": "#89726b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.14), 0 4px 16px -4px rgba(26, 28, 27, 0.06);
+    }
+    .wallpaper-bg {
+      background:
+        radial-gradient(circle at 18% 22%, rgba(255, 219, 208, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(244, 243, 241, 0.9) 0%, transparent 50%),
+        radial-gradient(circle at 75% 18%, rgba(254, 193, 173, 0.32) 0%, transparent 40%),
+        linear-gradient(135deg, #f4f3f1 0%, #faf9f7 50%, #efeeec 100%);
+    }
+    .font-mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(137, 114, 107, 0.25);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="wallpaper-bg min-h-screen w-full flex items-center justify-center p-6 text-on-surface antialiased select-none">
+<!-- Centered Floating Desktop Editor Window (~820px wide, 560px tall) -->
+<main class="glass-panel w-[820px] h-[560px] rounded-[16px] border border-outline-variant/40 flex flex-col overflow-hidden">
+<!-- 1. Window Header -->
+<header class="flex items-center justify-between px-5 py-3.5 bg-surface/60 border-b border-outline-variant/35 shrink-0">
+<!-- Left: Back link -->
+<button class="flex items-center gap-1 text-[13px] font-medium text-on-surface-variant hover:text-on-surface transition-colors active:scale-[0.98] px-2 py-1 -ml-2 rounded-lg hover:bg-surface-container-low/80" type="button">
+<span>← 返回模板列表</span>
+</button>
+<!-- Center: Title -->
+<h1 class="text-[14px] font-semibold text-on-surface tracking-tight">
+        编辑模板 · API 文档本地化
+      </h1>
+<!-- Right: Primary terracotta button -->
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container text-[12.5px] font-medium shadow-sm transition-all active:scale-[0.98]" id="saveBtn" type="button">
+<span>✓ 保存模板</span>
+</button>
+</header>
+<!-- 2. Two-Column Split Body -->
+<div class="flex flex-1 min-h-0">
+<!-- Left Column: Manual Template Form (~55% width) -->
+<section class="w-[55%] p-5 flex flex-col gap-4 border-r border-outline-variant/35 overflow-y-auto">
+<!-- 模板名称 -->
+<div class="flex flex-col gap-1.5">
+<label class="text-[12px] font-medium text-on-surface-variant">模板名称</label>
+<input class="w-full px-3 py-2 text-[13px] text-on-surface bg-surface-container-lowest/90 border border-outline-variant/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container transition-all" type="text" value="API 文档本地化"/>
+</div>
+<!-- Row: 默认模型 + 全局快捷键 -->
+<div class="grid grid-cols-12 gap-3">
+<!-- 默认模型 -->
+<div class="col-span-8 flex flex-col gap-1.5">
+<label class="text-[12px] font-medium text-on-surface-variant">默认模型</label>
+<button class="w-full flex items-center justify-between px-3 py-2 text-[13px] text-on-surface bg-surface-container-lowest/90 border border-outline-variant/50 rounded-lg hover:bg-surface-container-low/70 transition-colors text-left" type="button">
+<span class="truncate">Anthropic · 默认模型</span>
+<span class="text-on-surface-variant text-[11px] ml-2">▾</span>
+</button>
+</div>
+<!-- 全局快捷键 -->
+<div class="col-span-4 flex flex-col gap-1.5">
+<label class="text-[12px] font-medium text-on-surface-variant">全局快捷键</label>
+<div class="w-full flex items-center justify-center px-3 py-2 bg-surface-container-low/90 border border-outline-variant/50 rounded-lg cursor-pointer hover:border-outline transition-colors">
+<kbd class="font-mono-code text-[12.5px] font-medium text-on-surface bg-surface-container-lowest px-2 py-0.5 rounded border border-outline-variant/50 shadow-sm">⌥4</kbd>
+</div>
+</div>
+</div>
+<!-- 提示词正文 -->
+<div class="flex flex-col gap-1.5 flex-1 min-h-0">
+<div class="flex items-center justify-between">
+<label class="text-[12px] font-medium text-on-surface-variant">提示词正文</label>
+<span class="text-[11px] text-on-surface-variant/75">支持变量自动替换</span>
+</div>
+<!-- Multiline Prompt Editor with highlighted variable pill tokens -->
+<div class="flex-1 p-3 text-[13px] leading-relaxed text-on-surface bg-surface-container-lowest/90 border border-outline-variant/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container overflow-y-auto select-text whitespace-pre-wrap" contenteditable="true" id="promptEditor">请将以下技术文档内容翻译为 <span class="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-primary-fixed/80 text-on-primary-fixed-variant font-mono-code text-[11.5px] font-medium border border-outline-variant/40" contenteditable="false">{{target_lang}}</span>，保留所有代码块、函数名与参数标识符：
+
+<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-primary-fixed/80 text-on-primary-fixed-variant font-mono-code text-[11.5px] font-medium border border-outline-variant/40" contenteditable="false">{{text}}</span></div>
+<!-- Clickable variable insert chips -->
+<div class="flex items-center gap-1.5 pt-1 flex-wrap">
+<span class="text-[11px] text-on-surface-variant mr-1">插入变量:</span>
+<button class="px-2 py-0.5 rounded-full bg-surface-container-low hover:bg-primary-fixed/60 text-on-surface-variant hover:text-on-primary-fixed-variant border border-outline-variant/50 font-mono-code text-[11px] transition-colors active:scale-[0.97]" onclick="insertToken('{{text}}')" type="button">
+              + {{text}}
+            </button>
+<button class="px-2 py-0.5 rounded-full bg-surface-container-low hover:bg-primary-fixed/60 text-on-surface-variant hover:text-on-primary-fixed-variant border border-outline-variant/50 font-mono-code text-[11px] transition-colors active:scale-[0.97]" onclick="insertToken('{{target_lang}}')" type="button">
+              + {{target_lang}}
+            </button>
+<button class="px-2 py-0.5 rounded-full bg-surface-container-low hover:bg-primary-fixed/60 text-on-surface-variant hover:text-on-primary-fixed-variant border border-outline-variant/50 font-mono-code text-[11px] transition-colors active:scale-[0.97]" onclick="insertToken('{{source_lang}}')" type="button">
+              + {{source_lang}}
+            </button>
+</div>
+</div>
+</section>
+<!-- Right Column: "用 AI 帮我写" Assistant Card (~45% width) -->
+<aside class="w-[45%] p-5 bg-surface-container-low/45 flex flex-col gap-3.5 overflow-y-auto">
+<!-- Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="text-[13.5px] font-semibold text-on-surface">用 AI 帮我写</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10.5px] font-medium">
+              智能助手
+            </span>
+</div>
+</div>
+<!-- Natural language input box -->
+<div class="flex flex-col gap-2">
+<label class="text-[12px] font-medium text-on-surface-variant">描述你的需求</label>
+<textarea class="w-full p-2.5 text-[12.5px] leading-relaxed text-on-surface bg-surface-container-lowest/90 border border-outline-variant/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container resize-none" rows="3">帮我写一个翻译 API 文档的模板，保留代码和 JSON 字段名不翻译，中文语气自然简洁</textarea>
+<div class="flex justify-end">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low text-primary border border-outline-variant/60 text-[12px] font-medium shadow-sm transition-all active:scale-[0.98]" type="button">
+              生成模板草稿
+            </button>
+</div>
+</div>
+<!-- Preview section: AI 生成草稿 & 试运行 -->
+<div class="flex flex-col gap-2 flex-1 min-h-0 pt-1 border-t border-outline-variant/30">
+<div class="flex items-center justify-between">
+<label class="text-[12px] font-medium text-on-surface-variant">AI 生成草稿 &amp; 试运行</label>
+</div>
+<!-- Concise test-run input/output preview box -->
+<div class="flex-1 flex flex-col gap-2 bg-surface-container-lowest/85 border border-outline-variant/45 rounded-lg p-3 overflow-y-auto">
+<div class="flex flex-col gap-1">
+<span class="text-[10.5px] font-medium text-on-surface-variant uppercase tracking-wide">测试输入</span>
+<div class="font-mono-code text-[11px] text-on-surface-variant bg-surface-container-low/80 px-2.5 py-1.5 rounded border border-outline-variant/30">
+                Returns `user_id` and `created_at` in JSON.
+              </div>
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-[10.5px] font-medium text-primary">试运行输出</span>
+<div class="text-[12px] leading-relaxed text-on-surface bg-primary-fixed/25 px-2.5 py-1.5 rounded border border-primary-fixed">
+                以 JSON 格式返回 <code class="font-mono-code text-[11px] text-on-primary-fixed-variant">user_id</code> 与 <code class="font-mono-code text-[11px] text-on-primary-fixed-variant">created_at</code>。
+              </div>
+</div>
+</div>
+<!-- Action buttons -->
+<div class="flex items-center justify-between gap-2 pt-0.5">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low text-on-surface border border-outline-variant/50 text-[12px] font-medium transition-colors active:scale-[0.98]" type="button">
+              试运行
+            </button>
+<button class="px-3 py-1.5 rounded-lg bg-primary-container/15 hover:bg-primary-container/25 text-primary border border-primary-container/30 text-[12px] font-medium transition-colors active:scale-[0.98]" type="button">
+              ← 填入左侧编辑器
+            </button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<script>
+    function insertToken(token) {
+      const editor = document.getElementById('promptEditor');
+      const span = document.createElement('span');
+      span.setAttribute('contenteditable', 'false');
+      span.className = 'inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-primary-fixed/80 text-on-primary-fixed-variant font-mono-code text-[11.5px] font-medium border border-outline-variant/40';
+      span.textContent = token;
+      editor.appendChild(span);
+      editor.focus();
+    }
+
+    document.getElementById('saveBtn').addEventListener('click', function () {
+      const btn = this;
+      const original = btn.innerHTML;
+      btn.innerHTML = '<span>✓ 已保存</span>';
+      setTimeout(() => {
+        btn.innerHTML = original;
+      }, 1500);
+    });
+  </script>
+</body></html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 (Myaoi) - 设置</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-error-container": "#93000a",
+            "on-surface": "#1a1c1b",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#89f4f3",
+            "error": "#ba1a1a",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-primary-fixed-variant": "#7c2e10",
+            "secondary-fixed": "#ffdbd0",
+            "inverse-surface": "#2f3130",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-fixed": "#390c00",
+            "error-container": "#ffdad6",
+            "on-tertiary": "#ffffff",
+            "surface-tint": "#9b4425",
+            "tertiary-container": "#008282",
+            "on-tertiary-container": "#f3fffe",
+            "on-primary-container": "#fffbff",
+            "secondary": "#815343",
+            "on-tertiary-fixed": "#002020",
+            "surface-bright": "#faf9f7",
+            "surface-container-high": "#e9e8e6",
+            "on-surface-variant": "#55423c",
+            "primary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-dim": "#dbdad8",
+            "surface-container-lowest": "#ffffff",
+            "primary": "#984223",
+            "background": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "on-secondary-fixed": "#321207",
+            "surface": "#faf9f7",
+            "surface-container": "#efeeec",
+            "tertiary": "#006767",
+            "primary-fixed-dim": "#ffb59c",
+            "on-background": "#1a1c1b",
+            "outline-variant": "#dcc1b9",
+            "surface-variant": "#e3e2e0",
+            "outline": "#89726b",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-error": "#ffffff",
+            "on-secondary-container": "#7a4c3d",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary-container": "#b75a39"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .win-shadow {
+      box-shadow: 0 12px 36px -6px rgba(26, 28, 27, 0.08), 0 4px 12px -2px rgba(26, 28, 27, 0.04), 0 0 0 1px rgba(26, 28, 27, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex items-center justify-center p-6 select-none">
+<!-- Windows 11 Desktop Settings Window (760x540px) -->
+<div class="w-[760px] h-[540px] bg-surface-container-lowest rounded-lg win-shadow flex overflow-hidden">
+<!-- Left Sidebar (~185px wide) -->
+<aside class="w-[185px] shrink-0 bg-surface-container-low border-r border-outline-variant/40 flex flex-col justify-between p-3">
+<div>
+<!-- Top Brand Block -->
+<div class="flex items-center gap-2.5 px-2.5 pt-2 pb-4">
+<!-- 24x24 Simplified Book-Cat Mascot -->
+<svg class="shrink-0" fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<!-- Two blunt terracotta cat ears behind top -->
+<path d="M5.5 8.5L6.5 4.2C6.7 3.5 7.5 3.3 8 3.8L10.5 6.3" fill="#C76644"></path>
+<path d="M18.5 8.5L17.5 4.2C17.3 3.5 16.5 3.3 16 3.8L13.5 6.3" fill="#C76644"></path>
+<!-- Terracotta lower cover rim -->
+<path d="M3 16.5C3 17.6 3.9 18.5 5 18.5H19C20.1 18.5 21 17.6 21 16.5V9.5C21 8.4 20.1 7.5 19 7.5H5C3.9 7.5 3 8.4 3 9.5V16.5Z" fill="#C76644"></path>
+<!-- Open book with warm rice-cream curving pages -->
+<path d="M4.2 8.2C6.8 7.6 9.6 8.1 12 9.4C14.4 8.1 17.2 7.6 19.8 8.2V16.2C17.2 15.6 14.4 16.1 12 17.4C9.6 16.1 6.8 15.6 4.2 16.2V8.2Z" fill="#F6DE9C"></path>
+<!-- Center book spine crease -->
+<path d="M12 9.4V17.4" opacity="0.45" stroke="#C76644" stroke-linecap="round" stroke-width="1"></path>
+<!-- Two tiny dark vertical pill eyes -->
+<rect fill="#1A1C1B" height="2.4" rx="0.7" width="1.4" x="8.3" y="11"></rect>
+<rect fill="#1A1C1B" height="2.4" rx="0.7" width="1.4" x="14.3" y="11"></rect>
+<!-- Tiny nose dot -->
+<circle cx="12" cy="14" fill="#1A1C1B" r="0.8"></circle>
+</svg>
+<span class="text-[15px] font-bold tracking-tight text-on-surface">喵译</span>
+</div>
+<!-- Vertical Navigation Items -->
+<nav class="flex flex-col gap-1 mt-1" id="sidebar-nav">
+<button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold bg-primary-fixed/45 text-primary transition-colors text-left" data-nav="general" type="button">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1, 'wght' 500;">tune</span>
+<span>通用设置</span>
+</button>
+<button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors text-left" data-nav="providers" type="button">
+<span class="material-symbols-outlined text-[18px]">neurology</span>
+<span>服务商与模型</span>
+</button>
+<button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors text-left" data-nav="prompts" type="button">
+<span class="material-symbols-outlined text-[18px]">description</span>
+<span>提示词模板</span>
+</button>
+<button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors text-left" data-nav="appearance" type="button">
+<span class="material-symbols-outlined text-[18px]">palette</span>
+<span>外观与快捷键</span>
+</button>
+<button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors text-left" data-nav="about" type="button">
+<span class="material-symbols-outlined text-[18px]">info</span>
+<span>关于喵译</span>
+</button>
+</nav>
+</div>
+<!-- Bottom Sidebar Footer -->
+<div class="px-2.5 py-1.5">
+<p class="text-[11px] text-outline font-medium">v0.1.0 · Windows 11</p>
+</div>
+</aside>
+<!-- Right Main Content Area -->
+<div class="flex-1 flex flex-col bg-surface-container-lowest min-w-0">
+<!-- Native Windows 11 Title Bar -->
+<header class="h-9 shrink-0 flex items-center justify-end">
+<div class="flex items-center h-full">
+<!-- Minimize -->
+<button aria-label="最小化" class="w-11 h-full flex items-center justify-center text-on-surface hover:bg-surface-container-high/80 transition-colors" type="button">
+<svg fill="none" height="10" viewbox="0 0 10 10" width="10">
+<line stroke="currentColor" stroke-width="1" x1="0" x2="10" y1="5" y2="5"></line>
+</svg>
+</button>
+<!-- Maximize -->
+<button aria-label="最大化" class="w-11 h-full flex items-center justify-center text-on-surface hover:bg-surface-container-high/80 transition-colors" type="button">
+<svg fill="none" height="10" viewbox="0 0 10 10" width="10">
+<rect height="9" stroke="currentColor" stroke-width="1" width="9" x="0.5" y="0.5"></rect>
+</svg>
+</button>
+<!-- Close -->
+<button aria-label="关闭" class="w-11 h-full flex items-center justify-center text-on-surface hover:bg-error hover:text-on-error transition-colors" type="button">
+<svg fill="none" height="10" viewbox="0 0 10 10" width="10">
+<line stroke="currentColor" stroke-width="1" x1="0.5" x2="9.5" y1="0.5" y2="9.5"></line>
+<line stroke="currentColor" stroke-width="1" x1="9.5" x2="0.5" y1="0.5" y2="9.5"></line>
+</svg>
+</button>
+</div>
+</header>
+<!-- Scrollable Settings Content -->
+<main class="flex-1 overflow-y-auto px-7 pb-7 pt-1">
+<!-- Section Title -->
+<div class="pb-3 mb-5 border-b border-outline-variant/50">
+<h1 class="text-[19px] font-semibold text-on-surface tracking-tight">通用设置</h1>
+</div>
+<div class="flex flex-col gap-5">
+<!-- Card Group 1: 启动与系统 -->
+<section>
+<h2 class="text-[12px] font-semibold text-on-surface-variant mb-2 px-0.5">启动与系统</h2>
+<div class="bg-surface-container-low/60 border border-outline-variant/50 rounded-lg divide-y divide-outline-variant/40">
+<!-- Row 1: 开机自启动 (OFF) -->
+<div class="flex items-center justify-between px-4 py-3">
+<div class="pr-4">
+<div class="text-[13.5px] font-medium text-on-surface">开机自启动</div>
+<div class="text-[12px] text-on-surface-variant mt-0.5">登录 Windows 时自动在后台运行喵译</div>
+</div>
+<button aria-checked="false" class="toggle-btn relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-outline bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-3.5 w-3.5 translate-x-0.5 translate-y-[2px] transform rounded-full bg-outline shadow-sm transition duration-200 ease-in-out"></span>
+</button>
+</div>
+<!-- Row 2: 在系统托盘显示图标 (ON) -->
+<div class="flex items-center justify-between px-4 py-3">
+<div class="pr-4">
+<div class="text-[13.5px] font-medium text-on-surface">在系统托盘显示图标</div>
+</div>
+<button aria-checked="true" class="toggle-btn relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-3.5 w-3.5 translate-x-[18px] translate-y-[2px] transform rounded-full bg-on-primary shadow-sm transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Card Group 2: 全局快捷键 -->
+<section>
+<h2 class="text-[12px] font-semibold text-on-surface-variant mb-2 px-0.5">全局快捷键</h2>
+<div class="bg-surface-container-low/60 border border-outline-variant/50 rounded-lg divide-y divide-outline-variant/40">
+<!-- Row 1: 唤出翻译面板 -->
+<div class="flex items-center justify-between px-4 py-3">
+<span class="text-[13.5px] font-medium text-on-surface">唤出翻译面板</span>
+<kbd class="px-2.5 py-1 text-[12px] font-mono font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded shadow-2xs">Alt + M</kbd>
+</div>
+<!-- Row 2: 截图识别文字 -->
+<div class="flex items-center justify-between px-4 py-3">
+<span class="text-[13.5px] font-medium text-on-surface">截图识别文字</span>
+<kbd class="px-2.5 py-1 text-[12px] font-mono font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded shadow-2xs">Alt + Shift + M</kbd>
+</div>
+</div>
+</section>
+<!-- Card Group 3: 划词取词 -->
+<section>
+<h2 class="text-[12px] font-semibold text-on-surface-variant mb-2 px-0.5">划词取词</h2>
+<div class="bg-surface-container-low/60 border border-outline-variant/50 rounded-lg">
+<!-- Row 1: 划词后显示悬浮入口 (ON) -->
+<div class="flex items-center justify-between px-4 py-3">
+<div class="pr-4">
+<div class="text-[13.5px] font-medium text-on-surface">划词后显示悬浮入口</div>
+<div class="text-[12px] text-on-surface-variant mt-0.5">在选中文字旁显示书猫小图标，点击即可翻译或改写</div>
+</div>
+<button aria-checked="true" class="toggle-btn relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="toggle-knob pointer-events-none inline-block h-3.5 w-3.5 translate-x-[18px] translate-y-[2px] transform rounded-full bg-on-primary shadow-sm transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+<script>
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('.toggle-knob');
+
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest', 'border-outline');
+          btn.classList.add('bg-primary-container', 'border-transparent');
+          knob.classList.remove('translate-x-0.5', 'bg-outline');
+          knob.classList.add('translate-x-[18px]', 'bg-on-primary');
+        } else {
+          btn.classList.remove('bg-primary-container', 'border-transparent');
+          btn.classList.add('bg-surface-container-highest', 'border-outline');
+          knob.classList.remove('translate-x-[18px]', 'bg-on-primary');
+          knob.classList.add('translate-x-0.5', 'bg-outline');
+        }
+      });
+    });
+  </script>
+</body></html>

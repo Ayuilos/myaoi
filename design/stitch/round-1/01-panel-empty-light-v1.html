@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#fffbff",
+            "on-primary-fixed": "#390c00",
+            "error-container": "#ffdad6",
+            "surface-container-low": "#f4f3f1",
+            "outline-variant": "#dcc1b9",
+            "on-tertiary": "#ffffff",
+            "outline": "#89726b",
+            "on-surface-variant": "#55423c",
+            "on-secondary-fixed": "#321207",
+            "primary-fixed-dim": "#ffb59c",
+            "secondary": "#815343",
+            "surface-container-highest": "#e3e2e0",
+            "on-background": "#1a1c1b",
+            "inverse-primary": "#ffb59c",
+            "error": "#ba1a1a",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container": "#efeeec",
+            "surface-tint": "#9b4425",
+            "surface-container-high": "#e9e8e6",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary-container": "#b75a39",
+            "tertiary": "#006767",
+            "primary-fixed": "#ffdbd0",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-dim": "#dbdad8",
+            "primary": "#984223",
+            "secondary-container": "#fec1ad",
+            "surface": "#faf9f7",
+            "on-tertiary-fixed": "#002020",
+            "inverse-surface": "#2f3130",
+            "on-secondary": "#ffffff",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "on-surface": "#1a1c1b",
+            "surface-bright": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "tertiary-fixed": "#89f4f3",
+            "tertiary-container": "#008282",
+            "on-secondary-container": "#7a4c3d",
+            "surface-variant": "#e3e2e0",
+            "background": "#faf9f7",
+            "inverse-on-surface": "#f1f1ef",
+            "on-secondary-fixed-variant": "#663c2d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .animate-caret {
+      animation: blink 1.1s infinite;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.14), 0 8px 24px -6px rgba(26, 28, 27, 0.06);
+    }
+  </style>
+</head>
+<body class="font-body text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden">
+<!-- macOS Desktop Workspace Backdrop -->
+<main class="relative w-screen h-screen flex items-center justify-center bg-surface">
+<!-- Softly Blurred Abstract Warm-Neutral Desktop Wallpaper -->
+<div class="absolute inset-0 bg-cover bg-center scale-105 blur-2xl opacity-75 pointer-events-none" data-alt="A softly blurred abstract macOS desktop wallpaper featuring organic, flowing waves of warm alabaster, soft sand, and subtle terracotta clay gradients. The lighting is high-key, airy, and diffused, creating a serene, minimalist light-mode atmosphere with whisper-soft tonal transitions and no sharp edges." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAp122A91fTVQ_GP9JXMEqqn3bHfJhvH6PtLLNdTqHrJLwbsqHs-zVyd0tJApVWa_PIj4EE09pVm9exPnBPac8BJVYEaOu8zwnDnXgpqVJQC1cXplwTBkUCDic16AitWPF8QH3hdGPSr_ZrlI4gHcTI1Q8fNXjGUXh5oiLtH7VFeiWm2OEY2ODT70shtmuwD17N7t8fJgzsBU1E63AGv8LpjyyO392uCmRTvuKtPQ18FFS1BSqKv_PU7wDDnfWaEMY')">
+</div>
+<div class="absolute inset-0 bg-surface/40 pointer-events-none"></div>
+<!-- Centered Floating Spotlight Command Panel (~680px wide, ultra-compact single-bar launcher) -->
+<section aria-label="Miffan Translator Spotlight" class="relative z-10 w-[680px] max-w-[92vw] flex flex-col rounded-xl bg-surface/80 backdrop-blur-xl border border-outline-variant/50 spotlight-shadow overflow-hidden">
+<!-- 1. Top Input Bar -->
+<div class="flex items-center justify-between px-4 py-3 gap-3">
+<div class="flex items-center gap-3 flex-1 min-w-0">
+<!-- Minimalist Line-Art Rice Bowl Icon -->
+<div aria-hidden="true" class="flex-shrink-0 text-on-surface">
+<svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22">
+<path d="M4 11h16a8 8 0 0 1-16 0Z"></path>
+<path d="M8 19h8"></path>
+<path d="M7 11c0-2.8 2.2-5 5-5s5 2.2 5 5"></path>
+<line x1="10.2" x2="10.2" y1="14" y2="15.2"></line>
+<line x1="13.8" x2="13.8" y1="14" y2="15.2"></line>
+</svg>
+</div>
+<!-- Borderless Text Input Field with Subtle Blinking Cursor -->
+<div class="relative flex items-center flex-1 min-w-0">
+<span aria-hidden="true" class="w-[1.5px] h-5 bg-primary animate-caret mr-1 flex-shrink-0"></span>
+<input autofocus="" class="w-full bg-transparent border-none p-0 text-[15px] text-on-surface placeholder:text-on-surface-variant/65 focus:ring-0 focus:outline-none leading-relaxed" id="spotlight-input" placeholder="输入或粘贴需要翻译、重排的文字…" type="text"/>
+</div>
+</div>
+<!-- Right Controls: Target Language Pill & Settings Gear -->
+<div class="flex items-center gap-2 flex-shrink-0">
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 hover:bg-surface-container transition-colors active:scale-[0.98]" id="lang-selector" type="button">
+<span>译为：简体中文 ▾</span>
+</button>
+<button aria-label="设置" class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98] flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-[18px] leading-none">settings</span>
+</button>
+</div>
+</div>
+<!-- 2. Compact Capability Capsules Row with Subtle Divider -->
+<div class="border-t border-outline-variant/30 flex items-center justify-between px-4 py-2">
+<div aria-label="功能模式" class="flex items-center gap-1.5" role="tablist">
+<button aria-selected="true" class="mode-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-primary text-on-primary shadow-sm transition-all active:scale-[0.98]" data-mode="translate" role="tab" type="button">
+<span>翻译</span>
+<kbd class="font-mono text-[10px] opacity-90 bg-on-primary/15 px-1.5 py-0.5 rounded">⌘1</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.98]" data-mode="rewrite" role="tab" type="button">
+<span>重排</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/75 bg-surface-container px-1.5 py-0.5 rounded">⌘2</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.98]" data-mode="ocr" role="tab" type="button">
+<span>截图识别</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/75 bg-surface-container px-1.5 py-0.5 rounded">⌘3</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.98]" data-mode="template" role="tab" type="button">
+<span>模板</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/75 bg-surface-container px-1.5 py-0.5 rounded">⌘4</kbd>
+</button>
+</div>
+<!-- Model Indicator Label -->
+<div class="text-[11px] font-mono text-on-surface-variant/75 tracking-tight select-none">
+          GPT-4o · ⌥Space
+        </div>
+</div>
+<!-- 3. Slim Bottom Keyboard Hint Bar -->
+<footer class="border-t border-outline-variant/30 px-4 py-1.5 bg-surface-container-low/60 flex items-center justify-end gap-4 text-[11px] text-on-surface-variant/80 select-none">
+<span class="inline-flex items-center gap-1">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-[10px] text-on-surface-variant">Tab</kbd>
+<span>切换模式</span>
+</span>
+<span class="inline-flex items-center gap-1">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-[10px] text-on-surface-variant">↵</kbd>
+<span>执行</span>
+</span>
+<span class="inline-flex items-center gap-1">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-[10px] text-on-surface-variant">Esc</kbd>
+<span>关闭</span>
+</span>
+</footer>
+</section>
+</main>
+<script>
+    const pills = document.querySelectorAll('.mode-pill');
+    const activeClasses = ['bg-primary', 'text-on-primary', 'shadow-sm'];
+    const inactiveClasses = ['text-on-surface-variant', 'hover:bg-surface-container-low'];
+
+    function setActivePill(targetPill) {
+      pills.forEach(pill => {
+        const kbd = pill.querySelector('kbd');
+        if (pill === targetPill) {
+          pill.classList.remove(...inactiveClasses);
+          pill.classList.add(...activeClasses);
+          pill.setAttribute('aria-selected', 'true');
+          kbd.classList.remove('text-on-surface-variant/75', 'bg-surface-container');
+          kbd.classList.add('opacity-90', 'bg-on-primary/15');
+        } else {
+          pill.classList.remove(...activeClasses);
+          pill.classList.add(...inactiveClasses);
+          pill.setAttribute('aria-selected', 'false');
+          kbd.classList.remove('opacity-90', 'bg-on-primary/15');
+          kbd.classList.add('text-on-surface-variant/75', 'bg-surface-container');
+        }
+      });
+    }
+
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => setActivePill(pill));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const currentIndex = Array.from(pills).findIndex(p => p.getAttribute('aria-selected') === 'true');
+        const nextIndex = (currentIndex + 1) % pills.length;
+        setActivePill(pills[nextIndex]);
+      }
+    });
+  </script>
+</body></html>

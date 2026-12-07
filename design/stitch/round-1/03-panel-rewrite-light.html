@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — Spotlight 重排模式</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#390c00",
+            "primary-fixed": "#ffdbd0",
+            "inverse-surface": "#2f3130",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container": "#efeeec",
+            "surface-tint": "#9b4425",
+            "outline-variant": "#dcc1b9",
+            "surface": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "tertiary-container": "#008282",
+            "secondary-fixed-dim": "#f5b9a5",
+            "inverse-primary": "#ffb59c",
+            "surface-variant": "#e3e2e0",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#fffbff",
+            "on-secondary-container": "#7a4c3d",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-bright": "#faf9f7",
+            "secondary": "#815343",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "outline": "#89726b",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "background": "#faf9f7",
+            "on-secondary-fixed-variant": "#663c2d",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-tertiary-fixed": "#002020",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "primary-container": "#b75a39",
+            "on-background": "#1a1c1b",
+            "on-tertiary-container": "#f3fffe",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-fixed": "#321207",
+            "tertiary": "#006767",
+            "error": "#ba1a1a",
+            "on-surface": "#1a1c1b",
+            "surface-container-highest": "#e3e2e0",
+            "primary-fixed-dim": "#ffb59c",
+            "primary": "#984223",
+            "secondary-container": "#fec1ad",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-dim": "#dbdad8",
+            "on-surface-variant": "#55423c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    }
+    .font-mono-key {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .spotlight-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.08),
+        0 0 0 1px rgba(220, 193, 185, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-container flex items-center justify-center p-6 relative overflow-hidden select-none antialiased text-on-surface">
+<!-- Softly Blurred Abstract Light-Neutral macOS Desktop Wallpaper -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute -top-32 -left-24 w-[620px] h-[620px] rounded-full bg-primary-fixed/35 blur-3xl"></div>
+<div class="absolute top-1/4 -right-24 w-[540px] h-[540px] rounded-full bg-secondary-container/30 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/3 w-[680px] h-[520px] rounded-full bg-surface-container-lowest/80 blur-3xl"></div>
+<div class="absolute inset-0 bg-surface/40 backdrop-blur-2xl"></div>
+</div>
+<!-- Centered Floating Spotlight Panel (~680px width, ~480px height) -->
+<main class="relative z-10 w-full max-w-[680px] min-h-[480px] rounded-2xl bg-surface-container-lowest/80 backdrop-blur-2xl spotlight-shadow flex flex-col justify-between overflow-hidden">
+<!-- 1. Top Mode & Template Bar -->
+<header class="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40 bg-surface/60">
+<!-- Left: Capability Tabs -->
+<nav aria-label="模式切换" class="flex items-center gap-1">
+<button class="mode-tab inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" type="button">
+<span>翻译</span>
+<kbd class="font-mono-key text-[10px] text-on-surface-variant/75">⌘1</kbd>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-primary text-on-primary shadow-sm transition-colors" type="button">
+<span>重排</span>
+<kbd class="font-mono-key text-[10px] text-on-primary/85">⌘2</kbd>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" type="button">
+<span>截图识别</span>
+<kbd class="font-mono-key text-[10px] text-on-surface-variant/75">⌘3</kbd>
+</button>
+<button class="mode-tab inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" type="button">
+<span>模板</span>
+<kbd class="font-mono-key text-[10px] text-on-surface-variant/75">⌘4</kbd>
+</button>
+</nav>
+<!-- Right: Compare Toggle & Model Badge -->
+<div class="flex items-center gap-3">
+<label class="inline-flex items-center gap-2 cursor-pointer">
+<span class="text-xs font-medium text-on-surface-variant">对比原文</span>
+<button aria-checked="true" class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full bg-primary transition-colors duration-150 focus:outline-none" id="compare-toggle" role="switch" type="button">
+<span class="inline-block h-3 w-3 transform rounded-full bg-on-primary shadow-sm transition-transform duration-150 translate-x-3.5" id="compare-knob"></span>
+</button>
+</label>
+<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40">
+          GPT-4o
+        </span>
+</div>
+</header>
+<!-- 2. Tone & Structure Preset Pills Row -->
+<section class="px-4 pt-3 pb-2 border-b border-outline-variant/25 bg-surface/30">
+<div class="flex items-center gap-1.5 flex-wrap" id="preset-pills">
+<button class="preset-pill px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low hover:bg-surface-container transition-colors" data-preset="更正式" type="button">
+          更正式
+        </button>
+<button class="preset-pill px-3 py-1 rounded-full text-xs font-medium bg-primary-fixed text-on-primary-fixed-variant border border-primary/20 transition-colors" data-preset="更简洁" type="button">
+          更简洁
+        </button>
+<button class="preset-pill px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low hover:bg-surface-container transition-colors" data-preset="更友好" type="button">
+          更友好
+        </button>
+<button class="preset-pill px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low hover:bg-surface-container transition-colors" data-preset="改成邮件" type="button">
+          改成邮件
+        </button>
+<button class="preset-pill px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low hover:bg-surface-container transition-colors" data-preset="改成要点" type="button">
+          改成要点
+        </button>
+<button class="px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant border border-dashed border-outline-variant hover:border-outline hover:text-on-surface transition-colors" type="button">
+          + 自定义指令
+        </button>
+</div>
+</section>
+<!-- 3. Original vs Rewritten Comparison -->
+<section class="flex-1 px-4 py-3.5 flex flex-col gap-3 overflow-y-auto">
+<!-- Top Muted Comparison Card: 原文 -->
+<div class="rounded-xl bg-surface-container-low/85 border border-outline-variant/40 px-4 py-3 transition-all duration-200" id="original-card">
+<div class="flex items-center justify-between mb-1.5">
+<span class="text-[11px] font-semibold tracking-wide text-on-surface-variant">原文</span>
+<span class="text-[11px] text-on-surface-variant/70">英文草稿 · 34 词</span>
+</div>
+<p class="text-[13px] leading-relaxed text-on-surface-variant select-text">
+          Hi team, I just wanted to quickly reach out and let everyone know that we are probably going to need to push back the release date by around two days so we can finish testing the new translation panel.
+        </p>
+</div>
+<!-- Primary Output Card: 重排结果 · 更简洁 -->
+<div class="flex-1 rounded-xl bg-surface-container-lowest/95 border border-outline-variant/50 px-4 py-3.5 shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-2">
+<div class="inline-flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="text-[11px] font-semibold tracking-wide text-primary" id="output-label">重排结果 · 更简洁</span>
+</div>
+<span class="text-[11px] text-on-surface-variant/70">19 词 · 精简 44%</span>
+</div>
+<p class="text-[15px] leading-relaxed text-on-surface font-normal select-text" id="output-text">
+            Hi team, we're pushing the release back two days to finish testing the new translation panel. Thanks for understanding.
+          </p>
+</div>
+</div>
+</section>
+<!-- 4. Bottom Action Footer -->
+<footer class="flex items-center justify-between px-4 py-2.5 border-t border-outline-variant/40 bg-surface-container-low/60 text-xs">
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-medium hover:bg-primary-container active:scale-[0.98] transition-all" id="copy-btn" type="button">
+<span id="copy-label">复制</span>
+<kbd class="font-mono-key text-[10px] px-1 py-0.5 rounded bg-on-primary/15 text-on-primary">⌘C</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-on-surface font-medium hover:bg-surface-container active:scale-[0.98] transition-all" type="button">
+<span>替换选中文字</span>
+<kbd class="font-mono-key text-[10px] px-1 py-0.5 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/40">⌘↵</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" id="footer-compare-btn" type="button">
+<span>切换对比</span>
+<kbd class="font-mono-key text-[10px] px-1 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant/40">⌘D</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">
+<span>重新生成</span>
+<kbd class="font-mono-key text-[10px] px-1 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant/40">⌘R</kbd>
+</button>
+</div>
+<button class="inline-flex items-center gap-1 text-on-surface-variant hover:text-on-surface transition-colors" type="button">
+<kbd class="font-mono-key text-[10px] px-1.5 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant/40">Esc</kbd>
+<span>关闭</span>
+</button>
+</footer>
+</main>
+<script>
+    const compareToggle = document.getElementById('compare-toggle');
+    const compareKnob = document.getElementById('compare-knob');
+    const originalCard = document.getElementById('original-card');
+    const footerCompareBtn = document.getElementById('footer-compare-btn');
+
+    let isCompareOn = true;
+    function toggleCompare() {
+      isCompareOn = !isCompareOn;
+      compareToggle.setAttribute('aria-checked', String(isCompareOn));
+      if (isCompareOn) {
+        compareToggle.classList.remove('bg-surface-variant');
+        compareToggle.classList.add('bg-primary');
+        compareKnob.classList.remove('translate-x-0.5');
+        compareKnob.classList.add('translate-x-3.5');
+        originalCard.classList.remove('hidden');
+      } else {
+        compareToggle.classList.remove('bg-primary');
+        compareToggle.classList.add('bg-surface-variant');
+        compareKnob.classList.remove('translate-x-3.5');
+        compareKnob.classList.add('translate-x-0.5');
+        originalCard.classList.add('hidden');
+      }
+    }
+
+    compareToggle.addEventListener('click', toggleCompare);
+    footerCompareBtn.addEventListener('click', toggleCompare);
+
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    const outputText = document.getElementById('output-text');
+
+    copyBtn.addEventListener('click', () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(outputText.textContent.trim()).catch(() => {});
+      }
+      copyLabel.textContent = '已复制';
+      setTimeout(() => {
+        copyLabel.textContent = '复制';
+      }, 1400);
+    });
+  </script>
+</body></html>

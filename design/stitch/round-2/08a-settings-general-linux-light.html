@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 — 设置</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed-dim": "#ffb59c",
+            "secondary-fixed": "#ffdbd0",
+            "primary": "#984223",
+            "outline-variant": "#dcc1b9",
+            "on-tertiary-container": "#f3fffe",
+            "secondary-fixed-dim": "#f5b9a5",
+            "error-container": "#ffdad6",
+            "surface-tint": "#9b4425",
+            "on-background": "#1a1c1b",
+            "inverse-surface": "#2f3130",
+            "on-primary": "#ffffff",
+            "primary-container": "#b75a39",
+            "surface-container-high": "#e9e8e6",
+            "on-tertiary-fixed": "#002020",
+            "tertiary": "#006767",
+            "surface-dim": "#dbdad8",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "outline": "#89726b",
+            "on-primary-fixed": "#390c00",
+            "tertiary-container": "#008282",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-container-lowest": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "surface-variant": "#e3e2e0",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-bright": "#faf9f7",
+            "on-surface": "#1a1c1b",
+            "secondary-container": "#fec1ad",
+            "surface-container-highest": "#e3e2e0",
+            "secondary": "#815343",
+            "surface": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-container": "#efeeec",
+            "on-secondary": "#ffffff",
+            "background": "#faf9f7",
+            "inverse-on-surface": "#f1f1ef",
+            "on-surface-variant": "#55423c",
+            "error": "#ba1a1a",
+            "on-primary-container": "#fffbff",
+            "tertiary-fixed": "#89f4f3",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-secondary-fixed": "#321207",
+            "primary-fixed": "#ffdbd0",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#7a4c3d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    .adwaita-window-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.08),
+        0 0 0 1px rgba(220, 193, 185, 0.55);
+    }
+    .adwaita-card-shadow {
+      box-shadow: 0 1px 2px rgba(26, 28, 27, 0.04);
+    }
+    .keycap-shadow {
+      box-shadow: inset 0 -1px 0 rgba(26, 28, 27, 0.08);
+    }
+    /* Custom subtle scrollbar for content pane */
+    .adwaita-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .adwaita-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .adwaita-scroll::-webkit-scrollbar-thumb {
+      background: rgba(137, 114, 107, 0.25);
+      border-radius: 9999px;
+    }
+    .adwaita-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(137, 114, 107, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-dim flex items-center justify-center p-6 relative overflow-hidden select-none">
+<!-- Softly blurred light-neutral Linux GNOME desktop workspace backdrop -->
+<div class="fixed inset-0 pointer-events-none z-0">
+<div class="absolute inset-0 bg-gradient-to-br from-surface-bright via-surface-container to-surface-dim"></div>
+<div class="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-primary-fixed/35 blur-3xl"></div>
+<div class="absolute -bottom-40 -right-20 w-[560px] h-[560px] rounded-full bg-secondary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/3 left-1/2 -translate-x-1/2 w-[640px] h-[360px] rounded-full bg-surface-container-lowest/60 blur-3xl"></div>
+</div>
+<!-- Centered Native GNOME / Libadwaita Settings Window (~760px x 540px) -->
+<main class="relative z-10 w-[760px] h-[540px] rounded-xl bg-surface/90 backdrop-blur-2xl adwaita-window-shadow flex flex-col overflow-hidden">
+<!-- Libadwaita Split Header Bar -->
+<header class="h-12 shrink-0 flex items-center w-full">
+<!-- Left Sidebar Headerbar (~200px) -->
+<div class="w-[200px] h-full shrink-0 bg-surface-container-low/85 border-r border-outline-variant/40 border-b border-outline-variant/30 px-4 flex items-center gap-2.5">
+<!-- Small rice bowl line-art icon -->
+<svg aria-hidden="true" class="w-4 h-4 text-on-surface shrink-0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M4 12h16a8 8 0 0 1-16 0Z"></path>
+<path d="M9 20h6"></path>
+<path d="M7.5 9.5c.8-1.2 2-1.5 3.5-1.5s2.7.3 3.5 1.5"></path>
+<path d="M12 5.5v-1.5"></path>
+<path d="M9 6.2l-.7-1.3"></path>
+<path d="M15 6.2l.7-1.3"></path>
+</svg>
+<span class="text-[13px] font-semibold text-on-surface tracking-tight">Miffan 翻译</span>
+</div>
+<!-- Right Main Headerbar -->
+<div class="flex-1 h-full bg-surface/80 border-b border-outline-variant/30 px-4 flex items-center justify-between relative">
+<div class="w-20"></div>
+<h1 class="text-[14px] font-semibold text-on-surface tracking-tight">通用</h1>
+<!-- Authentic GNOME Libadwaita circular subtle window buttons -->
+<div class="flex items-center gap-1.5">
+<button aria-label="最小化" class="w-6 h-6 rounded-full bg-surface-container-high/70 hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[14px]">remove</span>
+</button>
+<button aria-label="最大化" class="w-6 h-6 rounded-full bg-surface-container-high/70 hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[13px]">crop_square</span>
+</button>
+<button aria-label="关闭" class="w-6 h-6 rounded-full bg-surface-container-high/70 hover:bg-surface-container-highest text-on-surface flex items-center justify-center transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Window Body: Split View -->
+<div class="flex-1 flex min-h-0">
+<!-- Left Sidebar Navigation (~200px wide) -->
+<aside class="w-[200px] shrink-0 bg-surface-container-low/85 border-r border-outline-variant/40 flex flex-col justify-between p-2.5">
+<nav aria-label="设置分类" class="flex flex-col gap-1">
+<!-- Active Row: 通用 -->
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg bg-primary-fixed/65 text-on-primary-fixed font-medium text-[13px] transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[17px] text-primary">tune</span>
+<span>通用</span>
+</button>
+<!-- Inactive Rows -->
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high/70 font-normal text-[13px] transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[17px]">dns</span>
+<span>模型服务商</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high/70 font-normal text-[13px] transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[17px]">auto_awesome</span>
+<span>模板</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high/70 font-normal text-[13px] transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[17px]">palette</span>
+<span>外观</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high/70 font-normal text-[13px] transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[17px]">info</span>
+<span>关于</span>
+</button>
+</nav>
+<!-- Sidebar Footer -->
+<div class="px-2.5 py-1.5 flex items-center justify-between text-[11px] text-on-surface-variant/80">
+<span class="font-mono">v0.1.0</span>
+<span>Linux · Wayland</span>
+</div>
+</aside>
+<!-- Right Content Pane: 通用 General Settings -->
+<section class="flex-1 bg-surface/65 overflow-y-auto adwaita-scroll px-7 py-5 space-y-5">
+<!-- Section 1: 全局快捷键 -->
+<div>
+<h2 class="text-[12px] font-semibold text-on-surface-variant px-1 mb-2">全局快捷键</h2>
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 adwaita-card-shadow divide-y divide-outline-variant/35 overflow-hidden">
+<!-- Row 1 -->
+<div class="px-4 py-3 flex items-center justify-between hover:bg-surface-container-low/40 transition-colors">
+<span class="text-[13px] font-medium text-on-surface">唤出翻译面板</span>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/60 keycap-shadow font-mono text-[12px] text-on-surface hover:border-primary/50 transition-colors" type="button">
+                Alt + Space
+              </button>
+</div>
+<!-- Row 2 -->
+<div class="px-4 py-3 flex items-center justify-between hover:bg-surface-container-low/40 transition-colors">
+<span class="text-[13px] font-medium text-on-surface">截图识别并翻译</span>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/60 keycap-shadow font-mono text-[12px] text-on-surface hover:border-primary/50 transition-colors" type="button">
+                Alt + Shift + S
+              </button>
+</div>
+</div>
+</div>
+<!-- Section 2: 划词悬浮图标 -->
+<div>
+<h2 class="text-[12px] font-semibold text-on-surface-variant px-1 mb-2">划词悬浮图标</h2>
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 adwaita-card-shadow divide-y divide-outline-variant/35 overflow-hidden">
+<!-- Row 3: Toggle Switch (OFF by default) -->
+<div class="px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low/40 transition-colors">
+<div class="min-w-0">
+<div class="text-[13px] font-medium text-on-surface">选中文字时显示悬浮小图标</div>
+<p class="text-[11.5px] text-on-surface-variant mt-0.5 leading-relaxed">
+                  开启后在光标旁显示米饭碗小图标，点击后打开中央面板（默认关闭）
+                </p>
+</div>
+<button aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" data-toggle="" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest shadow-sm transition duration-200 ease-in-out translate-x-0"></span>
+</button>
+</div>
+<!-- Row 4: 应用黑名单 -->
+<div class="px-4 py-3.5 flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-medium text-on-surface">应用黑名单</span>
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface text-[12px] font-medium border border-outline-variant/50 transition-colors active:scale-95" id="add-app-btn" type="button">
+<span>+ 添加应用</span>
+</button>
+</div>
+<div class="flex flex-wrap gap-1.5" id="blacklist-tags">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-[12px] text-on-surface">
+<span>GNOME Terminal</span>
+<button aria-label="移除 GNOME Terminal" class="remove-tag text-on-surface-variant hover:text-on-surface flex items-center" type="button">
+<span class="material-symbols-outlined text-[13px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-[12px] text-on-surface">
+<span>VS Code</span>
+<button aria-label="移除 VS Code" class="remove-tag text-on-surface-variant hover:text-on-surface flex items-center" type="button">
+<span class="material-symbols-outlined text-[13px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-[12px] text-on-surface">
+<span>Firefox</span>
+<button aria-label="移除 Firefox" class="remove-tag text-on-surface-variant hover:text-on-surface flex items-center" type="button">
+<span class="material-symbols-outlined text-[13px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-[12px] text-on-surface">
+<span>Figma</span>
+<button aria-label="移除 Figma" class="remove-tag text-on-surface-variant hover:text-on-surface flex items-center" type="button">
+<span class="material-symbols-outlined text-[13px]">close</span>
+</button>
+</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Section 3: 系统行为 -->
+<div>
+<h2 class="text-[12px] font-semibold text-on-surface-variant px-1 mb-2">系统行为</h2>
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 adwaita-card-shadow overflow-hidden">
+<!-- Row 5: Toggle Switch (ON by default) -->
+<div class="px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low/40 transition-colors">
+<div>
+<div class="text-[13px] font-medium text-on-surface">登录时自动启动</div>
+<p class="text-[11.5px] text-on-surface-variant mt-0.5">常驻系统托盘图标</p>
+</div>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" data-toggle="" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-primary shadow-sm transition duration-200 ease-in-out translate-x-5"></span>
+</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+    // Interactive Adwaita Toggle Switches
+    document.querySelectorAll('[data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('span');
+
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-primary');
+          knob.classList.remove('translate-x-0', 'bg-surface-container-lowest');
+          knob.classList.add('translate-x-5', 'bg-on-primary');
+        } else {
+          btn.classList.remove('bg-primary');
+          btn.classList.add('bg-surface-container-highest');
+          knob.classList.remove('translate-x-5', 'bg-on-primary');
+          knob.classList.add('translate-x-0', 'bg-surface-container-lowest');
+        }
+      });
+    });
+
+    // Removable Blacklist Tags
+    const tagsContainer = document.getElementById('blacklist-tags');
+    tagsContainer.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('.remove-tag');
+      if (removeBtn) {
+        removeBtn.parentElement.remove();
+      }
+    });
+
+    // Add Sample App to Blacklist
+    const sampleApps = ['Obsidian', 'GIMP', 'Blender', 'Alacritty'];
+    let appIdx = 0;
+    document.getElementById('add-app-btn').addEventListener('click', () => {
+      const appName = sampleApps[appIdx % sampleApps.length];
+      appIdx++;
+      const tag = document.createElement('span');
+      tag.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-[12px] text-on-surface';
+      tag.innerHTML = `
+        <span>${appName}</span>
+        <button type="button" aria-label="移除 ${appName}" class="remove-tag text-on-surface-variant hover:text-on-surface flex items-center">
+          <span class="material-symbols-outlined text-[13px]">close</span>
+        </button>
+      `;
+      tagsContainer.appendChild(tag);
+    });
+  </script>
+</body></html>

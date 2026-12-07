@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 (Myaoi) - 系统权限</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#1a1c1b",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#89f4f3",
+            "surface-bright": "#faf9f7",
+            "surface-dim": "#dbdad8",
+            "primary-container": "#b75a39",
+            "on-primary": "#ffffff",
+            "secondary-fixed-dim": "#f5b9a5",
+            "tertiary-container": "#008282",
+            "inverse-surface": "#2f3130",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-primary-container": "#fffbff",
+            "inverse-on-surface": "#f1f1ef",
+            "on-tertiary-fixed": "#002020",
+            "background": "#faf9f7",
+            "error": "#ba1a1a",
+            "surface-tint": "#9b4425",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-background": "#1a1c1b",
+            "primary": "#984223",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f4f3f1",
+            "surface-variant": "#e3e2e0",
+            "surface": "#faf9f7",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-container-highest": "#e3e2e0",
+            "error-container": "#ffdad6",
+            "primary-fixed-dim": "#ffb59c",
+            "on-tertiary-container": "#f3fffe",
+            "on-tertiary": "#ffffff",
+            "outline-variant": "#dcc1b9",
+            "surface-container-high": "#e9e8e6",
+            "inverse-primary": "#ffb59c",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "outline": "#89726b",
+            "secondary-fixed": "#ffdbd0",
+            "on-surface-variant": "#55423c",
+            "secondary": "#815343",
+            "tertiary": "#006767",
+            "on-secondary-fixed": "#321207",
+            "surface-container": "#efeeec",
+            "secondary-container": "#fec1ad",
+            "on-primary-fixed": "#390c00",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#ffdbd0"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans", sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen w-full flex items-center justify-center p-6 antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- macOS Onboarding Window -->
+<main class="w-[560px] h-[540px] rounded-2xl bg-surface-container-lowest/90 backdrop-blur-xl border border-outline-variant/40 shadow-[0_24px_60px_-15px_rgba(26,28,27,0.12),0_4px_16px_-2px_rgba(26,28,27,0.05)] flex flex-col justify-between overflow-hidden">
+<!-- Top Bar: Traffic Lights + 4-Step Progress Indicator -->
+<header class="relative flex items-center justify-center px-5 pt-4 pb-2 shrink-0">
+<!-- macOS Traffic Lights -->
+<div aria-hidden="true" class="absolute left-5 top-4 flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#FF5F57] border border-black/10"></span>
+<span class="w-3 h-3 rounded-full bg-[#FEBC2E] border border-black/10"></span>
+<span class="w-3 h-3 rounded-full bg-[#28C840] border border-black/10"></span>
+</div>
+<!-- 4-Step Progress Indicator -->
+<nav aria-label="引导步骤" class="flex items-center gap-2.5 text-xs">
+<!-- Step 1: Active -->
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary-container ring-4 ring-primary-fixed/50"></span>
+<span class="font-semibold text-primary">系统权限</span>
+</div>
+<span class="w-4 h-px bg-outline-variant/60"></span>
+<!-- Step 2: Inactive -->
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-dim"></span>
+<span class="font-medium text-on-surface-variant/60">配置模型</span>
+</div>
+<span class="w-4 h-px bg-outline-variant/60"></span>
+<!-- Step 3: Inactive -->
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-dim"></span>
+<span class="font-medium text-on-surface-variant/60">快捷键说明</span>
+</div>
+<span class="w-4 h-px bg-outline-variant/60"></span>
+<!-- Step 4: Inactive -->
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-dim"></span>
+<span class="font-medium text-on-surface-variant/60">完成</span>
+</div>
+</nav>
+</header>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col items-center justify-center px-8 pt-2 pb-4">
+<!-- Hero Mascot Block -->
+<div class="flex flex-col items-center text-center mb-6">
+<!-- 76x76px Rounded Square Badge -->
+<div class="w-[76px] h-[76px] rounded-[20px] bg-[#CFE6F7] flex items-center justify-center shadow-sm mb-4">
+<!-- Book-Cat ("书猫") Flat-Vector Inline SVG -->
+<svg aria-label="喵译书猫吉祥物" fill="none" height="56" viewbox="0 0 64 64" width="56" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears peeking behind top edge -->
+<path d="M16 20 C15 11, 20 9, 25 16 Z" fill="#C76644"></path>
+<path d="M48 20 C49 11, 44 9, 39 16 Z" fill="#C76644"></path>
+<!-- Lower Terracotta Book Cover Rim -->
+<path d="M9 22 C9 20.5, 10.5 19.5, 12 20 L32 24 L52 20 C53.5 19.5, 55 20.5, 55 22 L55 46 C55 47.5, 53.5 48.5, 52 48 L32 51.5 L12 48 C10.5 48.5, 9 47.5, 9 46 Z" fill="#C76644"></path>
+<!-- Symmetrical Warm Rice-Cream Open Pages curving slightly upward -->
+<path d="M12 19.5 C19 16.5, 27 17.5, 32 21.5 C37 17.5, 45 16.5, 52 19.5 L52 44.5 C45 42, 37 42.5, 32 46.5 C27 42.5, 19 42, 12 44.5 Z" fill="#F6DE9C"></path>
+<!-- Subtle Center Page Fold -->
+<path d="M32 21.5 L32 46.5" stroke="#E5C97B" stroke-linecap="round" stroke-width="1.5"></path>
+<!-- Clean Face Centered on Open Pages -->
+<!-- Left Vertical Pill Eye -->
+<rect fill="#3D281E" height="6.5" rx="1.6" width="3.2" x="24" y="28"></rect>
+<!-- Right Vertical Pill Eye -->
+<rect fill="#3D281E" height="6.5" rx="1.6" width="3.2" x="36.8" y="28"></rect>
+<!-- Tiny Center Round Nose Dot -->
+<circle cx="32" cy="36.5" fill="#3D281E" r="1.8"></circle>
+<!-- Curled Terracotta Cat Tail wrapping up lower-right front corner -->
+<path d="M47 48.5 C54 48.5, 57 42.5, 54.5 37.5 C53 34.5, 49.5 35.5, 50.5 38.5" fill="none" stroke="#C76644" stroke-linecap="round" stroke-width="4.2"></path>
+</svg>
+</div>
+<h1 class="text-[19px] font-bold text-on-surface tracking-tight mb-1.5">授予必要的系统权限</h1>
+<p class="text-[12.5px] text-on-surface-variant leading-relaxed max-w-[400px]">
+          喵译仅在本地读取你的选区文字与框选截图，不会上传或记录你的历史内容。
+        </p>
+</div>
+<!-- Two Stacked Permission Cards -->
+<div class="w-full flex flex-col gap-3">
+<!-- Card 1: Accessibility Permission -->
+<div class="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 shadow-[0_1px_3px_rgba(26,28,27,0.03)] hover:border-outline-variant transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">accessibility_new</span>
+</div>
+<div class="min-w-0">
+<h2 class="text-[14px] font-semibold text-on-surface leading-snug">辅助功能权限</h2>
+<p class="text-[12px] text-on-surface-variant truncate mt-0.5">用于读取你选中的文字，并把结果替换回原文</p>
+</div>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg text-[12px] font-medium text-primary border border-primary/30 bg-primary-fixed/20 hover:bg-primary-fixed/40 active:scale-[0.98] transition-all" onclick="toggleAuth(this)" type="button">
+            去系统设置授权
+          </button>
+</div>
+<!-- Card 2: Screen Capture Permission -->
+<div class="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 shadow-[0_1px_3px_rgba(26,28,27,0.03)] hover:border-outline-variant transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">screenshot_monitor</span>
+</div>
+<div class="min-w-0">
+<h2 class="text-[14px] font-semibold text-on-surface leading-snug">屏幕录制权限</h2>
+<p class="text-[12px] text-on-surface-variant truncate mt-0.5">用于截图识别文字</p>
+</div>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg text-[12px] font-medium text-primary border border-primary/30 bg-primary-fixed/20 hover:bg-primary-fixed/40 active:scale-[0.98] transition-all" onclick="toggleAuth(this)" type="button">
+            去系统设置授权
+          </button>
+</div>
+</div>
+</div>
+<!-- Bottom Footer Bar -->
+<footer class="px-8 py-4 border-t border-outline-variant/30 bg-surface-container-low/40 flex items-center justify-between shrink-0">
+<button class="text-[13px] font-medium text-on-surface-variant hover:text-on-surface transition-colors px-1 py-1" type="button">
+        稍后配置
+      </button>
+<button class="px-6 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold shadow-sm active:scale-[0.98] transition-all" type="button">
+        继续
+      </button>
+</footer>
+</main>
+<script>
+    function toggleAuth(btn) {
+      if (btn.dataset.authorized === 'true') return;
+      btn.dataset.authorized = 'true';
+      btn.textContent = '已授权';
+      btn.classList.remove('text-primary', 'border-primary/30', 'bg-primary-fixed/20', 'hover:bg-primary-fixed/40');
+      btn.classList.add('text-tertiary', 'border-tertiary/30', 'bg-tertiary-fixed/30', 'cursor-default');
+    }
+  </script>
+</body></html>

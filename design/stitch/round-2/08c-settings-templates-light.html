@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 - 模板管理</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "surface": "#faf9f7",
+            "on-primary-container": "#fffbff",
+            "surface-container-low": "#f4f3f1",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "primary-fixed": "#ffdbd0",
+            "on-tertiary-fixed": "#002020",
+            "surface-tint": "#9b4425",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#faf9f7",
+            "inverse-primary": "#ffb59c",
+            "on-background": "#1a1c1b",
+            "on-primary-fixed": "#390c00",
+            "on-surface": "#1a1c1b",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "error": "#ba1a1a",
+            "secondary": "#815343",
+            "primary-fixed-dim": "#ffb59c",
+            "on-secondary-fixed": "#321207",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed": "#89f4f3",
+            "on-error": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "secondary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-container": "#efeeec",
+            "outline-variant": "#dcc1b9",
+            "tertiary": "#006767",
+            "background": "#faf9f7",
+            "surface-container-highest": "#e3e2e0",
+            "on-tertiary-container": "#f3fffe",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-variant": "#e3e2e0",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary-container": "#b75a39",
+            "primary": "#984223",
+            "on-surface-variant": "#55423c",
+            "outline": "#89726b",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface-container-high": "#e9e8e6",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface-dim": "#dbdad8",
+            "on-secondary-container": "#7a4c3d",
+            "error-container": "#ffdad6",
+            "tertiary-container": "#008282"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="font-body text-on-surface bg-surface-container-high min-h-screen w-full flex items-center justify-center relative overflow-hidden select-none">
+<!-- Softly Blurred Light-Neutral macOS Desktop Wallpaper Backdrop -->
+<div class="fixed inset-0 pointer-events-none z-0">
+<div class="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-primary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/3 right-0 w-[28rem] h-[28rem] rounded-full bg-secondary-fixed/35 blur-3xl"></div>
+<div class="absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-surface-container-lowest/70 blur-3xl"></div>
+</div>
+<!-- Centered Native Desktop Settings Window (760px x 540px) -->
+<main class="relative z-10 w-[760px] h-[540px] rounded-2xl bg-surface/80 backdrop-blur-2xl border border-outline-variant/50 shadow-2xl flex overflow-hidden">
+<!-- 1. Left Sidebar Navigation (~200px wide) -->
+<aside class="w-[200px] shrink-0 bg-surface-container-low/75 backdrop-blur-xl border-r border-outline-variant/40 flex flex-col justify-between p-3.5">
+<div>
+<!-- Top-left macOS traffic light window controls -->
+<div class="flex items-center gap-2 px-1 pt-0.5 pb-4">
+<span class="w-3 h-3 rounded-full bg-error/85 border border-error/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-secondary-container border border-secondary/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary/75 border border-tertiary/20 inline-block"></span>
+</div>
+<!-- Compact header with rice bowl line-art mascot icon + "Miffan 翻译" -->
+<div class="flex items-center gap-2.5 px-2 pb-4 mb-2 border-b border-outline-variant/30">
+<div class="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant/50 flex items-center justify-center text-on-surface shrink-0">
+<!-- Minimalist line-art rice bowl mascot -->
+<svg class="w-4 h-4 text-on-surface" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M4 11h16a8 8 0 0 1-16 0Z"></path>
+<path d="M8 11c0-2.2 1.8-4 4-4s4 1.8 4 4"></path>
+<path d="M9 20h6"></path>
+<path d="M12 19v1"></path>
+<path d="M9.5 6.5c.3-.8.8-1.5 1.5-2"></path>
+<path d="M14.5 6.5c-.3-.8-.8-1.5-1.5-2"></path>
+</svg>
+</div>
+<span class="text-sm font-semibold tracking-tight text-on-surface">Miffan 翻译</span>
+</div>
+<!-- 5 Navigation Items -->
+<nav aria-label="设置导航" class="space-y-1">
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="tune">tune</span>
+<span>通用</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="hub">hub</span>
+<span>模型服务商</span>
+</button>
+<!-- Active highlighted row in terracotta/warm accent -->
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold bg-primary-fixed/70 text-primary border border-primary/15 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="description" style="font-variation-settings: 'FILL' 1;">description</span>
+<span>模板</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="palette">palette</span>
+<span>外观</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="info">info</span>
+<span>关于</span>
+</button>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="flex items-center justify-between px-2 pt-3 border-t border-outline-variant/30 text-[11px] font-mono text-on-surface-variant/80">
+<span>v0.1.0</span>
+<span>macOS</span>
+</div>
+</aside>
+<!-- 2. Right Content Pane ("模板" Templates Management) -->
+<section class="flex-1 flex flex-col min-w-0 bg-surface-container-lowest/55">
+<!-- Top Header Row -->
+<header class="px-6 pt-5 pb-3.5 flex items-start justify-between gap-4 border-b border-outline-variant/30">
+<div class="min-w-0">
+<h1 class="text-base font-semibold text-on-surface tracking-tight">模板</h1>
+<p class="text-xs text-on-surface-variant mt-0.5 truncate">管理内置与自定义提示词模板，支持拖拽排序与快捷键</p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant/60 hover:bg-surface-container transition-colors active:scale-[0.98]" id="ai-assist-btn" type="button">
+<span class="material-symbols-outlined text-[15px] text-primary" data-icon="auto_awesome">auto_awesome</span>
+<span>用 AI 帮我写</span>
+</button>
+<button class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-sm active:scale-[0.98]" id="new-template-btn" type="button">
+<span>+ 新建模板</span>
+</button>
+</div>
+</header>
+<!-- Filter / Search Row -->
+<div class="px-6 py-3 flex items-center justify-between gap-3">
+<!-- Compact search field -->
+<div class="relative flex-1 max-w-[230px]">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant/70 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-surface-container-low/90 border border-outline-variant/50 text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" id="template-search" placeholder="搜索模板…" type="text"/>
+</div>
+<!-- Filter tabs -->
+<div class="inline-flex items-center p-0.5 rounded-lg bg-surface-container-low border border-outline-variant/40" role="tablist">
+<button class="filter-tab px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-lowest text-on-surface shadow-sm transition-all" data-filter="all" type="button">全部</button>
+<button class="filter-tab px-2.5 py-1 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-filter="builtin" type="button">内置</button>
+<button class="filter-tab px-2.5 py-1 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-filter="custom" type="button">自定义</button>
+</div>
+</div>
+<!-- Reorderable Template List Cards -->
+<div class="flex-1 overflow-y-auto no-scrollbar px-6 pb-5 space-y-2" id="template-list">
+<!-- Card 1 -->
+<div class="template-card group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/50 hover:border-outline-variant transition-all" data-category="builtin">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="text-xs text-on-surface-variant/50 cursor-grab active:cursor-grabbing select-none tracking-tighter shrink-0" title="拖拽排序">⋮⋮</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="text-xs font-semibold text-on-surface truncate">学术润色翻译</h2>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 shrink-0">Anthropic · 默认模型</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate mt-0.5">保持术语准确，转为地道中文学术表达</p>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">⌥1</kbd>
+<button class="edit-btn p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="编辑" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
+</button>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="translate-x-3 pointer-events-none inline-block h-3 w-3 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="template-card group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/50 hover:border-outline-variant transition-all" data-category="builtin">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="text-xs text-on-surface-variant/50 cursor-grab active:cursor-grabbing select-none tracking-tighter shrink-0" title="拖拽排序">⋮⋮</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="text-xs font-semibold text-on-surface truncate">中英邮件改写</h2>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 shrink-0">OpenAI · 默认模型</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate mt-0.5">将口语草稿转为礼貌清晰的商务邮件</p>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">⌥2</kbd>
+<button class="edit-btn p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="编辑" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
+</button>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="translate-x-3 pointer-events-none inline-block h-3 w-3 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="template-card group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/50 hover:border-outline-variant transition-all" data-category="builtin">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="text-xs text-on-surface-variant/50 cursor-grab active:cursor-grabbing select-none tracking-tighter shrink-0" title="拖拽排序">⋮⋮</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="text-xs font-semibold text-on-surface truncate">提炼核心要点</h2>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 shrink-0">OpenAI · 默认模型</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate mt-0.5">提取 3–5 条结构化项目符号摘要</p>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">⌥3</kbd>
+<button class="edit-btn p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="编辑" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
+</button>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="translate-x-3 pointer-events-none inline-block h-3 w-3 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="template-card group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/90 border border-outline-variant/50 hover:border-outline-variant transition-all" data-category="custom">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="text-xs text-on-surface-variant/50 cursor-grab active:cursor-grabbing select-none tracking-tighter shrink-0" title="拖拽排序">⋮⋮</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="text-xs font-semibold text-on-surface truncate">API 文档本地化</h2>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 shrink-0">Anthropic · 默认模型</span>
+</div>
+<p class="text-[11px] text-on-surface-variant truncate mt-0.5">保留代码块与参数名，仅翻译说明文字</p>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">⌥4</kbd>
+<button class="edit-btn p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="编辑" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
+</button>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="translate-x-3 pointer-events-none inline-block h-3 w-3 transform rounded-full bg-on-primary shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+<!-- Card 5 (Toggle OFF) -->
+<div class="template-card group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/75 border border-outline-variant/40 hover:border-outline-variant transition-all" data-category="custom">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="text-xs text-on-surface-variant/50 cursor-grab active:cursor-grabbing select-none tracking-tighter shrink-0" title="拖拽排序">⋮⋮</span>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="text-xs font-semibold text-on-surface-variant truncate">技术周报整理</h2>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/40 shrink-0">Gemini · 默认模型</span>
+</div>
+<p class="text-[11px] text-on-surface-variant/80 truncate mt-0.5">将零散 Commit 记录转为项目周报</p>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">⌥5</kbd>
+<button class="edit-btn p-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="编辑" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
+</button>
+<button aria-checked="false" class="toggle-switch relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="translate-x-0 pointer-events-none inline-block h-3 w-3 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+</div>
+</section>
+</main>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Toggle switches
+      document.querySelectorAll('.toggle-switch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isChecked = btn.getAttribute('aria-checked') === 'true';
+          const nextState = !isChecked;
+          btn.setAttribute('aria-checked', String(nextState));
+          const knob = btn.querySelector('span');
+          const card = btn.closest('.template-card');
+          const title = card.querySelector('h2');
+
+          if (nextState) {
+            btn.classList.remove('bg-surface-container-highest');
+            btn.classList.add('bg-primary');
+            knob.classList.remove('translate-x-0', 'bg-surface-container-lowest');
+            knob.classList.add('translate-x-3', 'bg-on-primary');
+            title.classList.remove('text-on-surface-variant');
+            title.classList.add('text-on-surface');
+          } else {
+            btn.classList.remove('bg-primary');
+            btn.classList.add('bg-surface-container-highest');
+            knob.classList.remove('translate-x-3', 'bg-on-primary');
+            knob.classList.add('translate-x-0', 'bg-surface-container-lowest');
+            title.classList.remove('text-on-surface');
+            title.classList.add('text-on-surface-variant');
+          }
+        });
+      });
+
+      // Filter tabs & search
+      const searchInput = document.getElementById('template-search');
+      const filterTabs = document.querySelectorAll('.filter-tab');
+      const cards = document.querySelectorAll('.template-card');
+      let currentFilter = 'all';
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        cards.forEach(card => {
+          const category = card.getAttribute('data-category');
+          const text = card.textContent.toLowerCase();
+          const matchesFilter = currentFilter === 'all' || category === currentFilter;
+          const matchesQuery = !query || text.includes(query);
+          card.style.display = (matchesFilter && matchesQuery) ? 'flex' : 'none';
+        });
+      }
+
+      filterTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          filterTabs.forEach(t => {
+            t.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+            t.classList.add('text-on-surface-variant');
+          });
+          tab.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          tab.classList.remove('text-on-surface-variant');
+          currentFilter = tab.getAttribute('data-filter');
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+    });
+  </script>
+</body></html>

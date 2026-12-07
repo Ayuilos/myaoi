@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan 翻译 — 设置</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#dcc1b9",
+            "tertiary-container": "#008282",
+            "surface-dim": "#dbdad8",
+            "secondary-fixed": "#ffdbd0",
+            "tertiary": "#006767",
+            "error-container": "#ffdad6",
+            "primary-container": "#b75a39",
+            "on-secondary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "primary-fixed": "#ffdbd0",
+            "surface-bright": "#faf9f7",
+            "on-primary": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "surface": "#faf9f7",
+            "background": "#faf9f7",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#321207",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "inverse-surface": "#2f3130",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary-fixed-dim": "#ffb59c",
+            "on-background": "#1a1c1b",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#55423c",
+            "surface-container": "#efeeec",
+            "surface-variant": "#e3e2e0",
+            "surface-tint": "#9b4425",
+            "outline": "#89726b",
+            "primary": "#984223",
+            "inverse-primary": "#ffb59c",
+            "secondary": "#815343",
+            "surface-container-low": "#f4f3f1",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-container-high": "#e9e8e6",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-container": "#fffbff",
+            "error": "#ba1a1a",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-surface": "#1a1c1b",
+            "on-primary-fixed": "#390c00",
+            "tertiary-fixed": "#89f4f3",
+            "inverse-on-surface": "#f1f1ef",
+            "on-tertiary-fixed": "#002020"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .macos-window-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(26, 28, 27, 0.06);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-container flex items-center justify-center p-6 relative overflow-hidden select-none">
+<!-- Softly Blurred Light-Neutral macOS Desktop Wallpaper Backdrop -->
+<div class="fixed inset-0 pointer-events-none z-0">
+<div class="absolute -top-32 -left-24 w-[640px] h-[640px] rounded-full bg-primary-fixed/40 blur-[120px]"></div>
+<div class="absolute top-1/3 -right-24 w-[580px] h-[580px] rounded-full bg-secondary-fixed/45 blur-[130px]"></div>
+<div class="absolute -bottom-32 left-1/3 w-[520px] h-[520px] rounded-full bg-surface-container-highest/70 blur-[110px]"></div>
+</div>
+<!-- Centered Native macOS Settings Window (760px × 540px) -->
+<main class="relative z-10 w-[760px] h-[540px] rounded-[16px] bg-surface-container-lowest/80 backdrop-blur-2xl macos-window-shadow flex overflow-hidden">
+<!-- 1. Left Sidebar Navigation (~200px wide) -->
+<aside class="w-[200px] shrink-0 h-full bg-surface-container-low/75 backdrop-blur-xl border-r border-outline-variant/40 flex flex-col justify-between">
+<div>
+<!-- Top-left macOS Traffic Light Controls -->
+<div class="px-4 pt-4 pb-3 flex items-center gap-2">
+<button aria-label="关闭" class="w-3 h-3 rounded-full flex items-center justify-center group focus:outline-none">
+<svg fill="none" height="12" viewbox="0 0 12 12" width="12">
+<circle cx="6" cy="6" fill="#FF5F56" r="5.5" stroke="#E0443E" stroke-width="0.5"></circle>
+</svg>
+</button>
+<button aria-label="最小化" class="w-3 h-3 rounded-full flex items-center justify-center group focus:outline-none">
+<svg fill="none" height="12" viewbox="0 0 12 12" width="12">
+<circle cx="6" cy="6" fill="#FFBD2E" r="5.5" stroke="#DEA123" stroke-width="0.5"></circle>
+</svg>
+</button>
+<button aria-label="全屏" class="w-3 h-3 rounded-full flex items-center justify-center group focus:outline-none">
+<svg fill="none" height="12" viewbox="0 0 12 12" width="12">
+<circle cx="6" cy="6" fill="#27C93F" r="5.5" stroke="#1AAB29" stroke-width="0.5"></circle>
+</svg>
+</button>
+</div>
+<!-- Compact Header with Rice Bowl Line-Art Mascot Icon + "Miffan 翻译" -->
+<div class="px-4 pt-1 pb-4 flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant/50 flex items-center justify-center shadow-sm">
+<svg aria-hidden="true" fill="none" height="18" viewbox="0 0 32 32" width="18" xmlns="http://www.w3.org/2000/svg">
+<!-- Fluffy mounded rice -->
+<path d="M7 15.5C7 11.2 11 8.5 16 8.5C21 8.5 25 11.2 25 15.5" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.8"></path>
+<!-- Bowl rim & body (3/4 view) -->
+<path d="M5.5 15.5H26.5C26.5 21.2 22.2 25 16 25C9.8 25 5.5 21.2 5.5 15.5Z" fill="#faf9f7" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="1.8"></path>
+<!-- Bowl base -->
+<path d="M12.5 25L13.2 26.8H18.8L19.5 25" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+<!-- Minimal face: two vertical pill eyes + tiny center dot mouth -->
+<rect fill="#1a1c1b" height="3" rx="0.8" width="1.6" x="12.2" y="18.2"></rect>
+<rect fill="#1a1c1b" height="3" rx="0.8" width="1.6" x="18.2" y="18.2"></rect>
+<circle cx="16" cy="20.8" fill="#1a1c1b" r="0.8"></circle>
+</svg>
+</div>
+<span class="text-[13px] font-semibold text-on-surface tracking-tight">Miffan 翻译</span>
+</div>
+<!-- 5 Navigation Items -->
+<nav aria-label="设置导航" class="px-2.5 space-y-0.5">
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container/80 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px] opacity-80">tune</span>
+<span>通用</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container/80 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px] opacity-80">hub</span>
+<span>模型服务商</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container/80 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px] opacity-80">description</span>
+<span>模板</span>
+</button>
+<button class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-on-surface-variant hover:bg-surface-container/80 transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px] opacity-80">palette</span>
+<span>外观</span>
+</button>
+<!-- Active Item: 关于 -->
+<button aria-current="page" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold bg-primary/10 text-primary transition-colors text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1, 'wght' 500;">info</span>
+<span>关于</span>
+</button>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="px-4 py-3 border-t border-outline-variant/30 flex items-center justify-between text-[11px] text-on-surface-variant/75 font-medium">
+<span>v0.1.0</span>
+<span>macOS</span>
+</div>
+</aside>
+<!-- 2. Right Content Pane ("关于" About Page) -->
+<section class="flex-1 h-full bg-surface-container-lowest/60 flex flex-col justify-center px-10 py-8 overflow-y-auto">
+<div class="w-full max-w-[460px] mx-auto flex flex-col items-center">
+<!-- Centered Top Brand Block -->
+<div class="flex flex-col items-center text-center mb-7">
+<!-- Prominent Line-Art Rice Bowl Mascot Illustration (84px × 84px inside soft warm-neutral rounded badge) -->
+<div class="w-[84px] h-[84px] rounded-[22px] bg-surface-container-low border border-outline-variant/50 shadow-sm flex items-center justify-center mb-4">
+<svg aria-label="Miffan 米饭碗吉祥物" fill="none" height="56" viewbox="0 0 64 64" width="56" xmlns="http://www.w3.org/2000/svg">
+<!-- Fluffy mounded rice with gentle texture -->
+<path d="M14 31C14 21.5 21.8 15.5 32 15.5C42.2 15.5 50 21.5 50 31" fill="#ffffff" stroke="#1a1c1b" stroke-linecap="round" stroke-width="2.2"></path>
+<path d="M22 22.5C23.5 20.5 26 19.5 28.5 19.8" opacity="0.35" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.6"></path>
+<path d="M36.5 20.2C38.5 20.5 40.5 21.5 41.8 23" opacity="0.35" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.6"></path>
+<!-- 3/4 view Bowl Rim & Body -->
+<path d="M11 31H53C53 42.5 44.2 50.5 32 50.5C19.8 50.5 11 42.5 11 31Z" fill="#faf9f7" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="2.2"></path>
+<!-- Subtle bowl rim highlight -->
+<path d="M11.5 31.2C18 33.2 46 33.2 52.5 31.2" opacity="0.25" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.4"></path>
+<!-- Bowl Foot / Base -->
+<path d="M24.5 50.5L26 54H38L39.5 50.5" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<!-- Minimal Cute Face: Two vertical pill eyes + tiny center dot mouth -->
+<rect fill="#1a1c1b" height="5.5" rx="1.4" width="2.8" x="24.2" y="36.5"></rect>
+<rect fill="#1a1c1b" height="5.5" rx="1.4" width="2.8" x="37" y="36.5"></rect>
+<circle cx="32" cy="41.8" fill="#1a1c1b" r="1.3"></circle>
+</svg>
+</div>
+<!-- App Name & Subtitle -->
+<h1 class="text-[20px] font-semibold text-on-surface tracking-tight leading-snug">Miffan 翻译</h1>
+<p class="text-[12.5px] text-on-surface-variant/80 font-medium mt-0.5">Miffan Translator</p>
+<!-- Version Row -->
+<div class="mt-3.5 flex items-center gap-2.5 flex-wrap justify-center">
+<span class="text-[12px] text-on-surface-variant font-mono bg-surface-container-low px-2.5 py-1 rounded-full border border-outline-variant/40">
+              版本 0.1.0 (Build 102)
+            </span>
+<button class="px-3 py-1 rounded-full text-[12px] font-medium bg-primary text-on-primary hover:bg-primary-container active:scale-[0.98] transition-all shadow-sm" id="check-update-btn" type="button">
+              检查更新
+            </button>
+</div>
+<p class="text-[11px] text-on-surface-variant/70 mt-2" id="update-status-note">已是最新版本</p>
+</div>
+<!-- Clean Info Card (3 rows with hairline dividers) -->
+<div class="w-full rounded-xl bg-surface-container-low/70 border border-outline-variant/45 divide-y divide-outline-variant/35 overflow-hidden">
+<!-- Row 1: 官方网站 -->
+<a class="flex items-center justify-between px-4 py-3.5 hover:bg-surface-container/70 transition-colors group" href="#">
+<span class="text-[13px] font-medium text-on-surface">官方网站</span>
+<span class="text-[13px] text-primary font-medium flex items-center gap-1 group-hover:underline">
+              miffan.app
+              <span class="text-[12px] leading-none">↗</span>
+</span>
+</a>
+<!-- Row 2: 开源许可 -->
+<button class="w-full flex items-center justify-between px-4 py-3.5 hover:bg-surface-container/70 transition-colors text-left group" type="button">
+<span class="text-[13px] font-medium text-on-surface">开源许可</span>
+<span class="text-[13px] text-on-surface-variant flex items-center gap-1 group-hover:text-on-surface transition-colors">
+              查看第三方开源许可声明
+              <span class="text-[15px] leading-none text-on-surface-variant/70">›</span>
+</span>
+</button>
+<!-- Row 3: 隐私与数据 -->
+<div class="flex items-center justify-between gap-4 px-4 py-3.5">
+<span class="text-[13px] font-medium text-on-surface shrink-0">隐私与数据</span>
+<span class="text-[12px] text-on-surface-variant text-right leading-relaxed">
+              仅本地调用你自备的大模型 API Key，不收集文本内容
+            </span>
+</div>
+</div>
+</div>
+</section>
+</main>
+<script>
+    const updateBtn = document.getElementById('check-update-btn');
+    const updateNote = document.getElementById('update-status-note');
+
+    if (updateBtn && updateNote) {
+      updateBtn.addEventListener('click', () => {
+        updateBtn.disabled = true;
+        updateBtn.textContent = '正在检查…';
+        updateNote.textContent = '正在连接更新服务器…';
+
+        setTimeout(() => {
+          updateBtn.disabled = false;
+          updateBtn.textContent = '检查更新';
+          updateNote.textContent = '已是最新版本 (v0.1.0)';
+        }, 700);
+      });
+    }
+  </script>
+</body></html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 · Spotlight</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline": "#a38c84",
+            "on-tertiary-fixed-variant": "#005049",
+            "primary-fixed": "#ffdbcf",
+            "surface-container-lowest": "#0e0e12",
+            "surface-container-high": "#2a2a2e",
+            "on-primary": "#5b1b01",
+            "on-tertiary-container": "#00332e",
+            "primary": "#ffb59b",
+            "error-container": "#93000a",
+            "on-tertiary": "#003732",
+            "inverse-primary": "#974728",
+            "on-tertiary-fixed": "#00201d",
+            "background": "#131317",
+            "error": "#ffb4ab",
+            "secondary-container": "#673f31",
+            "inverse-on-surface": "#303034",
+            "primary-container": "#d97a57",
+            "on-secondary-container": "#e3ac99",
+            "surface-tint": "#ffb59b",
+            "tertiary-container": "#1aa598",
+            "surface-bright": "#39393d",
+            "on-error-container": "#ffdad6",
+            "on-background": "#e4e1e7",
+            "surface-container-low": "#1b1b1f",
+            "on-surface-variant": "#dbc1b9",
+            "on-primary-container": "#551700",
+            "primary-fixed-dim": "#ffb59b",
+            "secondary-fixed": "#ffdbcf",
+            "secondary-fixed-dim": "#f2baa6",
+            "surface-container-highest": "#353439",
+            "secondary": "#f2baa6",
+            "on-secondary": "#4a271a",
+            "outline-variant": "#55433d",
+            "on-secondary-fixed": "#311307",
+            "tertiary-fixed": "#80f6e7",
+            "on-primary-fixed": "#380d00",
+            "surface": "#131317",
+            "on-primary-fixed-variant": "#793013",
+            "on-secondary-fixed-variant": "#643d2f",
+            "surface-variant": "#353439",
+            "on-surface": "#e4e1e7",
+            "surface-container": "#1f1f23",
+            "tertiary": "#62d9cb",
+            "tertiary-fixed-dim": "#62d9cb",
+            "surface-dim": "#131317",
+            "on-error": "#690005",
+            "inverse-surface": "#e4e1e7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    }
+    @keyframes caret-blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .animate-caret {
+      animation: caret-blink 1.1s infinite;
+    }
+    .spotlight-glass {
+      box-shadow:
+        0 28px 60px -12px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface min-h-screen w-full overflow-hidden flex items-center justify-center relative select-none antialiased">
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute inset-0 bg-gradient-to-br from-surface-container-lowest via-background to-surface-container-low"></div>
+<div class="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-surface-container-high/30 blur-3xl"></div>
+<div class="absolute -bottom-40 -right-24 w-[600px] h-[600px] rounded-full bg-secondary-container/15 blur-3xl"></div>
+<div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[760px] h-[360px] rounded-full bg-primary-container/10 blur-3xl"></div>
+</div>
+<main class="relative z-10 w-full max-w-[680px] mx-4">
+<section aria-label="喵译 Spotlight 面板" class="spotlight-glass bg-surface-container/85 backdrop-blur-2xl rounded-2xl overflow-hidden flex flex-col">
+<div class="flex items-center justify-between gap-3 px-4 pt-3.5 pb-3">
+<div class="flex items-center gap-3 flex-1 min-w-0">
+<div class="w-7 h-7 rounded-lg bg-surface-container-high/80 border border-on-surface/10 flex items-center justify-center shrink-0">
+<svg aria-hidden="true" fill="none" height="16" viewbox="0 0 24 20" width="18" xmlns="http://www.w3.org/2000/svg">
+<path class="text-on-surface" d="M3 5.5L5.5 2L9 4.5H15L18.5 2L21 5.5V16.5C21 17.3284 20.3284 18 19.5 18H13.5L12 16.8L10.5 18H4.5C3.67157 18 3 17.3284 3 16.5V5.5Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"></path>
+<line class="text-on-surface/60" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" x1="12" x2="12" y1="4.8" y2="16.8"></line>
+<rect class="text-primary" fill="currentColor" height="3.6" rx="0.9" width="1.8" x="7.4" y="8.6"></rect>
+<rect class="text-primary" fill="currentColor" height="3.6" rx="0.9" width="1.8" x="14.8" y="8.6"></rect>
+</svg>
+</div>
+<div class="relative flex items-center flex-1 min-w-0">
+<span class="w-[2px] h-5 bg-primary-container rounded-full mr-0.5 animate-caret shrink-0" id="fake-caret"></span>
+<input autocomplete="off" class="w-full bg-transparent border-0 p-0 text-[15px] text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 focus:outline-none leading-relaxed" id="spotlight-input" placeholder="输入或粘贴需要翻译、重排的文字…" spellcheck="false" type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high/90 hover:bg-surface-container-highest text-xs font-medium text-on-surface-variant hover:text-on-surface border border-on-surface/10 transition-colors active:scale-[0.98]" id="lang-toggle" type="button">
+            译为：简体中文 ▾
+          </button>
+<button aria-label="设置" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant/80 hover:text-on-surface hover:bg-surface-container-high/80 transition-colors active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between gap-2 px-4 pb-3">
+<div aria-label="功能模式" class="flex items-center gap-1.5" role="tablist">
+<button aria-selected="true" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-container shadow-sm transition-all active:scale-[0.98]" data-mode="translate" role="tab" type="button">
+<span>翻译</span>
+<kbd class="text-[10px] font-normal px-1 py-0.2 rounded bg-on-primary-container/15 text-on-primary-container/90">⌘1</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all active:scale-[0.98]" data-mode="rewrite" role="tab" type="button">
+<span>重排</span>
+<kbd class="text-[10px] font-normal px-1 py-0.2 rounded bg-surface-container-highest/80 text-on-surface-variant/80">⌘2</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all active:scale-[0.98]" data-mode="ocr" role="tab" type="button">
+<span>截图识别</span>
+<kbd class="text-[10px] font-normal px-1 py-0.2 rounded bg-surface-container-highest/80 text-on-surface-variant/80">⌘3</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all active:scale-[0.98]" data-mode="template" role="tab" type="button">
+<span>模板</span>
+<kbd class="text-[10px] font-normal px-1 py-0.2 rounded bg-surface-container-highest/80 text-on-surface-variant/80">⌘4</kbd>
+</button>
+</div>
+<span class="text-[11px] text-on-surface-variant/65 tracking-tight shrink-0">
+          OpenAI · 默认模型 · ⌥M
+        </span>
+</div>
+<div class="border-t border-on-surface/10 mx-4"></div>
+<div class="px-4 py-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high/70 border border-on-surface/10 text-xs font-medium text-on-surface">
+<svg aria-hidden="true" fill="none" height="12" viewbox="0 0 24 20" width="14" xmlns="http://www.w3.org/2000/svg">
+<path class="text-primary" d="M3 5.5L5.5 2L9 4.5H15L18.5 2L21 5.5V16.5C21 17.3284 20.3284 18 19.5 18H13.5L12 16.8L10.5 18H4.5C3.67157 18 3 17.3284 3 16.5V5.5Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"></path>
+<line class="text-on-surface/50" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" x1="12" x2="12" y1="4.8" y2="16.8"></line>
+<rect class="text-on-surface" fill="currentColor" height="3.6" rx="0.9" width="1.8" x="7.4" y="8.6"></rect>
+<rect class="text-on-surface" fill="currentColor" height="3.6" rx="0.9" width="1.8" x="14.8" y="8.6"></rect>
+</svg>
+<span>喵译就绪</span>
+</span>
+<p class="text-xs text-on-surface-variant/75">
+            选中文字后按 ⌥M 自动填入并执行 · 支持自然语言指令
+          </p>
+</div>
+</div>
+<div class="bg-surface-container-low/70 border-t border-on-surface/10 px-4 py-2 flex items-center justify-end gap-4 text-[11px] text-on-surface-variant/75">
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-normal">Tab</kbd>
+<span>切换模式</span>
+</span>
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-normal">↵</kbd>
+<span>执行</span>
+</span>
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-normal">Esc</kbd>
+<span>关闭</span>
+</span>
+</div>
+</section>
+</main>
+<script>
+    const input = document.getElementById('spotlight-input');
+    const fakeCaret = document.getElementById('fake-caret');
+    const modePills = document.querySelectorAll('.mode-pill');
+    const langToggle = document.getElementById('lang-toggle');
+
+    const languages = ['译为：简体中文 ▾', '译为：English ▾', '译为：日本語 ▾'];
+    let langIndex = 0;
+
+    input.addEventListener('input', () => {
+      fakeCaret.style.display = input.value.length > 0 ? 'none' : 'block';
+    });
+
+    input.addEventListener('focus', () => {
+      fakeCaret.style.display = 'none';
+    });
+
+    input.addEventListener('blur', () => {
+      if (input.value.length === 0) {
+        fakeCaret.style.display = 'block';
+      }
+    });
+
+    modePills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        modePills.forEach((p) => {
+          p.setAttribute('aria-selected', 'false');
+          p.className = 'mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-high/60 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all active:scale-[0.98]';
+          const kbd = p.querySelector('kbd');
+          if (kbd) {
+            kbd.className = 'text-[10px] font-normal px-1 py-0.2 rounded bg-surface-container-highest/80 text-on-surface-variant/80';
+          }
+        });
+
+        pill.setAttribute('aria-selected', 'true');
+        pill.className = 'mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-container shadow-sm transition-all active:scale-[0.98]';
+        const activeKbd = pill.querySelector('kbd');
+        if (activeKbd) {
+          activeKbd.className = 'text-[10px] font-normal px-1 py-0.2 rounded bg-on-primary-container/15 text-on-primary-container/90';
+        }
+      });
+    });
+
+    langToggle.addEventListener('click', () => {
+      langIndex = (langIndex + 1) % languages.length;
+      langToggle.textContent = languages[langIndex];
+    });
+  </script>
+</body></html>

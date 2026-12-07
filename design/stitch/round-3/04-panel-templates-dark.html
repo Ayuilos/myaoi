@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — 模板指令面板</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#ffb59b",
+            "inverse-primary": "#974728",
+            "secondary-fixed-dim": "#f2baa6",
+            "secondary": "#f2baa6",
+            "on-tertiary-container": "#00332e",
+            "on-tertiary-fixed-variant": "#005049",
+            "on-surface": "#e4e1e7",
+            "secondary-container": "#673f31",
+            "error-container": "#93000a",
+            "on-tertiary": "#003732",
+            "surface-container-high": "#2a2a2e",
+            "primary-container": "#d97a57",
+            "on-secondary-fixed-variant": "#643d2f",
+            "on-surface-variant": "#dbc1b9",
+            "on-error": "#690005",
+            "tertiary": "#62d9cb",
+            "on-error-container": "#ffdad6",
+            "tertiary-fixed": "#80f6e7",
+            "surface-variant": "#353439",
+            "on-background": "#e4e1e7",
+            "on-primary-fixed-variant": "#793013",
+            "inverse-on-surface": "#303034",
+            "surface-container-low": "#1b1b1f",
+            "on-secondary-container": "#e3ac99",
+            "on-primary-fixed": "#380d00",
+            "on-primary-container": "#551700",
+            "surface-tint": "#ffb59b",
+            "tertiary-fixed-dim": "#62d9cb",
+            "on-secondary": "#4a271a",
+            "on-tertiary-fixed": "#00201d",
+            "surface-container-lowest": "#0e0e12",
+            "secondary-fixed": "#ffdbcf",
+            "error": "#ffb4ab",
+            "surface-bright": "#39393d",
+            "outline-variant": "#55433d",
+            "surface": "#131317",
+            "on-secondary-fixed": "#311307",
+            "surface-dim": "#131317",
+            "surface-container": "#1f1f23",
+            "surface-container-highest": "#353439",
+            "primary-fixed": "#ffdbcf",
+            "on-primary": "#5b1b01",
+            "background": "#131317",
+            "tertiary-container": "#1aa598",
+            "outline": "#a38c84",
+            "inverse-surface": "#e4e1e7",
+            "primary-fixed-dim": "#ffb59b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .spotlight-glass {
+      box-shadow:
+        0 32px 64px -12px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface min-h-screen w-full overflow-hidden flex items-center justify-center relative select-none">
+<!-- Softly Blurred Abstract Dark Charcoal macOS Desktop Wallpaper -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute inset-0 bg-surface-container-lowest"></div>
+<div class="absolute -top-40 -left-32 w-[620px] h-[620px] rounded-full bg-surface-container-high/50 blur-[140px]"></div>
+<div class="absolute -bottom-48 -right-24 w-[680px] h-[680px] rounded-full bg-secondary-container/15 blur-[160px]"></div>
+<div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[540px] h-[380px] rounded-full bg-surface-container/60 blur-[120px]"></div>
+</div>
+<!-- Centered Floating Spotlight Panel (680px wide, 520px tall) -->
+<main class="relative z-10 w-[680px] h-[520px] rounded-[16px] bg-surface-container/85 backdrop-blur-2xl spotlight-glass flex flex-col overflow-hidden">
+<!-- 1. Top Search & Mode Bar -->
+<header class="flex items-center justify-between px-4 py-3.5 border-b border-on-surface/10 gap-3 shrink-0">
+<div class="flex items-center gap-2.5 flex-1 min-w-0">
+<span class="material-symbols-outlined text-outline text-[20px] shrink-0">search</span>
+<input autocomplete="off" class="w-full bg-transparent border-0 p-0 text-[14px] text-on-surface placeholder-outline/80 focus:ring-0 focus:outline-none" id="template-search" placeholder="搜索模板或按 ⌘4 浏览…" type="text"/>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<!-- Active Capability Pill -->
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container text-[12px] font-medium">
+<span>模板</span>
+<span class="opacity-80 text-[11px]">⌘4</span>
+</span>
+<!-- New Template Button -->
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-high/80 hover:bg-surface-container-highest text-on-surface text-[12px] font-medium border border-on-surface/10 transition-colors active:scale-[0.98]" id="new-template-btn" type="button">
+<span>+ 新建模板</span>
+</button>
+</div>
+</header>
+<!-- 2. Filter Pills Row -->
+<div class="flex items-center gap-1.5 px-4 py-2.5 border-b border-on-surface/5 shrink-0">
+<button class="filter-pill px-2.5 py-1 rounded-full text-[12px] font-medium bg-primary-container/20 text-primary border border-primary-container/30 transition-colors" data-filter="all" type="button">
+        全部
+      </button>
+<button class="filter-pill px-2.5 py-1 rounded-full text-[12px] font-medium text-outline hover:text-on-surface hover:bg-surface-container-high/60 border border-transparent transition-colors" data-filter="builtin" type="button">
+        内置模板
+      </button>
+<button class="filter-pill px-2.5 py-1 rounded-full text-[12px] font-medium text-outline hover:text-on-surface hover:bg-surface-container-high/60 border border-transparent transition-colors" data-filter="custom" type="button">
+        自定义
+      </button>
+</div>
+<!-- 3. Command List (Compact 44px-tall rows, all 5 rows fit completely) -->
+<div class="flex-1 overflow-y-auto px-2.5 py-2 space-y-2.5" id="command-list">
+<!-- Section: 内置模板 -->
+<section class="space-y-0.5" data-section="builtin">
+<div class="px-2.5 py-1 text-[11px] font-medium text-outline tracking-wide">
+          内置模板
+        </div>
+<!-- Row 1 (Highlighted / Selected) -->
+<div class="command-row h-[44px] px-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer bg-primary-container/15 border border-primary-container/25 transition-colors" data-category="builtin" data-desc="保持术语准确，转为地道中文学术表达" data-row="" data-title="学术润色翻译">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<div class="w-7 h-7 rounded-md bg-primary-container/20 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[17px]">school</span>
+</div>
+<div class="flex items-center gap-2 min-w-0 truncate">
+<span class="text-[13px] font-medium text-on-surface shrink-0">学术润色翻译</span>
+<span class="text-[12px] text-outline truncate">保持术语准确，转为地道中文学术表达</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high/90 text-on-surface-variant">内置</span>
+<kbd class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high text-outline border border-on-surface/10 font-mono">⌥1</kbd>
+<kbd class="enter-hint px-1.5 py-0.5 rounded text-[11px] bg-primary-container/25 text-primary border border-primary-container/30 font-mono">↵</kbd>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="command-row h-[44px] px-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-container-high/60 border border-transparent transition-colors" data-category="builtin" data-desc="将口语草稿转为礼貌清晰的商务邮件" data-row="" data-title="中英邮件改写">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<div class="w-7 h-7 rounded-md bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[17px]">mail</span>
+</div>
+<div class="flex items-center gap-2 min-w-0 truncate">
+<span class="text-[13px] font-medium text-on-surface shrink-0">中英邮件改写</span>
+<span class="text-[12px] text-outline truncate">将口语草稿转为礼貌清晰的商务邮件</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high/90 text-on-surface-variant">内置</span>
+<kbd class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high text-outline border border-on-surface/10 font-mono">⌥2</kbd>
+<kbd class="enter-hint hidden px-1.5 py-0.5 rounded text-[11px] bg-primary-container/25 text-primary border border-primary-container/30 font-mono">↵</kbd>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="command-row h-[44px] px-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-container-high/60 border border-transparent transition-colors" data-category="builtin" data-desc="提取 3–5 条结构化项目符号摘要" data-row="" data-title="提炼核心要点">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<div class="w-7 h-7 rounded-md bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[17px]">format_list_bulleted</span>
+</div>
+<div class="flex items-center gap-2 min-w-0 truncate">
+<span class="text-[13px] font-medium text-on-surface shrink-0">提炼核心要点</span>
+<span class="text-[12px] text-outline truncate">提取 3–5 条结构化项目符号摘要</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high/90 text-on-surface-variant">内置</span>
+<kbd class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high text-outline border border-on-surface/10 font-mono">⌥3</kbd>
+<kbd class="enter-hint hidden px-1.5 py-0.5 rounded text-[11px] bg-primary-container/25 text-primary border border-primary-container/30 font-mono">↵</kbd>
+</div>
+</div>
+</section>
+<!-- Section: 自定义模板 -->
+<section class="space-y-0.5" data-section="custom">
+<div class="px-2.5 py-1 text-[11px] font-medium text-outline tracking-wide">
+          自定义模板
+        </div>
+<!-- Row 4 -->
+<div class="command-row h-[44px] px-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-container-high/60 border border-transparent transition-colors" data-category="custom" data-desc="保留代码块与参数名，仅翻译说明文字" data-row="" data-title="API 文档本地化">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<div class="w-7 h-7 rounded-md bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[17px]">code</span>
+</div>
+<div class="flex items-center gap-2 min-w-0 truncate">
+<span class="text-[13px] font-medium text-on-surface shrink-0">API 文档本地化</span>
+<span class="text-[12px] text-outline truncate">保留代码块与参数名，仅翻译说明文字</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high/90 text-on-surface-variant">自定义</span>
+<kbd class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high text-outline border border-on-surface/10 font-mono">⌥4</kbd>
+<kbd class="enter-hint hidden px-1.5 py-0.5 rounded text-[11px] bg-primary-container/25 text-primary border border-primary-container/30 font-mono">↵</kbd>
+</div>
+</div>
+<!-- Row 5 -->
+<div class="command-row h-[44px] px-2.5 rounded-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-container-high/60 border border-transparent transition-colors" data-category="custom" data-desc="将零散 Commit 记录转为项目周报" data-row="" data-title="技术周报整理">
+<div class="flex items-center gap-2.5 min-w-0 flex-1">
+<div class="w-7 h-7 rounded-md bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[17px]">assignment</span>
+</div>
+<div class="flex items-center gap-2 min-w-0 truncate">
+<span class="text-[13px] font-medium text-on-surface shrink-0">技术周报整理</span>
+<span class="text-[12px] text-outline truncate">将零散 Commit 记录转为项目周报</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high/90 text-on-surface-variant">自定义</span>
+<kbd class="px-1.5 py-0.5 rounded text-[11px] bg-surface-container-high text-outline border border-on-surface/10 font-mono">⌥5</kbd>
+<kbd class="enter-hint hidden px-1.5 py-0.5 rounded text-[11px] bg-primary-container/25 text-primary border border-primary-container/30 font-mono">↵</kbd>
+</div>
+</div>
+</section>
+</div>
+<!-- 4. Bottom Keyboard Hint Footer -->
+<footer class="px-4 py-2.5 bg-surface-container-low/80 border-t border-on-surface/10 flex items-center justify-between text-[11px] text-outline shrink-0">
+<div class="flex items-center gap-3.5 flex-wrap">
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-mono text-[10px]">↑↓</kbd>
+<span>选择</span>
+</span>
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-mono text-[10px]">↵</kbd>
+<span>使用模板</span>
+</span>
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-mono text-[10px]">⌘E</kbd>
+<span>编辑模板</span>
+</span>
+<span class="inline-flex items-center gap-1.5">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-mono text-[10px]">⌘N</kbd>
+<span>AI 生成模板</span>
+</span>
+</div>
+<span class="inline-flex items-center gap-1.5 shrink-0">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant border border-on-surface/10 font-mono text-[10px]">Esc</kbd>
+<span>返回</span>
+</span>
+</footer>
+</main>
+<script>
+    (function () {
+      const searchInput = document.getElementById('template-search');
+      const filterPills = document.querySelectorAll('.filter-pill');
+      const rows = Array.from(document.querySelectorAll('.command-row'));
+      const sections = Array.from(document.querySelectorAll('[data-section]'));
+      let activeFilter = 'all';
+      let selectedIndex = 0;
+
+      function getVisibleRows() {
+        return rows.filter((row) => !row.classList.contains('hidden'));
+      }
+
+      function updateSelection(newIndex) {
+        const visible = getVisibleRows();
+        if (visible.length === 0) return;
+        selectedIndex = Math.max(0, Math.min(newIndex, visible.length - 1));
+
+        rows.forEach((row) => {
+          row.classList.remove('bg-primary-container/15', 'border-primary-container/25');
+          row.classList.add('border-transparent');
+          const iconBox = row.querySelector('div > div:first-child');
+          if (iconBox) {
+            iconBox.classList.remove('bg-primary-container/20', 'text-primary');
+            iconBox.classList.add('bg-surface-container-high', 'text-on-surface-variant');
+          }
+          const enterHint = row.querySelector('.enter-hint');
+          if (enterHint) enterHint.classList.add('hidden');
+        });
+
+        const activeRow = visible[selectedIndex];
+        if (activeRow) {
+          activeRow.classList.add('bg-primary-container/15', 'border-primary-container/25');
+          activeRow.classList.remove('border-transparent');
+          const iconBox = activeRow.querySelector('div > div:first-child');
+          if (iconBox) {
+            iconBox.classList.add('bg-primary-container/20', 'text-primary');
+            iconBox.classList.remove('bg-surface-container-high', 'text-on-surface-variant');
+          }
+          const enterHint = activeRow.querySelector('.enter-hint');
+          if (enterHint) enterHint.classList.remove('hidden');
+        }
+      }
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        rows.forEach((row) => {
+          const category = row.dataset.category;
+          const title = row.dataset.title.toLowerCase();
+          const desc = row.dataset.desc.toLowerCase();
+          const matchesFilter = activeFilter === 'all' || category === activeFilter;
+          const matchesSearch = !query || title.includes(query) || desc.includes(query);
+          row.classList.toggle('hidden', !(matchesFilter && matchesSearch));
+        });
+
+        sections.forEach((section) => {
+          const hasVisible = section.querySelectorAll('.command-row:not(.hidden)').length > 0;
+          section.classList.toggle('hidden', !hasVisible);
+        });
+
+        updateSelection(0);
+      }
+
+      filterPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          activeFilter = pill.dataset.filter;
+          filterPills.forEach((p) => {
+            p.classList.remove('bg-primary-container/20', 'text-primary', 'border-primary-container/30');
+            p.classList.add('text-outline', 'border-transparent');
+          });
+          pill.classList.add('bg-primary-container/20', 'text-primary', 'border-primary-container/30');
+          pill.classList.remove('text-outline', 'border-transparent');
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+
+      rows.forEach((row) => {
+        row.addEventListener('click', () => {
+          const visible = getVisibleRows();
+          const idx = visible.indexOf(row);
+          if (idx !== -1) updateSelection(idx);
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          updateSelection(selectedIndex + 1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          updateSelection(selectedIndex - 1);
+        }
+      });
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — Spotlight</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "outline-variant": "#dcc1b9",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "on-tertiary": "#ffffff",
+            "background": "#faf9f7",
+            "surface-container-highest": "#e3e2e0",
+            "primary-fixed-dim": "#ffb59c",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-primary-fixed-variant": "#7c2e10",
+            "secondary": "#815343",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "tertiary": "#006767",
+            "tertiary-container": "#008282",
+            "on-secondary-container": "#7a4c3d",
+            "primary": "#984223",
+            "surface-container-low": "#f4f3f1",
+            "tertiary-fixed": "#89f4f3",
+            "inverse-on-surface": "#f1f1ef",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-surface": "#1a1c1b",
+            "on-background": "#1a1c1b",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-error-container": "#93000a",
+            "secondary-fixed": "#ffdbd0",
+            "inverse-primary": "#ffb59c",
+            "surface-dim": "#dbdad8",
+            "primary-container": "#b75a39",
+            "surface-tint": "#9b4425",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed": "#390c00",
+            "on-primary-container": "#fffbff",
+            "on-secondary-fixed": "#321207",
+            "on-surface-variant": "#55423c",
+            "surface-variant": "#e3e2e0",
+            "surface-container": "#efeeec",
+            "primary-fixed": "#ffdbd0",
+            "secondary-container": "#fec1ad",
+            "surface": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "outline": "#89726b",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-container-high": "#e9e8e6",
+            "on-tertiary-fixed": "#002020"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+    }
+    @keyframes caret-blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .animate-caret {
+      animation: caret-blink 1.1s infinite;
+    }
+    .spotlight-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.12),
+        0 8px 24px -6px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(220, 193, 185, 0.45);
+    }
+  </style>
+</head>
+<body class="font-body bg-background text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden h-screen w-screen flex items-center justify-center relative">
+<div class="absolute inset-0 overflow-hidden pointer-events-none select-none">
+<div class="absolute -top-32 -left-24 w-[680px] h-[680px] rounded-full bg-primary-fixed/40 blur-[120px]"></div>
+<div class="absolute top-1/4 -right-24 w-[620px] h-[620px] rounded-full bg-secondary-container/35 blur-[130px]"></div>
+<div class="absolute -bottom-40 left-1/3 w-[760px] h-[520px] rounded-full bg-surface-container-high/80 blur-[110px]"></div>
+<div class="absolute inset-0 bg-surface/40 backdrop-blur-3xl"></div>
+</div>
+<main class="relative z-10 w-[680px] max-w-[92vw] bg-surface-container-lowest/80 backdrop-blur-2xl rounded-2xl spotlight-shadow flex flex-col overflow-hidden transition-all duration-200">
+<div class="flex items-center gap-3 px-4 pt-3.5 pb-2.5">
+<div class="flex-shrink-0 w-7 h-7 rounded-lg bg-surface-container-low/90 border border-outline-variant/40 flex items-center justify-center text-on-surface">
+<svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" viewbox="0 0 24 24" width="18">
+<path d="M5.5 11.5C5.5 8.5 8.2 6.5 12 6.5C15.8 6.5 18.5 8.5 18.5 11.5"></path>
+<path d="M4 11.5H20C20 15.8 16.5 18.5 12 18.5C7.5 18.5 4 15.8 4 11.5Z"></path>
+<path d="M9 18.5L9.5 20H14.5L15 18.5"></path>
+<line x1="10.2" x2="10.2" y1="9.2" y2="10.3"></line>
+<line x1="13.8" x2="13.8" y1="9.2" y2="10.3"></line>
+</svg>
+</div>
+<div class="relative flex-1 flex items-center min-w-0">
+<span class="w-[1.5px] h-5 bg-primary rounded-full animate-caret mr-0.5 flex-shrink-0" id="fake-caret"></span>
+<input autocomplete="off" class="w-full bg-transparent border-0 p-0 text-[15px] leading-6 text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 focus:outline-none" id="spotlight-input" placeholder="输入或粘贴需要翻译、重排的文字…" spellcheck="false" type="text"/>
+</div>
+<div class="flex items-center gap-1.5 flex-shrink-0">
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors border border-outline-variant/40 text-xs font-medium text-on-surface-variant active:scale-[0.98]" type="button">
+<span>译为：简体中文</span>
+<span class="text-[10px] opacity-70">▾</span>
+</button>
+<button aria-label="设置" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.96]" type="button">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between px-4 pb-3 pt-0.5 gap-2">
+<div aria-label="功能模式" class="flex items-center gap-1.5" role="tablist">
+<button aria-selected="true" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary text-on-primary shadow-sm transition-all active:scale-[0.97]" data-mode="translate" role="tab" type="button">
+<span>翻译</span>
+<kbd class="font-mono text-[10px] px-1 py-0.2 rounded bg-on-primary/20 text-on-primary">⌘1</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.97]" data-mode="rewrite" role="tab" type="button">
+<span>重排</span>
+<kbd class="font-mono text-[10px] px-1 py-0.2 rounded bg-surface-container-high/80 text-on-surface-variant/80">⌘2</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.97]" data-mode="ocr" role="tab" type="button">
+<span>截图识别</span>
+<kbd class="font-mono text-[10px] px-1 py-0.2 rounded bg-surface-container-high/80 text-on-surface-variant/80">⌘3</kbd>
+</button>
+<button aria-selected="false" class="mode-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all active:scale-[0.97]" data-mode="template" role="tab" type="button">
+<span>模板</span>
+<kbd class="font-mono text-[10px] px-1 py-0.2 rounded bg-surface-container-high/80 text-on-surface-variant/80">⌘4</kbd>
+</button>
+</div>
+<div class="text-[11px] font-medium text-on-surface-variant/75 tracking-tight select-none">
+        OpenAI · 默认模型 · <span class="font-mono">⌥Space</span>
+</div>
+</div>
+<div class="border-t border-outline-variant/40 px-4 py-3.5 flex items-center justify-between bg-surface-container-low/35">
+<div class="flex items-center gap-2.5">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-lowest/90 border border-outline-variant/40 text-[11px] font-medium text-on-surface">
+<svg aria-hidden="true" class="text-primary" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="13">
+<path d="M5.5 11.5C5.5 8.5 8.2 6.5 12 6.5C15.8 6.5 18.5 8.5 18.5 11.5"></path>
+<path d="M4 11.5H20C20 15.8 16.5 18.5 12 18.5C7.5 18.5 4 15.8 4 11.5Z"></path>
+<line x1="10.2" x2="10.2" y1="9.2" y2="10.3"></line>
+<line x1="13.8" x2="13.8" y1="9.2" y2="10.3"></line>
+</svg>
+<span>Miffan 翻译就绪</span>
+</span>
+<span class="text-xs text-on-surface-variant/80">
+          选中文字后按 <span class="font-mono text-[11px] text-on-surface-variant">⌥Space</span> 自动填入并执行 · 支持自然语言指令
+        </span>
+</div>
+</div>
+<div class="border-t border-outline-variant/30 px-4 py-2 flex items-center justify-end gap-4 bg-surface-container-low/60 text-[11px] text-on-surface-variant/75 select-none">
+<div class="flex items-center gap-1.5">
+<kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant shadow-[0_1px_0_rgba(0,0,0,0.04)]">Tab</kbd>
+<span>切换模式</span>
+</div>
+<div class="flex items-center gap-1.5">
+<kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant shadow-[0_1px_0_rgba(0,0,0,0.04)]">↵</kbd>
+<span>执行</span>
+</div>
+<div class="flex items-center gap-1.5">
+<kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant shadow-[0_1px_0_rgba(0,0,0,0.04)]">Esc</kbd>
+<span>关闭</span>
+</div>
+</div>
+</main>
+<script>
+    const input = document.getElementById('spotlight-input');
+    const fakeCaret = document.getElementById('fake-caret');
+    const pills = document.querySelectorAll('.mode-pill');
+
+    input.addEventListener('input', () => {
+      if (input.value.length > 0) {
+        fakeCaret.classList.add('hidden');
+      } else {
+        fakeCaret.classList.remove('hidden');
+      }
+    });
+
+    input.addEventListener('focus', () => {
+      if (input.value.length === 0) {
+        fakeCaret.classList.remove('hidden');
+      }
+    });
+
+    function setActivePill(targetPill) {
+      pills.forEach(p => {
+        p.setAttribute('aria-selected', 'false');
+        p.classList.remove('bg-primary', 'text-on-primary', 'shadow-sm');
+        p.classList.add('text-on-surface-variant', 'hover:bg-surface-container-low');
+        const kbd = p.querySelector('kbd');
+        if (kbd) {
+          kbd.classList.remove('bg-on-primary/20', 'text-on-primary');
+          kbd.classList.add('bg-surface-container-high/80', 'text-on-surface-variant/80');
+        }
+      });
+
+      targetPill.setAttribute('aria-selected', 'true');
+      targetPill.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-low');
+      targetPill.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+      const activeKbd = targetPill.querySelector('kbd');
+      if (activeKbd) {
+        activeKbd.classList.remove('bg-surface-container-high/80', 'text-on-surface-variant/80');
+        activeKbd.classList.add('bg-on-primary/20', 'text-on-primary');
+      }
+    }
+
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => setActivePill(pill));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const arr = Array.from(pills);
+        const currentIndex = arr.findIndex(p => p.getAttribute('aria-selected') === 'true');
+        const nextIndex = (currentIndex + 1) % arr.length;
+        setActivePill(arr[nextIndex]);
+      }
+    });
+  </script>
+</body></html>

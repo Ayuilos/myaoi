@@ -1,0 +1,9 @@
+Create one complete full-bleed 1:1 square image.
+Background: solid pale sky blue (#CFE6F7) filling the whole square, clearly visible in all four corners and every open area around the character.
+Subject: one extremely simplified, cute, endearing chubby short-handled Chinese ceramic soup spoon carrying one soft rounded mound of rice IP character, reduced to one soft rounded continuous silhouette and one defining feature.
+Complexity: only 4–7 large basic shapes, at most two broad internal color regions. Face: two short vertical pill-shaped eyes and one tiny round dot below between them, in cream; nothing else. No nonessential lines, outlines, details, texture or decoration. Readable at 32 × 32.
+Color: exactly three colors in the image: terracotta (#C76644) and rice cream (#F6DE9C) for the character, plus the pale sky blue background. Spoon body one broad terracotta mass; the rice mound rising from the spoon bowl one broad cream mass; cream face on the terracotta front of the spoon bowl.
+Composition: upright, gentle three-quarter view, spoon bowl with its rice mound emerging from the lower-right corner, short thick rounded handle extending out of frame, filling 75–85% of the square.
+Style: simplification, cuteness and lovable baby-like appeal above all. Large soft forms, compact proportions, thick rounded contours, ultra-clean graphic treatment. Add an extremely, extremely subtle, almost imperceptible sense of depth through a barely-there neo-skeuomorphic treatment.
+Finish: only the character on the full-canvas background, clean surfaces, normal square corners.
+Constraints: no text or watermark; no borders, frames or cards; one character only, no other objects, bowl, chopsticks or scenery; no fragile lines, sharp tips or tiny details; no photorealistic material, glossy hotspot, strong 3D rendering or cast shadow; background solid and uniform, no texture or vignette.

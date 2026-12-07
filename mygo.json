@@ -1,0 +1,16 @@
+{
+  "name": "Myaoi",
+  "identifier": "me.ayuilos.myaoi",
+  "version": "0.1.0",
+  "out": "build",
+  "macos": {
+    "infoPlist": {
+      "LSUIElement": true
+    },
+    "signingIdentity": "Myaoi Open Source Signing"
+  },
+  "i18n": {
+    "dir": "locales",
+    "source": "en"
+  }
+}

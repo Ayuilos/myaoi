@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — 截图识别</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#dcc1b9",
+            "on-secondary-container": "#7a4c3d",
+            "surface-variant": "#e3e2e0",
+            "surface": "#faf9f7",
+            "on-secondary-fixed": "#321207",
+            "surface-container": "#efeeec",
+            "primary-container": "#b75a39",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "primary-fixed": "#ffdbd0",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-surface-variant": "#55423c",
+            "on-tertiary-fixed": "#002020",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-container": "#fffbff",
+            "error-container": "#ffdad6",
+            "secondary-container": "#fec1ad",
+            "tertiary-container": "#008282",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#dbdad8",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary-container": "#f3fffe",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#ffb59c",
+            "primary": "#984223",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-fixed-dim": "#f5b9a5",
+            "tertiary": "#006767",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "inverse-surface": "#2f3130",
+            "secondary": "#815343",
+            "surface-container-low": "#f4f3f1",
+            "on-primary-fixed-variant": "#7c2e10",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container-high": "#e9e8e6",
+            "on-error": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#faf9f7",
+            "on-error-container": "#93000a",
+            "on-background": "#1a1c1b",
+            "surface-tint": "#9b4425",
+            "error": "#ba1a1a",
+            "background": "#faf9f7",
+            "on-primary-fixed": "#390c00",
+            "outline": "#89726b",
+            "on-surface": "#1a1c1b",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", "Noto Sans", sans-serif;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.16), 0 4px 16px -2px rgba(26, 28, 27, 0.06);
+    }
+    .keycap {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased overflow-hidden select-none">
+<!-- 1440x900 macOS Desktop Context -->
+<div class="relative w-screen h-screen min-w-[1440px] min-h-[900px] flex items-center justify-center bg-gradient-to-br from-surface-container-low via-surface to-surface-container">
+<!-- Subtle macOS Menu Bar -->
+<div class="fixed top-0 inset-x-0 h-7 px-4 flex items-center justify-between bg-surface-container-lowest/70 backdrop-blur-md border-b border-outline-variant/30 text-xs text-on-surface-variant z-10">
+<div class="flex items-center gap-4 font-medium">
+<span class="font-semibold text-on-surface"></span>
+<span class="font-semibold text-on-surface">Safari</span>
+<span>File</span>
+<span>Edit</span>
+<span>View</span>
+<span>History</span>
+<span>Bookmarks</span>
+</div>
+<div class="flex items-center gap-3 text-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px]">wifi</span>
+<span class="material-symbols-outlined text-[15px]">search</span>
+<span>Tue 14:28</span>
+</div>
+</div>
+<!-- Softly Blurred English Engineering Blog Browser Window in Background -->
+<div class="w-[1120px] h-[720px] rounded-xl bg-surface-container-lowest/90 border border-outline-variant/40 shadow-lg overflow-hidden blur-[4px] opacity-65 pointer-events-none">
+<!-- Browser Chrome -->
+<div class="h-10 bg-surface-container-low border-b border-outline-variant/30 px-4 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-outline-variant/70"></span>
+<span class="w-3 h-3 rounded-full bg-outline-variant/70"></span>
+<span class="w-3 h-3 rounded-full bg-outline-variant/70"></span>
+</div>
+<div class="w-96 h-6 rounded-md bg-surface-container-lowest border border-outline-variant/30 flex items-center justify-center text-xs text-on-surface-variant">
+          engineering.localfirst.dev/notes/desktop-speed
+        </div>
+<div class="w-12"></div>
+</div>
+<!-- Blog Content -->
+<div class="max-w-2xl mx-auto py-14 px-10 space-y-6">
+<div class="text-xs uppercase tracking-wider text-primary font-medium">Architecture Notes · Oct 2024</div>
+<h1 class="text-3xl font-semibold text-on-surface leading-tight">Designing Predictable Desktop Utilities</h1>
+<p class="text-base text-on-surface-variant leading-relaxed">
+          Modern desktop applications often suffer from unnecessary network roundtrips and heavy web-wrapper overhead. When every keystroke waits on a remote server, the illusion of direct manipulation breaks down.
+        </p>
+<p class="text-base text-on-surface-variant leading-relaxed bg-primary-fixed/40 px-2 py-1 rounded">
+          Local-first tools keep your workflow snappy and predictable, respecting your focus without clutter.
+        </p>
+<p class="text-base text-on-surface-variant leading-relaxed">
+          By keeping state in memory and rendering native-feeling surfaces with minimal chrome, utilities can appear in under 16 milliseconds and disappear the moment the task is complete.
+        </p>
+</div>
+</div>
+<!-- Centered Floating Miffan Translator Spotlight Panel (~680px wide, ~460px tall) -->
+<main class="fixed z-20 w-[680px] min-h-[460px] rounded-2xl bg-surface-container-lowest/80 backdrop-blur-xl border border-outline-variant/40 spotlight-shadow flex flex-col justify-between overflow-hidden">
+<!-- 1. Top Control Bar -->
+<header class="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40 gap-3">
+<!-- Capability Capsules -->
+<nav aria-label="功能模式" class="flex items-center gap-1.5">
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors flex items-center gap-1.5" type="button">
+<span>翻译</span>
+<kbd class="keycap text-[11px] opacity-70">⌘1</kbd>
+</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors flex items-center gap-1.5" type="button">
+<span>重排</span>
+<kbd class="keycap text-[11px] opacity-70">⌘2</kbd>
+</button>
+<button class="px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-container shadow-sm flex items-center gap-1.5" type="button">
+<span>截图识别</span>
+<kbd class="keycap text-[11px] opacity-90">⌘3</kbd>
+</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors flex items-center gap-1.5" type="button">
+<span>模板</span>
+<kbd class="keycap text-[11px] opacity-70">⌘4</kbd>
+</button>
+</nav>
+<!-- Right Side: Language Selector & Re-capture -->
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+            英语 → 简体中文 ▾
+          </button>
+<button class="px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant bg-surface-container-low/80 hover:bg-surface-container transition-colors border border-outline-variant/30 flex items-center gap-1" type="button">
+<span>重新框选</span>
+<kbd class="keycap text-[11px] opacity-75">⌥⇧S</kbd>
+</button>
+</div>
+</header>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col px-5 py-4 gap-4">
+<!-- 2. OCR Recognized Source Section -->
+<section class="rounded-xl bg-surface-container-low/85 border border-outline-variant/35 p-3 flex items-stretch gap-3.5">
+<!-- Tiny Crisp Thumbnail Preview of Captured Screenshot -->
+<div class="w-28 shrink-0 rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container-lowest">
+<img class="w-full h-full object-cover" data-alt="A crisp, high-resolution cropped screenshot thumbnail of an English engineering blog article on a clean white background. The text is rendered in sharp dark charcoal sans-serif typography, showing a highlighted sentence about local-first tools. Subtle light-mode desktop UI aesthetic with soft warm neutral tones and minimal hairline framing." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC7YsQNT_SWBMj2Cf5dkshv6F73LiV5WMZ-yk39OTi5QxgDYm8NB5xT1D199WbgnwmtfwDeXfuMesDpUEuziVixboAWkNmmdxOODV8lT1yjjdAIWfLgpmowHHsPBdFOzFKlW-PYEdpVF4uHVj19FHHB5o82wjI-yvC_dexVa_u0W3e-asaqU4RxbjTPCaRYu8jZz1fc-CHMk3x-XGNHC84QUK9owjaz1NEmdM2S7qPDT3uUGaQ148P4FnrRpzD0Lnc"/>
+</div>
+<!-- Editable OCR Text Area -->
+<div class="flex-1 flex flex-col justify-between gap-1.5">
+<div class="flex items-center justify-between">
+<label class="text-[11px] font-medium text-on-surface-variant" for="ocr-source">识别文本（可编辑）</label>
+<span class="text-[11px] text-on-surface-variant/75">OCR · 英文</span>
+</div>
+<textarea class="w-full bg-transparent border-0 p-0 text-sm leading-relaxed text-on-surface focus:ring-0 resize-none font-normal" id="ocr-source" rows="3">Local-first tools keep your workflow snappy and predictable, respecting your focus without clutter.</textarea>
+</div>
+</section>
+<!-- Hairline Divider -->
+<div class="border-t border-outline-variant/40"></div>
+<!-- 3. Translated Result Section (NO mascot) -->
+<section class="flex-1 flex flex-col justify-start gap-2.5 px-1">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">译文</span>
+<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+              OCR 识别并翻译完成
+            </span>
+</div>
+<p class="text-[17px] leading-[1.65] text-on-surface font-normal select-text">
+            本地优先的工具能让工作流保持轻快与可预期，在不制造视觉干扰的前提下尊重你的专注力。
+          </p>
+</section>
+</div>
+<!-- 4. Bottom Action Footer -->
+<footer class="px-5 py-2.5 bg-surface-container-low/60 border-t border-outline-variant/40 flex items-center justify-between text-xs text-on-surface-variant">
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/10 text-primary font-medium hover:bg-primary-container/15 transition-colors" id="copy-translation-btn" type="button">
+<span>复制译文</span>
+<kbd class="keycap text-[11px] px-1 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-primary">⌘C</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-surface-container transition-colors" id="copy-source-btn" type="button">
+<span>仅复制识别文本</span>
+<kbd class="keycap text-[11px] px-1 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40">⇧⌘C</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-surface-container transition-colors" type="button">
+<span>重新识别</span>
+<kbd class="keycap text-[11px] px-1 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40">⌘R</kbd>
+</button>
+</div>
+<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-surface-container transition-colors" type="button">
+<kbd class="keycap text-[11px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40">Esc</kbd>
+<span>关闭</span>
+</button>
+</footer>
+</main>
+</div>
+<script>
+    const copyTranslationBtn = document.getElementById('copy-translation-btn');
+    copyTranslationBtn.addEventListener('click', () => {
+      const label = copyTranslationBtn.querySelector('span');
+      const original = label.textContent;
+      label.textContent = '已复制译文';
+      setTimeout(() => {
+        label.textContent = original;
+      }, 1400);
+    });
+
+    const copySourceBtn = document.getElementById('copy-source-btn');
+    copySourceBtn.addEventListener('click', () => {
+      const label = copySourceBtn.querySelector('span');
+      const original = label.textContent;
+      label.textContent = '已复制原文';
+      setTimeout(() => {
+        label.textContent = original;
+      }, 1400);
+    });
+  </script>
+</body></html>

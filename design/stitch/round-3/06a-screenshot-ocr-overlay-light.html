@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=1440, initial-scale=1.0" name="viewport"/>
+<title>Myaoi (喵译) — Screenshot OCR Capture</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "tertiary": "#006767",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-tint": "#9b4425",
+            "inverse-surface": "#2f3130",
+            "on-primary-fixed-variant": "#7c2e10",
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "surface-container-low": "#f4f3f1",
+            "on-primary-container": "#fffbff",
+            "on-surface-variant": "#55423c",
+            "secondary": "#815343",
+            "surface-bright": "#faf9f7",
+            "surface-dim": "#dbdad8",
+            "on-surface": "#1a1c1b",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container-highest": "#e3e2e0",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed-variant": "#663c2d",
+            "inverse-on-surface": "#f1f1ef",
+            "on-secondary-fixed": "#321207",
+            "inverse-primary": "#ffb59c",
+            "primary-fixed": "#ffdbd0",
+            "tertiary-container": "#008282",
+            "primary-fixed-dim": "#ffb59c",
+            "on-primary-fixed": "#390c00",
+            "on-tertiary": "#ffffff",
+            "primary-container": "#b75a39",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#e9e8e6",
+            "outline": "#89726b",
+            "surface-variant": "#e3e2e0",
+            "outline-variant": "#dcc1b9",
+            "primary": "#984223",
+            "on-secondary-container": "#7a4c3d",
+            "tertiary-fixed": "#89f4f3",
+            "on-error-container": "#93000a",
+            "secondary-container": "#fec1ad",
+            "on-tertiary-fixed": "#002020",
+            "on-background": "#1a1c1b",
+            "surface": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "background": "#faf9f7",
+            "surface-container": "#efeeec",
+            "on-tertiary-fixed-variant": "#004f4f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans", "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    .capture-mask {
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-high flex items-center justify-center min-h-screen">
+<!-- 1440x900 macOS Desktop Frame -->
+<div class="relative w-[1440px] h-[900px] overflow-hidden bg-gradient-to-br from-surface-container-high via-surface-container to-surface-dim select-none shadow-2xl">
+<!-- macOS Menu Bar -->
+<header class="relative z-10 h-7 w-full bg-surface-container-lowest/80 backdrop-blur-xl px-4 flex items-center justify-between text-[13px] font-medium text-on-surface border-b border-outline-variant/30">
+<!-- Top-Left: Apple Symbol + Safari Menu -->
+<div class="flex items-center gap-4">
+<!-- Apple Symbol -->
+<svg aria-hidden="true" class="w-3.5 h-3.5 fill-on-surface" viewbox="0 0 170 170">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.03-7.9-9.15-17.07-12.37-27.51-3.22-10.44-4.83-20.36-4.83-29.75 0-11.25 2.75-20.69 8.26-28.31 5.51-7.62 12.46-11.55 20.85-11.79 4.92 0 10.55 1.54 16.9 4.61 6.35 3.07 10.46 4.65 12.34 4.74 1.45 0 5.95-1.8 13.5-5.39 7.55-3.59 13.94-5.12 19.16-4.61 14.13 1.14 24.75 6.72 31.86 16.74-12.64 7.66-18.85 18.42-18.63 32.28.22 10.78 4.17 19.73 11.85 26.86 5.26 4.93 11.4 7.95 18.42 9.06-1.45 4.35-3.01 8.43-4.68 12.24zM119.22 31.95c0 8.39-3.06 16.21-9.18 23.46-7.38 8.63-16.32 13.62-26.05 12.83-.14-1.01-.21-2.09-.21-3.25 0-8.06 3.37-16.69 9.48-23.72 3.03-3.48 6.89-6.37 11.58-8.66 4.69-2.29 9.13-3.56 13.32-3.81.71 1.04 1.06 2.1 1.06 3.15z"></path>
+</svg>
+<span class="font-bold tracking-tight">Safari</span>
+<span class="text-on-surface/90">File</span>
+<span class="text-on-surface/90">Edit</span>
+<span class="text-on-surface/90">View</span>
+<span class="text-on-surface/90">History</span>
+<span class="text-on-surface/90">Bookmarks</span>
+<span class="text-on-surface/90">Window</span>
+<span class="text-on-surface/90">Help</span>
+</div>
+<!-- Top-Right: Status Icons + Book-Cat Tray Icon -->
+<div class="flex items-center gap-3.5 text-on-surface/85">
+<!-- Minimalist Book-Cat Tray Icon (open book with two rounded cat ears, NO rice bowl) -->
+<div class="flex items-center justify-center w-5 h-5 rounded bg-on-surface/5" title="喵译 (Myaoi)">
+<svg class="w-4 h-4 stroke-on-surface fill-none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<!-- Two rounded cat ears peeking above the open book -->
+<path d="M7.5 8.5 C7.5 5.5, 9.5 4.5, 10.5 6.8"></path>
+<path d="M16.5 8.5 C16.5 5.5, 14.5 4.5, 13.5 6.8"></path>
+<!-- Open book pages -->
+<path d="M3 10.5 C3 9.5, 7 8.5, 12 10.5 C17 8.5, 21 9.5, 21 10.5 L21 18.5 C21 18.5, 17 17, 12 19 C7 17, 3 18.5, 3 18.5 Z"></path>
+<line x1="12" x2="12" y1="10.5" y2="19"></line>
+</svg>
+</div>
+<!-- Wi-Fi -->
+<span class="material-symbols-outlined text-[16px]" data-icon="wifi">wifi</span>
+<!-- Search / Spotlight -->
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<!-- Control Center -->
+<span class="material-symbols-outlined text-[16px]" data-icon="tune">tune</span>
+<!-- Date & Time -->
+<span class="text-[12px] font-medium tracking-tight">Tue Oct 24  9:41 AM</span>
+</div>
+</header>
+<!-- Desktop Workspace with Centered Safari Window -->
+<main class="relative w-full h-[calc(100%-28px)] flex items-center justify-center p-10">
+<!-- Safari Browser Window -->
+<div class="w-[1140px] h-[760px] bg-surface-container-lowest rounded-xl shadow-2xl border border-outline-variant/40 flex flex-col overflow-hidden">
+<!-- Safari Toolbar -->
+<div class="h-12 bg-surface-container-low/90 border-b border-outline-variant/40 px-4 flex items-center justify-between shrink-0">
+<!-- Traffic Lights + Navigation -->
+<div class="flex items-center gap-5">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-primary-container/70 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary/70 inline-block"></span>
+</div>
+<div class="flex items-center gap-2 text-on-surface-variant/70">
+<span class="material-symbols-outlined text-[18px]" data-icon="chevron_left">chevron_left</span>
+<span class="material-symbols-outlined text-[18px] opacity-40" data-icon="chevron_right">chevron_right</span>
+</div>
+</div>
+<!-- Address Bar -->
+<div class="w-[460px] h-7 bg-surface-container-lowest rounded-lg border border-outline-variant/50 px-3 flex items-center justify-center gap-1.5 text-[12px] text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-on-surface-variant/70" data-icon="lock">lock</span>
+<span>engineering.quiettools.dev/designing-quiet-desktop-tools</span>
+</div>
+<!-- Right Actions -->
+<div class="flex items-center gap-3 text-on-surface-variant/70">
+<span class="material-symbols-outlined text-[18px]" data-icon="ios_share">ios_share</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="filter_none">filter_none</span>
+</div>
+</div>
+<!-- Safari Page Content: Engineering Blog Article -->
+<div class="flex-1 bg-surface-container-lowest overflow-hidden flex justify-center pt-14 px-12">
+<article class="w-[600px] text-on-surface">
+<!-- Article Header -->
+<div class="mb-8">
+<div class="flex items-center gap-2 text-[12px] font-medium text-on-surface-variant/80 mb-3">
+<span>ENGINEERING</span>
+<span>·</span>
+<span>6 min read</span>
+</div>
+<h1 class="text-[32px] font-bold tracking-tight text-on-surface leading-tight mb-3">
+                Designing Quiet Desktop Tools
+              </h1>
+<div class="flex items-center gap-2.5 text-[14px] text-on-surface-variant">
+<div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center text-[11px] font-semibold text-on-surface">
+                  LV
+                </div>
+<span class="font-medium text-on-surface">Linnea Vance</span>
+<span class="text-on-surface-variant/60">·</span>
+<span class="text-on-surface-variant/80">October 2024</span>
+</div>
+</div>
+<!-- Paragraph 1 (Dimmed by capture mask) -->
+<p class="text-[17px] leading-[1.68] text-on-surface/90 mb-7">
+              Modern desktop software often competes for attention with persistent badges, floating banners, and heavy chrome. Yet the utilities we rely on most—launchers, clipboard managers, and quick translators—succeed precisely because they stay out of the way until summoned.
+            </p>
+<!-- Paragraph 2: Surrounded by the Capture Marquee Box (Un-dimmed!) -->
+<div class="relative mb-7">
+<!-- Marquee Box with 20px inner padding (p-5) and full-screen dark translucent mask outside -->
+<div class="relative z-20 p-5 border border-primary-container bg-surface-container-lowest capture-mask">
+<p class="text-[17px] leading-[1.68] text-on-surface font-normal">
+                  Local-first tools keep your workflow snappy and predictable, respecting your focus without clutter.
+                </p>
+<!-- 4 Corner Resize Handles -->
+<span class="absolute -top-1 -left-1 w-2 h-2 bg-surface-container-lowest border border-primary-container"></span>
+<span class="absolute -top-1 -right-1 w-2 h-2 bg-surface-container-lowest border border-primary-container"></span>
+<span class="absolute -bottom-1 -left-1 w-2 h-2 bg-surface-container-lowest border border-primary-container"></span>
+<span class="absolute -bottom-1 -right-1 w-2 h-2 bg-surface-container-lowest border border-primary-container"></span>
+<!-- Crosshair Cursor at Bottom-Right Corner -->
+<svg class="absolute -bottom-4 -right-4 w-6 h-6 drop-shadow-sm pointer-events-none" fill="none" viewbox="0 0 24 24">
+<line stroke="#ffffff" stroke-linecap="round" stroke-width="2.5" x1="12" x2="12" y1="3" y2="21"></line>
+<line stroke="#ffffff" stroke-linecap="round" stroke-width="2.5" x1="3" x2="21" y1="12" y2="12"></line>
+<line stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.25" x1="12" x2="12" y1="3" y2="21"></line>
+<line stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.25" x1="3" x2="21" y1="12" y2="12"></line>
+</svg>
+</div>
+<!-- Floating Dimension & Hint Pill: Left-aligned right below marquee box (8px gap) -->
+<div class="relative z-30 mt-2 inline-flex items-center px-3 py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md border border-outline-variant/50 shadow-lg text-[12px] font-medium text-on-surface whitespace-nowrap">
+<span class="font-mono text-on-surface/90">640 × 184</span>
+<span class="mx-2.5 text-outline-variant">|</span>
+<span class="text-on-surface-variant">↵ 识别文本 · Esc 取消</span>
+</div>
+</div>
+<!-- Paragraph 3 (Dimmed by capture mask) -->
+<p class="text-[17px] leading-[1.68] text-on-surface/90">
+              When an interface appears only for the exact second you need it—and vanishes the moment you press Escape—it becomes an extension of thought rather than another window to manage.
+            </p>
+</article>
+</div>
+</div>
+</main>
+</div>
+</body></html>

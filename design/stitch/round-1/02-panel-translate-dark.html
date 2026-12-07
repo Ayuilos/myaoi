@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator — Spotlight</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-highest": "#353439",
+            "on-tertiary-container": "#00332e",
+            "background": "#131317",
+            "on-error-container": "#ffdad6",
+            "surface-container-high": "#2a2a2e",
+            "on-tertiary-fixed": "#00201d",
+            "surface-container": "#1f1f23",
+            "secondary-fixed": "#ffdbcf",
+            "error-container": "#93000a",
+            "outline-variant": "#55433d",
+            "on-background": "#e4e1e7",
+            "surface-container-low": "#1b1b1f",
+            "primary-container": "#d97a57",
+            "surface-variant": "#353439",
+            "on-surface-variant": "#dbc1b9",
+            "primary": "#ffb59b",
+            "error": "#ffb4ab",
+            "inverse-surface": "#e4e1e7",
+            "on-error": "#690005",
+            "surface-dim": "#131317",
+            "on-secondary-fixed": "#311307",
+            "on-secondary-container": "#e3ac99",
+            "on-surface": "#e4e1e7",
+            "tertiary-container": "#1aa598",
+            "surface": "#131317",
+            "secondary": "#f2baa6",
+            "surface-tint": "#ffb59b",
+            "tertiary": "#62d9cb",
+            "primary-fixed-dim": "#ffb59b",
+            "secondary-fixed-dim": "#f2baa6",
+            "on-secondary-fixed-variant": "#643d2f",
+            "surface-container-lowest": "#0e0e12",
+            "inverse-on-surface": "#303034",
+            "primary-fixed": "#ffdbcf",
+            "on-primary-container": "#551700",
+            "on-primary-fixed": "#380d00",
+            "on-primary": "#5b1b01",
+            "tertiary-fixed-dim": "#62d9cb",
+            "outline": "#a38c84",
+            "on-primary-fixed-variant": "#793013",
+            "on-tertiary": "#003732",
+            "secondary-container": "#673f31",
+            "on-secondary": "#4a271a",
+            "surface-bright": "#39393d",
+            "tertiary-fixed": "#80f6e7",
+            "inverse-primary": "#974728",
+            "on-tertiary-fixed-variant": "#005049"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden antialiased selection:bg-primary-container/30 selection:text-primary">
+<div class="fixed inset-0 pointer-events-none">
+<div class="absolute inset-0 bg-gradient-to-br from-surface-container-lowest via-background to-surface-container-low"></div>
+<div class="absolute top-1/4 left-1/3 w-96 h-96 bg-primary-container/10 rounded-full blur-3xl"></div>
+<div class="absolute bottom-1/4 right-1/3 w-80 h-80 bg-tertiary-container/5 rounded-full blur-3xl"></div>
+</div>
+<main class="relative z-10 w-full max-w-[680px] min-h-[440px] flex flex-col justify-between rounded-2xl bg-surface-container/85 backdrop-blur-2xl border border-outline-variant/40 shadow-2xl overflow-hidden">
+<header class="flex items-center justify-between px-4 py-3 border-b border-outline-variant/30 bg-surface-container-low/50 gap-3">
+<nav aria-label="功能切换" class="flex items-center gap-1">
+<button class="tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-fixed transition-all active:scale-[0.98]" data-tab="translate" type="button">
+<span>翻译</span>
+<kbd class="text-[11px] opacity-80 font-sans">⌘1</kbd>
+</button>
+<button class="tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all active:scale-[0.98]" data-tab="reformat" type="button">
+<span>重排</span>
+<kbd class="text-[11px] opacity-60 font-sans">⌘2</kbd>
+</button>
+<button class="tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all active:scale-[0.98]" data-tab="ocr" type="button">
+<span>截图识别</span>
+<kbd class="text-[11px] opacity-60 font-sans">⌘3</kbd>
+</button>
+<button class="tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all active:scale-[0.98]" data-tab="template" type="button">
+<span>模板</span>
+<kbd class="text-[11px] opacity-60 font-sans">⌘4</kbd>
+</button>
+</nav>
+<div class="flex items-center gap-2.5 shrink-0">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs text-on-surface bg-surface-container-high/80 border border-outline-variant/30 hover:bg-surface-container-highest transition-colors active:scale-[0.98]" type="button">
+<span>英语 → 简体中文</span>
+<span class="text-[10px] text-on-surface-variant">▾</span>
+</button>
+<span class="text-[11px] text-on-surface-variant/80 font-medium tracking-tight">Claude 3.7 Sonnet</span>
+</div>
+</header>
+<div class="flex-1 flex flex-col px-5 py-4 gap-5">
+<section class="rounded-xl bg-surface-container-high/75 border border-outline-variant/30 px-4 py-3 transition-all">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-medium text-on-surface-variant/80">原文 · 英语（来自选区）</span>
+<button class="text-xs text-on-surface-variant/70 hover:text-on-surface transition-colors" id="toggle-source" type="button">
+            编辑 · 收起 ⌃
+          </button>
+</div>
+<p class="text-sm leading-relaxed text-on-surface/85 font-normal" id="source-text">
+          Good software tools disappear into the background of your workflow. When an interface respects your attention, every keystroke feels intentional, fast, and calm.
+        </p>
+</section>
+<div class="border-t border-outline-variant/25"></div>
+<section class="flex-1 flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-on-surface-variant">译文</span>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-container/15 text-tertiary border border-tertiary-container/25">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+            生成完成 · 1.2s
+          </span>
+</div>
+<p class="text-[15px] leading-[1.65] text-on-surface font-normal tracking-wide">
+          优秀的软件工具应当融入你的工作流背景之中。当界面足够尊重你的注意力时，每一次按键都会显得从容、迅捷而笃定。
+        </p>
+</section>
+</div>
+<footer class="flex items-center justify-between px-4 py-2.5 bg-surface-container-low/75 border-t border-outline-variant/30">
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/70 transition-all active:scale-[0.98]" id="copy-btn" type="button">
+<span id="copy-label">复制</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-sans border border-outline-variant/30">⌘C</kbd>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/70 transition-all active:scale-[0.98]" type="button">
+<span>替换原文</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-sans border border-outline-variant/30">⌘↵</kbd>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/70 transition-all active:scale-[0.98]" type="button">
+<span>重新生成</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-sans border border-outline-variant/30">⌘R</kbd>
+</button>
+</div>
+<button class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs text-on-surface-variant/75 hover:text-on-surface transition-colors" type="button">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-sans border border-outline-variant/30">Esc</kbd>
+<span>关闭</span>
+</button>
+</footer>
+</main>
+<script>
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabButtons.forEach(b => {
+          b.className = 'tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all active:scale-[0.98]';
+        });
+        btn.className = 'tab-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-fixed transition-all active:scale-[0.98]';
+      });
+    });
+
+    const toggleSourceBtn = document.getElementById('toggle-source');
+    const sourceText = document.getElementById('source-text');
+    let isCollapsed = false;
+    toggleSourceBtn.addEventListener('click', () => {
+      isCollapsed = !isCollapsed;
+      if (isCollapsed) {
+        sourceText.classList.add('hidden');
+        toggleSourceBtn.textContent = '编辑 · 展开 ⌄';
+      } else {
+        sourceText.classList.remove('hidden');
+        toggleSourceBtn.textContent = '编辑 · 收起 ⌃';
+      }
+    });
+
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    copyBtn.addEventListener('click', () => {
+      copyLabel.textContent = '已复制';
+      copyLabel.classList.add('text-tertiary');
+      setTimeout(() => {
+        copyLabel.textContent = '复制';
+        copyLabel.classList.remove('text-tertiary');
+      }, 1500);
+    });
+  </script>
+</body></html>
