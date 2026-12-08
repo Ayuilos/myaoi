@@ -95,24 +95,24 @@ func TestSettingsFetchModelsAndTest(t *testing.T) {
 	}
 }
 
-// The AI writes a template draft, which runs and saves, and the panel
+// The AI composes a flow draft, which dry-runs and saves, and the panel
 // lists it.
 func TestSettingsTemplateEditor(t *testing.T) {
 	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 	a := h.a
 	a.settings.open(a, tabTemplates, newTemplateID)
 	tt.Frame()
-	if !tt.HasText("新建模板") {
+	if !tt.HasText("新建流水线") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
-	h.reply = `{"name":"代码注释翻译","description":"只翻译注释","prompt":"Translate only the comments into {{target_lang}}.\n\n{{text}}"}`
+	h.reply = `{"id":"custom.comment_tr","name":"代码注释翻译","description":"只翻译注释","input":"text","enabled":true,"stages":[{"id":"main","steps":[{"id":"tr","name":"翻译注释","block":"prompt","config":{"prompt":"Translate only the comments into {{target_lang}}.\n\n{{prev}}"}}]}]}`
 	if err := tt.Focus("描述你的需求"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("翻译代码里的注释")
 	tt.Key(0, ui.KeyEnter)
 	h.settle(func() bool { tt.Frame(); return a.settings.tName.Peek() == "代码注释翻译" })
-	if r := h.requests()[0]; r.System != templateDraftPrompt || r.User != "翻译代码里的注释" {
+	if r := h.requests()[0]; !strings.Contains(r.System, "Available safe blocks:") || r.User != "翻译代码里的注释" {
 		t.Errorf("draft request %+v", r)
 	}
 	h.reply = "// 你好"
@@ -127,23 +127,23 @@ func TestSettingsTemplateEditor(t *testing.T) {
 	if !tt.HasText("// 你好") {
 		t.Errorf("texts %q", tt.Texts())
 	}
-	if err := tt.Click("✓ 保存模板"); err != nil {
+	if err := tt.Click("✓ 保存流水线"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	h.tt.Frame()
-	if len(a.config().Templates) != 1 || a.config().Templates[0].Name != "代码注释翻译" || !strings.HasPrefix(a.config().Templates[0].ID, "custom.") {
-		t.Fatalf("templates %+v", a.config().Templates)
+	if len(a.config().Flows) != 1 || a.config().Flows[0].Name != "代码注释翻译" || !strings.HasPrefix(a.config().Flows[0].ID, "custom.") {
+		t.Fatalf("flows %+v", a.config().Flows)
 	}
-	if !slices.ContainsFunc(a.panel.templates.Peek(), func(x template) bool { return x.Name == "代码注释翻译" }) {
-		t.Error("panel does not list the template")
+	if !slices.ContainsFunc(a.panel.flows.Peek(), func(x flow) bool { return x.Name == "代码注释翻译" }) {
+		t.Error("panel does not list the flow")
 	}
-	if err := tt.Click("删除模板"); err != nil {
+	if err := tt.Click("删除流水线"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.config().Templates) != 0 || !tt.HasText("学术润色翻译") {
-		t.Errorf("after delete %+v, %q", a.config().Templates, tt.Texts())
+	if len(a.config().Flows) != 0 || !tt.HasText("论文截图精读") {
+		t.Errorf("after delete %+v, %q", a.config().Flows, tt.Texts())
 	}
 }
 
@@ -152,16 +152,18 @@ func TestSettingsBuiltinTemplateIsReadOnly(t *testing.T) {
 	a := h.a
 	a.settings.open(a, tabTemplates, "builtin.email")
 	tt.Frame()
-	if !tt.HasText("复制为自定义") || tt.HasText("✓ 保存模板") {
+	if !tt.HasText("复制为自定义") || tt.HasText("✓ 保存流水线") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
-	tt.Click("复制为自定义")
-	tt.Frame()
-	if err := tt.Click("✓ 保存模板"); err != nil {
+	if err := tt.Click("复制为自定义"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.config().Templates) != 1 || a.config().Templates[0].Name != "中英邮件改写（副本）" || !strings.Contains(a.config().Templates[0].Prompt, "business email") {
-		t.Errorf("templates %+v", a.config().Templates)
+	tt.Frame()
+	if err := tt.Click("✓ 保存流水线"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.config().Flows) != 1 || a.config().Flows[0].Name != "中英邮件改写（副本）" || !strings.Contains(configString(a.config().Flows[0].Stages[0].Steps[0].Config, "prompt"), "business email") {
+		t.Errorf("flows %+v", a.config().Flows)
 	}
 }
 
@@ -256,7 +258,7 @@ func TestViewsTrackSignals(t *testing.T) {
 		h.a.settings.tab.Set(i)
 		tt.Frame()
 	}
-	h.a.settings.editTemplate(h.a, "builtin.email")
+	h.a.settings.editTemplate(h.a, "builtin.ocr_academic")
 	h.a.settings.editProvider(h.a, "openai")
 	tt.Frame()
 	o := newOnboarding(h.a)

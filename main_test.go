@@ -205,8 +205,8 @@ func TestRewrite(t *testing.T) {
 	}
 }
 
-// The template list filters as the user types, the arrows choose and Enter
-// runs the template on the input; Escape goes back to the list, then out.
+// The flow/template list filters as the user types, the arrows choose and Enter
+// runs the item on the input; Escape goes back to the list, then out.
 func TestTemplates(t *testing.T) {
 	cfg := testConfig()
 	cfg.Templates = []template{{ID: "custom.a", Name: "API 文档本地化", Description: "保留代码块", Prompt: "Localize for {{target_lang}}"}}
@@ -215,17 +215,17 @@ func TestTemplates(t *testing.T) {
 	h.a.panel.input.Set("Returns `id`.")
 	tt.Key(ui.Cmd, ui.Key4)
 	tt.Frame()
-	for _, s := range []string{"内置", "自定义", "学术润色翻译", "API 文档本地化"} {
+	for _, s := range []string{"内置", "自定义", "论文截图精读", "API 文档本地化"} {
 		if !tt.HasText(s) {
 			t.Fatalf("no %q in %q", s, tt.Texts())
 		}
 	}
-	if !tt.Focused("搜索模板") {
+	if !tt.Focused("搜索流水线或模板") {
 		t.Error("search not focused")
 	}
 	tt.Type("文档")
 	tt.Frame()
-	if tt.HasText("学术润色翻译") || !tt.HasText("API 文档本地化") {
+	if tt.HasText("论文截图精读") || !tt.HasText("API 文档本地化") {
 		t.Fatalf("filter: %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -234,7 +234,7 @@ func TestTemplates(t *testing.T) {
 	if r.System != "Localize for 简体中文" || r.User != "Returns `id`." {
 		t.Errorf("request %+v", r)
 	}
-	if !tt.HasText("模板 · API 文档本地化") {
+	if !tt.HasText("流水线 · API 文档本地化") {
 		t.Errorf("texts %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -246,18 +246,18 @@ func TestTemplates(t *testing.T) {
 	if h.a.panel.mode.Peek() != modeTranslate || h.hidden != 0 {
 		t.Errorf("mode %d, hidden %d", h.a.panel.mode.Peek(), h.hidden)
 	}
-	// Alt+2 runs the second template from anywhere.
-	tt.Key(ui.Alt, ui.Key2)
+	// Alt+3 runs the third flow (builtin.parallel_summary, 2 parallel branches) from anywhere.
+	tt.Key(ui.Alt, ui.Key3)
 	h.idle()
-	if r := h.requests()[1]; !strings.Contains(r.User, "business email") || !strings.Contains(r.User, "Returns `id`.") || r.System != "" {
-		t.Errorf("Alt+2 request %+v", r)
+	if reqs := h.requests(); len(reqs) != 3 {
+		t.Errorf("Alt+3 requests = %d, want 3 (1 legacy + 2 parallel): %+v", len(reqs), reqs)
 	}
-	// Cmd+E edits the chosen template, Cmd+N makes a new one.
+	// Cmd+E edits the chosen flow, Cmd+N opens the AI flow composer for a new one.
 	h.a.selectMode(modeTemplates)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyE)
 	tt.Key(ui.Cmd, ui.KeyN)
-	if len(h.opened) != 2 || h.opened[0] != "提示词模板:builtin.academic" || h.opened[1] != "提示词模板:new" {
+	if len(h.opened) != 2 || h.opened[0] != "流水线与模板:builtin.ocr_translate" || h.opened[1] != "流水线与模板:new" {
 		t.Errorf("opened %q", h.opened)
 	}
 }

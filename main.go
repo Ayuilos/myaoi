@@ -228,9 +228,11 @@ func (a *app) onPanel(fn func()) {
 	}
 }
 
-// startCapture lets the user select an area of the screen, reads its text
-// and translates it in the panel.
-func (a *app) startCapture() {
+// startCapture lets the user select an area of the screen and runs the active
+// screenshot OCR flow in the panel.
+func (a *app) startCapture() { a.startCaptureWithFlow("") }
+
+func (a *app) startCaptureWithFlow(flowID string) {
 	if a.captureCancel != nil {
 		a.captureCancel()
 	}
@@ -254,24 +256,26 @@ func (a *app) startCapture() {
 			})
 			return
 		}
+		if len(img) == 0 {
+			a.onPanel(func() {
+				a.panel.setMode(modeOCR)
+				a.panel.err.Set(core.ErrEmptyOCR.Error())
+				a.show()
+			})
+			return
+		}
 		a.onPanel(func() {
+			a.panel.lastImage = append([]byte(nil), img...)
+			a.panel.lastOCRText = ""
+			if flowID != "" {
+				a.panel.ocrFlowID.Set(flowID)
+				if name := flowNameByID(a.panel.flows.Peek(), flowID); name != "" {
+					a.panel.ocrFlowName.Set(name)
+				}
+			}
 			a.panel.startOCR()
 			a.show()
-		})
-		text, err := a.recognize(ctx, img)
-		a.onPanel(func() {
-			a.panel.busy.Set(false)
-			a.panel.status.Set("")
-			switch {
-			case err != nil:
-				a.panel.err.Set("识别失败：" + err.Error())
-			case strings.TrimSpace(text) == "":
-				a.panel.err.Set("没有在截图里找到文字")
-			default:
-				a.panel.loadSelection(text, false)
-				a.panel.source = core.SourceContext{Origin: core.OriginCapture}
-				a.run()
-			}
+			a.runCaptureFlow(img)
 		})
 	}()
 }

@@ -850,3 +850,22 @@ func TestDraftFlowRemixingBuiltinRewritesID(t *testing.T) {
 		t.Errorf("draft.ID = %q, want custom.ocr_academic", draft.ID)
 	}
 }
+
+func TestFlowOCREmptyTextStopsPipeline(t *testing.T) {
+	llmCalls := 0
+	c := newFlowTestCore(t, func(ctx context.Context, req ChatRequest, onDelta func(string)) error {
+		llmCalls++
+		onDelta("should not run")
+		return nil
+	}, "   \n\t  ")
+	_, err := c.RunFlow(context.Background(), FlowRequest{
+		FlowID: "builtin.ocr_translate",
+		Input:  FlowInput{Image: []byte{1, 2, 3}},
+	}, nil)
+	if !errors.Is(err, ErrEmptyOCR) {
+		t.Fatalf("err = %v, want ErrEmptyOCR", err)
+	}
+	if llmCalls != 0 {
+		t.Errorf("downstream LLM called %d times on empty OCR", llmCalls)
+	}
+}

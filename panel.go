@@ -33,44 +33,92 @@ var mascot = sync.OnceValue(func() *ui.Bitmap {
 })
 
 var (
-	page        = s.Of(s.Width(s.Fill), s.Height(s.Fill))
-	header      = s.Of(s.Direction(s.Horizontal), s.Padding(12, 14, 8, 14), s.Gap(6), s.Align(s.Center))
-	capsule     = s.Of(s.Padding(5, 12), s.Radius(999), s.FontSize(13), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
-	capsuleOn   = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)))
-	chipRow     = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
-	chip        = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
-	chipOn      = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent))
-	sourceBox   = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(8, 16))
-	sourceCard  = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.Gap(4))
-	cardHead    = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
-	cardTitle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-	preview     = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
-	linkButton  = s.Of(s.Padding(0, 4), s.FontSize(12), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.MinHeight(0))
-	resultHead  = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
-	resultLabel = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
-	resultBox   = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
-	emptyBox    = s.Of(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8))
-	emptyLogo   = s.Of(s.Width(64), s.Height(64))
-	emptyTitle  = s.Of(s.FontSize(15), s.FontWeight(s.Bold))
-	smallLogo   = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
-	footer      = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
-	hint        = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-	copiedStyle = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7))
-	errorText   = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1), s.SingleLine(true))
-	searchBox   = s.Of(s.Grow(1), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)))
-	listStyle   = s.Of(s.Grow(1), s.Height(0), s.Padding(4, 8), s.Background(s.Transparent))
-	tplRow      = s.Of(s.Direction(s.Horizontal), s.Padding(8, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Width(s.Fill))
-	tplRowOn    = s.Of(tplRow, s.Background(s.Palette.Accent.Alpha(0.14)))
-	tplName     = s.Of(s.FontSize(14), s.FontWeight(s.Bold))
-	tplDesc     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-	badge       = s.Of(s.FontSize(11), s.Padding(1, 6), s.Radius(4), s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
+	page            = s.Of(s.Width(s.Fill), s.Height(s.Fill))
+	header          = s.Of(s.Direction(s.Horizontal), s.Padding(12, 14, 8, 14), s.Gap(6), s.Align(s.Center))
+	capsule         = s.Of(s.Padding(5, 12), s.Radius(999), s.FontSize(13), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
+	capsuleOn       = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)))
+	chipRow         = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
+	chip            = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
+	chipOn          = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent))
+	sourceBox       = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(8, 16))
+	sourceCard      = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.Gap(4))
+	cardHead        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
+	cardTitle       = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+	preview         = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
+	linkButton      = s.Of(s.Padding(0, 4), s.FontSize(12), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.MinHeight(0))
+	resultHead      = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
+	resultLabel     = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
+	resultBox       = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
+	emptyBox        = s.Of(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8))
+	emptyLogo       = s.Of(s.Width(64), s.Height(64))
+	emptyTitle      = s.Of(s.FontSize(15), s.FontWeight(s.Bold))
+	smallLogo       = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
+	footer          = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
+	hint            = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	copiedStyle     = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7))
+	errorText       = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1), s.SingleLine(true))
+	searchBox       = s.Of(s.Grow(1), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)))
+	listStyle       = s.Of(s.Grow(1), s.Height(0), s.Padding(4, 8), s.Background(s.Transparent))
+	tplRow          = s.Of(s.Direction(s.Horizontal), s.Padding(8, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Width(s.Fill))
+	tplRowOn        = s.Of(tplRow, s.Background(s.Palette.Accent.Alpha(0.14)))
+	tplName         = s.Of(s.FontSize(14), s.FontWeight(s.Bold))
+	tplDesc         = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	badge           = s.Of(s.FontSize(11), s.Padding(1, 6), s.Radius(4), s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
+	badgeAccent     = s.Of(badge, s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent))
+	stepStrip       = s.Of(s.Direction(s.Horizontal), s.Padding(2, 14, 4, 14), s.Gap(4), s.Align(s.Center), s.Wrap(true))
+	stepPill        = s.Of(s.Padding(2, 8), s.Radius(999), s.FontSize(11), s.Background(s.Palette.Surface), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.MinHeight(0))
+	stepPillOn      = s.Of(stepPill, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent))
+	stepPillErr     = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
+	inspectCard     = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(4))
+	branchBar       = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
+	splitRow        = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Gap(10), s.Padding(6, 14, 12, 14))
+	branchCard      = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
+	branchCardOn    = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
+	branchHead      = s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))
+	branchTitleBtn  = s.Of(s.Padding(0, 2), s.FontSize(12), s.FontWeight(s.Bold), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text), s.MinHeight(0))
+	branchTitleOn   = s.Of(branchTitleBtn, s.TextColor(s.Palette.Accent))
+	branchErrNotice = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger))
 )
+
+var circledDigits = []string{"①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
+
+func stepNumberBadge(i int) string {
+	if i >= 0 && i < len(circledDigits) {
+		return circledDigits[i]
+	}
+	return fmt.Sprintf("%d.", i+1)
+}
+
+// stepView is one step's live display state inside a panel output.
+type stepView struct {
+	stageIndex int
+	id         string
+	name       string
+	block      string
+	status     string // "pending" | "running" | "done" | "skipped" | "error"
+	text       string
+	errText    string
+	elapsed    time.Duration
+}
 
 // output is one generated answer, kept by the key of the function,
 // its parameters and the input that made it.
 type output struct {
-	label string
-	text  string
+	label    string
+	text     string
+	flowID   string
+	steps    []stepView
+	branches []stepView // steps of the latest active stage; len > 1 => parallel
+}
+
+func cloneOutput(o output) output {
+	if len(o.steps) > 0 {
+		o.steps = append([]stepView(nil), o.steps...)
+	}
+	if len(o.branches) > 0 {
+		o.branches = append([]stepView(nil), o.branches...)
+	}
+	return o
 }
 
 // panel is the state of the central panel.
@@ -82,6 +130,8 @@ type panel struct {
 	outputs     *ui.Signal[map[string]output]
 	result      *ui.Memo[string]
 	resultLabel *ui.Memo[string]
+	stepIDs     *ui.Memo[[]string]
+	branchIDs   *ui.Memo[[]string]
 	err, status *ui.Signal[string]
 	copied      *ui.Signal[bool]
 	mode        *ui.Signal[int]
@@ -95,26 +145,40 @@ type panel struct {
 	// the result can replace.
 	fromSelection *ui.Signal[bool]
 	sourceOpen    *ui.Signal[bool]
-	// template is the ID of the template run in modeTemplates; "" shows
+	// template is the ID of the flow/template run in modeTemplates; "" shows
 	// the list, filtered by query, with chosen highlighted.
 	template, query, chosen *ui.Signal[string]
 	templates               *ui.Signal[[]template]
-	providerLabel           *ui.Signal[string]
-	fontSize                *ui.Signal[int]
-	keys, ocrKeys           *ui.Signal[string]
+	flows                   *ui.Signal[[]core.Flow]
+	ocrFlowID               *ui.Signal[string]
+	ocrFlowName             *ui.Signal[string]
+	activeBranch            *ui.Signal[int]
+	// parallelLayout: 0 = default split (12b) when 2 branches, 1 = tabs (12a).
+	parallelLayout *ui.Signal[int]
+	inspectStep    *ui.Signal[string]
+	providerLabel  *ui.Signal[string]
+	fontSize       *ui.Signal[int]
+	keys, ocrKeys  *ui.Signal[string]
 
-	gen    int
-	cancel context.CancelFunc
-	field  *ui.TextAreaElement
-	search *ui.TextInputElement
-	list   *ui.ListElement[template, string]
-	shown  *ui.Memo[[]template]
-	post   func(func())
-	clip   ui.Clipboard
-	source core.SourceContext
+	gen         int
+	cancel      context.CancelFunc
+	field       *ui.TextAreaElement
+	search      *ui.TextInputElement
+	list        *ui.ListElement[core.Flow, string]
+	shown       *ui.Memo[[]core.Flow]
+	post        func(func())
+	clip        ui.Clipboard
+	source      core.SourceContext
+	lastImage   []byte
+	lastOCRText string
 }
 
 func newPanel(cfg config) *panel {
+	fs := core.AllFlows(cfg.Flows, cfg.Templates)
+	ocrID := cfg.OCRFlowID
+	if ocrID == "" {
+		ocrID = core.DefaultConfig().OCRFlowID
+	}
 	p := &panel{
 		input: ui.NewSignal(""), outputs: ui.NewSignalFunc(map[string]output{}, nil),
 		copied: ui.NewSignal(false), err: ui.NewSignal(""), status: ui.NewSignal(""),
@@ -122,9 +186,15 @@ func newPanel(cfg config) *panel {
 		style: ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
 		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false),
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
-		templates:     ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
-		providerLabel: ui.NewSignal(""),
-		fontSize:      ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
+		templates:      ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
+		flows:          ui.NewSignalFunc(fs, nil),
+		ocrFlowID:      ui.NewSignal(ocrID),
+		ocrFlowName:    ui.NewSignal(flowNameByID(fs, ocrID)),
+		activeBranch:   ui.NewSignal(0),
+		parallelLayout: ui.NewSignal(0),
+		inspectStep:    ui.NewSignal(""),
+		providerLabel:  ui.NewSignal(""),
+		fontSize:       ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
 	}
 	p.post = func(fn func()) { fn() }
 	return p
@@ -134,6 +204,8 @@ func newPanel(cfg config) *panel {
 func (p *panel) sync(a *app, snap core.Snapshot) {
 	cfg := snap.Config
 	p.templates.Set(core.AllTemplates(cfg.Templates))
+	flows := append([]core.Flow(nil), snap.Flows...)
+	p.flows.Set(flows)
 	if pr, ok := cfg.Provider(cfg.TextProvider); ok {
 		p.providerLabel.Set(pr.Label())
 	} else {
@@ -143,14 +215,22 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	p.fontSize.Set(cfg.FontSize)
 	p.keys.Set(keysText(cfg.PanelShortcut))
 	p.ocrKeys.Set(keysText(cfg.OCRShortcut))
-	if t := p.template.Peek(); t != "" && !slices.ContainsFunc(p.templates.Peek(), func(x template) bool { return x.ID == t }) {
+	ocrID := cfg.OCRFlowID
+	if ocrID == "" {
+		ocrID = core.DefaultConfig().OCRFlowID
+	}
+	p.ocrFlowID.Set(ocrID)
+	if name := flowNameByID(flows, ocrID); name != "" {
+		p.ocrFlowName.Set(name)
+	}
+	if t := p.template.Peek(); t != "" && !slices.ContainsFunc(flows, func(x core.Flow) bool { return x.ID == t }) {
 		p.template.Set("")
 	}
 }
 
 func isUnsupported(err error) bool { return errors.Is(err, errors.ErrUnsupported) }
 
-// listShown reports whether the panel shows the template list.
+// listShown reports whether the panel shows the flow/template list.
 func (p *panel) listShown() bool { return p.mode.Get() == modeTemplates && p.template.Get() == "" }
 
 // key identifies the answer of the panel's current function: its mode,
@@ -165,27 +245,56 @@ func (p *panel) key() string {
 	case modeTemplates:
 		return "M\x00" + p.template.Get() + "\x00" + p.target.Get() + "\x00" + input
 	case modeOCR:
-		return "O\x00" + p.target.Get() + "\x00" + input
+		return "O\x00" + p.ocrFlowID.Get() + "\x00" + p.target.Get() + "\x00" + input
 	}
 	return "T\x00" + p.target.Get() + "\x00" + input
 }
 
-// updateOutput rewrites the answer of key, copying the map as signals
-// of slices and maps ask.
+func (p *panel) keyPeek() string {
+	input := strings.TrimSpace(p.input.Peek())
+	switch p.mode.Peek() {
+	case modeRewrite:
+		return fmt.Sprintf("R\x00%d\x00%s\x00%s", p.style.Peek(), p.custom.Peek(), input)
+	case modeTemplates:
+		return "M\x00" + p.template.Peek() + "\x00" + p.target.Peek() + "\x00" + input
+	case modeOCR:
+		return "O\x00" + p.ocrFlowID.Peek() + "\x00" + p.target.Peek() + "\x00" + input
+	}
+	return "T\x00" + p.target.Peek() + "\x00" + input
+}
+
+// updateOutput rewrites the answer of key, copying the map and inner slices
+// as signals of slices and maps ask.
 func (p *panel) updateOutput(key string, f func(output) output) {
 	p.outputs.Update(func(m map[string]output) map[string]output {
 		n := make(map[string]output, len(m)+1)
 		for k, v := range m {
 			n[k] = v
 		}
-		n[key] = f(m[key])
+		n[key] = cloneOutput(f(cloneOutput(m[key])))
+		return n
+	})
+}
+
+func (p *panel) moveOutputKey(oldKey, newKey string) {
+	if oldKey == newKey {
+		return
+	}
+	p.outputs.Update(func(m map[string]output) map[string]output {
+		n := make(map[string]output, len(m)+1)
+		for k, v := range m {
+			n[k] = v
+		}
+		if o, ok := m[oldKey]; ok {
+			n[newKey] = cloneOutput(o)
+		}
 		return n
 	})
 }
 
 // outputHere is the answer of the current key, if one was generated.
 func (p *panel) outputHere() (output, bool) {
-	o, ok := p.outputs.Peek()[p.key()]
+	o, ok := p.outputs.Peek()[p.keyPeek()]
 	return o, ok
 }
 
@@ -205,11 +314,13 @@ func (p *panel) setMode(m int) {
 	if m == modeTemplates {
 		p.template.Set("")
 		p.query.Set("")
-		if ts := p.templates.Peek(); len(ts) > 0 {
-			p.chosen.Set(ts[0].ID)
+		if fs := p.flows.Peek(); len(fs) > 0 {
+			p.chosen.Set(fs[0].ID)
 		}
 	}
 	p.mode.Set(m)
+	p.activeBranch.Set(0)
+	p.inspectStep.Set("")
 	p.copied.Set(false)
 	p.err.Set("")
 	p.status.Set("")
@@ -289,15 +400,56 @@ func (a *app) chooseStyle(i int) {
 	// before simply shows.
 }
 
-// useTemplate shows template id's answer for the input, generating it
-// when the input never flowed through it.
+// useTemplate shows flow/template id's answer for the input, generating it
+// when the input never flowed through it. Image-input flows capture when no
+// screenshot is held yet.
 func (a *app) useTemplate(id string) {
 	p := a.panel
+	if f, ok := flowByID(p.flows.Peek(), id); ok && f.Input == core.MediaImage {
+		if len(p.lastImage) == 0 {
+			a.startCaptureWithFlow(id)
+			return
+		}
+		p.ocrFlowID.Set(id)
+		if f.Name != "" {
+			p.ocrFlowName.Set(f.Name)
+		}
+		p.setMode(modeOCR)
+		a.runCaptureFlow(p.lastImage)
+		return
+	}
 	p.mode.Set(modeTemplates)
 	p.template.Set(id)
+	p.activeBranch.Set(0)
+	p.inspectStep.Set("")
 	p.err.Set("")
 	p.focus()
 	a.runIfInput()
+}
+
+func (a *app) stepBranch(delta int) {
+	p := a.panel
+	o := p.outputs.Peek()[p.keyPeek()]
+	if len(o.branches) <= 1 {
+		return
+	}
+	n := len(o.branches)
+	cur := min(max(p.activeBranch.Peek(), 0), n-1)
+	p.activeBranch.Set((cur + delta + n) % n)
+}
+
+func (a *app) stepBranchIfNoEditor(delta int) {
+	p := a.panel
+	if p.mode.Peek() == modeTemplates && p.template.Peek() == "" {
+		return
+	}
+	if p.sourceOpen.Peek() {
+		return
+	}
+	if p.mode.Peek() == modeRewrite && p.style.Peek() == len(rewriteStyles) {
+		return
+	}
+	a.stepBranch(delta)
 }
 
 func (a *app) panelView() {
@@ -314,18 +466,61 @@ func (a *app) panelView() {
 		}
 		return s.Attr{}
 	}))
-	p.result = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].text })
+	p.result = ui.NewMemo(func() string {
+		o := p.outputs.Get()[p.key()]
+		if len(o.branches) > 1 {
+			idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+			if o.branches[idx].text != "" {
+				return o.branches[idx].text
+			}
+		}
+		return o.text
+	})
 	p.resultLabel = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].label })
-	p.shown = ui.NewMemoFunc(func() []template { return filterTemplates(p.templates.Get(), p.query.Get()) }, slices.Equal)
-	ui.WatchFunc(p.shown.Get, func(ts, _ []template) {
-		if !slices.ContainsFunc(ts, func(t template) bool { return t.ID == p.chosen.Peek() }) {
-			if len(ts) > 0 {
-				p.chosen.Set(ts[0].ID)
+	p.stepIDs = ui.NewMemoFunc(func() []string {
+		o := p.outputs.Get()[p.key()]
+		if len(o.steps) <= 1 {
+			return nil
+		}
+		// Only show the step progress strip when the flow has multiple stages;
+		// a single-stage parallel flow already has its dedicated branch bar.
+		multiStage := false
+		for _, st := range o.steps[1:] {
+			if st.stageIndex != o.steps[0].stageIndex {
+				multiStage = true
+				break
+			}
+		}
+		if !multiStage {
+			return nil
+		}
+		ids := make([]string, len(o.steps))
+		for i, st := range o.steps {
+			ids[i] = st.id
+		}
+		return ids
+	}, slices.Equal)
+	p.branchIDs = ui.NewMemoFunc(func() []string {
+		o := p.outputs.Get()[p.key()]
+		if len(o.branches) <= 1 {
+			return nil
+		}
+		ids := make([]string, len(o.branches))
+		for i, b := range o.branches {
+			ids[i] = b.id
+		}
+		return ids
+	}, slices.Equal)
+	p.shown = ui.NewMemoFunc(func() []core.Flow { return filterFlows(p.flows.Get(), p.query.Get()) }, flowsEqual)
+	ui.WatchFunc(p.shown.Get, func(fs, _ []core.Flow) {
+		if !slices.ContainsFunc(fs, func(f core.Flow) bool { return f.ID == p.chosen.Peek() }) {
+			if len(fs) > 0 {
+				p.chosen.Set(fs[0].ID)
 			} else {
 				p.chosen.Set("")
 			}
 		}
-	}, slices.Equal)
+	}, flowsEqual)
 
 	ui.Watch(p.result.Get, func(r, prev string) {
 		if a.copyItem != nil {
@@ -344,13 +539,17 @@ func (a *app) panelView() {
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, a.replaceSource)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyC, a.copySource)
 	ui.Shortcut(ui.Cmd, ui.KeyQ, mygo.App.Quit)
+	ui.Shortcut(ui.Alt, ui.KeyLeft, func() { a.stepBranch(-1) })
+	ui.Shortcut(ui.Alt, ui.KeyRight, func() { a.stepBranch(1) })
+	ui.Shortcut(0, ui.KeyLeft, func() { a.stepBranchIfNoEditor(-1) })
+	ui.Shortcut(0, ui.KeyRight, func() { a.stepBranchIfNoEditor(1) })
 	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4} {
 		ui.Shortcut(ui.Cmd, k, func() { a.selectMode(i) })
 	}
 	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(ui.Alt, k, func() {
-			if ts := p.templates.Peek(); i < len(ts) {
-				a.useTemplate(ts[i].ID)
+			if fs := p.flows.Peek(); i < len(fs) {
+				a.useTemplate(fs[i].ID)
 			}
 		})
 	}
@@ -366,6 +565,13 @@ func (a *app) panelView() {
 
 func (a *app) headerView() {
 	p := a.panel
+	ocrFlowNames := func() []string {
+		var ns []string
+		for _, f := range imageFlows(p.flows.Get()) {
+			ns = append(ns, f.Name)
+		}
+		return ns
+	}
 	ui.Row().Style(header).Children(func() {
 		ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
 		for i, label := range modeLabels {
@@ -377,11 +583,12 @@ func (a *app) headerView() {
 			})).OnClick(func() { a.selectMode(i) })
 		}
 		ui.Spacer()
-		ui.Show(func() bool { m := p.mode.Get(); return m == modeTranslate || m == modeOCR || m == modeTemplates }, func() {
-			ui.Select(p.target, targetLanguages).Label("目标语言").Style(s.MinWidth(120), s.FontSize(12))
-		})
 		ui.Show(func() bool { return p.mode.Get() == modeOCR }, func() {
+			ui.Select(p.ocrFlowName, ocrFlowNames).Label("截图流水线").Style(s.MinWidth(120), s.FontSize(12))
 			ui.Button("重新框选").Style(s.FontSize(12)).OnClick(a.startCapture)
+		})
+		ui.Show(func() bool { m := p.mode.Get(); return m == modeTranslate || m == modeOCR || m == modeTemplates }, func() {
+			ui.Select(p.target, targetLanguages).Label("目标语言").Style(s.MinWidth(104), s.FontSize(12))
 		})
 		ui.Button("设置").Style(s.FontSize(12)).OnClick(func() { a.openSettings(tabGeneral, "") })
 	})
@@ -391,6 +598,21 @@ func (a *app) headerView() {
 		}
 		// Languages are dials like the rewrite styles: switching shows
 		// the answer made for it, generating nothing — ⌘R or ↵ does.
+	})
+	ui.Watch(p.ocrFlowName.Get, func(name, prev string) {
+		if name == "" {
+			return
+		}
+		for _, f := range imageFlows(p.flows.Peek()) {
+			if f.Name == name {
+				if f.ID == p.ocrFlowID.Peek() {
+					return
+				}
+				p.ocrFlowID.Set(f.ID)
+				_ = a.kernel.SetOCRFlow(f.ID)
+				return
+			}
+		}
 	})
 }
 
@@ -417,12 +639,18 @@ func (a *app) stylesView() {
 
 func (a *app) workView() {
 	p := a.panel
-	working := func() bool { return p.result.Get() != "" || p.busy.Get() }
+	working := func() bool {
+		if p.result.Get() != "" || p.busy.Get() {
+			return true
+		}
+		o := p.outputs.Get()[p.key()]
+		return len(o.steps) > 0 || len(o.branches) > 0
+	}
 	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
 		ui.Show(func() bool { return p.mode.Get() == modeTemplates }, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 14, 4, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Button("← 模板列表").Style(linkButton).OnClick(func() { a.selectMode(modeTemplates) })
-				ui.Text(func() string { return "模板 · " + a.templateName(p.template.Get()) }).Style(hint)
+				ui.Button("← 流水线列表").Style(linkButton).OnClick(func() { a.selectMode(modeTemplates) })
+				ui.Text(func() string { return "流水线 · " + a.templateName(p.template.Get()) }).Style(hint)
 			})
 		})
 		// The input, a card above the result once there is one.
@@ -447,7 +675,7 @@ func (a *app) workView() {
 			p.field = ui.TextArea(p.input).Lines(2, 8).
 				Placeholder(func() string {
 					if p.mode.Get() == modeOCR {
-						return "识别出的文字会出现在这里，可以修改后按 ↵ 重新翻译"
+						return "识别出的文字会出现在这里，可以修改后按 ↵ 重跑流水线"
 					}
 					return "输入或粘贴文字，按 ↵ 执行，⇧↵ 换行"
 				}).
@@ -481,10 +709,58 @@ func (a *app) sourceTitle() string {
 }
 
 func (a *app) templateName(id string) string {
+	if name := flowNameByID(a.panel.flows.Peek(), id); name != "" {
+		return name
+	}
 	if i := slices.IndexFunc(a.panel.templates.Peek(), func(t template) bool { return t.ID == id }); i >= 0 {
 		return a.panel.templates.Peek()[i].Name
 	}
 	return ""
+}
+
+func (p *panel) stepAt(stepID string) (stepView, int, bool) {
+	o := p.outputs.Get()[p.key()]
+	for i, st := range o.steps {
+		if st.id == stepID {
+			return st, i, true
+		}
+	}
+	return stepView{}, -1, false
+}
+
+func (p *panel) branchAt(stepID string) (stepView, int, bool) {
+	o := p.outputs.Get()[p.key()]
+	for i, b := range o.branches {
+		if b.id == stepID {
+			return b, i, true
+		}
+	}
+	return stepView{}, -1, false
+}
+
+func (p *panel) branchAtPeek(stepID string) (stepView, int, bool) {
+	o := p.outputs.Peek()[p.keyPeek()]
+	for i, b := range o.branches {
+		if b.id == stepID {
+			return b, i, true
+		}
+	}
+	return stepView{}, -1, false
+}
+
+func stepStatusMark(status string) string {
+	switch status {
+	case "done":
+		return " ✓"
+	case "running":
+		return " …"
+	case "skipped":
+		return " 跳过"
+	case "error":
+		return " ✕"
+	default:
+		return ""
+	}
 }
 
 func (a *app) resultView() {
@@ -497,6 +773,115 @@ func (a *app) resultView() {
 			ui.Button("停止").Style(linkButton).OnClick(a.stop)
 		})
 	})
+	ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
+	ui.Show(func() bool { return len(p.branchIDs.Get()) > 1 }, a.parallelResultView, a.singleResultView)
+}
+
+func (a *app) stepProgressView() {
+	p := a.panel
+	ui.Row().Style(stepStrip).Children(func() {
+		ui.For(p.stepIDs, func(id string) string { return id }, func(stepID string) {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool {
+					_, i, ok := p.stepAt(stepID)
+					return ok && i > 0
+				}, func() {
+					ui.Text(func() string {
+						o := p.outputs.Get()[p.key()]
+						for i, st := range o.steps {
+							if st.id == stepID && i > 0 {
+								if o.steps[i-1].stageIndex == st.stageIndex {
+									return "∥"
+								}
+								return "→"
+							}
+						}
+						return ""
+					}).Style(hint)
+				})
+				ui.Button(func() string {
+					st, i, ok := p.stepAt(stepID)
+					if !ok {
+						return stepID
+					}
+					return stepNumberBadge(i) + " " + st.name + stepStatusMark(st.status)
+				}).Style(s.Dynamic(func() s.Attr {
+					st, _, ok := p.stepAt(stepID)
+					if !ok {
+						return stepPill
+					}
+					if st.status == "error" {
+						return stepPillErr
+					}
+					if p.inspectStep.Get() == stepID || st.status == "running" {
+						return stepPillOn
+					}
+					return stepPill
+				})).OnClick(func() {
+					if p.inspectStep.Peek() == stepID {
+						p.inspectStep.Set("")
+					} else {
+						p.inspectStep.Set(stepID)
+					}
+				})
+			})
+		})
+	})
+	ui.Show(func() bool {
+		id := p.inspectStep.Get()
+		if id == "" {
+			return false
+		}
+		_, _, ok := p.stepAt(id)
+		return ok
+	}, func() {
+		ui.Column().Style(inspectCard).Children(func() {
+			ui.Row().Style(cardHead).Children(func() {
+				ui.Text(func() string {
+					st, _, ok := p.stepAt(p.inspectStep.Get())
+					if !ok {
+						return ""
+					}
+					if st.elapsed > 0 {
+						return fmt.Sprintf("步骤输出 · %s · %dms", st.name, st.elapsed.Milliseconds())
+					}
+					return "步骤输出 · " + st.name
+				}).Style(cardTitle)
+				ui.Button("复制步骤").Style(linkButton).OnClick(func() {
+					o := p.outputs.Peek()[p.keyPeek()]
+					id := p.inspectStep.Peek()
+					for _, st := range o.steps {
+						if st.id == id && st.text != "" {
+							p.clip.SetText(st.text)
+							a.flashCopied()
+							return
+						}
+					}
+				})
+				ui.Button("收起").Style(linkButton).OnClick(func() { p.inspectStep.Set("") })
+			})
+			ui.Text(func() string {
+				st, _, ok := p.stepAt(p.inspectStep.Get())
+				if !ok {
+					return ""
+				}
+				if st.errText != "" {
+					return "错误：" + st.errText
+				}
+				if st.text != "" {
+					return st.text
+				}
+				if st.status == "skipped" {
+					return "（条件未满足，已跳过）"
+				}
+				return "…"
+			}).Selectable().Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		})
+	})
+}
+
+func (a *app) singleResultView() {
+	p := a.panel
 	ui.ScrollView().Style(resultBox).Children(func() {
 		ui.Text(func() string {
 			if r := p.result.Get(); r != "" {
@@ -509,31 +894,190 @@ func (a *app) resultView() {
 	})
 }
 
-func (a *app) templateListView() {
+func (a *app) parallelResultView() {
 	p := a.panel
-	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16, 6, 16), s.Gap(8), s.Align(s.Center)).Children(func() {
-			p.search = ui.TextInput(p.query).Placeholder("搜索模板").Search().
-				OnTextKey(func(k ui.TextKey) bool { return a.listKey(k) })
-			p.search.Label("搜索模板").Style(searchBox).AutoFocus()
-			ui.Button("新建模板").Style(s.FontSize(12)).OnClick(a.newTemplate)
+	ui.Row().Style(branchBar).Children(func() {
+		ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
+			ui.Button(func() string {
+				b, i, ok := p.branchAt(stepID)
+				if !ok {
+					return stepID
+				}
+				return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
+			}).Style(s.Dynamic(func() s.Attr {
+				b, i, ok := p.branchAt(stepID)
+				if !ok {
+					return chip
+				}
+				if i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
+					return chipOn
+				}
+				if b.status == "error" {
+					return stepPillErr
+				}
+				return chip
+			})).OnClick(func() {
+				if _, i, ok := p.branchAtPeek(stepID); ok {
+					p.activeBranch.Set(i)
+				}
+			})
 		})
-		ui.Divider()
-		p.list = ui.List(p.shown, func(t template) string { return t.ID }, a.templateRow).
-			Select(p.chosen).RowLabel(func(t template) string { return t.Name }).
-			RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
-			OnActivate(func(t template) { a.useTemplate(t.ID) }).
-			Style(listStyle)
-		ui.Show(func() bool { return len(p.shown.Get()) == 0 }, func() {
-			ui.Text("没有找到模板").Style(hint, s.Padding(16))
+		ui.Spacer()
+		ui.Text(func() string { return fmt.Sprintf("%d 路并行", len(p.branchIDs.Get())) }).Style(badge)
+		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
+			ui.Button(func() string {
+				if p.parallelLayout.Get() == 0 {
+					return "标签视图"
+				}
+				return "并排对比"
+			}).Style(linkButton).OnClick(func() {
+				p.parallelLayout.Set(1 - p.parallelLayout.Peek())
+			})
+		})
+	})
+	ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 && p.parallelLayout.Get() == 0 }, a.parallelSplitView, a.parallelTabsView)
+}
+
+func (a *app) parallelSplitView() {
+	p := a.panel
+	ui.Row().Style(splitRow).Children(func() {
+		ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
+			initialName := stepID
+			if b, _, ok := p.branchAtPeek(stepID); ok && b.name != "" {
+				initialName = b.name
+			}
+			ui.Column().Style(s.Dynamic(func() s.Attr {
+				_, i, ok := p.branchAt(stepID)
+				if ok && i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
+					return branchCardOn
+				}
+				return branchCard
+			})).Children(func() {
+				ui.Row().Style(branchHead).Children(func() {
+					ui.Button(func() string {
+						b, i, ok := p.branchAt(stepID)
+						if !ok {
+							return stepID
+						}
+						return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
+					}).Style(s.Dynamic(func() s.Attr {
+						_, i, ok := p.branchAt(stepID)
+						if ok && i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
+							return branchTitleOn
+						}
+						return branchTitleBtn
+					})).OnClick(func() {
+						if _, i, ok := p.branchAtPeek(stepID); ok {
+							p.activeBranch.Set(i)
+						}
+					})
+					ui.Spacer()
+					ui.Button("复制").Label("复制 " + initialName).Style(linkButton).OnClick(func() {
+						if b, i, ok := p.branchAtPeek(stepID); ok {
+							p.activeBranch.Set(i)
+							if b.text != "" {
+								p.clip.SetText(b.text)
+								a.flashCopied()
+							}
+						}
+					})
+				})
+				ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
+					ui.Text(func() string {
+						b, _, ok := p.branchAt(stepID)
+						if !ok {
+							return "…"
+						}
+						if b.errText != "" {
+							return "错误：" + b.errText
+						}
+						if b.text != "" {
+							return b.text
+						}
+						if b.status == "skipped" {
+							return "（已跳过）"
+						}
+						return "…"
+					}).Selectable().Style(s.Dynamic(func() s.Attr {
+						b, _, ok := p.branchAt(stepID)
+						fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
+						if ok && b.errText != "" {
+							return s.Of(branchErrNotice, s.LineHeight(1.5))
+						}
+						return s.Of(s.FontSize(fs), s.LineHeight(1.5))
+					}))
+				})
+			})
 		})
 	})
 }
 
-func (a *app) templateRow(t template, r ui.ListRow) {
+func (a *app) parallelTabsView() {
 	p := a.panel
-	ts := p.templates.Peek()
-	i := slices.IndexFunc(ts, func(x template) bool { return x.ID == t.ID })
+	ui.ScrollView().Style(resultBox).Children(func() {
+		ui.Text(func() string {
+			o := p.outputs.Get()[p.key()]
+			if len(o.branches) == 0 {
+				return "…"
+			}
+			idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+			b := o.branches[idx]
+			if b.errText != "" {
+				return "错误：" + b.errText
+			}
+			if b.text != "" {
+				return b.text
+			}
+			if b.status == "skipped" {
+				return "（已跳过）"
+			}
+			return "…"
+		}).Selectable().Style(s.Dynamic(func() s.Attr {
+			o := p.outputs.Get()[p.key()]
+			fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
+			if len(o.branches) > 0 {
+				idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+				if o.branches[idx].errText != "" {
+					return s.Of(branchErrNotice, s.LineHeight(1.5))
+				}
+			}
+			return s.Of(s.FontSize(fs), s.LineHeight(1.5))
+		}))
+	})
+}
+
+func (a *app) templateListView() {
+	p := a.panel
+	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
+		ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16, 6, 16), s.Gap(8), s.Align(s.Center)).Children(func() {
+			p.search = ui.TextInput(p.query).Placeholder("搜索流水线或模板").Search().
+				OnTextKey(func(k ui.TextKey) bool { return a.listKey(k) })
+			p.search.Label("搜索流水线或模板").Style(searchBox).AutoFocus()
+			ui.Button("+ 用 AI 组合").Style(s.FontSize(12)).OnClick(a.newTemplate)
+		})
+		ui.Divider()
+		p.list = ui.List(p.shown, func(f core.Flow) string { return f.ID }, a.flowRow).
+			Select(p.chosen).RowLabel(func(f core.Flow) string { return f.Name }).
+			RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
+			OnActivate(func(f core.Flow) { a.useTemplate(f.ID) }).
+			Style(listStyle)
+		ui.Show(func() bool { return len(p.shown.Get()) == 0 }, func() {
+			ui.Text("没有找到流水线或模板").Style(hint, s.Padding(16))
+		})
+	})
+}
+
+func (a *app) flowRow(f core.Flow, r ui.ListRow) {
+	p := a.panel
+	fs := p.flows.Peek()
+	i := slices.IndexFunc(fs, func(x core.Flow) bool { return x.ID == f.ID })
+	topo := flowTopologyBadge(f)
+	subtitle := f.Description
+	if topo != "单步" {
+		if summary := flowStepsSummary(f); summary != "" {
+			subtitle = summary
+		}
+	}
 	ui.Row().Style(s.Dynamic(func() s.Attr {
 		if r.Selected() {
 			return tplRowOn
@@ -541,11 +1085,19 @@ func (a *app) templateRow(t template, r ui.ListRow) {
 		return tplRow
 	})).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-			ui.Text(t.Name).Style(tplName)
-			ui.Text(t.Description).Style(tplDesc)
+			ui.Text(f.Name).Style(tplName)
+			ui.Text(subtitle).Style(tplDesc)
 		})
+		if f.Input == core.MediaImage {
+			ui.Text("截图").Style(badge)
+		} else {
+			ui.Text("文本").Style(badge)
+		}
+		if topo != "单步" {
+			ui.Text(topo).Style(badgeAccent)
+		}
 		kind := "自定义"
-		if t.Builtin {
+		if f.Builtin {
 			kind = "内置"
 		}
 		ui.Text(kind).Style(badge)
@@ -564,9 +1116,11 @@ func (a *app) footerView() {
 			ui.Text(func() string {
 				switch {
 				case p.listShown():
-					return "↑↓ 选择   ↵ 使用模板   ⌘E 编辑   esc 返回"
+					return "↑↓ 选择   ↵ 运行   ⌘E 编辑   ⌘N 用 AI 组合   esc 返回"
 				case p.busy.Get():
 					return p.providerLabel.Get() + " · esc 停止"
+				case len(p.branchIDs.Get()) > 1:
+					return p.providerLabel.Get() + " · ←/→ 切换分支"
 				case p.result.Get() != "":
 					return p.providerLabel.Get()
 				}
@@ -616,23 +1170,23 @@ func (a *app) inputKey(k ui.TextKey) bool {
 	return true
 }
 
-// listKey handles the keys of the template search.
+// listKey handles the keys of the flow/template search.
 func (a *app) listKey(k ui.TextKey) bool {
 	p := a.panel
 	switch {
 	case k.Key == ui.KeyDown || k.Key == ui.KeyUp:
-		ts := p.shown.Peek()
-		if len(ts) == 0 {
+		fs := p.shown.Peek()
+		if len(fs) == 0 {
 			return true
 		}
-		i := slices.IndexFunc(ts, func(t template) bool { return t.ID == p.chosen.Peek() })
+		i := slices.IndexFunc(fs, func(f core.Flow) bool { return f.ID == p.chosen.Peek() })
 		if k.Key == ui.KeyDown {
 			i++
 		} else {
 			i--
 		}
-		i = max(0, min(i, len(ts)-1))
-		p.chosen.Set(ts[i].ID)
+		i = max(0, min(i, len(fs)-1))
+		p.chosen.Set(fs[i].ID)
 		if p.list != nil {
 			p.list.ScrollTo(i, 0)
 		}
@@ -683,44 +1237,367 @@ func (a *app) runLabel() string {
 		return "重排结果 · 自定义"
 	case modeTemplates:
 		return a.templateName(p.template.Peek())
+	case modeOCR:
+		if name := a.templateName(p.ocrFlowID.Peek()); name != "" {
+			return name
+		}
+		return "译文 · " + p.target.Peek()
 	}
 	return "译文 · " + p.target.Peek()
+}
+
+func initialFlowSteps(f core.Flow) ([]stepView, []stepView) {
+	var steps []stepView
+	var firstStage []stepView
+	for si, st := range f.Stages {
+		for _, step := range st.Steps {
+			name := strings.TrimSpace(step.Name)
+			if name == "" {
+				name = blockShortTitle(step.Block)
+			}
+			sv := stepView{stageIndex: si, id: step.ID, name: name, block: step.Block, status: "pending"}
+			steps = append(steps, sv)
+			if si == 0 {
+				firstStage = append(firstStage, sv)
+			}
+		}
+	}
+	return steps, firstStage
+}
+
+func stepsOfStage(steps []stepView, stageIndex int) []stepView {
+	var out []stepView
+	for _, st := range steps {
+		if st.stageIndex == stageIndex {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func stepViewsFromResults(res []core.StepResult) []stepView {
+	out := make([]stepView, len(res))
+	for i, r := range res {
+		status := "done"
+		errText := ""
+		switch {
+		case r.Skipped:
+			status = "skipped"
+		case r.Err != nil:
+			status = "error"
+			errText = r.Err.Error()
+		}
+		name := r.StepName
+		if name == "" {
+			name = blockShortTitle(r.Block)
+		}
+		out[i] = stepView{
+			stageIndex: r.StageIndex, id: r.StepID, name: name, block: r.Block,
+			status: status, text: r.Output, errText: errText, elapsed: r.Elapsed,
+		}
+	}
+	return out
+}
+
+// runCaptureFlow runs the configured image OCR flow on img in modeOCR.
+func (a *app) runCaptureFlow(img []byte) {
+	p := a.panel
+	flowID := p.ocrFlowID.Peek()
+	f, ok := flowByID(p.flows.Peek(), flowID)
+	if !ok {
+		f, _ = flowByID(p.flows.Peek(), core.DefaultConfig().OCRFlowID)
+	}
+	p.source = core.SourceContext{Origin: core.OriginCapture}
+	a.runFlowInPanel(f, core.FlowInput{
+		Image:      append([]byte(nil), img...),
+		TargetLang: p.target.Peek(),
+		Source:     p.source,
+	}, true)
+}
+
+// runFlowInPanel executes f through Workspace.RunFlow, streaming step progress
+// and parallel branch outputs cleanly into the panel's signals.
+func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) {
+	p := a.panel
+	if p.cancel != nil {
+		p.cancel()
+	}
+	label := f.Name
+	if label == "" {
+		label = a.runLabel()
+	}
+	activeKey := p.keyPeek()
+	p.gen++
+	gen := p.gen
+	ctx, cancel := context.WithCancel(context.Background())
+	p.cancel = cancel
+	initSteps, initBranches := initialFlowSteps(f)
+	p.updateOutput(activeKey, func(output) output {
+		return output{label: label, flowID: f.ID, steps: initSteps, branches: initBranches}
+	})
+	p.activeBranch.Set(0)
+	p.inspectStep.Set("")
+	p.err.Set("")
+	if isCapture {
+		p.status.Set("识别中…")
+	} else {
+		p.status.Set("生成中…")
+	}
+	p.busy.Set(true)
+	p.sourceOpen.Set(false)
+	post := p.post
+	start := time.Now()
+	flowCopy := f
+	isMulti := len(initSteps) > 1
+	go func() {
+		defer cancel()
+		res, err := a.workspace().RunFlow(ctx, core.FlowRequest{Inline: &flowCopy, Input: input}, func(ev core.FlowEvent) {
+			post(func() {
+				if p.gen != gen {
+					return
+				}
+				switch ev.Kind {
+				case core.EventStageStart:
+					p.updateOutput(activeKey, func(o output) output {
+						if br := stepsOfStage(o.steps, ev.StageIndex); len(br) > 0 {
+							o.branches = br
+						}
+						return o
+					})
+				case core.EventStepStart:
+					if isCapture && ev.Block == "ocr" {
+						p.status.Set("识别中…")
+					} else if ev.StepName != "" && isMulti {
+						p.status.Set(ev.StepName + "…")
+					}
+					p.updateOutput(activeKey, func(o output) output {
+						for i := range o.steps {
+							if o.steps[i].id == ev.StepID {
+								o.steps[i].status = "running"
+							}
+						}
+						for i := range o.branches {
+							if o.branches[i].id == ev.StepID {
+								o.branches[i].status = "running"
+							}
+						}
+						return o
+					})
+				case core.EventStepDelta:
+					p.updateOutput(activeKey, func(o output) output {
+						for i := range o.steps {
+							if o.steps[i].id == ev.StepID {
+								o.steps[i].text += ev.Delta
+							}
+						}
+						for i := range o.branches {
+							if o.branches[i].id == ev.StepID {
+								o.branches[i].text += ev.Delta
+							}
+						}
+						if len(o.branches) <= 1 {
+							o.text += ev.Delta
+						} else {
+							for _, b := range o.branches {
+								if b.text != "" {
+									o.text = b.text
+									break
+								}
+							}
+						}
+						return o
+					})
+				case core.EventStepDone:
+					if isCapture && ev.Block == "ocr" {
+						p.input.Set(ev.Output)
+						p.lastOCRText = ev.Output
+						newKey := p.keyPeek()
+						if newKey != activeKey {
+							p.moveOutputKey(activeKey, newKey)
+							activeKey = newKey
+						}
+					}
+					p.updateOutput(activeKey, func(o output) output {
+						for i := range o.steps {
+							if o.steps[i].id == ev.StepID {
+								o.steps[i].status = "done"
+								o.steps[i].text = ev.Output
+								o.steps[i].elapsed = ev.Elapsed
+							}
+						}
+						for i := range o.branches {
+							if o.branches[i].id == ev.StepID {
+								o.branches[i].status = "done"
+								o.branches[i].text = ev.Output
+								o.branches[i].elapsed = ev.Elapsed
+							}
+						}
+						if len(o.branches) <= 1 {
+							o.text = ev.Output
+						} else if o.branches[0].id == ev.StepID || o.text == "" {
+							o.text = ev.Output
+						}
+						return o
+					})
+				case core.EventStepSkip:
+					p.updateOutput(activeKey, func(o output) output {
+						for i := range o.steps {
+							if o.steps[i].id == ev.StepID {
+								o.steps[i].status = "skipped"
+							}
+						}
+						for i := range o.branches {
+							if o.branches[i].id == ev.StepID {
+								o.branches[i].status = "skipped"
+							}
+						}
+						return o
+					})
+				case core.EventStepError:
+					errMsg := ""
+					if ev.Err != nil {
+						errMsg = ev.Err.Error()
+					}
+					p.updateOutput(activeKey, func(o output) output {
+						for i := range o.steps {
+							if o.steps[i].id == ev.StepID {
+								o.steps[i].status = "error"
+								o.steps[i].errText = errMsg
+								o.steps[i].elapsed = ev.Elapsed
+							}
+						}
+						for i := range o.branches {
+							if o.branches[i].id == ev.StepID {
+								o.branches[i].status = "error"
+								o.branches[i].errText = errMsg
+								o.branches[i].elapsed = ev.Elapsed
+							}
+						}
+						return o
+					})
+				}
+			})
+		})
+		elapsed := res.Elapsed
+		if elapsed == 0 {
+			elapsed = time.Since(start)
+		}
+		post(func() {
+			if p.gen != gen {
+				return
+			}
+			p.busy.Set(false)
+			p.cancel = nil
+			switch {
+			case errors.Is(err, context.Canceled):
+				p.status.Set("已停止")
+			case err != nil:
+				p.status.Set("")
+				if errors.Is(err, core.ErrEmptyOCR) {
+					p.err.Set(core.ErrEmptyOCR.Error())
+				} else if isCapture && strings.TrimSpace(p.input.Peek()) == "" {
+					p.err.Set("识别失败：" + err.Error())
+				} else {
+					p.err.Set(err.Error())
+				}
+				if p.result.Peek() == "" {
+					p.sourceOpen.Set(true)
+				}
+			default:
+				p.updateOutput(activeKey, func(o output) output {
+					o.text = res.FinalText
+					if len(res.Steps) > 0 {
+						o.steps = stepViewsFromResults(res.Steps)
+					}
+					if len(res.Branches) > 0 {
+						o.branches = stepViewsFromResults(res.Branches)
+					}
+					return o
+				})
+				if isMulti {
+					doneCount := 0
+					for _, st := range res.Steps {
+						if !st.Skipped && st.Err == nil {
+							doneCount++
+						}
+					}
+					p.status.Set(fmt.Sprintf("%d 步完成 · %.1fs", doneCount, elapsed.Seconds()))
+				} else {
+					p.status.Set(fmt.Sprintf("生成完成 · %.1fs", elapsed.Seconds()))
+				}
+			}
+		})
+	}()
 }
 
 // run sends the input to the core, streaming the reply into the result.
 func (a *app) run() {
 	p := a.panel
 	text := strings.TrimSpace(p.input.Peek())
-	if text == "" || p.listShown() {
+	if p.listShown() {
 		return
 	}
+	mode := p.mode.Peek()
+	source := p.source
+	if source.Origin == "" {
+		source.Origin = core.OriginManual
+	}
+	target := p.target.Peek()
+
+	if mode == modeOCR {
+		ocrFlow, ok := flowByID(p.flows.Peek(), p.ocrFlowID.Peek())
+		if !ok {
+			ocrFlow, _ = flowByID(p.flows.Peek(), core.DefaultConfig().OCRFlowID)
+		}
+		if text != "" && (len(p.lastImage) == 0 || text != p.lastOCRText) {
+			if cont, ok := flowAfterLeadingOCR(ocrFlow); ok {
+				a.runFlowInPanel(cont, core.FlowInput{Text: text, Image: p.lastImage, TargetLang: target, Source: source}, false)
+				return
+			}
+			// OCR-only flow with edited text: fall through to atomic Translate below.
+		} else if len(p.lastImage) > 0 {
+			a.runCaptureFlow(p.lastImage)
+			return
+		} else if text == "" {
+			return
+		}
+	}
+
+	if text == "" {
+		return
+	}
+	if mode == modeTemplates {
+		f, ok := flowByID(p.flows.Peek(), p.template.Peek())
+		if !ok {
+			p.err.Set("流水线不存在")
+			return
+		}
+		a.runFlowInPanel(f, core.FlowInput{Text: text, Image: p.lastImage, TargetLang: target, Source: source}, false)
+		return
+	}
+
 	if p.cancel != nil {
 		p.cancel()
 	}
 	label := a.runLabel()
-	key := p.key()
+	key := p.keyPeek()
 	p.gen++
 	gen := p.gen
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
-	p.updateOutput(key, func(o output) output { return output{label: label} })
+	p.updateOutput(key, func(output) output { return output{label: label} })
+	p.activeBranch.Set(0)
+	p.inspectStep.Set("")
 	p.err.Set("")
 	p.status.Set("生成中…")
 	p.busy.Set(true)
 	p.sourceOpen.Set(false)
 	post := p.post
 	start := time.Now()
-	source := p.source
-	if source.Origin == "" {
-		source.Origin = core.OriginManual
-	}
 	// Signals belong to the UI thread. Snapshot every request input here;
 	// the worker below must not touch the panel's signals.
-	mode := p.mode.Peek()
 	style := p.style.Peek()
 	custom := p.custom.Peek()
-	templateID := p.template.Peek()
-	target := p.target.Peek()
 	go func() {
 		defer cancel()
 		onDelta := func(delta string) {
@@ -739,10 +1616,6 @@ func (a *app) run() {
 		case modeRewrite:
 			result, err = a.workspace().Rewrite(ctx, core.RewriteRequest{
 				Text: text, StyleIndex: style, CustomInstruction: custom, Source: source,
-			}, onDelta)
-		case modeTemplates:
-			result, err = a.workspace().RunTemplate(ctx, core.TemplateRequest{
-				TemplateID: templateID, Text: text, TargetLang: target, Source: source,
 			}, onDelta)
 		default:
 			result, err = a.workspace().Translate(ctx, core.TranslateRequest{
@@ -787,8 +1660,8 @@ func (a *app) stop() {
 	}
 }
 
-// escape stops the reply being streamed, leaves the template list or the
-// template, or hides the panel.
+// escape stops the reply being streamed, leaves the flow list or active flow,
+// or hides the panel.
 func (a *app) escape() {
 	p := a.panel
 	switch {

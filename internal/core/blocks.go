@@ -406,7 +406,11 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	if useSystem && in.SystemOCR != nil {
 		text, err := in.SystemOCR(ctx, in.Image)
 		if err == nil {
-			return strings.TrimSpace(text), nil
+			text = strings.TrimSpace(text)
+			if text == "" {
+				return "", ErrEmptyOCR
+			}
+			return text, nil
 		}
 		if mode == "system" || !errors.Is(err, errors.ErrUnsupported) {
 			return "", err
@@ -420,7 +424,14 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	}
 	result, err := in.RunLLM(ctx, "", prompt, in.Image, nil)
 	text, err2 := llmText(result, err)
-	return strings.TrimSpace(text), err2
+	if err2 != nil {
+		return "", err2
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", ErrEmptyOCR
+	}
+	return text, nil
 }
 
 func handleTranslateBlock(ctx context.Context, in BlockInput) (string, error) {

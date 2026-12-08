@@ -6,6 +6,7 @@ const (
 	modeRewrite
 	modeOCR
 	modeTemplates
+	modeFlows = modeTemplates
 )
 
-var modeLabels = []string{"翻译", "重排", "截图识别", "模板"}
+var modeLabels = []string{"翻译", "重排", "截图识别", "流水线"}

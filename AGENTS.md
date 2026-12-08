@@ -23,11 +23,12 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
   - `config.go` — `config.json` in `PathUserData`, legacy v0 migration, whitelist sanitization.
   - `vault.go` — AES-256-GCM `Vault` behind `SecretStore`, key masking.
   - `templates.go` — built-in prompts, rewrite styles, target language whitelist, user templates.
+  - `flow.go`, `blocks.go`, `flow_builtin.go`, `flow_engine.go`, `flow_composer.go` — modular Stage-Branch `Flow` model, `BlockRegistry` (6 safe primitives: `ocr`, `translate`, `rewrite`, `prompt`, `transform`, `when`; reserved elevated trust levels), concurrent `FlowEngine` with serialized `onEvent` & partial-success tolerance, 4 built-in flows, and multi-turn AI `DraftFlow` composer.
   - `context.go` — `SourceContext` desktop context envelope and `AppInfo`.
   - `llm.go`, `workbuddy.go`, `openrouter.go` — OpenAI-compatible SSE client, WorkBuddy & OpenRouter OAuth flows.
-- `main.go` — desktop GUI shell lifecycle: single instance, wires `core.OpenDataDir` + `Subscribe` to windows/tray/mouse, global shortcuts (⌥M panel, ⌥⇧M screenshot OCR; fallbacks if occupied), selection and screenshot flows.
-- `panel.go` — central panel view consuming `core.Workspace`: modes 翻译/重排/截图识别/模板, streaming output, copy/replace/regenerate, collapsible source, lazy-loaded `mascot` bitmap (`sync.OnceValue`).
-- `settings.go`, `settings_templates.go` — settings window (5 tabs: 通用/服务商与模型/提示词模板/外观/关于) consuming `core.Admin` (and `core.Workspace` for templates); renders redacted `ProviderStatus` from `Snapshot`, never raw secrets.
+- `main.go` — desktop GUI shell lifecycle: single instance, wires `core.OpenDataDir` + `Subscribe` to windows/tray/mouse, global shortcuts (⌥M panel, ⌥⇧M screenshot OCR; fallbacks if occupied), selection and `OCRFlowID`-powered screenshot flows.
+- `panel.go` — central panel view consuming `core.Workspace`: modes 翻译/重排/截图识别/流水线, serial step progress strip & intermediate output inspector, hybrid parallel layout (2-branch default side-by-side split with 1-click toggle to tabs; 3+ auto-tabs), OCR flow switching & edit-rerun, copy/replace/regenerate, collapsible source, lazy-loaded `mascot` bitmap (`sync.OnceValue`).
+- `settings.go`, `settings_templates.go` — settings window (5 tabs: 通用/服务商与模型/流水线与模板/外观/关于) consuming `core.Admin` (and `core.Workspace` for flows/templates); includes default OCR flow selector, unified flow/template management, structured Stage-Branch AI Flow Composer (multi-turn `DraftFlow` + step-by-step dry-run), and redacted `ProviderStatus` from `Snapshot`, never raw secrets.
 - `onboarding.go` — 4-step first-run flow (permissions → provider → shortcuts → done) consuming `core.Admin`.
 - `core_types.go`, `modes.go`, `appname.go` — shell-side aliases for `core` value types, panel mode enums, localized app name.
 - `theme.go` — light/dark/system themes.
@@ -35,7 +36,7 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
 - `desktop.go` + `desktop_darwin.go` / `desktop_windows.go` / `desktop_linux.go` — platform integration. macOS is implemented in **pure Go** via `github.com/ebitengine/purego` + the objc runtime (AX selected-text read, synthetic Cmd+C/V, frontmost-app detection, global mouse monitor, Vision OCR). Windows/Linux are stubs. **No cgo anywhere.** The Swift native module approach was abandoned (broken toolchain on the dev machine); do not resurrect `modules/macdesktop`.
 - `e2e.go` — build tag `e2e`: imports the automation plugin (`MYGO_AUTOMATION` socket) and honors `MYAOI_DATA` for an isolated config dir.
 - `resources/` — icon and tray PNGs rendered from `brand/mascot/*.svg` with `rsvg-convert`.
-- `docs/DESIGN_BRIEF.md`, `docs/MCP_API_DESIGN.md`, `design/stitch/`, `design/e2e/` — product/architecture design source of truth; e2e screenshots.
+- `docs/DESIGN_BRIEF.md`, `docs/FLOW_ARCHITECTURE_DESIGN.md`, `docs/MCP_API_DESIGN.md`, `design/stitch/`, `design/e2e/` — product/architecture design source of truth; e2e screenshots.
 
 ## Conventions
 

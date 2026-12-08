@@ -29,7 +29,7 @@ const (
 )
 
 func tabLabels() []string {
-	return []string{"通用", "服务商与模型", "提示词模板", "外观", "关于" + appName()}
+	return []string{"通用", "服务商与模型", "流水线与模板", "外观", "关于" + appName()}
 }
 
 var (
@@ -90,6 +90,19 @@ type settingsState struct {
 	tPromptEl                    *ui.TextAreaElement
 	custom                       *ui.Signal[[]template]
 
+	flows       *ui.Signal[[]core.Flow]
+	blocks      *ui.Signal[[]core.BlockSpec]
+	ocrFlowID   *ui.Signal[string]
+	ocrFlowName *ui.Signal[string]
+	fInput      *ui.Signal[int]
+	fStages     *ui.Signal[[]*stageDraft]
+	fNextKey    int
+	draftID     string
+	trySteps    *ui.Signal[[]stepView]
+	tryStepIDs  *ui.Memo[[]string]
+	draftCancel context.CancelFunc
+	tryCancel   context.CancelFunc
+
 	post    func(func())
 	openURL func(string)
 }
@@ -118,6 +131,14 @@ func newSettingsState(a *app) *settingsState {
 		tBuiltin: ui.NewSignal(false), aiAsk: ui.NewSignal(""), tryInput: ui.NewSignal(""), tryOutput: ui.NewSignal(""),
 		aiBusy: ui.NewSignal(false), tryBusy: ui.NewSignal(false), tStatus: ui.NewSignal(""),
 		custom: ui.NewSignalFunc(cfg.Templates, slices.Equal),
+
+		flows:       ui.NewSignalFunc(append([]core.Flow(nil), snap.Flows...), nil),
+		blocks:      ui.NewSignalFunc(append([]core.BlockSpec(nil), snap.Blocks...), nil),
+		ocrFlowID:   ui.NewSignal(cfg.OCRFlowID),
+		ocrFlowName: ui.NewSignal(flowNameByID(snap.Flows, cfg.OCRFlowID)),
+		fInput:      ui.NewSignal(0),
+		fStages:     ui.NewSignalFunc[[]*stageDraft](nil, nil),
+		trySteps:    ui.NewSignalFunc[[]stepView](nil, nil),
 	}
 	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
 	st.sceneText, st.sceneOCR, st.sceneTpl = ui.NewSignal(name(cfg.TextProvider)), ui.NewSignal(name(cfg.OCRProvider)), ui.NewSignal(name(cfg.TemplateProvider))
@@ -147,6 +168,7 @@ func (a *app) showSettingsWith(tab int, id string) {
 	}
 	a.settings = newSettingsState(a)
 	st := a.settings
+	st.open(a, tab, id)
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:           appName() + " 设置",
 		Width:           settingsWidth,
@@ -154,10 +176,7 @@ func (a *app) showSettingsWith(tab int, id string) {
 		MinWidth:        settingsWidth,
 		MinHeight:       420,
 		DisableMaximize: true,
-		Content: ui.View(func() {
-			a.settingsView()
-			st.open(a, tab, id)
-		}),
+		Content:         ui.View(a.settingsView),
 	})
 	a.settingsWin.OnClosed(func() {
 		if st.loginCancel != nil {
@@ -165,6 +184,12 @@ func (a *app) showSettingsWith(tab int, id string) {
 		}
 		if st.orCancel != nil {
 			st.orCancel()
+		}
+		if st.draftCancel != nil {
+			st.draftCancel()
+		}
+		if st.tryCancel != nil {
+			st.tryCancel()
 		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
@@ -307,6 +332,13 @@ func (a *app) generalTab(st *settingsState) {
 	})
 
 	ui.Text("截图识别").Style(sectionTitle)
+	ocrFlowNames := func() []string {
+		var ns []string
+		for _, f := range imageFlows(st.flows.Get()) {
+			ns = append(ns, f.Name)
+		}
+		return ns
+	}
 	ui.Column().Style(group).Children(func() {
 		mac := runtime.GOOS == "darwin"
 		note := "AI 识图使用「服务商与模型」里为截图识别指定的模型"
@@ -316,6 +348,9 @@ func (a *app) generalTab(st *settingsState) {
 		settingRowView("识别引擎", note, func() {
 			ui.Segmented(st.ocrEngine, "系统识别（本机）", "AI 识图").Label("识别引擎").Disabled(!mac)
 		})
+		settingRowView("默认截图流水线", "按下截图快捷键后自动运行的图像处理流程", func() {
+			ui.Select(st.ocrFlowName, ocrFlowNames).Label("默认截图流水线")
+		})
 	})
 	ui.Watch(st.ocrEngine.Get, func(v, _ int) {
 		e := ocrSystem
@@ -324,6 +359,21 @@ func (a *app) generalTab(st *settingsState) {
 		}
 		if e != a.config().OCREngine {
 			_ = a.kernel.SetOCREngine(e)
+		}
+	})
+	ui.Watch(st.ocrFlowName.Get, func(name, _ string) {
+		if name == "" {
+			return
+		}
+		for _, f := range imageFlows(st.flows.Peek()) {
+			if f.Name == name {
+				if f.ID == st.ocrFlowID.Peek() {
+					return
+				}
+				st.ocrFlowID.Set(f.ID)
+				_ = a.kernel.SetOCRFlow(f.ID)
+				return
+			}
 		}
 	})
 
@@ -412,7 +462,8 @@ func (a *app) appearanceTab(st *settingsState) {
 			{"唤出面板", keysText(a.config().PanelShortcut)}, {"截图识别", keysText(a.config().OCRShortcut)},
 			{"切换模式", "Tab · " + ui.ShortcutText(ui.Cmd, ui.Key1) + "–4"}, {"执行", "↵"}, {"换行", "⇧↵"},
 			{"复制结果", ui.ShortcutText(ui.Cmd, ui.KeyC)}, {"替换原文", ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
-			{"重新生成", ui.ShortcutText(ui.Cmd, ui.KeyR)}, {"使用第 n 个模板", ui.ShortcutText(ui.Alt, ui.Key1) + "–9"}, {"关闭", "Esc"},
+			{"重新生成", ui.ShortcutText(ui.Cmd, ui.KeyR)}, {"运行第 n 条流水线", ui.ShortcutText(ui.Alt, ui.Key1) + "–9"},
+			{"切换并联分支", "← / → · " + ui.ShortcutText(ui.Alt, ui.KeyLeft) + " / " + ui.ShortcutText(ui.Alt, ui.KeyRight)}, {"关闭", "Esc"},
 		} {
 			settingRowView(r[0], "", func() { ui.Text(r[1]).Style(badge) })
 		}
@@ -471,6 +522,20 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	if st.custom != nil {
 		st.custom.Set(append([]template(nil), cfg.Templates...))
 	}
+	if st.flows != nil {
+		st.flows.Set(append([]core.Flow(nil), snap.Flows...))
+	}
+	if st.blocks != nil {
+		st.blocks.Set(append([]core.BlockSpec(nil), snap.Blocks...))
+	}
+	if st.ocrFlowID != nil {
+		st.ocrFlowID.Set(cfg.OCRFlowID)
+	}
+	if st.ocrFlowName != nil {
+		if n := flowNameByID(snap.Flows, cfg.OCRFlowID); n != "" {
+			st.ocrFlowName.Set(n)
+		}
+	}
 
 	if id := st.editing.Peek(); id != "" {
 		if ps, ok := providerStatusOf(snap, id); ok {
@@ -509,7 +574,7 @@ func (a *app) providersTab(st *settingsState) {
 	ui.Column().Style(group).Children(func() {
 		settingRowView("文本翻译 & 改写", "", func() { ui.Select(st.sceneText, names).Label("文本翻译 & 改写") })
 		settingRowView("截图 OCR 识别", "使用 AI 识图时，需要支持图片输入的模型", func() { ui.Select(st.sceneOCR, names).Label("截图 OCR 识别") })
-		settingRowView("AI 辅助生成模板", "", func() { ui.Select(st.sceneTpl, names).Label("AI 辅助生成模板") })
+		settingRowView("AI 辅助编排流水线与模板", "", func() { ui.Select(st.sceneTpl, names).Label("AI 辅助编排流水线与模板") })
 	})
 	watchScene := func(sig *ui.Signal[string], which string) {
 		ui.Watch(sig.Get, func(name, prev string) {
