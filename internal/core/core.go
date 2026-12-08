@@ -57,7 +57,9 @@ type Snapshot struct {
 	Rev       uint64
 	Config    Config
 	Providers []ProviderStatus
-	Templates []Template // built-ins first, then user templates
+	Templates []Template  // built-ins first, then user templates
+	Flows     []Flow      // built-in/user flows, then non-conflicting template mappings
+	Blocks    []BlockSpec // the live block registry, deeply copied
 }
 
 type RunResult struct {
@@ -104,6 +106,13 @@ type Workspace interface {
 	RecognizeImage(ctx context.Context, png []byte) (string, error)
 	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
 
+	Blocks() []BlockSpec
+	RunFlow(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error)
+	ValidateFlow(f Flow) error
+	SaveFlow(f Flow) (Flow, error)
+	DeleteFlow(id string) error
+	DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, error)
+
 	SaveTemplate(t Template) (Template, error)
 	DeleteTemplate(id string) error
 	SetTargetLang(lang string) error
@@ -132,14 +141,17 @@ type Admin interface {
 	SetSelectionBehavior(trigger, clipboardFallback bool) error
 	SetShortcuts(panel, ocr string) error
 	SetOCREngine(engine string) error
+	SetOCRFlow(flowID string) error
 	SetOnboarded(done bool) error
 }
 
 // Core is the in-process headless kernel. It implements both Workspace and
 // Admin; callers choose the narrower interface they are allowed to see.
 type Core struct {
-	store  *Store
-	engine *engine
+	store      *Store
+	engine     *engine
+	registry   *BlockRegistry
+	flowEngine *FlowEngine
 }
 
 var _ Admin = (*Core)(nil)
@@ -162,8 +174,11 @@ func New(opts Options) (*Core, error) {
 // NewWithConfig opens a core over cfg. It is primarily useful for tests and
 // for embedders that perform their own migration before construction.
 func NewWithConfig(cfg Config, opts Options) (*Core, error) {
+	registry := DefaultBlockRegistry()
 	store := newStore(cfg, opts.DataDir, opts.Secrets)
-	return &Core{store: store, engine: newEngine(store, opts)}, nil
+	store.blocks = registry.Blocks
+	engine := newEngine(store, opts)
+	return &Core{store: store, engine: engine, registry: registry, flowEngine: newFlowEngine(store, engine, registry)}, nil
 }
 
 // OpenDataDir opens the production core rooted at dir, preserving the
@@ -319,6 +334,117 @@ func (c *Core) ListModels(ctx context.Context, providerID string) ([]ModelOption
 		return nil, ErrNoProvider
 	}
 	return c.engine.listModels(ctx, p, "")
+}
+
+// Blocks returns the live block registry as immutable copies.
+func (c *Core) Blocks() []BlockSpec { return c.registry.Blocks() }
+
+// ValidateFlow statically validates a flow at the Workspace trust boundary.
+func (c *Core) ValidateFlow(f Flow) error { return ValidateFlow(c.registry, f, false) }
+
+// RunFlow executes a saved/builtin flow or an unsaved inline draft. Legacy
+// template IDs resolve through their one-step flow mapping for compatibility.
+func (c *Core) RunFlow(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error) {
+	var f Flow
+	if req.Inline != nil {
+		f = copyFlow(*req.Inline)
+	} else {
+		cfg := c.store.Snapshot().Config
+		flows := AllFlows(cfg.Flows, cfg.Templates)
+		i := slices.IndexFunc(flows, func(x Flow) bool { return x.ID == req.FlowID })
+		if i < 0 {
+			return FlowResult{}, errors.New("流水线不存在")
+		}
+		f = flows[i]
+	}
+	return c.flowEngine.run(ctx, f, req.Input, onEvent)
+}
+
+func flowIDTaken(flows []Flow, id string) bool {
+	return slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == id })
+}
+
+// SaveFlow creates or replaces a user flow. Built-in flows are immutable by
+// construction, and Workspace authoring never accepts elevated blocks.
+func (c *Core) SaveFlow(f Flow) (Flow, error) {
+	f.ID = strings.TrimSpace(f.ID)
+	f.Name = strings.TrimSpace(f.Name)
+	f.Description = strings.TrimSpace(f.Description)
+	if f.Input == "" {
+		f.Input = MediaText
+	}
+	if f.Builtin || strings.HasPrefix(f.ID, "builtin.") {
+		return Flow{}, errBuiltinFlow
+	}
+	var out Flow
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		all := AllFlows(cfg.Flows, cfg.Templates)
+		if f.ID == "" || f.ID == "new" {
+			base := "custom.flow." + strconv.FormatInt(time.Now().UnixNano(), 36)
+			f.ID = base
+			for n := 2; flowIDTaken(all, f.ID); n++ {
+				f.ID = base + "-" + strconv.Itoa(n)
+			}
+		}
+		f.Builtin = false
+		if err := ValidateFlow(c.registry, f, false); err != nil {
+			return false, err
+		}
+		if i := slices.IndexFunc(cfg.Flows, func(x Flow) bool { return x.ID == f.ID }); i >= 0 {
+			cfg.Flows[i] = copyFlow(f)
+		} else {
+			cfg.Flows = append(cfg.Flows, copyFlow(f))
+		}
+		if cfg.OCRFlowID == f.ID && f.Input != MediaImage && f.Input != MediaAny {
+			cfg.OCRFlowID = DefaultConfig().OCRFlowID
+		}
+		out = copyFlow(f)
+		return true, nil
+	})
+	return out, err
+}
+
+// DeleteFlow deletes a user flow, never a built-in one. Deleting the active
+// OCR flow returns that setting to the safe built-in default.
+func (c *Core) DeleteFlow(id string) error {
+	if strings.HasPrefix(id, "builtin.") {
+		return errBuiltinFlow
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		before := len(cfg.Flows)
+		cfg.Flows = slices.DeleteFunc(cfg.Flows, func(f Flow) bool { return f.ID == id })
+		if len(cfg.Flows) == before {
+			return false, errors.New("流水线不存在")
+		}
+		if cfg.OCRFlowID == id {
+			cfg.OCRFlowID = DefaultConfig().OCRFlowID
+		}
+		return true, nil
+	})
+}
+
+// SetOCRFlow selects the pipeline used by the image entry. The target must
+// exist and accept image input; pure text flows are rejected.
+func (c *Core) SetOCRFlow(flowID string) error {
+	flowID = strings.TrimSpace(flowID)
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		flows := AllFlows(cfg.Flows, cfg.Templates)
+		i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == flowID })
+		if i < 0 {
+			return false, errors.New("流水线不存在")
+		}
+		if flows[i].Input != MediaImage && flows[i].Input != MediaAny {
+			return false, errors.New("截图识别流水线必须接受图像输入")
+		}
+		if err := ValidateFlow(c.registry, flows[i], false); err != nil {
+			return false, err
+		}
+		if cfg.OCRFlowID == flowID {
+			return false, nil
+		}
+		cfg.OCRFlowID = flowID
+		return true, nil
+	})
 }
 
 var (

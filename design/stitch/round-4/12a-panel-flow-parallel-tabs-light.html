@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2f3130",
+            "on-secondary-fixed": "#321207",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f4f3f1",
+            "outline-variant": "#dcc1b9",
+            "primary-fixed": "#ffdbd0",
+            "on-primary-fixed": "#390c00",
+            "on-secondary": "#ffffff",
+            "on-primary-container": "#fffbff",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "on-error": "#ffffff",
+            "on-secondary-fixed-variant": "#663c2d",
+            "secondary-fixed-dim": "#f5b9a5",
+            "secondary": "#815343",
+            "background": "#faf9f7",
+            "on-surface-variant": "#55423c",
+            "surface-tint": "#9b4425",
+            "primary": "#984223",
+            "surface-container": "#efeeec",
+            "error-container": "#ffdad6",
+            "on-tertiary-fixed": "#002020",
+            "on-tertiary-container": "#f3fffe",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "outline": "#89726b",
+            "tertiary-container": "#008282",
+            "on-surface": "#1a1c1b",
+            "on-primary-fixed-variant": "#7c2e10",
+            "tertiary": "#006767",
+            "error": "#ba1a1a",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-bright": "#faf9f7",
+            "surface": "#faf9f7",
+            "secondary-container": "#fec1ad",
+            "on-secondary-container": "#7a4c3d",
+            "primary-container": "#b75a39",
+            "surface-container-high": "#e9e8e6",
+            "on-background": "#1a1c1b",
+            "secondary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-variant": "#e3e2e0",
+            "surface-dim": "#dbdad8",
+            "surface-container-highest": "#e3e2e0",
+            "tertiary-fixed": "#89f4f3"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+    .keycap {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.14), 0 4px 16px -4px rgba(26, 28, 27, 0.06);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-container-high flex items-center justify-center p-6 relative overflow-hidden select-none">
+<!-- Softly Blurred Abstract Light-Neutral Desktop Wallpaper -->
+<div class="fixed inset-0 pointer-events-none">
+<div class="absolute inset-0 bg-gradient-to-br from-surface-bright via-surface-container to-surface-container-high"></div>
+<div class="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-primary-fixed/40 blur-3xl opacity-70"></div>
+<div class="absolute top-1/3 -right-24 w-[480px] h-[480px] rounded-full bg-secondary-fixed/40 blur-3xl opacity-60"></div>
+<div class="absolute -bottom-32 left-1/3 w-[560px] h-[420px] rounded-full bg-surface-container-lowest/80 blur-3xl opacity-80"></div>
+</div>
+<!-- Centered Floating Spotlight Panel (~680px wide, ~440px height) -->
+<main class="relative z-10 w-full max-w-[680px] min-h-[440px] rounded-[16px] bg-surface-container-lowest/80 backdrop-blur-2xl border border-outline-variant/40 spotlight-shadow flex flex-col justify-between overflow-hidden">
+<!-- 1. Top Compact Control Header -->
+<header class="flex items-center justify-between px-4 py-3 border-b border-outline-variant/30 gap-3"><nav aria-label="功能切换" class="flex items-center gap-1"><button class="mode-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all duration-150 active:scale-[0.98]" data-mode="translate" type="button"><span>翻译</span><span class="keycap text-[11px] opacity-65">⌘1</span></button><button class="mode-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all duration-150 active:scale-[0.98]" data-mode="rewrite" type="button"><span>重排</span><span class="keycap text-[11px] opacity-65">⌘2</span></button><button class="mode-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-all duration-150 active:scale-[0.98]" data-mode="ocr" type="button"><span>截图识别</span><span class="keycap text-[11px] opacity-65">⌘3</span></button><button class="mode-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#C76644] text-white shadow-sm transition-all duration-150 active:scale-[0.98]" data-mode="pipeline" type="button"><span>流水线</span><span class="keycap text-[11px] opacity-85">⌘4</span></button></nav><div class="flex items-center gap-2 shrink-0"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#C76644]/10 text-[#C76644] border border-[#C76644]/20">长文速读</span><button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-medium text-on-surface border border-outline-variant/30 transition-colors active:scale-[0.98]" type="button"><span>简体中文</span><span class="text-[10px] text-on-surface-variant">▾</span></button><button class="px-2 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" type="button">设置</button></div></header>
+<!-- Main Content Body -->
+<div class="flex-1 flex flex-col px-5 py-4 gap-4">
+<!-- 2. Collapsible Editable Source Block -->
+<section class="rounded-xl bg-surface-container-low/90 border border-outline-variant/30 px-3.5 py-2.5 transition-all"><div class="flex items-center justify-between mb-1"><span class="text-[11px] font-medium text-on-surface-variant">原文 · 来自选区</span><button class="text-[11px] font-medium text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1" id="toggle-source-btn" type="button"><span id="toggle-source-label">编辑</span><span class="text-[10px] leading-none" id="toggle-source-icon">⌃</span></button></div><div class="transition-all duration-200" id="source-text-wrapper"><p class="text-[13px] leading-relaxed text-on-surface-variant outline-none focus:text-on-surface rounded px-0.5 -mx-0.5 truncate" contenteditable="true" id="source-text" spellcheck="false">Good software tools disappear into the background of your workflow. When an interface respects your attention, every keystroke feels intentional, fast, and calm.</p></div></section>
+<!-- Hairline Divider -->
+<div class="border-t border-outline-variant/30"></div>
+<!-- 3. Translation Output Area (Strictly NO mascot/character) -->
+<section class="flex-1 flex flex-col justify-start gap-2.5 pt-0.5 select-text"><div class="flex items-center justify-between gap-2 pb-1"><div class="flex items-center gap-1.5"><button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#C76644]/10 text-[#C76644] border border-[#C76644]/35 transition-all" type="button"><span>学术译文</span><span class="text-[10px]">✓</span><span class="keycap text-[10px] opacity-80">⌘1</span></button><button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30 hover:bg-surface-container transition-all" type="button"><span>核心要点</span><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span><span class="keycap text-[10px] opacity-65">⌘2</span></button></div><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/25">2 路并行 · 1.4s</span></div><div class="pt-1 space-y-3"><p class="text-[15px] leading-[1.75] text-on-surface font-normal">优秀的软件工具应当悄然隐入工作流的背景之中。当交互界面充分尊重用户的注意力时，每一次按键操作都会显得从容、迅捷且笃定。</p><p class="text-[15px] leading-[1.75] text-on-surface font-normal">这种克制的设计哲学不仅降低了认知负荷，更让工具本身成为思维的自然延伸，从而在高频使用中持续保持专注与高效。</p></div></section>
+</div>
+<!-- 4. Bottom Action & Shortcut Footer -->
+<footer class="flex items-center justify-between px-4 py-2.5 bg-surface-container-low/60 border-t border-outline-variant/30"><div class="text-[11px] font-medium text-on-surface-variant/80">服务商 · 默认模型 · 当前分支：学术译文</div><div class="flex items-center gap-1.5"><button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all active:scale-[0.98]" id="copy-btn" type="button"><span id="copy-label">复制当前</span><kbd class="keycap px-1.5 py-0.5 text-[10px] rounded bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant shadow-2xs">⌘C</kbd></button><button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all active:scale-[0.98]" type="button"><span>替换原文</span><kbd class="keycap px-1.5 py-0.5 text-[10px] rounded bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant shadow-2xs">⌘↵</kbd></button><button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all active:scale-[0.98]" type="button"><span>重新生成</span><kbd class="keycap px-1.5 py-0.5 text-[10px] rounded bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant shadow-2xs">⌘R</kbd></button></div></footer>
+</main>
+<script>
+    const modePills = document.querySelectorAll('.mode-pill');
+    modePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        modePills.forEach(p => {
+          p.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-sm');
+          p.classList.add('text-on-surface-variant', 'hover:bg-surface-container-low');
+          const kbd = p.querySelector('.keycap');
+          if (kbd) {
+            kbd.classList.remove('opacity-85');
+            kbd.classList.add('opacity-65');
+          }
+        });
+        pill.classList.add('bg-primary-container', 'text-on-primary', 'shadow-sm');
+        pill.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-low');
+        const activeKbd = pill.querySelector('.keycap');
+        if (activeKbd) {
+          activeKbd.classList.remove('opacity-65');
+          activeKbd.classList.add('opacity-85');
+        }
+      });
+    });
+
+    const toggleBtn = document.getElementById('toggle-source-btn');
+    const sourceWrapper = document.getElementById('source-text-wrapper');
+    const toggleLabel = document.getElementById('toggle-source-label');
+    const toggleIcon = document.getElementById('toggle-source-icon');
+    let isCollapsed = false;
+
+    toggleBtn.addEventListener('click', () => {
+      isCollapsed = !isCollapsed;
+      if (isCollapsed) {
+        sourceWrapper.classList.add('hidden');
+        toggleLabel.textContent = '展开';
+        toggleIcon.textContent = '⌄';
+      } else {
+        sourceWrapper.classList.remove('hidden');
+        toggleLabel.textContent = '编辑 · 收起';
+        toggleIcon.textContent = '⌃';
+      }
+    });
+
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    copyBtn.addEventListener('click', () => {
+      copyLabel.textContent = '已复制';
+      setTimeout(() => {
+        copyLabel.textContent = '复制';
+      }, 1500);
+    });
+  </script>
+</body></html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator - 模板命令列表</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary-container": "#b75a39",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-error": "#ffffff",
+            "tertiary-container": "#008282",
+            "outline-variant": "#dcc1b9",
+            "on-background": "#1a1c1b",
+            "on-tertiary-fixed": "#002020",
+            "on-tertiary-container": "#f3fffe",
+            "tertiary": "#006767",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface-container-highest": "#e3e2e0",
+            "secondary": "#815343",
+            "error": "#ba1a1a",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#ffb59c",
+            "on-error-container": "#93000a",
+            "surface-dim": "#dbdad8",
+            "inverse-surface": "#2f3130",
+            "primary-fixed": "#ffdbd0",
+            "surface-container": "#efeeec",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface": "#faf9f7",
+            "on-secondary-fixed": "#321207",
+            "inverse-on-surface": "#f1f1ef",
+            "secondary-fixed": "#ffdbd0",
+            "tertiary-fixed": "#89f4f3",
+            "surface-tint": "#9b4425",
+            "on-surface": "#1a1c1b",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed": "#390c00",
+            "outline": "#89726b",
+            "background": "#faf9f7",
+            "surface-variant": "#e3e2e0",
+            "surface-container-low": "#f4f3f1",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-container": "#7a4c3d",
+            "on-primary": "#ffffff",
+            "primary": "#984223",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-primary-container": "#fffbff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "error-container": "#ffdad6",
+            "secondary-container": "#fec1ad",
+            "on-surface-variant": "#55423c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 5px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 10.5px;
+      line-height: 15px;
+      border-radius: 4px;
+      border: 1px solid rgba(137, 114, 107, 0.24);
+      background-color: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+      color: #55423c;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center bg-surface-container-low relative overflow-hidden select-none">
+<!-- Softly Blurred Abstract Light-Neutral macOS Desktop Backdrop -->
+<div class="fixed inset-0 pointer-events-none">
+<div class="absolute -top-24 -left-24 w-[620px] h-[620px] rounded-full bg-primary-fixed/40 blur-[110px]"></div>
+<div class="absolute top-1/3 -right-32 w-[560px] h-[560px] rounded-full bg-surface-container-highest/90 blur-[100px]"></div>
+<div class="absolute -bottom-32 left-1/4 w-[680px] h-[480px] rounded-full bg-secondary-fixed/35 blur-[120px]"></div>
+<div class="absolute inset-0 bg-surface/40 backdrop-blur-3xl"></div>
+</div>
+<!-- Centered Floating Spotlight Panel (~680px width, ~520px height) -->
+<main class="relative z-10 w-[680px] h-[520px] rounded-[16px] bg-surface-container-lowest/80 backdrop-blur-2xl border border-outline-variant/50 shadow-[0_24px_64px_-12px_rgba(26,28,27,0.14),0_4px_16px_-2px_rgba(26,28,27,0.06)] flex flex-col overflow-hidden">
+<!-- 1. Top Search & Mode Bar (TopNavBar) -->
+<header class="flex items-center justify-between w-full px-4 py-3 gap-3 bg-surface/80 backdrop-blur-xl border-b border-outline-variant/40 rounded-t-xl shrink-0">
+<div class="flex items-center gap-2.5 flex-1 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0" data-icon="search">search</span>
+<input aria-label="搜索模板" class="w-full bg-transparent border-0 p-0 text-[14px] text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 focus:outline-none font-body" placeholder="搜索流水线或模板…" type="text"/>
+</div>
+<div class="flex items-center gap-2 shrink-0"><button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant/50 bg-surface-container-lowest/80 hover:bg-surface-container-low text-on-surface text-[12px] font-medium active:scale-[0.98] transition-all duration-150" type="button"><span class="material-symbols-outlined text-[15px] text-[#C76644]" data-icon="add">add</span><span>用 AI 组合</span></button></div>
+</header>
+<!-- 2. Filter Pills Row -->
+<div class="flex items-center gap-1.5 px-4 py-2 border-b border-outline-variant/30 bg-surface-container-low/40 shrink-0"><button class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">翻译</button><button class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">重排</button><button class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" type="button">截图识别</button><button class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#C76644] text-white shadow-sm transition-colors" type="button">流水线</button></div>
+<!-- 3. Command List (All 5 compact 44px rows fit comfortably with zero clipping) -->
+<section class="flex-1 px-2.5 py-2 flex flex-col justify-between overflow-hidden"><div class="space-y-1"><div><div class="px-2.5 pb-1 text-[11px] font-medium text-on-surface-variant/80 tracking-wide">流水线 &amp; 模板</div><div class="space-y-0.5"><div aria-selected="true" class="h-[44px] px-2.5 rounded-xl bg-[#C76644]/10 border border-[#C76644]/25 flex items-center justify-between gap-3 cursor-pointer transition-all" role="option"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-lg bg-[#C76644] text-white flex items-center justify-center shrink-0 shadow-xs"><span class="material-symbols-outlined text-[16px]" data-icon="screenshot_region">screenshot_region</span></div><div class="flex items-center gap-2 min-w-0 truncate"><span class="text-[13px] font-semibold text-on-surface shrink-0">论文截图精读</span><span class="text-outline-variant/70 text-[12px]">|</span><span class="text-[12px] font-mono text-on-surface-variant/90 truncate">识图 → 去断行 → 译文 ∥ 要点</span></div></div><div class="flex items-center gap-1.5 shrink-0"><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-lowest/90 text-on-surface-variant border border-outline-variant/40">截图</span><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-lowest/90 text-on-surface-variant border border-outline-variant/40">内置</span><span class="keycap">⌥1</span></div></div><div aria-selected="false" class="h-[44px] px-2.5 rounded-xl hover:bg-surface-container-low/80 flex items-center justify-between gap-3 cursor-pointer transition-colors" role="option"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-lg bg-surface-container-high/80 text-on-surface-variant flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]" data-icon="call_split">call_split</span></div><div class="flex items-center gap-2 min-w-0 truncate"><span class="text-[13px] font-medium text-on-surface shrink-0">长文速读（译文 ∥ 要点）</span><span class="text-outline-variant/70 text-[12px]">|</span><span class="text-[12px] font-mono text-on-surface-variant/90 truncate">译文 ∥ 提炼要点</span></div></div><div class="flex items-center gap-1.5 shrink-0"><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30">文本</span><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-secondary-fixed/50 text-on-secondary-fixed-variant border border-outline-variant/30">并联</span><span class="keycap">⌥2</span></div></div><div aria-selected="false" class="h-[44px] px-2.5 rounded-xl hover:bg-surface-container-low/80 flex items-center justify-between gap-3 cursor-pointer transition-colors" role="option"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-lg bg-surface-container-high/80 text-on-surface-variant flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]" data-icon="tune">tune</span></div><div class="flex items-center gap-2 min-w-0 truncate"><span class="text-[13px] font-medium text-on-surface shrink-0">双语气改写（正式 ∥ 简洁）</span><span class="text-outline-variant/70 text-[12px]">|</span><span class="text-[12px] font-mono text-on-surface-variant/90 truncate">更正式 ∥ 更简洁</span></div></div><div class="flex items-center gap-1.5 shrink-0"><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30">文本</span><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-secondary-fixed/50 text-on-secondary-fixed-variant border border-outline-variant/30">并联</span><span class="keycap">⌥3</span></div></div><div aria-selected="false" class="h-[44px] px-2.5 rounded-xl hover:bg-surface-container-low/80 flex items-center justify-between gap-3 cursor-pointer transition-colors" role="option"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-lg bg-surface-container-high/80 text-on-surface-variant flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]" data-icon="school">school</span></div><div class="flex items-center gap-2 min-w-0 truncate"><span class="text-[13px] font-medium text-on-surface shrink-0">学术润色翻译</span><span class="text-outline-variant/70 text-[12px]">|</span><span class="text-[12.5px] text-on-surface-variant truncate">保持术语准确，转为地道学术表达</span></div></div><div class="flex items-center gap-1.5 shrink-0"><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30">文本</span><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30">单步</span><span class="keycap">⌥4</span></div></div><div aria-selected="false" class="h-[44px] px-2.5 rounded-xl hover:bg-surface-container-low/80 flex items-center justify-between gap-3 cursor-pointer transition-colors" role="option"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-lg bg-surface-container-high/80 text-on-surface-variant flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]" data-icon="code">code</span></div><div class="flex items-center gap-2 min-w-0 truncate"><span class="text-[13px] font-medium text-on-surface shrink-0">GitHub Issue 英文回复</span><span class="text-outline-variant/70 text-[12px]">|</span><span class="text-[12px] font-mono text-on-surface-variant/90 truncate">理解要点 → 中英礼貌回复</span></div></div><div class="flex items-center gap-1.5 shrink-0"><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-secondary-fixed/50 text-on-secondary-fixed-variant border border-outline-variant/30">自定义</span><span class="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/30">串联</span><span class="keycap">⌥5</span></div></div></div></div></div></section>
+<!-- 4. Bottom Keyboard Hint Footer -->
+<footer class="px-4 py-2.5 border-t border-outline-variant/40 bg-surface-container-low/70 backdrop-blur-md flex items-center justify-between text-[11px] text-on-surface-variant shrink-0"><div class="flex items-center gap-3.5 flex-wrap"><span class="inline-flex items-center gap-1.5"><span class="keycap">↑↓</span><span>选择</span></span><span class="inline-flex items-center gap-1.5"><span class="keycap">↵</span><span>运行</span></span><span class="inline-flex items-center gap-1.5"><span class="keycap">⌘E</span><span>编辑</span></span><span class="inline-flex items-center gap-1.5"><span class="keycap">⌘N</span><span>用 AI 组合</span></span></div><span class="inline-flex items-center gap-1.5"><span class="keycap">esc</span><span>返回</span></span></footer>
+</main>
+</body></html>

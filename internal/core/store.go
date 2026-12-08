@@ -25,6 +25,8 @@ type Store struct {
 
 	sessMu   sync.Mutex
 	sessions map[string]*wbSession
+
+	blocks func() []BlockSpec
 }
 
 func newStore(cfg Config, dataDir string, secrets SecretStore) *Store {
@@ -245,7 +247,12 @@ func (s *Store) snapshotLocked() Snapshot {
 		providers = append(providers, st)
 	}
 	templates := append([]Template(nil), AllTemplates(cfg.Templates)...)
-	return Snapshot{Rev: s.rev, Config: cfg, Providers: providers, Templates: templates}
+	flows := AllFlows(cfg.Flows, cfg.Templates)
+	var blocks []BlockSpec
+	if s.blocks != nil {
+		blocks = s.blocks()
+	}
+	return Snapshot{Rev: s.rev, Config: cfg, Providers: providers, Templates: templates, Flows: flows, Blocks: blocks}
 }
 
 func providerBadge(p Provider, key string, sess *wbSession) string {

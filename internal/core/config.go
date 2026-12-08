@@ -148,6 +148,8 @@ type Config struct {
 	Theme             int        `json:"theme"`
 	FontSize          int        `json:"fontSize"`
 	Templates         []Template `json:"templates"`
+	Flows             []Flow     `json:"flows,omitempty"`
+	OCRFlowID         string     `json:"ocrFlowID,omitempty"`
 	Onboarded         bool       `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to
@@ -177,6 +179,8 @@ func DefaultConfig() Config {
 		Theme:             2,
 		FontSize:          1,
 		Templates:         []Template{},
+		Flows:             []Flow{},
+		OCRFlowID:         "builtin.ocr_translate",
 	}
 }
 
@@ -274,6 +278,13 @@ func (c *Config) sanitize() {
 	c.Templates = slices.DeleteFunc(c.Templates, func(t Template) bool {
 		return t.Builtin || strings.HasPrefix(t.ID, "builtin.")
 	})
+	c.Flows = slices.DeleteFunc(c.Flows, func(f Flow) bool {
+		return f.Builtin || strings.HasPrefix(f.ID, "builtin.")
+	})
+	flows := AllFlows(c.Flows, c.Templates)
+	if i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == c.OCRFlowID }); i < 0 || (flows[i].Input != MediaImage && flows[i].Input != MediaAny) {
+		c.OCRFlowID = defaults.OCRFlowID
+	}
 }
 
 // MigrateLegacyKey moves the first version's API key to its provider.
@@ -325,5 +336,6 @@ func copyConfig(c Config) Config {
 	c.Providers = append([]Provider(nil), c.Providers...)
 	c.Blocklist = append([]string(nil), c.Blocklist...)
 	c.Templates = append([]Template(nil), c.Templates...)
+	c.Flows = copyFlows(c.Flows)
 	return c
 }
