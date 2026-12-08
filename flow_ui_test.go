@@ -418,3 +418,37 @@ func TestSettingsElevatedModulesAndTriggers(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestSettingsExternalAPIToggleAndProviderAllowlist(t *testing.T) {
+	cfg := testConfig()
+	cfg.Providers = append(cfg.Providers, provider{ID: "workbuddy", Kind: kindWorkbuddy, Name: "WorkBuddy", BaseURL: wbAPI, Model: "wb-m"})
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	// Enabling external API auto-authorizes non-WorkBuddy providers while leaving WorkBuddy unchecked.
+	st.extEnabled.Set(true)
+	tt.Frame()
+	if !a.config().ExternalAPIEnabled {
+		t.Fatal("ExternalAPIEnabled not persisted")
+	}
+	if !slices.Equal(a.config().ExternalProviders, []string{"openai"}) {
+		t.Fatalf("expected only openai auto-authorized, got %v", a.config().ExternalProviders)
+	}
+
+	// Explicitly authorizing WorkBuddy adds it to ExternalProviders.
+	if err := tt.Click("外部授权 WorkBuddy"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.config().ExternalProviders, "workbuddy") {
+		t.Errorf("workbuddy not added to ExternalProviders: %v", a.config().ExternalProviders)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

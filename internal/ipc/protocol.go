@@ -1,0 +1,221 @@
+package ipc
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	core "github.com/ayuilos/myaoi/internal/core"
+)
+
+// ErrNotRunning is returned when the Myaoi Unix socket is missing or refuses connections.
+var ErrNotRunning = errors.New("无法连接到运行中的喵译")
+
+// ProviderSummary is the strictly redacted provider status exposed over local IPC.
+type ProviderSummary struct {
+	ID              string `json:"id"`
+	Kind            string `json:"kind"`
+	Name            string `json:"name"`
+	Model           string `json:"model"`
+	AuthState       string `json:"authState"`
+	Usable          bool   `json:"usable"`
+	ExternalAllowed bool   `json:"externalAllowed"`
+}
+
+// StatusResponse summarizes the running Myaoi workspace without secrets or history.
+type StatusResponse struct {
+	Rev                uint64            `json:"rev"`
+	TargetLang         string            `json:"targetLang"`
+	OCRFlowID          string            `json:"ocrFlowID"`
+	ExternalAPIEnabled bool              `json:"externalAPIEnabled"`
+	Providers          []ProviderSummary `json:"providers"`
+	FlowCount          int               `json:"flowCount"`
+	BlockCount         int               `json:"blockCount"`
+}
+
+type TranslateReq struct {
+	Text       string             `json:"text"`
+	TargetLang string             `json:"targetLang,omitempty"`
+	ProviderID string             `json:"providerID,omitempty"`
+	Source     core.SourceContext `json:"source,omitempty"`
+}
+
+type RewriteReq struct {
+	Text              string             `json:"text"`
+	StyleIndex        int                `json:"styleIndex"`
+	CustomInstruction string             `json:"customInstruction,omitempty"`
+	ProviderID        string             `json:"providerID,omitempty"`
+	Source            core.SourceContext `json:"source,omitempty"`
+}
+
+type OCRReq struct {
+	ImageBase64 string `json:"imageBase64"`
+}
+
+type OCRResp struct {
+	Text string `json:"text"`
+}
+
+type RunFlowReq struct {
+	FlowID      string             `json:"flowID,omitempty"`
+	Inline      *core.Flow         `json:"inline,omitempty"`
+	Text        string             `json:"text,omitempty"`
+	ImageBase64 string             `json:"imageBase64,omitempty"`
+	TargetLang  string             `json:"targetLang,omitempty"`
+	Source      core.SourceContext `json:"source,omitempty"`
+}
+
+type DraftFlowReq struct {
+	Ask     string     `json:"ask"`
+	Current *core.Flow `json:"current,omitempty"`
+}
+
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
+
+// StreamEvent is one NDJSON line returned by streaming IPC endpoints (?stream=1).
+type StreamEvent struct {
+	Type       string          `json:"type"` // "delta" | "event" | "result" | "error"
+	Delta      string          `json:"delta,omitempty"`
+	Event      *FlowEventJSON  `json:"event,omitempty"`
+	RunResult  *core.RunResult `json:"runResult,omitempty"`
+	FlowResult *FlowResultJSON `json:"flowResult,omitempty"`
+	Error      string          `json:"error,omitempty"`
+}
+
+// FlowEventJSON is the JSON-serializable wire representation of core.FlowEvent.
+type FlowEventJSON struct {
+	Kind       core.FlowEventKind `json:"kind"`
+	StageIndex int                `json:"stageIndex"`
+	StepID     string             `json:"stepID,omitempty"`
+	StepName   string             `json:"stepName,omitempty"`
+	Block      string             `json:"block,omitempty"`
+	Delta      string             `json:"delta,omitempty"`
+	Output     string             `json:"output,omitempty"`
+	ElapsedMs  int64              `json:"elapsedMs,omitempty"`
+	Error      string             `json:"error,omitempty"`
+}
+
+// StepResultJSON is the JSON-serializable wire representation of core.StepResult.
+type StepResultJSON struct {
+	StageIndex int    `json:"stageIndex"`
+	StepID     string `json:"stepID"`
+	StepName   string `json:"stepName,omitempty"`
+	Block      string `json:"block"`
+	ProviderID string `json:"providerID,omitempty"`
+	Output     string `json:"output,omitempty"`
+	Skipped    bool   `json:"skipped,omitempty"`
+	ElapsedMs  int64  `json:"elapsedMs,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// FlowResultJSON is the JSON-serializable wire representation of core.FlowResult.
+type FlowResultJSON struct {
+	FlowID    string           `json:"flowID"`
+	FlowName  string           `json:"flowName"`
+	FinalText string           `json:"finalText"`
+	Branches  []StepResultJSON `json:"branches,omitempty"`
+	Steps     []StepResultJSON `json:"steps,omitempty"`
+	ElapsedMs int64            `json:"elapsedMs,omitempty"`
+}
+
+func toFlowEventJSON(ev core.FlowEvent) FlowEventJSON {
+	out := FlowEventJSON{
+		Kind:       ev.Kind,
+		StageIndex: ev.StageIndex,
+		StepID:     ev.StepID,
+		StepName:   ev.StepName,
+		Block:      ev.Block,
+		Delta:      ev.Delta,
+		Output:     ev.Output,
+		ElapsedMs:  ev.Elapsed.Milliseconds(),
+	}
+	if ev.Err != nil {
+		out.Error = ev.Err.Error()
+	}
+	return out
+}
+
+func toStepResultJSON(r core.StepResult) StepResultJSON {
+	out := StepResultJSON{
+		StageIndex: r.StageIndex,
+		StepID:     r.StepID,
+		StepName:   r.StepName,
+		Block:      r.Block,
+		ProviderID: r.ProviderID,
+		Output:     r.Output,
+		Skipped:    r.Skipped,
+		ElapsedMs:  r.Elapsed.Milliseconds(),
+	}
+	if r.Err != nil {
+		out.Error = r.Err.Error()
+	}
+	return out
+}
+
+func toFlowResultJSON(r core.FlowResult) FlowResultJSON {
+	out := FlowResultJSON{
+		FlowID:    r.FlowID,
+		FlowName:  r.FlowName,
+		FinalText: r.FinalText,
+		ElapsedMs: r.Elapsed.Milliseconds(),
+	}
+	if len(r.Branches) > 0 {
+		out.Branches = make([]StepResultJSON, len(r.Branches))
+		for i, b := range r.Branches {
+			out.Branches[i] = toStepResultJSON(b)
+		}
+	}
+	if len(r.Steps) > 0 {
+		out.Steps = make([]StepResultJSON, len(r.Steps))
+		for i, s := range r.Steps {
+			out.Steps[i] = toStepResultJSON(s)
+		}
+	}
+	return out
+}
+
+// UserDataDir returns the default Myaoi user data directory, honoring MYAOI_DATA.
+func UserDataDir() string {
+	if d := strings.TrimSpace(os.Getenv("MYAOI_DATA")); d != "" {
+		return d
+	}
+	home, _ := os.UserHomeDir()
+	switch runtime.GOOS {
+	case "darwin":
+		return filepath.Join(home, "Library", "Application Support", "Myaoi")
+	case "windows":
+		if appData := os.Getenv("APPDATA"); appData != "" {
+			return filepath.Join(appData, "Myaoi")
+		}
+		return filepath.Join(home, "AppData", "Roaming", "Myaoi")
+	default:
+		if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
+			return filepath.Join(xdg, "Myaoi")
+		}
+		return filepath.Join(home, ".config", "Myaoi")
+	}
+}
+
+// DefaultSocketPath returns the Unix socket path inside dataDir.
+func DefaultSocketPath(dataDir string) string {
+	if strings.TrimSpace(dataDir) == "" {
+		dataDir = UserDataDir()
+	}
+	return filepath.Join(dataDir, "myaoi.sock")
+}
+
+// ResolveSocketPath resolves the socket path in precedence order:
+// explicit flag > MYAOI_SOCK env > DefaultSocketPath(UserDataDir()).
+func ResolveSocketPath(flagValue string) string {
+	if v := strings.TrimSpace(flagValue); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(os.Getenv("MYAOI_SOCK")); v != "" {
+		return v
+	}
+	return DefaultSocketPath(UserDataDir())
+}

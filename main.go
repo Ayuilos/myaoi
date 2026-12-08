@@ -5,18 +5,24 @@ package main
 import (
 	"context"
 	_ "embed"
+	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ayuilos/myaoi/internal/cli"
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/internal/ipc"
+	"github.com/ayuilos/myaoi/internal/mcp"
 
 	// The app's language catalogs, which register themselves.
 	_ "github.com/ayuilos/myaoi/locales"
@@ -51,6 +57,9 @@ type app struct {
 	quitting           bool
 	stopMouse          func()
 	captureCancel      context.CancelFunc
+	dataDir            string
+	ipcMu              sync.Mutex
+	ipcServer          *ipc.Server
 
 	// Seams, which tests replace.
 	hide         func()
@@ -159,6 +168,47 @@ func (a *app) applyPanelSnapshot(snap core.Snapshot) {
 	}
 	a.setUpMouse()
 	a.updateTray()
+	a.syncIPCServer()
+}
+
+func (a *app) syncIPCServer() {
+	a.ipcMu.Lock()
+	defer a.ipcMu.Unlock()
+	cfg := a.config()
+	sockPath := strings.TrimSpace(os.Getenv("MYAOI_SOCK"))
+	if sockPath == "" && a.dataDir != "" {
+		sockPath = ipc.DefaultSocketPath(a.dataDir)
+	}
+	if !cfg.ExternalAPIEnabled || sockPath == "" {
+		if a.ipcServer != nil {
+			_ = a.ipcServer.Close()
+			a.ipcServer = nil
+		}
+		return
+	}
+	if a.ipcServer != nil && a.ipcServer.SocketPath() == sockPath {
+		return
+	}
+	if a.ipcServer != nil {
+		_ = a.ipcServer.Close()
+		a.ipcServer = nil
+	}
+	srv := ipc.NewServer(a.workspace(), sockPath)
+	if err := srv.Start(); err != nil {
+		log.Printf("ipc socket %s: %v", sockPath, err)
+		return
+	}
+	a.ipcServer = srv
+}
+
+func (a *app) stopIPCServer() {
+	a.ipcMu.Lock()
+	srv := a.ipcServer
+	a.ipcServer = nil
+	a.ipcMu.Unlock()
+	if srv != nil {
+		_ = srv.Close()
+	}
 }
 
 // applySettingsSnapshot brings the settings window in line with the latest
@@ -344,6 +394,7 @@ func (a *app) ready() {
 	a.trigger = newTrigger(a)
 	a.setUpMouse()
 	a.setUpTray()
+	a.syncIPCServer()
 	if !a.config().Onboarded || !a.hasUsableProvider() {
 		a.showOnboarding()
 	} else if !mygo.App.WasOpenedAtLogin() {
@@ -467,7 +518,30 @@ func (a *app) updateTray() {
 	}
 }
 
+func runMCPCommand(args []string) int {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	sock := fs.String("socket", "", "Unix socket path")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	if err := mcp.NewServer(client, version).Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "mcp error:", err)
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if len(os.Args) > 1 && cli.IsSubcommand(os.Args[1]) {
+		if os.Args[1] == "mcp" {
+			os.Exit(runMCPCommand(os.Args[2:]))
+		}
+		os.Exit(cli.Run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr, version))
+	}
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -475,6 +549,7 @@ func main() {
 	desk := newDesktop()
 	opts := core.Options{SystemOCR: desk.recognizeText}
 	var kernel core.Admin
+	dataDir := ""
 	if dir, err := mygo.App.Path(mygo.PathUserData); err != nil {
 		log.Print("user data: ", err)
 		kernel, err = core.NewWithConfig(core.DefaultConfig(), opts)
@@ -482,6 +557,7 @@ func main() {
 			log.Fatal(err)
 		}
 	} else {
+		dataDir = dir
 		// Sign-in diagnostics land next to the config, so a stuck login
 		// has something to show.
 		if f, err := os.OpenFile(filepath.Join(dir, "auth-debug.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
@@ -504,12 +580,14 @@ func main() {
 		kernel = k
 	}
 	a := newApp(kernel, desk, systemClipboard{})
+	a.dataDir = dataDir
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnSecondInstance(func([]string, string) { a.show() })
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.stopIPCServer()
 		if a.unsubscribe != nil {
 			a.unsubscribe()
 		}

@@ -96,6 +96,8 @@ type settingsState struct {
 	ocrFlowName      *ui.Signal[string]
 	allowExternal    *ui.Signal[bool]
 	allowSystem      *ui.Signal[bool]
+	extEnabled       *ui.Signal[bool]
+	extProviders     *ui.Signal[[]string]
 	fInput           *ui.Signal[int]
 	fStages          *ui.Signal[[]*stageDraft]
 	fNextKey         int
@@ -143,6 +145,8 @@ func newSettingsState(a *app) *settingsState {
 		ocrFlowName:      ui.NewSignal(flowNameByID(snap.Flows, cfg.OCRFlowID)),
 		allowExternal:    ui.NewSignal(cfg.AllowExternalBlocks),
 		allowSystem:      ui.NewSignal(cfg.AllowSystemBlocks),
+		extEnabled:       ui.NewSignal(cfg.ExternalAPIEnabled),
+		extProviders:     ui.NewSignalFunc(append([]string(nil), cfg.ExternalProviders...), slices.Equal),
 		fInput:           ui.NewSignal(0),
 		fStages:          ui.NewSignalFunc[[]*stageDraft](nil, nil),
 		fTriggerOpen:     ui.NewSignal(false),
@@ -408,6 +412,52 @@ func (a *app) generalTab(st *settingsState) {
 		}
 	})
 
+	ui.Text("外部 CLI / Agent 集成（默认关闭）").Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		ui.Text("通过仅限当前用户的 Unix Socket（myaoi.sock · 0600 权限）对外开放安全工作面，绝不暴露密钥、历史或高阶命令模块。").Style(caption)
+		settingRowView("允许本机 CLI / Agent 调用", "开启后可使用 myaoi cli 或 myaoi mcp 连接运行中的喵译", func() {
+			ui.Switch(st.extEnabled, "").Label("允许本机 CLI / Agent 调用")
+		})
+		ui.Show(st.extEnabled, func() {
+			ui.Text("授权可用于外部调用的服务商（默认不勾选 WorkBuddy 以防风控）").Style(caption)
+			ui.For(st.providers, func(ps core.ProviderStatus) string { return ps.Provider.ID }, func(ps core.ProviderStatus) {
+				pid := ps.Provider.ID
+				note := ps.Provider.Model
+				if ps.Provider.Kind == kindWorkbuddy {
+					note = "WorkBuddy 默认不勾选，避免触发风控"
+				}
+				settingRowView(ps.Provider.Name, note, func() {
+					ui.Button(func() string {
+						if slices.Contains(st.extProviders.Get(), pid) {
+							return "已授权 ✓"
+						}
+						return "未授权"
+					}).Label("外部授权 " + ps.Provider.Name).Style(s.Dynamic(func() s.Attr {
+						if slices.Contains(st.extProviders.Get(), pid) {
+							return chipOn
+						}
+						return smallButton
+					})).OnClick(func() { a.toggleExternalProvider(pid) })
+				})
+			})
+		})
+	})
+	ui.Watch(st.extEnabled.Get, func(v, _ bool) {
+		cfg := a.config()
+		if v == cfg.ExternalAPIEnabled {
+			return
+		}
+		allowed := append([]string(nil), cfg.ExternalProviders...)
+		if v && len(allowed) == 0 {
+			for _, p := range cfg.Providers {
+				if p.Kind != kindWorkbuddy {
+					allowed = append(allowed, p.ID)
+				}
+			}
+		}
+		_ = a.kernel.SetExternalAPI(v, allowed)
+	})
+
 	ui.Text("系统行为").Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
 		settingRowView("登录时自动启动", "", func() { ui.Switch(st.login, "").Label("登录时自动启动") })
@@ -468,6 +518,17 @@ func (a *app) block(st *settingsState) {
 func (a *app) unblock(st *settingsState, b string) {
 	apps := slices.DeleteFunc(append([]string(nil), a.config().Blocklist...), func(x string) bool { return x == b })
 	_ = a.kernel.SetBlocklist(apps)
+}
+
+func (a *app) toggleExternalProvider(id string) {
+	cfg := a.config()
+	allowed := append([]string(nil), cfg.ExternalProviders...)
+	if slices.Contains(allowed, id) {
+		allowed = slices.DeleteFunc(allowed, func(x string) bool { return x == id })
+	} else {
+		allowed = append(allowed, id)
+	}
+	_ = a.kernel.SetExternalAPI(cfg.ExternalAPIEnabled, allowed)
 }
 
 func (a *app) appearanceTab(st *settingsState) {
@@ -572,6 +633,12 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	}
 	if st.allowSystem != nil {
 		st.allowSystem.Set(cfg.AllowSystemBlocks)
+	}
+	if st.extEnabled != nil {
+		st.extEnabled.Set(cfg.ExternalAPIEnabled)
+	}
+	if st.extProviders != nil {
+		st.extProviders.Set(append([]string(nil), cfg.ExternalProviders...))
 	}
 
 	if id := st.editing.Peek(); id != "" {

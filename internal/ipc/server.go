@@ -1,0 +1,549 @@
+package ipc
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	core "github.com/ayuilos/myaoi/internal/core"
+)
+
+const (
+	defaultMaxConcurrentLLM = 4
+	maxJSONBodyBytes        = 1 << 20  // 1 MiB
+	maxMediaBodyBytes       = 16 << 20 // 16 MiB
+)
+
+// Server exposes core.Workspace (never core.Admin) over an owner-only (0600)
+// local Unix domain socket with per-provider authorization and concurrency throttling.
+type Server struct {
+	ws       core.Workspace
+	sockPath string
+	sem      chan struct{}
+
+	mu   sync.Mutex
+	ln   net.Listener
+	srv  *http.Server
+	done chan struct{}
+}
+
+// NewServer creates a local UDS Workspace server bound to sockPath.
+func NewServer(ws core.Workspace, sockPath string) *Server {
+	return &Server{
+		ws:       ws,
+		sockPath: sockPath,
+		sem:      make(chan struct{}, defaultMaxConcurrentLLM),
+	}
+}
+
+// SocketPath returns the Unix socket path this server binds to.
+func (s *Server) SocketPath() string { return s.sockPath }
+
+// Start binds the Unix socket with 0600 permissions and begins serving.
+func (s *Server) Start() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ln != nil {
+		return nil
+	}
+	if strings.TrimSpace(s.sockPath) == "" {
+		return errors.New("empty socket path")
+	}
+	if err := os.MkdirAll(filepath.Dir(s.sockPath), 0o700); err != nil {
+		return err
+	}
+	// Remove a stale socket only if no active process is listening on it.
+	if _, err := os.Stat(s.sockPath); err == nil {
+		conn, dialErr := net.DialTimeout("unix", s.sockPath, 150*time.Millisecond)
+		if dialErr == nil {
+			_ = conn.Close()
+			return fmt.Errorf("socket %s is already active", s.sockPath)
+		}
+		_ = os.Remove(s.sockPath)
+	}
+	ln, err := net.Listen("unix", s.sockPath)
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(s.sockPath, 0o600); err != nil {
+		_ = ln.Close()
+		_ = os.Remove(s.sockPath)
+		return err
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/status", s.handleStatus)
+	mux.HandleFunc("GET /v1/blocks", s.handleBlocks)
+	mux.HandleFunc("GET /v1/flows", s.handleListFlows)
+	mux.HandleFunc("POST /v1/flows", s.handleSaveFlow)
+	mux.HandleFunc("DELETE /v1/flows/{id}", s.handleDeleteFlow)
+	mux.HandleFunc("POST /v1/flows/validate", s.handleValidateFlow)
+	mux.HandleFunc("POST /v1/flows/draft", s.handleDraftFlow)
+	mux.HandleFunc("POST /v1/flows/run", s.handleRunFlow)
+	mux.HandleFunc("POST /v1/translate", s.handleTranslate)
+	mux.HandleFunc("POST /v1/rewrite", s.handleRewrite)
+	mux.HandleFunc("POST /v1/ocr", s.handleOCR)
+
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	done := make(chan struct{})
+	s.ln = ln
+	s.srv = srv
+	s.done = done
+	go func() {
+		defer close(done)
+		_ = srv.Serve(ln)
+	}()
+	return nil
+}
+
+// Close shuts down the HTTP server gracefully and removes the socket file.
+func (s *Server) Close() error {
+	s.mu.Lock()
+	srv, ln, done := s.srv, s.ln, s.done
+	s.srv, s.ln, s.done = nil, nil, nil
+	s.mu.Unlock()
+	if srv == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	err := srv.Shutdown(ctx)
+	if ln != nil {
+		_ = ln.Close()
+	}
+	if done != nil {
+		<-done
+	}
+	_ = os.Remove(s.sockPath)
+	return err
+}
+
+func (s *Server) acquire(ctx context.Context) (func(), error) {
+	select {
+	case s.sem <- struct{}{}:
+		return func() { <-s.sem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, err error) {
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	writeJSON(w, code, ErrorResponse{Error: msg})
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, limit int64, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(dst); err != nil {
+		return fmt.Errorf("无效的请求 JSON：%w", err)
+	}
+	return nil
+}
+
+func checkProviderAllowed(cfg core.Config, explicitID, fallbackID string) error {
+	var p core.Provider
+	var ok bool
+	if explicitID != "" {
+		p, ok = cfg.ProviderExact(explicitID)
+		if !ok {
+			return errors.New("指定的服务商不存在")
+		}
+	} else {
+		p, ok = cfg.Provider(fallbackID)
+		if !ok {
+			return core.ErrNoProvider
+		}
+	}
+	if !slices.Contains(cfg.ExternalProviders, p.ID) {
+		return fmt.Errorf("服务商 %q 未授权外部 CLI/Agent 调用，请在「设置 › 通用 › 外部集成」中勾选", p.Name)
+	}
+	return nil
+}
+
+func flowNeedsExternalLLM(cfg core.Config, f core.Flow) (bool, []string) {
+	var providerIDs []string
+	usesLLM := false
+	for _, st := range f.Stages {
+		for _, step := range st.Steps {
+			switch step.Block {
+			case "transform":
+				continue
+			case "ocr":
+				eng, _ := step.Config["engine"].(string)
+				if eng == "ai" || ((eng == "" || eng == "auto") && cfg.OCREngine == core.OCRAI) {
+					usesLLM = true
+					if step.Provider != "" {
+						providerIDs = append(providerIDs, step.Provider)
+					} else {
+						providerIDs = append(providerIDs, "")
+					}
+				}
+			default:
+				usesLLM = true
+				providerIDs = append(providerIDs, step.Provider)
+			}
+		}
+	}
+	return usesLLM, providerIDs
+}
+
+func (s *Server) safeBlocks() []core.BlockSpec {
+	var out []core.BlockSpec
+	for _, b := range s.ws.Blocks() {
+		if b.Trust == core.TrustSafe {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+func (s *Server) safeFlows(snap core.Snapshot) []core.Flow {
+	var out []core.Flow
+	for _, f := range snap.Flows {
+		if s.ws.ValidateFlow(f) == nil {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	snap := s.ws.Snapshot()
+	provs := make([]ProviderSummary, 0, len(snap.Providers))
+	for _, ps := range snap.Providers {
+		provs = append(provs, ProviderSummary{
+			ID:              ps.Provider.ID,
+			Kind:            ps.Provider.Kind,
+			Name:            ps.Provider.Name,
+			Model:           ps.Provider.Model,
+			AuthState:       ps.AuthState,
+			Usable:          ps.Usable,
+			ExternalAllowed: slices.Contains(snap.Config.ExternalProviders, ps.Provider.ID),
+		})
+	}
+	writeJSON(w, http.StatusOK, StatusResponse{
+		Rev:                snap.Rev,
+		TargetLang:         snap.Config.TargetLang,
+		OCRFlowID:          snap.Config.OCRFlowID,
+		ExternalAPIEnabled: snap.Config.ExternalAPIEnabled,
+		Providers:          provs,
+		FlowCount:          len(s.safeFlows(snap)),
+		BlockCount:         len(s.safeBlocks()),
+	})
+}
+
+func (s *Server) handleBlocks(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.safeBlocks())
+}
+
+func (s *Server) handleListFlows(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.safeFlows(s.ws.Snapshot()))
+}
+
+func (s *Server) handleSaveFlow(w http.ResponseWriter, r *http.Request) {
+	var f core.Flow
+	if err := decodeBody(w, r, maxJSONBodyBytes, &f); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	saved, err := s.ws.SaveFlow(f)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
+func (s *Server) handleDeleteFlow(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("缺少流水线 ID"))
+		return
+	}
+	if err := s.ws.DeleteFlow(id); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": id})
+}
+
+func (s *Server) handleValidateFlow(w http.ResponseWriter, r *http.Request) {
+	var f core.Flow
+	if err := decodeBody(w, r, maxJSONBodyBytes, &f); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.ws.ValidateFlow(f); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"valid": true})
+}
+
+func (s *Server) handleDraftFlow(w http.ResponseWriter, r *http.Request) {
+	var req DraftFlowReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cfg := s.ws.Snapshot().Config
+	if err := checkProviderAllowed(cfg, "", cfg.TemplateProvider); err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	release, err := s.acquire(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	defer release()
+
+	draft, err := s.ws.DraftFlow(r.Context(), req.Ask, req.Current)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, draft)
+}
+
+func (s *Server) handleTranslate(w http.ResponseWriter, r *http.Request) {
+	var req TranslateReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cfg := s.ws.Snapshot().Config
+	if err := checkProviderAllowed(cfg, req.ProviderID, cfg.TextProvider); err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	release, err := s.acquire(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	defer release()
+
+	req.Source.Origin = core.OriginExternal
+	creq := core.TranslateRequest{
+		Text:       req.Text,
+		TargetLang: req.TargetLang,
+		ProviderID: req.ProviderID,
+		Source:     req.Source,
+	}
+	if r.URL.Query().Get("stream") == "1" {
+		w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		enc := json.NewEncoder(w)
+		flusher, _ := w.(http.Flusher)
+		var writeMu sync.Mutex
+		send := func(ev StreamEvent) {
+			writeMu.Lock()
+			defer writeMu.Unlock()
+			_ = enc.Encode(ev)
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		res, err := s.ws.Translate(r.Context(), creq, func(delta string) {
+			send(StreamEvent{Type: "delta", Delta: delta})
+		})
+		if err != nil {
+			send(StreamEvent{Type: "error", Error: err.Error()})
+			return
+		}
+		send(StreamEvent{Type: "result", RunResult: &res})
+		return
+	}
+
+	res, err := s.ws.Translate(r.Context(), creq, nil)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleRewrite(w http.ResponseWriter, r *http.Request) {
+	var req RewriteReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cfg := s.ws.Snapshot().Config
+	if err := checkProviderAllowed(cfg, req.ProviderID, cfg.TextProvider); err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	release, err := s.acquire(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	defer release()
+
+	req.Source.Origin = core.OriginExternal
+	res, err := s.ws.Rewrite(r.Context(), core.RewriteRequest{
+		Text:              req.Text,
+		StyleIndex:        req.StyleIndex,
+		CustomInstruction: req.CustomInstruction,
+		ProviderID:        req.ProviderID,
+		Source:            req.Source,
+	}, nil)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
+	var req OCRReq
+	if err := decodeBody(w, r, maxMediaBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	png, err := base64.StdEncoding.DecodeString(strings.TrimSpace(req.ImageBase64))
+	if err != nil || len(png) == 0 {
+		writeErr(w, http.StatusBadRequest, errors.New("请提供有效的 base64 图像数据"))
+		return
+	}
+	cfg := s.ws.Snapshot().Config
+	if cfg.OCREngine == core.OCRAI {
+		if err := checkProviderAllowed(cfg, "", cfg.OCRProvider); err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+	}
+	text, err := s.ws.RecognizeImage(r.Context(), png)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, OCRResp{Text: text})
+}
+
+func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
+	var req RunFlowReq
+	if err := decodeBody(w, r, maxMediaBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var img []byte
+	if strings.TrimSpace(req.ImageBase64) != "" {
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(req.ImageBase64))
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, errors.New("imageBase64 解码失败"))
+			return
+		}
+		img = decoded
+	}
+
+	snap := s.ws.Snapshot()
+	var targetFlow core.Flow
+	if req.Inline != nil {
+		targetFlow = *req.Inline
+	} else {
+		i := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == req.FlowID })
+		if i < 0 {
+			writeErr(w, http.StatusNotFound, errors.New("流水线不存在"))
+			return
+		}
+		targetFlow = snap.Flows[i]
+	}
+	// Strictly validate at Workspace trust boundary before provider check.
+	if err := s.ws.ValidateFlow(targetFlow); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if usesLLM, provIDs := flowNeedsExternalLLM(snap.Config, targetFlow); usesLLM {
+		for _, pid := range provIDs {
+			fallback := snap.Config.TextProvider
+			if err := checkProviderAllowed(snap.Config, pid, fallback); err != nil {
+				writeErr(w, http.StatusForbidden, err)
+				return
+			}
+		}
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+	}
+
+	req.Source.Origin = core.OriginExternal
+	freq := core.FlowRequest{
+		FlowID: req.FlowID,
+		Inline: req.Inline,
+		Input: core.FlowInput{
+			Text:       req.Text,
+			Image:      img,
+			TargetLang: req.TargetLang,
+			Source:     req.Source,
+		},
+	}
+
+	if r.URL.Query().Get("stream") == "1" {
+		w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		enc := json.NewEncoder(w)
+		flusher, _ := w.(http.Flusher)
+		var writeMu sync.Mutex
+		send := func(ev StreamEvent) {
+			writeMu.Lock()
+			defer writeMu.Unlock()
+			_ = enc.Encode(ev)
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		res, err := s.ws.RunFlow(r.Context(), freq, func(ev core.FlowEvent) {
+			ej := toFlowEventJSON(ev)
+			send(StreamEvent{Type: "event", Event: &ej})
+		})
+		if err != nil {
+			send(StreamEvent{Type: "error", Error: err.Error()})
+			return
+		}
+		rj := toFlowResultJSON(res)
+		send(StreamEvent{Type: "result", FlowResult: &rj})
+		return
+	}
+
+	res, err := s.ws.RunFlow(r.Context(), freq, nil)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toFlowResultJSON(res))
+}
