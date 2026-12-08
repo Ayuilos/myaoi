@@ -859,3 +859,67 @@ func TestSettingsPanelSlots(t *testing.T) {
 		t.Errorf("settings static effects: %q", e)
 	}
 }
+
+func TestVersionMatchesManifestAndLLMsTxt(t *testing.T) {
+	if version == "" || !strings.Contains(string(mygoManifestJSON), `"version": "`+version+`"`) {
+		t.Fatalf("version %q does not match mygo.json", version)
+	}
+	if !strings.Contains(llmsTxt, "ayuilos/myaoi") || !strings.Contains(llmsTxt, "PolyForm Noncommercial 1.0.0") {
+		t.Fatalf("embedded llms.txt missing expected metadata")
+	}
+}
+
+func TestSettingsAboutUpdatesAndAIManual(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	checked := 0
+	autoChk := true
+	autoDl := false
+	prerelease := false
+	a.checkUpdates = func() { checked++ }
+	a.autoChecks = func() bool { return autoChk }
+	a.setAutoChecks = func(on bool) { autoChk = on }
+	a.autoDownloads = func() bool { return autoDl }
+	a.setAutoDownloads = func(on bool) { autoDl = on }
+	a.availableUpdate = func() string { return "0.3.0" }
+	a.setPrereleases = func(on bool) { prerelease = on }
+	st.availableUpdate.Set("0.3.0")
+
+	if err := tt.Click("关于喵译"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.tab.Peek() != tabAbout || !tt.HasText("当前版本 v"+version) || !tt.HasText("发现新版本：v0.3.0") {
+		t.Fatalf("about tab missing version/update info: tab=%d texts=%q", st.tab.Peek(), tt.Texts())
+	}
+
+	if err := tt.Click("检查更新"); err != nil {
+		t.Fatal(err)
+	}
+	if checked != 1 {
+		t.Fatalf("checkUpdates calls = %d, want 1", checked)
+	}
+
+	st.betaUpdates.Set(true)
+	tt.Frame()
+	if !a.config().BetaUpdates || !prerelease {
+		t.Fatalf("betaUpdates not persisted/applied: cfg=%v hook=%v", a.config().BetaUpdates, prerelease)
+	}
+
+	if err := tt.Click("复制给 AI"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if h.clip.text != llmsTxt || !tt.HasText("已复制 ✓") {
+		t.Fatalf("copy AI manual failed: clipLen=%d want=%d texts=%q", len(h.clip.text), len(llmsTxt), tt.Texts())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("settings untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("settings static effects: %q", e)
+	}
+}

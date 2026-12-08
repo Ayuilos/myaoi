@@ -161,6 +161,7 @@ type Config struct {
 	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
 	ExternalAPIEnabled  bool       `json:"externalAPIEnabled,omitempty"`
 	ExternalProviders   []string   `json:"externalProviders,omitempty"`
+	BetaUpdates         bool       `json:"betaUpdates,omitempty"`
 	Onboarded           bool       `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to

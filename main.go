@@ -18,6 +18,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ayuilos/myaoi/internal/cli"
@@ -28,8 +29,6 @@ import (
 	// The app's language catalogs, which register themselves.
 	"github.com/ayuilos/myaoi/locales"
 )
-
-const version = "0.2.0"
 
 //go:embed resources/tray-template.png
 var trayTemplatePNG []byte
@@ -79,6 +78,14 @@ type app struct {
 	setLocale       func(string)
 	lastPanelHeight int
 	setPanelHeight  func(int)
+	checkUpdates    func()
+	autoChecks      func() bool
+	setAutoChecks   func(bool)
+	autoDownloads   func() bool
+	setAutoDownloads func(bool)
+	availableUpdate func() string
+	setPrereleases  func(bool)
+	onUpdaterChange func(func()) func()
 }
 
 func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
@@ -644,6 +651,11 @@ func (a *app) trayMenu() *mygo.Menu {
 		{Label: locales.TrayCurrentModel(label), Disabled: true},
 		{Label: locales.TrayPreferences(), Accelerator: "CmdOrCtrl+Comma", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabGeneral) }},
 		{Label: locales.TrayAboutApp(name), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabAbout) }},
+		{Label: locales.TrayCheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
+			if a.checkUpdates != nil {
+				a.checkUpdates()
+			}
+		}},
 		mygo.Separator(),
 		{Label: locales.TrayQuitApp(name), Accelerator: "CmdOrCtrl+Q", Role: mygo.RoleQuit},
 	})
@@ -733,6 +745,16 @@ func main() {
 	}
 	a := newApp(kernel, desk, systemClipboard{})
 	a.dataDir = dataDir
+	mygo.Use(updater.New(updater.Options{Icon: mascotPNG}))
+	a.checkUpdates = updater.CheckForUpdates
+	a.autoChecks = updater.AutomaticChecks
+	a.setAutoChecks = updater.SetAutomaticChecks
+	a.autoDownloads = updater.AutomaticDownloads
+	a.setAutoDownloads = updater.SetAutomaticDownloads
+	a.availableUpdate = updater.AvailableVersion
+	a.setPrereleases = mygo.Updater.SetPrereleases
+	a.onUpdaterChange = updater.OnChange
+	mygo.Updater.SetPrereleases(a.config().BetaUpdates)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnSecondInstance(func([]string, string) { a.show() })

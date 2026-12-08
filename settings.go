@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -123,6 +124,11 @@ type settingsState struct {
 	aiLocaleStatus           *ui.Signal[string]
 	aiLocaleStatusErr        *ui.Signal[bool]
 	aiLocaleCancel           context.CancelFunc
+	autoCheckUpdates         *ui.Signal[bool]
+	autoDownloadUpdates      *ui.Signal[bool]
+	betaUpdates              *ui.Signal[bool]
+	availableUpdate          *ui.Signal[string]
+	manualCopied             *ui.Signal[bool]
 
 	providers                              *ui.Signal[[]core.ProviderStatus]
 	editing                                *ui.Signal[string]
@@ -204,6 +210,18 @@ func newSettingsState(a *app) *settingsState {
 		chosenLoc = a.chosenLocale()
 	}
 	flows := localizeFlows(snap.Flows)
+	autoChk := true
+	if a.autoChecks != nil {
+		autoChk = a.autoChecks()
+	}
+	autoDl := false
+	if a.autoDownloads != nil {
+		autoDl = a.autoDownloads()
+	}
+	availVer := ""
+	if a.availableUpdate != nil {
+		availVer = a.availableUpdate()
+	}
 	st := &settingsState{
 		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""), statusErr: ui.NewSignal(false), loginStatus: ui.NewSignal(""),
 		panelKeys: ui.NewSignal(ks(cfg.PanelShortcut)), ocrKeys: ui.NewSignal(ks(cfg.OCRShortcut)),
@@ -229,6 +247,11 @@ func newSettingsState(a *app) *settingsState {
 		aiLocaleBusy:      ui.NewSignal(false),
 		aiLocaleStatus:    ui.NewSignal(""),
 		aiLocaleStatusErr: ui.NewSignal(false),
+		autoCheckUpdates:    ui.NewSignal(autoChk),
+		autoDownloadUpdates: ui.NewSignal(autoDl),
+		betaUpdates:         ui.NewSignal(cfg.BetaUpdates),
+		availableUpdate:     ui.NewSignal(availVer),
+		manualCopied:        ui.NewSignal(false),
 
 		providers:       ui.NewSignalFunc(snap.Providers, func(x, y []core.ProviderStatus) bool { return slices.Equal(x, y) }),
 		editing:         ui.NewSignal(""),
@@ -390,6 +413,24 @@ func (a *app) settingsView() {
 			}
 		}()
 		ui.OnCleanup(func() { ticker.Stop(); close(done) })
+	}
+	if a.onUpdaterChange != nil {
+		off := a.onUpdaterChange(func() {
+			c.Post(func() {
+				if a.autoChecks != nil {
+					st.autoCheckUpdates.Set(a.autoChecks())
+				}
+				if a.autoDownloads != nil {
+					st.autoDownloadUpdates.Set(a.autoDownloads())
+				}
+				if a.availableUpdate != nil {
+					st.availableUpdate.Set(a.availableUpdate())
+				}
+			})
+		})
+		if off != nil {
+			ui.OnCleanup(off)
+		}
 	}
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if a.settingsWin != nil {
@@ -1288,15 +1329,111 @@ func (a *app) deleteLocalePack(st *settingsState, tag string) {
 }
 
 func (a *app) aboutTab(st *settingsState) {
-	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(20, 0)).Children(func() {
-		ui.Box().Style(s.Width(160), s.Height(160), s.Radius(36), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Image(mascot()).Style(s.Width(116), s.Height(116))
+	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 0, 6, 0)).Children(func() {
+		ui.Box().Style(s.Width(112), s.Height(112), s.Radius(26), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Image(mascot()).Style(s.Width(82), s.Height(82))
 		})
-		ui.Text(appName).Style(s.FontSize(24), s.FontWeight(s.Bold))
-		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(13))
-		ui.Text(func() string { return locales.AppVersion(version) }).Style(caption)
-		ui.Text(locales.AppTagline).Style(s.FontSize(13), s.Margin(8, 0, 0, 0))
+		ui.Text(appName).Style(s.FontSize(22), s.FontWeight(s.Bold))
+		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(12))
+		ui.Text(locales.AppTagline).Style(s.FontSize(13), s.Margin(4, 0, 0, 0))
 		ui.Text(locales.AppPrivacyNote).Style(caption)
+	})
+
+	ui.Text(locales.AboutUpdatesSection).Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Column().Style(rowLabel).Children(func() {
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(func() string { return locales.AboutCurrentVersion(version) }).Style(s.FontWeight(s.Semibold))
+					ui.Show(func() bool { return st.availableUpdate.Get() != "" }, func() {
+						ui.Text(func() string { return locales.AboutUpdateAvailable(st.availableUpdate.Get()) }).Style(badgeAccent)
+					})
+				})
+			})
+			ui.Button("").Label(locales.AboutCheckUpdatesBtn).Style(smallButton, s.Gap(5)).Children(func() {
+				btnIcon(iconRefresh)
+				ui.Text(locales.AboutCheckUpdatesBtn).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(func() {
+				if a.checkUpdates != nil {
+					a.checkUpdates()
+				}
+			})
+		})
+		settingRowView(locales.AboutAutoCheck, "", func() {
+			ui.Switch(st.autoCheckUpdates, "").Label(locales.AboutAutoCheck)
+		})
+		settingRowView(locales.AboutAutoDownload, "", func() {
+			ui.Switch(st.autoDownloadUpdates, "").Label(locales.AboutAutoDownload)
+		})
+		settingRowView(locales.AboutBetaChannel, locales.AboutBetaChannelNote, func() {
+			ui.Switch(st.betaUpdates, "").Label(locales.AboutBetaChannel)
+		})
+	})
+	ui.Watch(st.autoCheckUpdates.Get, func(v, _ bool) {
+		if a.setAutoChecks != nil && (a.autoChecks == nil || a.autoChecks() != v) {
+			a.setAutoChecks(v)
+		}
+	})
+	ui.Watch(st.autoDownloadUpdates.Get, func(v, _ bool) {
+		if a.setAutoDownloads != nil && (a.autoDownloads == nil || a.autoDownloads() != v) {
+			a.setAutoDownloads(v)
+		}
+	})
+	ui.Watch(st.betaUpdates.Get, func(v, _ bool) {
+		if v != a.config().BetaUpdates {
+			_ = a.kernel.SetBetaUpdates(v)
+			if a.setPrereleases != nil {
+				a.setPrereleases(v)
+			}
+		}
+	})
+
+	ui.Text(locales.AboutDocsSection).Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		settingRowView(locales.AboutAIManualTitle, locales.AboutAIManualNote, func() {
+			ui.Button("").Label(locales.AboutCopyManualBtn).Style(s.Dynamic(func() s.Attr {
+				if st.manualCopied.Get() {
+					return s.Of(copiedStyle, s.Gap(5))
+				}
+				return s.Of(smallButton, s.Gap(5))
+			})).Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if st.manualCopied.Get() {
+						return iconCheck
+					}
+					return iconCopy
+				}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					if st.manualCopied.Get() {
+						return locales.AboutCopiedManualBtn()
+					}
+					return locales.AboutCopyManualBtn()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(func() {
+				if a.clip != nil {
+					_ = a.clip.Write(transfer.TextData(llmsTxt))
+				}
+				st.manualCopied.Set(true)
+				post := st.post
+				time.AfterFunc(2*time.Second, func() {
+					post(func() { st.manualCopied.Set(false) })
+				})
+			})
+		})
+		settingRowView(locales.AboutRepoTitle, locales.AboutRepoNote, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Button(locales.AboutOpenRepoBtn).Style(smallButton).OnClick(func() {
+					if st.openURL != nil {
+						st.openURL("https://github.com/ayuilos/myaoi")
+					}
+				})
+				ui.Button(locales.AboutReportIssueBtn).Style(smallButton).OnClick(func() {
+					if st.openURL != nil {
+						st.openURL("https://github.com/ayuilos/myaoi/issues")
+					}
+				})
+			})
+		})
 	})
 }
 
@@ -1333,6 +1470,9 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])
 	st.theme.Set(cfg.Theme)
 	st.fontSz.Set(cfg.FontSize)
+	if st.betaUpdates != nil {
+		st.betaUpdates.Set(cfg.BetaUpdates)
+	}
 	st.providers.Set(append([]core.ProviderStatus(nil), snap.Providers...))
 	name := func(id string) string {
 		for _, p := range snap.Providers {

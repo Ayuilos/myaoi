@@ -1,0 +1,141 @@
+# Myaoi (喵译) — AI Usage & Reference Manual (`llms.txt`)
+
+> Repository: https://github.com/ayuilos/myaoi
+> License: PolyForm Noncommercial 1.0.0 (free official binaries for personal & workplace use; commercial forks/repackaging prohibited; `Myaoi`/`喵译` & Book-Cat mascot reserved to `ayuilos`)
+> Purpose: Paste or link this document to any LLM so it can accurately answer how to install, configure, automate, or troubleshoot Myaoi.
+
+## 1. Overview & Privacy Model
+
+Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built with Go + MyGo native UI, zero Electron/WebView overhead).
+
+- **Platform status**:
+  - **macOS (Apple Silicon & Intel)**: Full support — global hotkeys, Accessibility selection capture & in-place replace, floating selection trigger icon, offline Apple Vision OCR, AI Vision OCR, Spotlight glass panel.
+  - **Windows / Linux**: Experimental preview — native panel, AI providers, pipelines, and AI Vision OCR work; system selection-capture and native OCR are stubs.
+- **Local-first privacy**:
+  - All API keys and OAuth session tokens live in one AES-256-GCM encrypted file (`vault.enc`) in the user data directory; the OS keychain stores only a single 32-byte master key (`vault.key`).
+  - Requests go directly from the user's machine to the user's configured AI provider. There is no Myaoi cloud server, telemetry, or cloud history.
+
+## 2. Installation & First Launch (macOS)
+
+1. Download the `.dmg` from https://github.com/ayuilos/myaoi/releases and drag `Myaoi.app` to `/Applications`.
+2. **Unsigned / self-signed Gatekeeper notice**: If macOS says the app cannot be verified or appears damaged on first open, run once in Terminal:
+   ```bash
+   xattr -cr /Applications/Myaoi.app
+   ```
+   Or right-click `Myaoi.app` → Open.
+3. **Permissions** (Settings › General › System Permissions, or Onboarding):
+   - **Accessibility (辅助功能)**: required to read selected text from other apps and replace text in place (`⌘↵`).
+   - **Screen Recording (屏幕录制)**: required for interactive screenshot OCR (`⌥⇧M`). Restart Myaoi after granting.
+   - **Stale permission fix**: If macOS System Settings shows Myaoi enabled but Myaoi still reports "Not Granted" (common after replacing an older ad-hoc build), select Myaoi in System Settings, click `-` to remove it, and re-add `/Applications/Myaoi.app`.
+
+## 3. Panel Behavior & Keyboard Shortcuts
+
+- **Spotlight compact mode**: Opens as a slim 3-row floating bar (`~148px` tall) anchored in the upper center of the active display. Expands smoothly downward to `500px` when results stream in or when switching to the Pipeline Library, and shrinks back when cleared.
+- **Live modifier hints**: Hold `⌘` (or `Ctrl` on Windows/Linux) or `⌥` (`Alt`) anywhere in the panel or settings window to reveal live shortcut keycap badges on buttons, tabs, and the footer.
+
+### Global Shortcuts (configurable in Settings › Shortcuts)
+- `⌥M` (`Alt+M`): Summon/hide panel; if text is selected in another app, auto-captures and runs the active selection-accepting tab.
+- `⌥⇧M` (`Alt+Shift+M`): Interactive region screenshot OCR (`screencapture -i` on macOS) into the screenshot tab.
+
+### Panel Shortcuts
+- `⌘1`–`⌘9`: Switch between configured top-bar functional tabs (up to 9).
+- `Tab` / `Shift+Tab`: Cycle functional tabs.
+- `↵`: Run active tab / pipeline (`Shift+↵` inserts a newline).
+- `⌘C`: Copy selected input text if highlighted, otherwise copy the active result.
+- `⌘⇧C`: Copy source text.
+- `⌘↵`: Replace the original selected text in the source app with the result (clipboard is restored afterward).
+- `⌘R`: Regenerate result.
+- `←` / `→` or `⌥←` / `⌥→`: Switch active branch in parallel pipeline results.
+- `⌥1`–`⌥9`: Quick-run the nth pipeline directly.
+- `⌘,`: Open Settings.
+- `Esc`: Stop streaming, collapse back, or hide panel.
+- `⌘Q`: Quit Myaoi.
+
+### Pipeline Library Tab Shortcuts
+- `↑` / `↓`: Select pipeline.
+- `↵`: Run selected pipeline.
+- `⌘E`: Edit selected pipeline in Settings.
+- `⌘N`: Create a new pipeline.
+
+### Settings Window Shortcuts
+- `⌘1`–`⌘8`: Switch settings tabs (1 General, 2 Panel Tabs, 3 Providers & Models, 4 Pipelines & Templates, 5 Appearance & Language, 6 Shortcuts, 7 Advanced, 8 About).
+- `⌘S`: Save active provider or pipeline draft.
+- `⌘N`: New manual pipeline (when on Pipelines & Templates list).
+- `⌘W`: Close settings window.
+
+## 4. Providers & Per-Scene Models (Settings › Providers & Models)
+
+- Supported providers: **WorkBuddy** (browser OAuth or API Key), **OpenRouter** (browser OAuth or API Key, includes free models), **DeepSeek**, **Qwen (DashScope)**, **OpenAI**, **Anthropic**, **Gemini**, and **Custom OpenAI-compatible** endpoints.
+- **Per-scene routing**: Assign different providers or specific models independently for:
+  1. Text Translate & Rewrite
+  2. Screenshot AI OCR (requires a vision-capable model when OCR Engine is set to AI Vision)
+  3. AI Pipeline & Template Composer
+
+## 5. Customizable Panel Functional Tabs (Settings › Panel Tabs)
+
+- Configure **1 to 9** top-bar tabs (fixed cap of 9 matching `⌘1`–`⌘9`; defaults to 4: Translate, Rewrite, Screenshot OCR, Pipelines). Top bar scrolls horizontally when crowded.
+- Each tab has:
+  - **Display Name** (optional; defaults to pipeline name)
+  - **Tab Type**: `Pinned Pipeline` (runs one bound pipeline directly) or `Pipeline Library` (searchable list of all pipelines)
+  - **Input Source** (grouped chips — changes apply immediately):
+    - *Common*:
+      - **Shared Pool (`shared`)**: Shares one text buffer and receives selections across all Shared tabs (e.g. Translate ↔ Rewrite).
+      - **Manual (`isolated`)**: Private text buffer; never overwritten by selections or other tabs.
+      - **Screenshot (`screenshot`)**: Dedicated screenshot & OCR buffer; auto-triggers capture when empty, preserves result when switching away and back, never leaks OCR text into other tabs.
+      - **Clipboard (`clipboard`)**: Reads current system clipboard text when switching into the tab.
+      - **Selection (`selection`)**: Receives system text selection into this tab's private buffer without affecting other tabs.
+    - *Cross-Tab Chaining*:
+      - **Another Tab's Output (`slot_output`)**: Automatically feeds the latest generated output of a chosen source tab as this tab's input (e.g. Tab 1 Translate → Tab 5 Polish).
+      - **Another Tab's Source (`slot_input`)**: Follows another tab's source or OCR text without polluting unrelated tabs (cyclic `slot_input` references are rejected).
+
+## 6. Modular Stage-Branch Pipelines & AI Composer (Settings › Pipelines & Templates)
+
+- Pipelines consist of ordered **Stages** (serial), where each stage contains 1 or more **Steps** (parallel branches).
+- **Parallel result display**: 2 branches default to side-by-side split view with a 1-click toggle to tabs; 3+ branches use tabs automatically.
+- **Built-in safe blocks**: `ocr`, `translate`, `rewrite`, `prompt`, `transform` (zero-latency local text ops: unwrap PDF line breaks, trim, regex replace, join, glossary), and `when` condition gates.
+- **AI Composer**: Click **Compose Pipeline with AI** to describe a workflow in natural language; built-in pipelines are read-only (duplicate first to customize). Includes foreground-app trigger rules (by Bundle ID or app name) and inline step-by-step dry-run.
+- **Danger Zone (Settings › Advanced)**: Opt-in `http` (external webhook) and `command` (local executable, stdin→stdout, no shell) blocks are OFF by default, strictly restricted to human-authored native UI use, and never callable by external CLI/MCP or AI drafting.
+
+## 7. Multi-Language UI & Custom Target Languages
+
+- **Interface Language (Settings › Appearance & Language)**: Built-in `en`, `zh-Hans`, `zh-Hant`. Enter any BCP 47 tag or language name (e.g. `ja`, `fr`, `de`, `한국어`) to generate a full UI locale pack using your configured AI model. Brand-new generated languages activate immediately; re-translating or filling missing keys in an already-loaded language pack takes effect on next restart.
+- **Custom Target Languages (Settings › General)**: Built-in target languages are always available; add any custom language or style (e.g. `Русский`, `Tiếng Việt`, `文言文`, `粤语`).
+
+## 8. Local CLI & MCP Server (Settings › Advanced)
+
+Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
+
+```bash
+myaoi cli status --json
+cat notes.md | myaoi cli translate --to "简体中文"
+myaoi cli rewrite --instruction "concise" "pls fix asap"
+myaoi cli ocr /path/to/image.png
+myaoi cli flow list --json
+cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
+myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize"
+```
+
+MCP stdio registration (Claude Desktop / MCP hosts):
+```json
+{
+  "mcpServers": {
+    "myaoi": {
+      "command": "/Applications/Myaoi.app/Contents/MacOS/Myaoi",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow`, `myaoi_compose_flow`, `myaoi_save_flow`).
+
+## 9. Software Updates (Settings › About & Tray Menu)
+
+- Uses Ed25519-signed releases and binary delta updates from `github.com/ayuilos/myaoi`.
+- Click **Check for Updates…** in the menu bar tray or Settings › About; toggle **Automatic checks**, **Automatic download & install**, or **Beta pre-releases**.
+
+## 10. Common Troubleshooting
+
+- **Selection not captured in certain apps**: Enable **Settings › General › Copy fallback when selection is unavailable** (briefly borrows and restores the clipboard), check **Settings › Advanced › App Blocklist**, and confirm Accessibility permission is granted.
+- **Accessibility / Screen Recording stuck as "Not Granted"**: Remove Myaoi with `-` in macOS System Settings and re-add `/Applications/Myaoi.app`, then restart Myaoi.
+- **OCR returns empty text**: Ensure Screen Recording permission is granted, or switch OCR Engine to **AI Vision** with a vision-capable model in Settings › Providers & Models.
+- **Where is data stored (macOS)?**: `~/Library/Application Support/Myaoi/` (`config.json`, `vault.enc`, `locales/`, `myaoi.sock`, `updater.json`).

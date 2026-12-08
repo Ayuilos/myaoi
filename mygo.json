@@ -12,5 +12,9 @@
   "i18n": {
     "dir": "locales",
     "source": "en"
+  },
+  "updates": {
+    "publicKey": "uSGdx5XZvt75w6oagzodcu+GVIGjO9LA/+nP1H/rG2A=",
+    "github": "ayuilos/myaoi"
   }
 }

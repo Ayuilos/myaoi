@@ -153,6 +153,7 @@ type Admin interface {
 	SetExternalAPI(enabled bool, allowedProviders []string) error
 	SetCustomTargetLanguages(langs []string) error
 	GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onProgress func(LocaleGenProgress)) (LocaleGenResult, error)
+	SetBetaUpdates(on bool) error
 	SetOnboarded(done bool) error
 }
 
@@ -1112,6 +1113,16 @@ func (c *Core) SetExternalAPI(enabled bool, allowedProviders []string) error {
 		}
 		cfg.ExternalAPIEnabled = enabled
 		cfg.ExternalProviders = clean
+		return true, nil
+	})
+}
+
+func (c *Core) SetBetaUpdates(on bool) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.BetaUpdates == on {
+			return false, nil
+		}
+		cfg.BetaUpdates = on
 		return true, nil
 	})
 }

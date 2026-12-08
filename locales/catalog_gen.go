@@ -210,6 +210,18 @@ func (msgs Messages) TrayAboutApp(app string) string {
 	return Catalog.Format(msgs.locale, "trayAboutApp", map[string]any{"app": app})
 }
 
+// TrayCheckUpdates says "Check for Updates…"
+// in the language the app shows.
+func TrayCheckUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).TrayCheckUpdates() })
+}
+
+// TrayCheckUpdates says "Check for Updates…"
+// in the language of msgs.
+func (msgs Messages) TrayCheckUpdates() string {
+	return Catalog.Format(msgs.locale, "trayCheckUpdates", nil)
+}
+
 // TrayQuitApp says "Quit {app}"
 // in the language the app shows.
 func TrayQuitApp(app string) string {
@@ -220,6 +232,210 @@ func TrayQuitApp(app string) string {
 // in the language of msgs.
 func (msgs Messages) TrayQuitApp(app string) string {
 	return Catalog.Format(msgs.locale, "trayQuitApp", map[string]any{"app": app})
+}
+
+// AboutUpdatesSection says "Software Updates"
+// in the language the app shows.
+func AboutUpdatesSection() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpdatesSection() })
+}
+
+// AboutUpdatesSection says "Software Updates"
+// in the language of msgs.
+func (msgs Messages) AboutUpdatesSection() string {
+	return Catalog.Format(msgs.locale, "aboutUpdatesSection", nil)
+}
+
+// AboutCurrentVersion says "Version {ver}"
+// in the language the app shows.
+func AboutCurrentVersion(ver string) string {
+	return i18n.Say(func(l string) string { return In(l).AboutCurrentVersion(ver) })
+}
+
+// AboutCurrentVersion says "Version {ver}"
+// in the language of msgs.
+func (msgs Messages) AboutCurrentVersion(ver string) string {
+	return Catalog.Format(msgs.locale, "aboutCurrentVersion", map[string]any{"ver": ver})
+}
+
+// AboutUpdateAvailable says "Update available: v{ver}"
+// in the language the app shows.
+func AboutUpdateAvailable(ver string) string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpdateAvailable(ver) })
+}
+
+// AboutUpdateAvailable says "Update available: v{ver}"
+// in the language of msgs.
+func (msgs Messages) AboutUpdateAvailable(ver string) string {
+	return Catalog.Format(msgs.locale, "aboutUpdateAvailable", map[string]any{"ver": ver})
+}
+
+// AboutCheckUpdatesBtn says "Check for Updates"
+// in the language the app shows.
+func AboutCheckUpdatesBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AboutCheckUpdatesBtn() })
+}
+
+// AboutCheckUpdatesBtn says "Check for Updates"
+// in the language of msgs.
+func (msgs Messages) AboutCheckUpdatesBtn() string {
+	return Catalog.Format(msgs.locale, "aboutCheckUpdatesBtn", nil)
+}
+
+// AboutAutoCheck says "Check for updates automatically"
+// in the language the app shows.
+func AboutAutoCheck() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAutoCheck() })
+}
+
+// AboutAutoCheck says "Check for updates automatically"
+// in the language of msgs.
+func (msgs Messages) AboutAutoCheck() string {
+	return Catalog.Format(msgs.locale, "aboutAutoCheck", nil)
+}
+
+// AboutAutoDownload says "Download and install updates automatically"
+// in the language the app shows.
+func AboutAutoDownload() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAutoDownload() })
+}
+
+// AboutAutoDownload says "Download and install updates automatically"
+// in the language of msgs.
+func (msgs Messages) AboutAutoDownload() string {
+	return Catalog.Format(msgs.locale, "aboutAutoDownload", nil)
+}
+
+// AboutBetaChannel says "Receive Beta pre-releases"
+// in the language the app shows.
+func AboutBetaChannel() string {
+	return i18n.Say(func(l string) string { return In(l).AboutBetaChannel() })
+}
+
+// AboutBetaChannel says "Receive Beta pre-releases"
+// in the language of msgs.
+func (msgs Messages) AboutBetaChannel() string {
+	return Catalog.Format(msgs.locale, "aboutBetaChannel", nil)
+}
+
+// AboutBetaChannelNote says "Try upcoming features early; turn off to return to stable on the next release"
+// in the language the app shows.
+func AboutBetaChannelNote() string {
+	return i18n.Say(func(l string) string { return In(l).AboutBetaChannelNote() })
+}
+
+// AboutBetaChannelNote says "Try upcoming features early; turn off to return to stable on the next release"
+// in the language of msgs.
+func (msgs Messages) AboutBetaChannelNote() string {
+	return Catalog.Format(msgs.locale, "aboutBetaChannelNote", nil)
+}
+
+// AboutDocsSection says "AI Manual & Project"
+// in the language the app shows.
+func AboutDocsSection() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDocsSection() })
+}
+
+// AboutDocsSection says "AI Manual & Project"
+// in the language of msgs.
+func (msgs Messages) AboutDocsSection() string {
+	return Catalog.Format(msgs.locale, "aboutDocsSection", nil)
+}
+
+// AboutAIManualTitle says "AI Usage Manual (llms.txt)"
+// in the language the app shows.
+func AboutAIManualTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAIManualTitle() })
+}
+
+// AboutAIManualTitle says "AI Usage Manual (llms.txt)"
+// in the language of msgs.
+func (msgs Messages) AboutAIManualTitle() string {
+	return Catalog.Format(msgs.locale, "aboutAIManualTitle", nil)
+}
+
+// AboutAIManualNote says "Copy and paste to any AI to ask about features, shortcuts, pipelines, or troubleshooting"
+// in the language the app shows.
+func AboutAIManualNote() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAIManualNote() })
+}
+
+// AboutAIManualNote says "Copy and paste to any AI to ask about features, shortcuts, pipelines, or troubleshooting"
+// in the language of msgs.
+func (msgs Messages) AboutAIManualNote() string {
+	return Catalog.Format(msgs.locale, "aboutAIManualNote", nil)
+}
+
+// AboutCopyManualBtn says "Copy for AI"
+// in the language the app shows.
+func AboutCopyManualBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AboutCopyManualBtn() })
+}
+
+// AboutCopyManualBtn says "Copy for AI"
+// in the language of msgs.
+func (msgs Messages) AboutCopyManualBtn() string {
+	return Catalog.Format(msgs.locale, "aboutCopyManualBtn", nil)
+}
+
+// AboutCopiedManualBtn says "Copied ✓"
+// in the language the app shows.
+func AboutCopiedManualBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AboutCopiedManualBtn() })
+}
+
+// AboutCopiedManualBtn says "Copied ✓"
+// in the language of msgs.
+func (msgs Messages) AboutCopiedManualBtn() string {
+	return Catalog.Format(msgs.locale, "aboutCopiedManualBtn", nil)
+}
+
+// AboutRepoTitle says "Source & Feedback"
+// in the language the app shows.
+func AboutRepoTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AboutRepoTitle() })
+}
+
+// AboutRepoTitle says "Source & Feedback"
+// in the language of msgs.
+func (msgs Messages) AboutRepoTitle() string {
+	return Catalog.Format(msgs.locale, "aboutRepoTitle", nil)
+}
+
+// AboutRepoNote says "ayuilos/myaoi · PolyForm Noncommercial 1.0.0"
+// in the language the app shows.
+func AboutRepoNote() string {
+	return i18n.Say(func(l string) string { return In(l).AboutRepoNote() })
+}
+
+// AboutRepoNote says "ayuilos/myaoi · PolyForm Noncommercial 1.0.0"
+// in the language of msgs.
+func (msgs Messages) AboutRepoNote() string {
+	return Catalog.Format(msgs.locale, "aboutRepoNote", nil)
+}
+
+// AboutOpenRepoBtn says "GitHub"
+// in the language the app shows.
+func AboutOpenRepoBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AboutOpenRepoBtn() })
+}
+
+// AboutOpenRepoBtn says "GitHub"
+// in the language of msgs.
+func (msgs Messages) AboutOpenRepoBtn() string {
+	return Catalog.Format(msgs.locale, "aboutOpenRepoBtn", nil)
+}
+
+// AboutReportIssueBtn says "Issues"
+// in the language the app shows.
+func AboutReportIssueBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReportIssueBtn() })
+}
+
+// AboutReportIssueBtn says "Issues"
+// in the language of msgs.
+func (msgs Messages) AboutReportIssueBtn() string {
+	return Catalog.Format(msgs.locale, "aboutReportIssueBtn", nil)
 }
 
 // TriggerOpen says "Open with {app}"

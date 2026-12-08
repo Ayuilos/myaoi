@@ -671,3 +671,27 @@ func TestProviderSecretOpsReentrantBackingNoDeadlock(t *testing.T) {
 		t.Fatal("deadlock detected during re-entrant provider secret operations")
 	}
 }
+
+func TestSetBetaUpdates(t *testing.T) {
+	dir := t.TempDir()
+	c, err := OpenDataDir(dir, newMemorySecrets(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Snapshot().Config.BetaUpdates {
+		t.Fatal("BetaUpdates should default to false")
+	}
+	if err := c.SetBetaUpdates(true); err != nil {
+		t.Fatal(err)
+	}
+	if !c.Snapshot().Config.BetaUpdates {
+		t.Fatal("BetaUpdates did not persist true")
+	}
+	c2, err := OpenDataDir(dir, newMemorySecrets(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c2.Snapshot().Config.BetaUpdates {
+		t.Fatal("BetaUpdates did not survive reopen")
+	}
+}
