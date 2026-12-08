@@ -131,6 +131,7 @@ type Admin interface {
 	SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, error)
 	DeleteProvider(id string) error
 	SetSceneProviders(textID, ocrID, templateID string) error
+	SetSceneAssignments(text, ocr, template SceneTarget) error
 
 	ListDraftModels(ctx context.Context, draft Provider, tempAPIKey string) ([]ModelOption, error)
 	TestProvider(ctx context.Context, draft Provider, tempAPIKey string) (RunResult, error)
@@ -241,11 +242,14 @@ func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func
 	if err := validateTargetLang(target); err != nil {
 		return RunResult{}, err
 	}
-	providerID := req.ProviderID
-	if providerID == "" {
-		providerID = cfg.TextProvider
+	if req.ProviderID != "" {
+		return c.engine.run(ctx, req.ProviderID, TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
 	}
-	return c.engine.run(ctx, providerID, TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
+	p, ok := cfg.SceneProvider("text")
+	if !ok {
+		return RunResult{Label: "译文 · " + target, ProviderID: cfg.TextProvider}, ErrNoProvider
+	}
+	return c.engine.runWithProvider(ctx, p, "", TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
 }
 
 // Rewrite runs a rewrite request.
@@ -267,11 +271,14 @@ func (c *Core) Rewrite(ctx context.Context, req RewriteRequest, onDelta func(str
 		}
 		label = "重排结果 · 自定义"
 	}
-	providerID := req.ProviderID
-	if providerID == "" {
-		providerID = cfg.TextProvider
+	if req.ProviderID != "" {
+		return c.engine.run(ctx, req.ProviderID, RewritePrompt(instruction), req.Text, nil, label, onDelta)
 	}
-	return c.engine.run(ctx, providerID, RewritePrompt(instruction), req.Text, nil, label, onDelta)
+	p, ok := cfg.SceneProvider("text")
+	if !ok {
+		return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+	}
+	return c.engine.runWithProvider(ctx, p, "", RewritePrompt(instruction), req.Text, nil, label, onDelta)
 }
 
 // RunTemplate runs a saved template or an unsaved inline draft.
@@ -296,15 +303,18 @@ func (c *Core) RunTemplate(ctx context.Context, req TemplateRequest, onDelta fun
 		t = ts[i]
 	}
 	system, user := t.Render(req.Text, target)
-	providerID := t.Provider
-	if providerID == "" {
-		providerID = cfg.TextProvider
-	}
 	label := t.Name
 	if label == "" {
 		label = "模板试跑"
 	}
-	return c.engine.run(ctx, providerID, system, user, nil, label, onDelta)
+	if t.Provider != "" {
+		return c.engine.run(ctx, t.Provider, system, user, nil, label, onDelta)
+	}
+	p, ok := cfg.SceneProvider("text")
+	if !ok {
+		return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+	}
+	return c.engine.runWithProvider(ctx, p, "", system, user, nil, label, onDelta)
 }
 
 // DraftTemplate asks the template provider to draft a template.
@@ -314,7 +324,11 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 		return Template{}, errors.New("先描述一下模板要做什么")
 	}
 	cfg := c.store.Snapshot().Config
-	result, err := c.engine.run(ctx, cfg.TemplateProvider, TemplateDraftPrompt, ask, nil, "模板草稿", nil)
+	p, ok := cfg.SceneProvider("template")
+	if !ok {
+		return Template{}, ErrNoProvider
+	}
+	result, err := c.engine.runWithProvider(ctx, p, "", TemplateDraftPrompt, ask, nil, "模板草稿", nil)
 	if err != nil {
 		return Template{}, err
 	}
@@ -363,10 +377,10 @@ func (c *Core) ValidateFlowAdmin(f Flow) error {
 	cfg := c.store.Snapshot().Config
 	needsExt, needsSys := FlowTrustNeeds(c.registry, f)
 	if needsExt && !cfg.AllowExternalBlocks {
-		return errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+		return errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 	}
 	if needsSys && !cfg.AllowSystemBlocks {
-		return errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+		return errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 	}
 	return nil
 }
@@ -435,10 +449,10 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 		if allowElevated {
 			needsExt, needsSys := FlowTrustNeeds(c.registry, f)
 			if needsExt && !cfg.AllowExternalBlocks {
-				return false, errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+				return false, errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 			}
 			if needsSys && !cfg.AllowSystemBlocks {
-				return false, errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+				return false, errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 			}
 		}
 		if i := slices.IndexFunc(cfg.Flows, func(x Flow) bool { return x.ID == f.ID }); i >= 0 {
@@ -742,6 +756,7 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 			cfg.Providers = append(cfg.Providers, p)
 		}
 		cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = p.ID, p.ID, p.ID
+		cfg.TextModel, cfg.OCRModel, cfg.TemplateModel = "", "", ""
 		out = p
 		return true, nil
 	})
@@ -765,10 +780,14 @@ func (c *Core) DeleteProvider(id string) error {
 		victim = p
 		cfg.Providers = slices.DeleteFunc(cfg.Providers, func(x Provider) bool { return x.ID == id })
 		first := cfg.Providers[0].ID
-		for _, sc := range []*string{&cfg.TextProvider, &cfg.OCRProvider, &cfg.TemplateProvider} {
-			if *sc == id {
-				*sc = first
-			}
+		if cfg.TextProvider == id {
+			cfg.TextProvider, cfg.TextModel = first, ""
+		}
+		if cfg.OCRProvider == id {
+			cfg.OCRProvider, cfg.OCRModel = first, ""
+		}
+		if cfg.TemplateProvider == id {
+			cfg.TemplateProvider, cfg.TemplateModel = first, ""
 		}
 		for i := range cfg.Templates {
 			if cfg.Templates[i].Provider == id {
@@ -786,7 +805,9 @@ func (c *Core) DeleteProvider(id string) error {
 	return nil
 }
 
-// SetSceneProviders assigns the providers of the three scenes.
+// SetSceneProviders assigns the providers of the three scenes. When a scene's
+// provider changes, its model override is cleared so a stale model ID is never
+// sent to the new provider; unchanged providers keep their model override.
 func (c *Core) SetSceneProviders(textID, ocrID, templateID string) error {
 	return c.store.mutate(func(cfg *Config) (bool, error) {
 		for _, id := range []string{textID, ocrID, templateID} {
@@ -797,7 +818,39 @@ func (c *Core) SetSceneProviders(textID, ocrID, templateID string) error {
 		if cfg.TextProvider == textID && cfg.OCRProvider == ocrID && cfg.TemplateProvider == templateID {
 			return false, nil
 		}
-		cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = textID, ocrID, templateID
+		if cfg.TextProvider != textID {
+			cfg.TextProvider, cfg.TextModel = textID, ""
+		}
+		if cfg.OCRProvider != ocrID {
+			cfg.OCRProvider, cfg.OCRModel = ocrID, ""
+		}
+		if cfg.TemplateProvider != templateID {
+			cfg.TemplateProvider, cfg.TemplateModel = templateID, ""
+		}
+		return true, nil
+	})
+}
+
+// SetSceneAssignments assigns both provider and optional per-scene model
+// override for each of the three scenes.
+func (c *Core) SetSceneAssignments(text, ocr, template SceneTarget) error {
+	text.Model = strings.TrimSpace(text.Model)
+	ocr.Model = strings.TrimSpace(ocr.Model)
+	template.Model = strings.TrimSpace(template.Model)
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		for _, id := range []string{text.ProviderID, ocr.ProviderID, template.ProviderID} {
+			if _, ok := cfg.ProviderExact(id); !ok {
+				return false, errors.New("场景服务商不存在")
+			}
+		}
+		if cfg.TextProvider == text.ProviderID && cfg.TextModel == text.Model &&
+			cfg.OCRProvider == ocr.ProviderID && cfg.OCRModel == ocr.Model &&
+			cfg.TemplateProvider == template.ProviderID && cfg.TemplateModel == template.Model {
+			return false, nil
+		}
+		cfg.TextProvider, cfg.TextModel = text.ProviderID, text.Model
+		cfg.OCRProvider, cfg.OCRModel = ocr.ProviderID, ocr.Model
+		cfg.TemplateProvider, cfg.TemplateModel = template.ProviderID, template.Model
 		return true, nil
 	})
 }

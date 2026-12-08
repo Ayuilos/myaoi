@@ -133,10 +133,15 @@ type Config struct {
 	Providers []Provider `json:"providers"`
 	// TextProvider, OCRProvider and TemplateProvider are the IDs of the
 	// providers translating and rewriting, recognizing screenshots (with
-	// OCREngine OCRAI) and writing templates.
+	// OCREngine OCRAI) and writing templates. TextModel, OCRModel and
+	// TemplateModel optionally override the chosen provider's default Model
+	// for that scene (empty means follow the provider's default Model).
 	TextProvider     string `json:"textProvider"`
 	OCRProvider      string `json:"ocrProvider"`
 	TemplateProvider string `json:"templateProvider"`
+	TextModel        string `json:"textModel,omitempty"`
+	OCRModel         string `json:"ocrModel,omitempty"`
+	TemplateModel    string `json:"templateModel,omitempty"`
 
 	TargetLang          string     `json:"targetLang"`
 	PanelShortcut       string     `json:"panelShortcut"`
@@ -197,6 +202,36 @@ func (c Config) Provider(id string) (Provider, bool) {
 		return c.Providers[0], true
 	}
 	return Provider{}, false
+}
+
+// SceneTarget binds one scene ("text", "ocr", "template") to a provider and
+// optional model override (empty uses the provider's default Model).
+type SceneTarget struct {
+	ProviderID string
+	Model      string
+}
+
+// SceneProvider returns the configured Provider for scene ("text", "ocr",
+// "template"), with its Model overridden by the scene's specific model when
+// non-empty.
+func (c Config) SceneProvider(scene string) (Provider, bool) {
+	var provID, model string
+	switch scene {
+	case "ocr":
+		provID, model = c.OCRProvider, c.OCRModel
+	case "template":
+		provID, model = c.TemplateProvider, c.TemplateModel
+	default:
+		provID, model = c.TextProvider, c.TextModel
+	}
+	p, ok := c.Provider(provID)
+	if !ok {
+		return Provider{}, false
+	}
+	if m := strings.TrimSpace(model); m != "" {
+		p.Model = m
+	}
+	return p, true
 }
 
 // ProviderExact returns only the provider whose ID is id.
@@ -279,6 +314,9 @@ func (c *Config) sanitize() {
 	if c.OCREngine != OCRSystem && c.OCREngine != OCRAI {
 		c.OCREngine = OCRSystem
 	}
+	c.TextModel = strings.TrimSpace(c.TextModel)
+	c.OCRModel = strings.TrimSpace(c.OCRModel)
+	c.TemplateModel = strings.TrimSpace(c.TemplateModel)
 	c.Templates = slices.DeleteFunc(c.Templates, func(t Template) bool {
 		return t.Builtin || strings.HasPrefix(t.ID, "builtin.")
 	})

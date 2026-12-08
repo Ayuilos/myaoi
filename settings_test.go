@@ -21,14 +21,38 @@ func TestSettingsProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("未填写密钥") || !tt.HasText("模型：test-model") {
+	if !tt.HasText("未填写密钥") || !tt.HasText("默认模型：test-model") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
+	// Open existing provider: with no changes, Save is disabled and Close/Cancel returns cleanly.
 	if err := tt.Click("配置"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	h.a.settings.pKey.Set("sk-secret-1234")
+	if !tt.HasText("关闭") {
+		t.Fatalf("expected 关闭 button when clean: %q", tt.Texts())
+	}
+	// Accidental edit can be discarded via 取消 without persisting.
+	a.settings.pName.Set("误改名称")
+	tt.Frame()
+	if !tt.HasText("有未保存的修改") || !tt.HasText("取消") {
+		t.Fatalf("dirty state cues missing: %q", tt.Texts())
+	}
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.config().Providers[0].Name != "OpenAI" || a.settings.editing.Peek() != "" {
+		t.Fatalf("cancel did not discard/close: name=%q editing=%q", a.config().Providers[0].Name, a.settings.editing.Peek())
+	}
+
+	// Edit and save API key: closes editor cleanly and updates badge.
+	if err := tt.Click("配置"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.settings.pKey.Set("sk-secret-1234")
+	tt.Frame()
 	if err := tt.Click("保存"); err != nil {
 		t.Fatal(err)
 	}
@@ -36,32 +60,75 @@ func TestSettingsProviders(t *testing.T) {
 	if ps, ok := providerStatusOf(a.kernel.Snapshot(), "openai"); !ok || !ps.HasKey {
 		t.Fatalf("provider status %+v", ps)
 	}
+	if a.settings.editing.Peek() != "" {
+		t.Errorf("save did not collapse editor: editing=%q", a.settings.editing.Peek())
+	}
 	if !tt.HasText("已保存密钥 sk-••••1234") {
 		t.Errorf("texts %q", tt.Texts())
 	}
-	// A second provider, of the next kind, to use for screenshots.
+
+	// "+ 添加服务商" creates an unsaved draft; clicking 取消 leaves config untouched.
 	if err := tt.Click("+ 添加服务商"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().Providers) != 1 || !a.settings.editingNew.Peek() {
+		t.Fatalf("draft should not persist before Save: providers=%+v editingNew=%v", a.config().Providers, a.settings.editingNew.Peek())
+	}
+	if err := tt.Click("取消新建服务商"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().Providers) != 1 || a.settings.editingNew.Peek() {
+		t.Fatalf("canceling new provider draft polluted config: %+v", a.config().Providers)
+	}
+
+	// Adding and saving a second provider, plus per-scene model overrides under the same provider.
+	if err := tt.Click("+ 添加服务商"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.settings.pModel.Set("deepseek-v4.1-flash")
+	a.settings.pKey.Set("sk-wb")
+	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if len(a.config().Providers) != 2 || a.config().Providers[1].Kind != kindWorkbuddy || a.config().Providers[1].BaseURL != wbAPI {
 		t.Fatalf("providers %+v", a.config().Providers)
 	}
-	a.settings.pModel.Set("deepseek-v4.1-flash")
-	a.settings.pKey.Set("sk-wb")
-	a.saveProvider(a.settings)
+	// Assign WorkBuddy to OCR and give Text/OCR distinct models.
 	a.settings.sceneOCR.Set("WorkBuddy")
 	tt.Frame()
-	if a.config().OCRProvider != "workbuddy" || a.config().TextProvider != "openai" {
-		t.Errorf("scenes %q %q", a.config().TextProvider, a.config().OCRProvider)
+	a.settings.sceneTextModel.Set("gpt-4.1-mini")
+	a.settings.sceneOCRModel.Set("kimi-k3.1-pro")
+	a.saveSceneAssignments(a.settings)
+	tt.Frame()
+	h.tt.Frame()
+	if a.config().OCRProvider != "workbuddy" || a.config().OCRModel != "kimi-k3.1-pro" ||
+		a.config().TextProvider != "openai" || a.config().TextModel != "gpt-4.1-mini" {
+		t.Errorf("scenes %+v", a.config())
 	}
-	// Deleting it gives its scenes back to the first.
-	a.deleteProvider(a.settings)
-	if st := a.settings.pStatus.Peek(); strings.Contains(st, "不存在") || strings.Contains(st, "至少") {
-		t.Fatalf("delete status %q", st)
+	if got := a.panel.providerLabel.Peek(); got != "OpenAI · gpt-4.1-mini" {
+		t.Errorf("panel providerLabel = %q, want OpenAI · gpt-4.1-mini", got)
+	}
+
+	// 2-step delete removes WorkBuddy and resets OCR scene back to OpenAI with cleared model override.
+	a.settings.editProvider(a, "workbuddy")
+	tt.Frame()
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.config().Providers) != 1 || a.config().OCRProvider != "openai" {
+	if len(a.config().Providers) != 2 {
+		t.Fatalf("first delete click should ask confirmation, not delete immediately")
+	}
+	if err := tt.Click("确认删除"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().Providers) != 1 || a.config().OCRProvider != "openai" || a.config().OCRModel != "" {
 		t.Errorf("after delete %+v", a.config())
 	}
 	if ps, ok := providerStatusOf(a.kernel.Snapshot(), "workbuddy"); ok && ps.HasKey {
@@ -172,21 +239,9 @@ func TestSettingsGeneral(t *testing.T) {
 	a := h.a
 	registered := 0
 	a.registerKeys = func() []string { registered++; return nil }
-	if err := tt.Focus("添加应用"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("Terminal")
-	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
-	if !slices.Equal(a.config().Blocklist, []string{"Terminal"}) || !tt.HasText("Terminal") {
-		t.Fatalf("blocklist %q", a.config().Blocklist)
-	}
-	if err := tt.Click("移除 Terminal"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if len(a.config().Blocklist) != 0 {
-		t.Errorf("blocklist %q", a.config().Blocklist)
+	// General tab should no longer contain blocklist, external integration, or Danger Zone.
+	if tt.HasText("应用黑名单") || tt.HasText("Danger Zone") || tt.HasText("外部 CLI / Agent 集成") {
+		t.Fatalf("advanced items still in general tab: %q", tt.Texts())
 	}
 	a.settings.panelKeys.Set(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyT})
 	tt.Frame()
@@ -207,6 +262,41 @@ func TestSettingsGeneral(t *testing.T) {
 	h.tt.Frame()
 	if a.config().Theme != 1 || a.config().FontSize != 2 || a.panel.fontSize.Peek() != 2 {
 		t.Errorf("appearance %d %d", a.config().Theme, a.config().FontSize)
+	}
+}
+
+func TestSettingsAdvancedTabAndDangerZone(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	if err := tt.Click("高级"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, want := range []string{"应用黑名单", "外部 CLI / Agent 集成", "中风险 · 本机接口", "Danger Zone · 危险区域", "高风险 · 谨慎开启", "高危 · 本机执行"} {
+		if !tt.HasText(want) {
+			t.Fatalf("advanced tab missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Focus("添加应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Terminal")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !slices.Equal(a.config().Blocklist, []string{"Terminal"}) || !tt.HasText("Terminal") {
+		t.Fatalf("blocklist %q", a.config().Blocklist)
+	}
+	if err := tt.Click("移除 Terminal"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().Blocklist) != 0 {
+		t.Errorf("blocklist %q", a.config().Blocklist)
+	}
+	a.settings.allowSystem.Set(true)
+	tt.Frame()
+	if !a.config().AllowSystemBlocks || !tt.HasText("已开启") {
+		t.Errorf("danger zone switch not persisted: %+v", a.config())
 	}
 }
 
@@ -259,7 +349,11 @@ func TestViewsTrackSignals(t *testing.T) {
 		tt.Frame()
 	}
 	h.a.settings.editTemplate(h.a, "builtin.ocr_academic")
+	tt.Frame()
+	h.a.settings.tab.Set(tabProviders)
 	h.a.settings.editProvider(h.a, "openai")
+	tt.Frame()
+	h.a.startNewProvider(h.a.settings)
 	tt.Frame()
 	o := newOnboarding(h.a)
 	ot := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)

@@ -23,8 +23,17 @@ var (
 	ocrEngineOptions = []string{"auto", "system", "ai"}
 	transformOpOpts  = []string{"trim", "unwrap_lines", "regex_replace", "regex_extract", "join", "glossary_lookup"}
 	httpMethodOpts   = []string{"POST", "GET", "PUT", "PATCH"}
-	composerBox      = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Accent.Alpha(0.08)), s.BorderColor(s.Palette.Accent.Alpha(0.28)), s.BorderWidth(1), s.Gap(8))
-	stepCardStyle    = s.Of(s.Grow(1), s.MinWidth(220), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
+	composerBox        = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Accent.Alpha(0.08)), s.BorderColor(s.Palette.Accent.Alpha(0.28)), s.BorderWidth(1), s.Gap(8))
+	builtinBanner      = s.Of(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Padding(10, 14), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
+	stageGroupParallel = s.Of(group, s.BorderColor(s.Palette.Accent.Alpha(0.32)), s.BorderWidth(1))
+	stepCardStyle      = s.Of(s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
+	stepCardFull       = s.Of(stepCardStyle, s.Width(s.Fill))
+	stepCardSplit      = s.Of(stepCardStyle, s.Grow(1), s.Width(0))
+	stepCardScroll     = s.Of(stepCardStyle, s.Width(236), s.NoShrink(true))
+	stepMiniPill       = s.Of(s.FontSize(11), s.Padding(2, 7), s.Radius(6), s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
+	stepMiniGroup      = s.Of(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.Padding(2, 4), s.Radius(8), s.Background(s.Palette.Accent.Alpha(0.08)), s.BorderColor(s.Palette.Accent.Alpha(0.28)), s.BorderWidth(1))
+	stepMiniBranch     = s.Of(s.FontSize(11), s.Padding(1, 6), s.Radius(5), s.Background(s.Palette.Background), s.TextColor(s.Palette.Text))
+	stepMiniSep        = s.Of(s.Width(1), s.Height(12), s.Background(s.Palette.Accent.Alpha(0.28)))
 )
 
 // stepDraft holds per-field signals for one step inside the structured flow
@@ -346,7 +355,7 @@ func (a *app) templatesTab(st *settingsState) {
 		ui.Show(func() bool { return st.tplEditing.Get() == "" }, func() {
 			ui.PrimaryButton("✦ 用 AI 组合流水线").Style(smallButton).OnClick(func() {
 				st.editTemplate(a, newTemplateID)
-				st.tStatus.Set("描述你想要的处理流程，AI 会自动挑选安全模块并组合串并联步骤")
+				st.tStatus.Set("描述你想要的处理流程，AI 会自动挑选安全模块并编排处理步骤")
 			})
 			ui.Button("+ 新建").Style(smallButton).OnClick(func() { st.editTemplate(a, newTemplateID) })
 		})
@@ -372,8 +381,10 @@ func (a *app) templateList(st *settingsState) {
 		return fs
 	}, flowsEqual)
 	ui.For(shown, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
-		topo := flowTopologyBadge(f)
-		summary := flowStepsSummary(f)
+		totalSteps := 0
+		for _, sg := range f.Stages {
+			totalSteps += len(sg.Steps)
+		}
 		ui.Column().Style(cardStyle).Children(func() {
 			ui.Row().Style(settingRow).Children(func() {
 				ui.Column().Style(rowLabel).Children(func() {
@@ -389,9 +400,6 @@ func (a *app) templateList(st *settingsState) {
 						} else if f.Input == core.MediaAny {
 							ui.Text("通用").Style(badge)
 						}
-						if topo != "单步" {
-							ui.Text(topo).Style(badgeAccent)
-						}
 						ui.Show(func() bool { return st.ocrFlowID.Get() == f.ID }, func() {
 							ui.Text("默认截图流").Style(badgeAccent)
 						})
@@ -399,15 +407,19 @@ func (a *app) templateList(st *settingsState) {
 					if f.Description != "" {
 						ui.Text(f.Description).Style(caption, s.SingleLine(true))
 					}
-					if topo != "单步" && summary != "" {
-						ui.Text(summary).Style(caption, s.SingleLine(true))
+					if totalSteps > 1 {
+						flowMiniPreview(f)
 					}
 				})
-				btnText := "编辑"
 				if f.Builtin {
-					btnText = "查看"
+					ui.Button("复制").Label("复制 " + f.Name).Style(smallButton).OnClick(func() {
+						st.editTemplate(a, f.ID)
+						a.copyTemplate(st)
+					})
+					ui.Button("查看").Label("编辑 " + f.Name).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
+				} else {
+					ui.Button("编辑").Label("编辑 " + f.Name).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
 				}
-				ui.Button(btnText).Label("编辑 " + f.Name).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
 			})
 		})
 	})
@@ -486,7 +498,7 @@ func (a *app) templateEditor(st *settingsState) {
 			case st.tplEditing.Get() == newTemplateID:
 				return "新建流水线"
 			case st.tBuiltin.Get():
-				return "内置流水线 · " + st.tName.Get() + "（只读，可复制或用 AI 微调）"
+				return "内置流水线 · " + st.tName.Get()
 			}
 			return "编辑流水线 · " + st.tName.Get()
 		}).Style(caption, s.Grow(1))
@@ -496,16 +508,28 @@ func (a *app) templateEditor(st *settingsState) {
 			for _, sg := range sgs {
 				stepCount += len(sg.steps.Get())
 			}
-			return fmt.Sprintf("%d 阶段 · %d 步骤", len(sgs), stepCount)
+			return fmt.Sprintf("共 %d 个步骤", stepCount)
 		}).Style(badge)
+	})
+
+	// Prominent top banner for read-only built-in flows so "复制为自定义" is
+	// immediately reachable above the fold instead of buried at the bottom.
+	ui.Show(st.tBuiltin, func() {
+		ui.Row().Style(builtinBanner).Children(func() {
+			ui.Column().Style(rowLabel).Children(func() {
+				ui.Text("内置流水线为只读").Style(s.FontSize(13), s.FontWeight(s.Bold))
+				ui.Text("复制为自定义后即可自由修改步骤，或直接在下方用 AI 微调").Style(caption)
+			})
+			ui.PrimaryButton("复制为自定义").Style(smallButton).OnClick(func() { a.copyTemplate(st) })
+		})
 	})
 
 	// AI Flow Composer bar
 	ui.Column().Style(composerBox).Children(func() {
 		ui.Text("✦ 用 AI 组合或微调流水线").Style(sectionTitle)
-		ui.Text("用自然语言描述需求，AI 会自动挑选安全模块并组合串并联步骤，支持多轮继续微调。").Style(caption)
+		ui.Text("用自然语言描述需求，AI 会自动编排处理步骤，支持多轮继续微调。").Style(caption)
 		ui.Row().Style(settingRow).Children(func() {
-			ui.TextInput(st.aiAsk).Placeholder("例如：把第 2 步加上去 PDF 断行，第 3 步并联一路提炼 3 条核心要点").
+			ui.TextInput(st.aiAsk).Placeholder("例如：先去掉 PDF 断行，再同时输出中文译文和 3 条核心要点").
 				OnSubmit(func() { a.draftFlow(st) }).Label("描述你的需求").Style(s.Grow(1))
 			ui.PrimaryButton(func() string {
 				if st.aiBusy.Get() {
@@ -532,38 +556,55 @@ func (a *app) templateEditor(st *settingsState) {
 		})
 	})
 
-	// Structured Stage-Branch editor
-	ui.For(st.fStages, func(sg *stageDraft) string { return sg.key }, func(sg *stageDraft) {
-		ui.Column().Style(group).Children(func() {
-			ui.Row().Style(settingRow).Children(func() {
-				ui.Text(func() string {
+	// Visual Stage-Branch editor: vertical flow connectors show sequential
+	// progression; side-by-side cards inside one stage show simultaneous branches.
+	ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+		ui.For(st.fStages, func(sg *stageDraft) string { return sg.key }, func(sg *stageDraft) {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+				ui.Show(func() bool {
 					sgs := st.fStages.Get()
-					idx := slices.Index(sgs, sg)
-					n := len(sg.steps.Get())
-					if n > 1 {
-						return fmt.Sprintf("阶段 %d · %d 路并联", idx+1, n)
-					}
-					return fmt.Sprintf("阶段 %d · 串联", idx+1)
-				}).Style(s.FontWeight(s.Bold), s.Grow(1))
-				ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
-					ui.Button("+ 并联分支").Style(linkButton).OnClick(func() { a.addBranchToStage(st, sg) })
-					ui.Button("↑").Label("上移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, -1) })
-					ui.Button("↓").Label("下移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, 1) })
-					ui.Show(func() bool { return len(st.fStages.Get()) > 1 }, func() {
-						ui.Button("删除阶段").Style(linkButton).OnClick(func() { a.removeStage(st, sg) })
-					})
+					return slices.Index(sgs, sg) > 0
+				}, func() {
+					stageConnectorView(st, sg)
 				})
-			})
-			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
-				ui.For(sg.steps, func(sd *stepDraft) string { return sd.key }, func(sd *stepDraft) {
-					a.stepCardView(st, sg, sd, blockOptsFor(sd), provNames, targetOpts, styleOpts)
+				ui.Column().Style(s.Dynamic(func() s.Attr {
+					if len(sg.steps.Get()) > 1 {
+						return stageGroupParallel
+					}
+					return group
+				})).Children(func() {
+					ui.Row().Style(settingRow).Children(func() {
+						ui.Text(func() string {
+							sgs := st.fStages.Get()
+							idx := slices.Index(sgs, sg)
+							return fmt.Sprintf("第 %d 步", idx+1)
+						}).Style(s.FontWeight(s.Bold), s.Grow(1))
+						ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
+							ui.Button("+ 添加分支").Style(linkButton).OnClick(func() { a.addBranchToStage(st, sg) })
+							ui.Button("↑").Label("上移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, -1) })
+							ui.Button("↓").Label("下移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, 1) })
+							ui.Show(func() bool { return len(st.fStages.Get()) > 1 }, func() {
+								ui.Button("删除阶段").Style(linkButton).OnClick(func() { a.removeStage(st, sg) })
+							})
+						})
+					})
+					ui.Row().Style(s.Dynamic(func() s.Attr {
+						if len(sg.steps.Get()) > 2 {
+							return s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Width(s.Fill), s.Overflow(s.Scroll))
+						}
+						return s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Width(s.Fill))
+					})).Children(func() {
+						ui.For(sg.steps, func(sd *stepDraft) string { return sd.key }, func(sd *stepDraft) {
+							a.stepCardView(st, sg, sd, blockOptsFor(sd), provNames, targetOpts, styleOpts)
+						})
+					})
 				})
 			})
 		})
 	})
 	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
-		ui.Row().Style(settingRow).Children(func() {
-			ui.Button("+ 添加下一阶段").Style(smallButton).OnClick(func() { a.addStage(st) })
+		ui.Row().Style(s.Direction(s.Horizontal), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
+			ui.Button("+ 添加下一步").Style(smallButton).OnClick(func() { a.addStage(st) })
 		})
 	})
 
@@ -625,22 +666,123 @@ func (a *app) templateEditor(st *settingsState) {
 		})
 	})
 
-	// Bottom save/copy/delete bar
-	ui.Row().Style(settingRow).Children(func() {
-		ui.Spacer()
-		ui.Show(st.tBuiltin, func() {
-			ui.PrimaryButton("复制为自定义").OnClick(func() { a.copyTemplate(st) })
-		}, func() {
+	// Bottom save/delete bar (custom flows only; built-in copy lives in the top banner)
+	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
+		ui.Row().Style(settingRow).Children(func() {
 			ui.Show(func() bool { return st.tplEditing.Get() != newTemplateID }, func() {
-				ui.Button("删除流水线").OnClick(func() { a.deleteFlow(st) })
+				ui.Button("删除流水线").Style(dangerBtnText).OnClick(func() { a.deleteFlow(st) })
 			})
+			ui.Spacer()
 			ui.PrimaryButton("✓ 保存流水线").OnClick(func() { a.saveFlow(st) })
 		})
 	})
 }
 
+// flowMiniPreview renders a compact visual flow diagram on list cards:
+// sequential stages connect with → arrows, while simultaneous steps share a
+// grouped horizontal pill cluster.
+func flowMiniPreview(f core.Flow) {
+	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.Wrap(true), s.Margin(2, 0, 0, 0)).Children(func() {
+		for si, sg := range f.Stages {
+			if si > 0 {
+				ui.Text("→").Style(caption)
+			}
+			if len(sg.Steps) == 1 {
+				name := strings.TrimSpace(sg.Steps[0].Name)
+				if name == "" {
+					name = blockShortTitle(sg.Steps[0].Block)
+				}
+				ui.Text(name).Style(stepMiniPill)
+				continue
+			}
+			ui.Row().Style(stepMiniGroup).Children(func() {
+				for pi, step := range sg.Steps {
+					if pi > 0 {
+						ui.Box().Style(stepMiniSep)
+					}
+					name := strings.TrimSpace(step.Name)
+					if name == "" {
+						name = blockShortTitle(step.Block)
+					}
+					ui.Text(name).Style(stepMiniBranch)
+				}
+			})
+		}
+	})
+}
+
+// stageConnectorView draws a vector flow connector between the previous stage
+// and sg: a single downward arrow for 1→1, a fork rail for 1→N, or a merge/fork
+// rail for N→M, letting the visual geometry explain serial vs parallel flow.
+func stageConnectorView(st *settingsState, sg *stageDraft) {
+	conn := ui.Box().Style(s.Width(s.Fill), s.Height(22))
+	conn.Draw(func(p *ui.Painter, r ui.Rect) {
+		sgs := st.fStages.Peek()
+		idx := slices.Index(sgs, sg)
+		if idx <= 0 || r.W <= 0 || r.H <= 0 {
+			return
+		}
+		prevN := max(len(sgs[idx-1].steps.Peek()), 1)
+		curN := max(len(sg.steps.Peek()), 1)
+		laneXs := func(n int) []float32 {
+			if n == 1 {
+				return []float32{r.X + r.W/2}
+			}
+			capped := min(n, 3)
+			xs := make([]float32, capped)
+			for i := range capped {
+				xs[i] = r.X + r.W*(float32(i)+0.5)/float32(capped)
+			}
+			return xs
+		}
+		topXs := laneXs(prevN)
+		botXs := laneXs(curN)
+		col := p.Theme().Resolve(s.Palette.BorderStrong)
+		midY := r.Y + r.H*0.48
+		endY := r.Y + r.H - 2
+		var path ui.Path
+		for _, x := range topXs {
+			path.MoveTo(x, r.Y).LineTo(x, midY)
+		}
+		if len(topXs) > 1 || len(botXs) > 1 {
+			minX, maxX := topXs[0], topXs[len(topXs)-1]
+			if botXs[0] < minX {
+				minX = botXs[0]
+			}
+			if botXs[len(botXs)-1] > maxX {
+				maxX = botXs[len(botXs)-1]
+			}
+			path.MoveTo(minX, midY).LineTo(maxX, midY)
+		}
+		for _, x := range botXs {
+			path.MoveTo(x, midY).LineTo(x, endY)
+			path.MoveTo(x-3.5, endY-4).LineTo(x, endY).LineTo(x+3.5, endY-4)
+		}
+		p.StrokePath(&path, 1.5, col)
+	})
+	ui.Effect(func() {
+		sgs := st.fStages.Get()
+		idx := slices.Index(sgs, sg)
+		if idx > 0 {
+			_ = len(sgs[idx-1].steps.Get())
+		}
+		_ = len(sg.steps.Get())
+		conn.Repaint()
+	})
+}
+
 func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blockOpts, provNames func() []string, targetOpts, styleOpts []string) {
-	ui.Column().Style(stepCardStyle).Children(func() {
+	ui.Column().Style(s.Dynamic(func() s.Attr {
+		n := len(sg.steps.Get())
+		switch {
+		case n <= 1:
+			return stepCardFull
+		case n == 2:
+			return stepCardSplit
+		default:
+			return stepCardScroll
+		}
+	})).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.TextInput(sd.name).Placeholder("步骤名").Label("步骤名").ReadOnly(st.tBuiltin).Style(s.Grow(1), s.FontSize(12))
 			ui.Select(sd.block, blockOpts).Label("模块").Disabled(st.tBuiltin).Style(s.FontSize(12))

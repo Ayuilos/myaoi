@@ -5,7 +5,7 @@ description: Drive a running Myaoi (喵译) desktop instance over its owner-only
 
 # Myaoi (喵译) Local CLI & MCP Skill
 
-Use this skill when Myaoi is running on the user's machine and the user has enabled **Settings › General › 外部 CLI / Agent 集成（允许本机 CLI / Agent 调用）**.
+Use this skill when Myaoi is running on the user's machine and the user has enabled **Settings › Advanced › 外部 CLI / Agent 集成（允许本机 CLI / Agent 调用）**.
 
 ## Security Boundaries
 - Connects exclusively to `$MYAOI_SOCK` or the user data dir's `myaoi.sock` (`0600` owner-only).

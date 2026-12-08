@@ -108,7 +108,7 @@ func TestPanelHybridParallelLayout(t *testing.T) {
 	h.idle()
 
 	// 2 branches default to 12b side-by-side split: both outputs are visible simultaneously.
-	if !tt.HasText("译文分支输出") || !tt.HasText("核心要点分支输出") || !tt.HasText("2 路并行") || !tt.HasText("标签视图") {
+	if !tt.HasText("译文分支输出") || !tt.HasText("核心要点分支输出") || !tt.HasText("2 个分支") || !tt.HasText("标签视图") {
 		t.Fatalf("2-branch split layout missing elements: %q", tt.Texts())
 	}
 	// Individual branch copy copies branch 2 directly.
@@ -164,7 +164,7 @@ func TestPanelHybridParallelLayout(t *testing.T) {
 	// 3 branches auto-use 12a tabs without split toggle.
 	h.a.useTemplate("custom.triple")
 	h.idle()
-	if !tt.HasText("3 路并行") || tt.HasText("标签视图") || tt.HasText("并排对比") {
+	if !tt.HasText("3 个分支") || tt.HasText("标签视图") || tt.HasText("并排对比") {
 		t.Fatalf("3-branch flow should force tabs mode without split toggle: %q", tt.Texts())
 	}
 	if !tt.HasText("第一路输出") || tt.HasText("第二路输出") {
@@ -260,7 +260,7 @@ func TestSettingsFlowComposerAndDryRun(t *testing.T) {
 		t.Fatalf("OCRFlowID = %q, want builtin.ocr_academic", got)
 	}
 
-	// 2. Switch to 「流水线与模板」 tab and test filters.
+	// 2. Switch to 「流水线与模板」 tab and test filters + visual presentation (no serial/parallel text badges).
 	if err := tt.Click("流水线与模板"); err != nil {
 		t.Fatal(err)
 	}
@@ -268,6 +268,24 @@ func TestSettingsFlowComposerAndDryRun(t *testing.T) {
 	if !tt.HasText("论文截图精读") || !tt.HasText("长文速读（译文 ∥ 要点）") {
 		t.Fatalf("built-in flows missing in settings list: %q", tt.Texts())
 	}
+	if tt.HasText("串+并") || tt.HasText("串联") || tt.HasText("并联") {
+		t.Errorf("settings flow list should not show serial/parallel text badges: %q", tt.Texts())
+	}
+	// Quick copy button directly on built-in list card duplicates it into an editable custom flow.
+	if err := tt.Click("复制 论文截图精读"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.tBuiltin.Peek() || st.tName.Peek() != "论文截图精读（副本）" {
+		t.Fatalf("list quick-copy failed: builtin=%v name=%q", st.tBuiltin.Peek(), st.tName.Peek())
+	}
+	if tt.HasText("路并联") || tt.HasText("· 串联") {
+		t.Errorf("stage editor should not emphasize serial/parallel in text: %q", tt.Texts())
+	}
+	if err := tt.Click("← 返回列表"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	st.tplFilter.Set(3) // 截图
 	tt.Frame()
 	if !tt.HasText("论文截图精读") || tt.HasText("双语气改写（正式 ∥ 简洁）") {
@@ -379,7 +397,11 @@ func TestSettingsElevatedModulesAndTriggers(t *testing.T) {
 	a := h.a
 	st := a.settings
 
-	// Opt-in to external HTTP module in general settings.
+	// Opt-in to external HTTP module in Advanced settings (Danger Zone).
+	if err := tt.Click("高级"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	st.allowExternal.Set(true)
 	tt.Frame()
 	if !a.config().AllowExternalBlocks || a.config().AllowSystemBlocks {
@@ -426,7 +448,11 @@ func TestSettingsExternalAPIToggleAndProviderAllowlist(t *testing.T) {
 	a := h.a
 	st := a.settings
 
-	// Enabling external API auto-authorizes non-WorkBuddy providers while leaving WorkBuddy unchecked.
+	// Enabling external API in Advanced settings auto-authorizes non-WorkBuddy providers while leaving WorkBuddy unchecked.
+	if err := tt.Click("高级"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	st.extEnabled.Set(true)
 	tt.Frame()
 	if !a.config().ExternalAPIEnabled {

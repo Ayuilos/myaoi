@@ -167,7 +167,7 @@ func flowStepsSummary(f core.Flow) string {
 			parts = append(parts, name)
 		}
 		if len(parts) > 0 {
-			stages = append(stages, strings.Join(parts, " ∥ "))
+			stages = append(stages, strings.Join(parts, " / "))
 		}
 	}
 	return strings.Join(stages, " → ")

@@ -349,3 +349,109 @@ func TestConfigCompatibilityHelpersAndTemplates(t *testing.T) {
 		t.Error("no error for prose")
 	}
 }
+
+func TestPerSceneModelOverridesAndExecution(t *testing.T) {
+	dir := t.TempDir()
+	cfg := testCoreConfig()
+	cfg.OCREngine = OCRAI
+	cfg.Providers = append(cfg.Providers, Provider{
+		ID: "workbuddy", Kind: KindWorkbuddy, Name: "WorkBuddy", BaseURL: WorkBuddyAPI, Model: "wb-default",
+	})
+	secrets := newMemorySecrets()
+	_ = secrets.Set("provider.openai", []byte("sk-openai"))
+	_ = secrets.Set("provider.workbuddy", []byte("sk-wb"))
+
+	var mu sync.Mutex
+	var gotModels []string
+	stream := func(_ context.Context, r ChatRequest, onDelta func(string)) error {
+		mu.Lock()
+		gotModels = append(gotModels, r.Model)
+		mu.Unlock()
+		if strings.Contains(r.System, "Available safe blocks:") {
+			onDelta(`{"id":"custom.ok","name":"ok","description":"ok","input":"text","enabled":true,"stages":[{"id":"s1","steps":[{"id":"p","block":"prompt","config":{"prompt":"{{prev}}"}}]}]}`)
+			return nil
+		}
+		onDelta("ok")
+		return nil
+	}
+
+	c, err := NewWithConfig(cfg, Options{DataDir: dir, Secrets: secrets, Stream: stream})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSceneAssignments(
+		SceneTarget{ProviderID: "openai", Model: "gpt-text"},
+		SceneTarget{ProviderID: "openai", Model: "gpt-vision"},
+		SceneTarget{ProviderID: "openai", Model: "gpt-composer"},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify SceneProvider resolves each scene's distinct model under the same provider.
+	snap := c.Snapshot().Config
+	if p, ok := snap.SceneProvider("text"); !ok || p.Model != "gpt-text" {
+		t.Fatalf("text scene provider = %+v, %v", p, ok)
+	}
+	if p, ok := snap.SceneProvider("ocr"); !ok || p.Model != "gpt-vision" {
+		t.Fatalf("ocr scene provider = %+v, %v", p, ok)
+	}
+	if p, ok := snap.SceneProvider("template"); !ok || p.Model != "gpt-composer" {
+		t.Fatalf("template scene provider = %+v, %v", p, ok)
+	}
+
+	// Verify persistence round-trip.
+	loaded, _, err := LoadConfig(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.TextModel != "gpt-text" || loaded.OCRModel != "gpt-vision" || loaded.TemplateModel != "gpt-composer" {
+		t.Errorf("persisted scene models = %q %q %q", loaded.TextModel, loaded.OCRModel, loaded.TemplateModel)
+	}
+
+	// Verify execution sends each scene's model override (Translate, AI OCR, DraftFlow, FlowEngine).
+	if _, err := c.Translate(context.Background(), TranslateRequest{Text: "hello"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RecognizeImage(context.Background(), []byte("png")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.DraftFlow(context.Background(), "翻译", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RunFlow(context.Background(), FlowRequest{FlowID: "builtin.ocr_translate", Input: FlowInput{Image: []byte("png")}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"gpt-text", "gpt-vision", "gpt-composer", "gpt-vision", "gpt-text"}
+	if !slices.Equal(gotModels, want) {
+		t.Errorf("request models = %v, want %v", gotModels, want)
+	}
+
+	// Switching a scene provider via SetSceneProviders clears that scene's stale model override
+	// while preserving overrides of unchanged scenes.
+	if err := c.SetSceneProviders("openai", "workbuddy", "openai"); err != nil {
+		t.Fatal(err)
+	}
+	after := c.Snapshot().Config
+	if after.TextModel != "gpt-text" || after.OCRModel != "" || after.TemplateModel != "gpt-composer" {
+		t.Errorf("after SetSceneProviders: %q %q %q", after.TextModel, after.OCRModel, after.TemplateModel)
+	}
+	if p, _ := after.SceneProvider("ocr"); p.Model != "wb-default" {
+		t.Errorf("ocr fallback after switch = %q, want wb-default", p.Model)
+	}
+
+	// Deleting a provider clears the model override of any scene reassigned away from it.
+	if err := c.SetSceneAssignments(
+		SceneTarget{ProviderID: "openai", Model: "gpt-text"},
+		SceneTarget{ProviderID: "workbuddy", Model: "wb-vision"},
+		SceneTarget{ProviderID: "openai", Model: "gpt-composer"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteProvider("workbuddy"); err != nil {
+		t.Fatal(err)
+	}
+	afterDel := c.Snapshot().Config
+	if afterDel.OCRProvider != "openai" || afterDel.OCRModel != "" || afterDel.TextModel != "gpt-text" {
+		t.Errorf("after DeleteProvider: ocr=%q/%q text=%q/%q", afterDel.OCRProvider, afterDel.OCRModel, afterDel.TextProvider, afterDel.TextModel)
+	}
+}

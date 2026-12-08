@@ -221,7 +221,11 @@ func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
 			return text, err
 		}
 	}
-	result, err := e.run(ctx, cfg.OCRProvider, "", OCRPrompt, png, "截图识别", nil)
+	p, ok := cfg.SceneProvider("ocr")
+	if !ok {
+		return "", ErrNoProvider
+	}
+	result, err := e.runWithProvider(ctx, p, "", "", OCRPrompt, png, "截图识别", nil)
 	return strings.TrimSpace(result.Text), err
 }
 

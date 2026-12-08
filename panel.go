@@ -210,7 +210,7 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	p.templates.Set(core.AllTemplates(cfg.Templates))
 	flows := append([]core.Flow(nil), snap.Flows...)
 	p.flows.Set(flows)
-	if pr, ok := cfg.Provider(cfg.TextProvider); ok {
+	if pr, ok := cfg.SceneProvider("text"); ok {
 		p.providerLabel.Set(pr.Label())
 	} else {
 		p.providerLabel.Set("未配置服务商")
@@ -943,7 +943,7 @@ func (a *app) parallelResultView() {
 			})
 		})
 		ui.Spacer()
-		ui.Text(func() string { return fmt.Sprintf("%d 路并行", len(p.branchIDs.Get())) }).Style(badge)
+		ui.Text(func() string { return fmt.Sprintf("%d 个分支", len(p.branchIDs.Get())) }).Style(badge)
 		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
 			ui.Button(func() string {
 				if p.parallelLayout.Get() == 0 {
@@ -1115,9 +1115,6 @@ func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 			ui.Text("截图").Style(badge)
 		} else {
 			ui.Text("文本").Style(badge)
-		}
-		if topo != "单步" {
-			ui.Text(topo).Style(badgeAccent)
 		}
 		kind := "自定义"
 		if f.Builtin {

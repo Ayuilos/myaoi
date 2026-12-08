@@ -407,11 +407,11 @@ func (a *app) ready() {
 // none, as the app can do nothing without one.
 func (a *app) hasUsableProvider() bool {
 	snap := a.kernel.Snapshot()
-	p, ok := snap.Config.Provider(snap.Config.TextProvider)
-	if !ok {
+	p, ok := snap.Config.SceneProvider("text")
+	if !ok || p.Model == "" {
 		return false
 	}
-	return slices.ContainsFunc(snap.Providers, func(st core.ProviderStatus) bool { return st.Provider.ID == p.ID && st.Usable })
+	return slices.ContainsFunc(snap.Providers, func(st core.ProviderStatus) bool { return st.Provider.ID == p.ID && st.AuthState != "none" })
 }
 
 // setUpMouse watches the mouse for the selection trigger while it is on.
@@ -477,7 +477,7 @@ func (a *app) smartCopy() {
 
 func (a *app) trayMenu() *mygo.Menu {
 	label := "未配置模型"
-	if p, ok := a.config().Provider(a.config().TextProvider); ok {
+	if p, ok := a.config().SceneProvider("text"); ok {
 		label = p.Label()
 	}
 	return mygo.NewMenu([]*mygo.MenuItem{

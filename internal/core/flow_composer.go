@@ -142,7 +142,11 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 		}
 		user = "Current flow JSON, which you must revise rather than discard:\n" + string(data) + "\n\nUser revision request:\n" + ask
 	}
-	result, err := c.engine.run(ctx, cfg.TemplateProvider, FlowComposerPrompt(c.registry.Blocks()), user, nil, "流水线草稿", nil)
+	p, ok := cfg.SceneProvider("template")
+	if !ok {
+		return Flow{}, ErrNoProvider
+	}
+	result, err := c.engine.runWithProvider(ctx, p, "", FlowComposerPrompt(c.registry.Blocks()), user, nil, "流水线草稿", nil)
 	if err != nil {
 		return Flow{}, err
 	}

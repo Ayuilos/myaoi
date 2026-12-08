@@ -178,7 +178,7 @@ func checkProviderAllowed(cfg core.Config, explicitID, fallbackID string) error 
 		}
 	}
 	if !slices.Contains(cfg.ExternalProviders, p.ID) {
-		return fmt.Errorf("服务商 %q 未授权外部 CLI/Agent 调用，请在「设置 › 通用 › 外部集成」中勾选", p.Name)
+		return fmt.Errorf("服务商 %q 未授权外部 CLI/Agent 调用，请在「设置 › 高级 › 外部 CLI / Agent 集成」中勾选", p.Name)
 	}
 	return nil
 }

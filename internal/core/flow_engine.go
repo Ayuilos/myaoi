@@ -114,20 +114,20 @@ func copyStepOutputs(in map[string]string) map[string]string {
 	return out
 }
 
-func flowProviderID(cfg Config, step FlowStep) string {
+func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
+	if step.Block == "transform" || step.Block == "http" || step.Block == "command" {
+		return Provider{}, false
+	}
 	if step.Provider != "" {
-		return step.Provider
+		return cfg.ProviderExact(step.Provider)
 	}
 	if step.Block == "ocr" {
-		return cfg.OCRProvider
+		return cfg.SceneProvider("ocr")
 	}
-	if step.Block == "transform" || step.Block == "http" || step.Block == "command" {
-		return ""
-	}
-	return cfg.TextProvider
+	return cfg.SceneProvider("text")
 }
 
-func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, providerID string, streaming bool, emitter *flowEventEmitter, stageIndex int) BlockInput {
+func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int) BlockInput {
 	var emitDelta func(string)
 	if streaming {
 		emitDelta = func(delta string) {
@@ -145,7 +145,10 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		Params:           copyStepConfig(step.Config),
 		EmitDelta:        emitDelta,
 		RunLLM: func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error) {
-			return fe.engine.run(ctx, providerID, system, user, image, "流水线 · "+stepDisplayName(step), onDelta)
+			if !hasProv {
+				return RunResult{Label: "流水线 · " + stepDisplayName(step), ProviderID: prov.ID}, ErrNoProvider
+			}
+			return fe.engine.runWithProvider(ctx, prov, "", system, user, image, "流水线 · "+stepDisplayName(step), onDelta)
 		},
 		SystemOCR:  fe.engine.systemOCR,
 		HTTPClient: fe.engine.client,
@@ -176,10 +179,10 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	cfg := fe.store.Snapshot().Config
 	needsExt, needsSys := FlowTrustNeeds(fe.registry, f)
 	if needsExt && (!allowElevated || !cfg.AllowExternalBlocks) {
-		return result, errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+		return result, errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 	}
 	if needsSys && (!allowElevated || !cfg.AllowSystemBlocks) {
-		return result, errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+		return result, errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 	}
 	if f.Input == MediaImage && len(input.Image) == 0 {
 		return result, errors.New("图像流水线需要截图输入")
@@ -205,13 +208,14 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		if err := ctx.Err(); err != nil {
 			return finish(err)
 		}
-		providerIDs := make([]string, len(stage.Steps))
+		stepProvs := make([]Provider, len(stage.Steps))
+		stepHasProv := make([]bool, len(stage.Steps))
 		for i, step := range stage.Steps {
-			providerIDs[i] = flowProviderID(cfg, step)
+			stepProvs[i], stepHasProv[i] = flowStepProvider(cfg, step)
 		}
 		if !conditionMatches(stage.When, currentKind, currentText, input.Image, input.Source) {
 			for i, step := range stage.Steps {
-				res := skippedStepResult(stageIndex, step, providerIDs[i])
+				res := skippedStepResult(stageIndex, step, stepProvs[i].ID)
 				result.Steps = append(result.Steps, res)
 				emitter.emit(FlowEvent{Kind: EventStepSkip, StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block})
 			}
@@ -224,21 +228,19 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		for i, step := range stage.Steps {
 			i, step := i, step
 			if !conditionMatches(step.When, currentKind, currentText, input.Image, input.Source) {
-				results[i] = skippedStepResult(stageIndex, step, providerIDs[i])
+				results[i] = skippedStepResult(stageIndex, step, stepProvs[i].ID)
 				emitter.emit(FlowEvent{Kind: EventStepSkip, StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block})
 				continue
 			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				res := StepResult{StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block, ProviderID: providerIDs[i]}
-				if step.Provider != "" {
-					if _, ok := cfg.ProviderExact(step.Provider); !ok {
-						res.Err = errors.New("步骤指定的服务商不存在")
-						results[i] = res
-						emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Err: res.Err})
-						return
-					}
+				res := StepResult{StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block, ProviderID: stepProvs[i].ID}
+				if step.Provider != "" && !stepHasProv[i] {
+					res.Err = errors.New("步骤指定的服务商不存在")
+					results[i] = res
+					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Err: res.Err})
+					return
 				}
 				handler, spec, ok := fe.registry.handler(step.Block)
 				if !ok {
@@ -248,7 +250,7 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 				} else {
 					emitter.emit(FlowEvent{Kind: EventStepStart, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block})
 					stepStart := time.Now()
-					in := fe.blockInput(input, currentText, target, cfg.OCREngine, stepOutputs, step, providerIDs[i], spec.Streaming, emitter, stageIndex)
+					in := fe.blockInput(input, currentText, target, cfg.OCREngine, stepOutputs, step, stepProvs[i], stepHasProv[i], spec.Streaming, emitter, stageIndex)
 					output, runErr := handler(ctx, in)
 					res.Elapsed = time.Since(stepStart)
 					res.Output = output
