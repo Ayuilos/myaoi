@@ -121,7 +121,7 @@ func flowProviderID(cfg Config, step FlowStep) string {
 	if step.Block == "ocr" {
 		return cfg.OCRProvider
 	}
-	if step.Block == "transform" {
+	if step.Block == "transform" || step.Block == "http" || step.Block == "command" {
 		return ""
 	}
 	return cfg.TextProvider
@@ -147,13 +147,15 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		RunLLM: func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error) {
 			return fe.engine.run(ctx, providerID, system, user, image, "流水线 · "+stepDisplayName(step), onDelta)
 		},
-		SystemOCR: fe.engine.systemOCR,
+		SystemOCR:  fe.engine.systemOCR,
+		HTTPClient: fe.engine.client,
 	}
 }
 
-// run validates and executes f. It is package-internal; Core.RunFlow resolves
-// saved/inline flows and calls it, keeping the Workspace boundary centralized.
-func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, onEvent func(FlowEvent)) (result FlowResult, err error) {
+// run validates and executes f. It is package-internal; Core.RunFlow always
+// passes allowElevated=false, while Core.RunFlowAdmin passes true and still
+// requires the user's explicit opt-in config switches.
+func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowElevated bool, onEvent func(FlowEvent)) (result FlowResult, err error) {
 	start := time.Now()
 	emitter := &flowEventEmitter{fn: onEvent}
 	emitDone := false
@@ -168,13 +170,20 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, onEvent 
 	if f.Input == "" {
 		f.Input = MediaText
 	}
-	if err := ValidateFlow(fe.registry, f, false); err != nil {
+	if err := ValidateFlow(fe.registry, f, allowElevated); err != nil {
 		return result, err
+	}
+	cfg := fe.store.Snapshot().Config
+	needsExt, needsSys := FlowTrustNeeds(fe.registry, f)
+	if needsExt && (!allowElevated || !cfg.AllowExternalBlocks) {
+		return result, errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+	}
+	if needsSys && (!allowElevated || !cfg.AllowSystemBlocks) {
+		return result, errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
 	}
 	if f.Input == MediaImage && len(input.Image) == 0 {
 		return result, errors.New("图像流水线需要截图输入")
 	}
-	cfg := fe.store.Snapshot().Config
 	target := targetOrDefault(cfg.TargetLang, input.TargetLang)
 	if err := validateTargetLang(target); err != nil {
 		return result, err

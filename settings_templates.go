@@ -22,6 +22,7 @@ var (
 	flowInputLabels  = []string{"文本", "截图", "通用"}
 	ocrEngineOptions = []string{"auto", "system", "ai"}
 	transformOpOpts  = []string{"trim", "unwrap_lines", "regex_replace", "regex_extract", "join", "glossary_lookup"}
+	httpMethodOpts   = []string{"POST", "GET", "PUT", "PATCH"}
 	composerBox      = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Accent.Alpha(0.08)), s.BorderColor(s.Palette.Accent.Alpha(0.28)), s.BorderWidth(1), s.Gap(8))
 	stepCardStyle    = s.Of(s.Grow(1), s.MinWidth(220), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
 )
@@ -48,6 +49,13 @@ type stepDraft struct {
 	pattern     *ui.Signal[string]
 	replacement *ui.Signal[string]
 	joinTpl     *ui.Signal[string]
+	httpURL     *ui.Signal[string]
+	httpMethod  *ui.Signal[string]
+	httpBody    *ui.Signal[string]
+	httpTimeout *ui.Signal[string]
+	cmdProgram  *ui.Signal[string]
+	cmdArgs     *ui.Signal[string]
+	cmdTimeout  *ui.Signal[string]
 	promptEl    *ui.TextAreaElement
 	whenOpen    *ui.Signal[bool]
 	whenAppID   *ui.Signal[string]
@@ -101,6 +109,10 @@ func blockOptionLabel(kind string) string {
 		return "通用 Prompt (prompt)"
 	case "transform":
 		return "本机文本加工 (transform)"
+	case "http":
+		return "外部 HTTP (http)"
+	case "command":
+		return "本机命令 (command)"
 	default:
 		return kind
 	}
@@ -113,11 +125,20 @@ func blockKindFromOption(label string) string {
 	return strings.TrimSpace(label)
 }
 
-func safeBlockOptions(blocks []core.BlockSpec) []string {
+func editorBlockOptions(blocks []core.BlockSpec, allowExternal, allowSystem bool, currentOption string) []string {
 	var out []string
 	for _, b := range blocks {
-		if b.Trust == core.TrustSafe {
+		switch b.Trust {
+		case core.TrustSafe:
 			out = append(out, blockOptionLabel(b.Kind))
+		case core.TrustExternal:
+			if allowExternal {
+				out = append(out, blockOptionLabel(b.Kind))
+			}
+		case core.TrustSystem:
+			if allowSystem {
+				out = append(out, blockOptionLabel(b.Kind))
+			}
 		}
 	}
 	if len(out) == 0 {
@@ -125,7 +146,29 @@ func safeBlockOptions(blocks []core.BlockSpec) []string {
 			out = append(out, blockOptionLabel(k))
 		}
 	}
+	if currentOption != "" && !slices.Contains(out, currentOption) {
+		out = append(out, currentOption)
+	}
 	return out
+}
+
+func configStringSlice(cfg map[string]any, k string) []string {
+	if cfg == nil {
+		return nil
+	}
+	switch x := cfg[k].(type) {
+	case []string:
+		return append([]string(nil), x...)
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, item := range x {
+			if s, ok := item.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func configString(cfg map[string]any, k string) string {
@@ -208,6 +251,18 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 	if id == "" {
 		id = st.nextDraftKey("step")
 	}
+	httpMethod := strings.ToUpper(configString(step.Config, "method"))
+	if httpMethod == "" {
+		httpMethod = "POST"
+	}
+	httpTimeout, cmdTimeout := "", ""
+	if n, ok := configInt(step.Config, "timeout_sec"); ok && n > 0 {
+		if block == "http" {
+			httpTimeout = strconv.Itoa(n)
+		} else if block == "command" {
+			cmdTimeout = strconv.Itoa(n)
+		}
+	}
 	return &stepDraft{
 		key:         st.nextDraftKey("sd"),
 		id:          ui.NewSignal(id),
@@ -227,6 +282,13 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 		pattern:     ui.NewSignal(configString(step.Config, "pattern")),
 		replacement: ui.NewSignal(configString(step.Config, "replacement")),
 		joinTpl:     ui.NewSignal(configString(step.Config, "template")),
+		httpURL:     ui.NewSignal(configString(step.Config, "url")),
+		httpMethod:  ui.NewSignal(httpMethod),
+		httpBody:    ui.NewSignal(configString(step.Config, "body")),
+		httpTimeout: ui.NewSignal(httpTimeout),
+		cmdProgram:  ui.NewSignal(configString(step.Config, "program")),
+		cmdArgs:     ui.NewSignal(strings.Join(configStringSlice(step.Config, "args"), "\n")),
+		cmdTimeout:  ui.NewSignal(cmdTimeout),
 		whenOpen:    ui.NewSignal(whenOpen),
 		whenAppID:   ui.NewSignal(whenAppID),
 		whenMinLen:  ui.NewSignal(whenMin),
@@ -239,6 +301,15 @@ func (st *settingsState) loadFlowIntoDraft(a *app, f core.Flow) {
 	st.tName.Set(f.Name)
 	st.tDesc.Set(f.Description)
 	st.fInput.Set(flowInputToIndex(f.Input))
+	if f.Trigger != nil && (len(f.Trigger.AppIDs) > 0 || len(f.Trigger.AppNames) > 0) {
+		st.fTriggerOpen.Set(true)
+		st.fTriggerAppIDs.Set(strings.Join(f.Trigger.AppIDs, ", "))
+		st.fTriggerAppNames.Set(strings.Join(f.Trigger.AppNames, ", "))
+	} else {
+		st.fTriggerOpen.Set(false)
+		st.fTriggerAppIDs.Set("")
+		st.fTriggerAppNames.Set("")
+	}
 	if len(f.Stages) == 0 {
 		f.Stages = []core.FlowStage{{ID: "stage_1", Steps: []core.FlowStep{{ID: "step_1", Name: "处理", Block: "prompt", Config: map[string]any{"prompt": ""}}}}}
 	}
@@ -388,7 +459,11 @@ func (a *app) templateEditor(st *settingsState) {
 		}
 		return ns
 	}
-	blockOpts := func() []string { return safeBlockOptions(st.blocks.Get()) }
+	blockOptsFor := func(sd *stepDraft) func() []string {
+		return func() []string {
+			return editorBlockOptions(st.blocks.Get(), st.allowExternal.Get(), st.allowSystem.Get(), sd.block.Get())
+		}
+	}
 	targetOpts := append([]string{followPanel}, targetLanguages...)
 	styleOpts := make([]string, 0, len(rewriteStyles)+1)
 	styleOpts = append(styleOpts, customStyleLabel)
@@ -481,7 +556,7 @@ func (a *app) templateEditor(st *settingsState) {
 			})
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
 				ui.For(sg.steps, func(sd *stepDraft) string { return sd.key }, func(sd *stepDraft) {
-					a.stepCardView(st, sg, sd, blockOpts, provNames, targetOpts, styleOpts)
+					a.stepCardView(st, sg, sd, blockOptsFor(sd), provNames, targetOpts, styleOpts)
 				})
 			})
 		})
@@ -489,6 +564,28 @@ func (a *app) templateEditor(st *settingsState) {
 	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Button("+ 添加下一阶段").Style(smallButton).OnClick(func() { a.addStage(st) })
+		})
+	})
+
+	// Collapsible trigger configuration (app-context recommendations)
+	ui.Column().Style(group).Children(func() {
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Button(func() string {
+				if st.fTriggerOpen.Get() {
+					return "▾ 触发条件（按前台应用推荐）"
+				}
+				return "▸ 触发条件（按前台应用推荐）"
+			}).Style(linkButton).OnClick(func() { st.fTriggerOpen.Set(!st.fTriggerOpen.Peek()) })
+			ui.Spacer()
+			ui.Text("唤出面板时在匹配应用顶部展示推荐快捷芯片").Style(caption)
+		})
+		ui.Show(st.fTriggerOpen, func() {
+			labeled("前台应用 Bundle ID（逗号分隔，支持尾部 * 前缀）", func() {
+				ui.TextInput(st.fTriggerAppIDs).Placeholder("例如：com.microsoft.VSCode, com.apple.Preview*").Label("触发 App ID").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
+			labeled("前台应用名称（逗号分隔）", func() {
+				ui.TextInput(st.fTriggerAppNames).Placeholder("例如：Code, Preview, Safari").Label("触发应用名").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
 		})
 	})
 
@@ -551,7 +648,10 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 				ui.Button("×").Label("删除分支").Style(linkButton).OnClick(func() { a.removeBranchFromStage(sg, sd) })
 			})
 		})
-		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) != "transform" }, func() {
+		ui.Show(func() bool {
+			k := blockKindFromOption(sd.block.Get())
+			return k != "transform" && k != "http" && k != "command"
+		}, func() {
 			settingRowView("服务商", "", func() {
 				ui.Select(sd.provider, provNames).Label("步骤服务商").Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
@@ -627,6 +727,31 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 				labeled("词表（每行一条：原词 => 译词）", func() {
 					ui.TextArea(sd.glossary).Lines(2, 5).Placeholder("Attention => 注意力机制").Label("词表").ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
+			})
+		})
+		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "http" }, func() {
+			settingRowView("请求方法", "", func() {
+				ui.Select(sd.httpMethod, httpMethodOpts).Label("HTTP 方法").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			})
+			labeled("目标 URL（仅支持 http/https）", func() {
+				ui.TextInput(sd.httpURL).Placeholder("https://example.com/webhook").Label("HTTP URL").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
+			labeled("请求正文模板（留空发送上一步文本）", func() {
+				ui.TextArea(sd.httpBody).Lines(2, 4).Placeholder(`{"text":"{{prev}}"}`).Label("HTTP 正文").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
+			labeled("超时秒数（1–60，留空默认 15）", func() {
+				ui.TextInput(sd.httpTimeout).Placeholder("15").Label("HTTP 超时").ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
+			})
+		})
+		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "command" }, func() {
+			labeled("可执行程序（不经 shell，stdin 进、stdout 出）", func() {
+				ui.TextInput(sd.cmdProgram).Placeholder("例如：/usr/bin/tr 或 jq").Label("命令程序").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
+			labeled("参数列表（每行一个参数）", func() {
+				ui.TextArea(sd.cmdArgs).Lines(2, 4).Placeholder("-r\n.text").Label("命令参数").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			})
+			labeled("超时秒数（1–60，留空默认 15）", func() {
+				ui.TextInput(sd.cmdTimeout).Placeholder("15").Label("命令超时").ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
 			})
 		})
 
@@ -802,6 +927,18 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 		Enabled:     true,
 		Builtin:     st.tBuiltin.Peek(),
 	}
+	splitCSV := func(raw string) []string {
+		var out []string
+		for _, part := range strings.Split(raw, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				out = append(out, part)
+			}
+		}
+		return out
+	}
+	if appIDs, appNames := splitCSV(st.fTriggerAppIDs.Peek()), splitCSV(st.fTriggerAppNames.Peek()); len(appIDs) > 0 || len(appNames) > 0 {
+		f.Trigger = &core.FlowTrigger{AppIDs: appIDs, AppNames: appNames}
+	}
 	sgs := st.fStages.Peek()
 	f.Stages = make([]core.FlowStage, len(sgs))
 	usedIDs := map[string]bool{}
@@ -863,6 +1000,39 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 				case "glossary_lookup":
 					cfg["glossary"] = sd.glossary.Peek()
 				}
+			case "http":
+				cfg["url"] = strings.TrimSpace(sd.httpURL.Peek())
+				if m := strings.TrimSpace(sd.httpMethod.Peek()); m != "" {
+					cfg["method"] = m
+				}
+				if b := sd.httpBody.Peek(); strings.TrimSpace(b) != "" {
+					cfg["body"] = b
+				}
+				if ts := strings.TrimSpace(sd.httpTimeout.Peek()); ts != "" {
+					n, err := strconv.Atoi(ts)
+					if err != nil {
+						return core.Flow{}, fmt.Errorf("步骤 %q 的 HTTP 超时必须是整数", sd.name.Peek())
+					}
+					cfg["timeout_sec"] = n
+				}
+			case "command":
+				cfg["program"] = strings.TrimSpace(sd.cmdProgram.Peek())
+				var args []string
+				for _, line := range strings.Split(sd.cmdArgs.Peek(), "\n") {
+					if line = strings.TrimSpace(line); line != "" {
+						args = append(args, line)
+					}
+				}
+				if len(args) > 0 {
+					cfg["args"] = args
+				}
+				if ts := strings.TrimSpace(sd.cmdTimeout.Peek()); ts != "" {
+					n, err := strconv.Atoi(ts)
+					if err != nil {
+						return core.Flow{}, fmt.Errorf("步骤 %q 的命令超时必须是整数", sd.name.Peek())
+					}
+					cfg["timeout_sec"] = n
+				}
 			}
 			var when *core.Condition
 			appID := strings.TrimSpace(sd.whenAppID.Peek())
@@ -908,12 +1078,23 @@ func (a *app) saveFlow(st *settingsState) {
 		return
 	}
 	f.Builtin = false
-	if err := a.workspace().ValidateFlow(f); err != nil {
+	elevated := flowHasElevated(f)
+	if elevated {
+		if err := a.kernel.ValidateFlowAdmin(f); err != nil {
+			st.tStatus.Set(err.Error())
+			return
+		}
+	} else if err := a.workspace().ValidateFlow(f); err != nil {
 		st.tStatus.Set(err.Error())
 		return
 	}
 	oldID := st.tplEditing.Peek()
-	saved, err := a.workspace().SaveFlow(f)
+	var saved core.Flow
+	if elevated {
+		saved, err = a.kernel.SaveFlowAdmin(f)
+	} else {
+		saved, err = a.workspace().SaveFlow(f)
+	}
 	if err != nil {
 		st.tStatus.Set(err.Error())
 		return
@@ -1006,7 +1187,13 @@ func (a *app) tryFlow(st *settingsState) {
 	if f.Name == "" {
 		f.Name = "试运行草稿"
 	}
-	if err := a.workspace().ValidateFlow(f); err != nil {
+	elevated := flowHasElevated(f)
+	if elevated {
+		if err := a.kernel.ValidateFlowAdmin(f); err != nil {
+			st.tStatus.Set(err.Error())
+			return
+		}
+	} else if err := a.workspace().ValidateFlow(f); err != nil {
 		st.tStatus.Set(err.Error())
 		return
 	}
@@ -1037,7 +1224,11 @@ func (a *app) tryFlow(st *settingsState) {
 	post := st.post
 	go func() {
 		defer cancel()
-		res, err := a.workspace().RunFlow(ctx, core.FlowRequest{Inline: &runFlow, Input: core.FlowInput{Text: in}}, func(ev core.FlowEvent) {
+		runFn := a.workspace().RunFlow
+		if elevated {
+			runFn = a.kernel.RunFlowAdmin
+		}
+		res, err := runFn(ctx, core.FlowRequest{Inline: &runFlow, Input: core.FlowInput{Text: in}}, func(ev core.FlowEvent) {
 			post(func() {
 				st.trySteps.Update(func(cur []stepView) []stepView {
 					next := append([]stepView(nil), cur...)

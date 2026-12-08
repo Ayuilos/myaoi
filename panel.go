@@ -150,6 +150,8 @@ type panel struct {
 	template, query, chosen *ui.Signal[string]
 	templates               *ui.Signal[[]template]
 	flows                   *ui.Signal[[]core.Flow]
+	suggestedFlows          *ui.Signal[[]core.Flow]
+	sourceAppName           *ui.Signal[string]
 	ocrFlowID               *ui.Signal[string]
 	ocrFlowName             *ui.Signal[string]
 	activeBranch            *ui.Signal[int]
@@ -188,6 +190,8 @@ func newPanel(cfg config) *panel {
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
 		templates:      ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
 		flows:          ui.NewSignalFunc(fs, nil),
+		suggestedFlows: ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
+		sourceAppName:  ui.NewSignal(""),
 		ocrFlowID:      ui.NewSignal(ocrID),
 		ocrFlowName:    ui.NewSignal(flowNameByID(fs, ocrID)),
 		activeBranch:   ui.NewSignal(0),
@@ -225,6 +229,9 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	}
 	if t := p.template.Peek(); t != "" && !slices.ContainsFunc(flows, func(x core.Flow) bool { return x.ID == t }) {
 		p.template.Set("")
+	}
+	if p.source.AppID != "" || p.source.AppName != "" {
+		p.suggestedFlows.Set(core.MatchFlowsForSource(flows, p.source, core.MediaText))
 	}
 }
 
@@ -647,6 +654,19 @@ func (a *app) workView() {
 		return len(o.steps) > 0 || len(o.branches) > 0
 	}
 	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
+		ui.Show(func() bool { return len(p.suggestedFlows.Get()) > 0 && p.mode.Get() != modeTemplates }, func() {
+			ui.Row().Style(chipRow).Children(func() {
+				ui.Text(func() string {
+					if appName := p.sourceAppName.Get(); appName != "" {
+						return "匹配 " + appName + "："
+					}
+					return "推荐流水线："
+				}).Style(hint)
+				ui.For(p.suggestedFlows, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
+					ui.Button("✦ " + f.Name).Style(chip).OnClick(func() { a.useTemplate(f.ID) })
+				})
+			})
+		})
 		ui.Show(func() bool { return p.mode.Get() == modeTemplates }, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 14, 4, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Button("← 流水线列表").Style(linkButton).OnClick(func() { a.selectMode(modeTemplates) })
@@ -1088,6 +1108,9 @@ func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 			ui.Text(f.Name).Style(tplName)
 			ui.Text(subtitle).Style(tplDesc)
 		})
+		if slices.ContainsFunc(p.suggestedFlows.Peek(), func(x core.Flow) bool { return x.ID == f.ID }) {
+			ui.Text("当前应用").Style(badgeAccent)
+		}
 		if f.Input == core.MediaImage {
 			ui.Text("截图").Style(badge)
 		} else {
@@ -1351,7 +1374,11 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 	isMulti := len(initSteps) > 1
 	go func() {
 		defer cancel()
-		res, err := a.workspace().RunFlow(ctx, core.FlowRequest{Inline: &flowCopy, Input: input}, func(ev core.FlowEvent) {
+		runFn := a.workspace().RunFlow
+		if flowHasElevated(flowCopy) {
+			runFn = a.kernel.RunFlowAdmin
+		}
+		res, err := runFn(ctx, core.FlowRequest{Inline: &flowCopy, Input: input}, func(ev core.FlowEvent) {
 			post(func() {
 				if p.gen != gen {
 					return

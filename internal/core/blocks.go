@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,6 +50,7 @@ type BlockInput struct {
 	EmitDelta        func(string)
 	RunLLM           func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
 	SystemOCR        func(ctx context.Context, image []byte) (string, error)
+	HTTPClient       *http.Client
 }
 
 // BlockHandler executes one block and returns its text output.
@@ -328,11 +330,13 @@ var builtinParamValidators = map[string]func(map[string]any) error{
 	"rewrite":   validateRewriteParams,
 	"prompt":    validatePromptParams,
 	"transform": validateTransformParams,
+	"http":      validateHTTPParams,
+	"command":   validateCommandParams,
 }
 
-// DefaultBlockRegistry returns the built-in safe execution blocks. Elevated
-// escape hatches are deliberately absent in Milestone A1; Register is their
-// future/custom slot, and Workspace validation rejects their trust level.
+// DefaultBlockRegistry returns the built-in execution blocks: 5 safe blocks
+// available to Workspace and AI composer, plus 2 opt-in Admin-only elevated
+// escape hatches (http, command) rejected at the Workspace trust boundary.
 func DefaultBlockRegistry() *BlockRegistry {
 	reg := NewBlockRegistry()
 	must := func(spec BlockSpec, handler BlockHandler) {
@@ -384,6 +388,28 @@ func DefaultBlockRegistry() *BlockRegistry {
 			{Name: "glossary", Type: "string", Description: "术语表文本"},
 		},
 	}, handleTransformBlock)
+	must(BlockSpec{
+		Kind: "http", Title: "外部 HTTP", Description: "调用外部 Webhook 或本地 HTTP API（需管理员手动开启）。",
+		Input: MediaText, Output: MediaText, Trust: TrustExternal,
+		Params: []ParamSpec{
+			{Name: "url", Type: "string", Required: true, Description: "HTTP 或 HTTPS 目标地址"},
+			{Name: "method", Type: "string", Enum: httpMethods, Description: "请求方法；默认 POST"},
+			{Name: "body", Type: "string", Description: "请求正文模板；空则发送上一步输出"},
+			{Name: "headers", Type: "map", Description: "自定义请求头键值"},
+			{Name: "content_type", Type: "string", Description: "自定义 Content-Type"},
+			{Name: "timeout_sec", Type: "int", Description: "超时秒数（1–60，默认 15）"},
+		},
+	}, handleHTTPBlock)
+	must(BlockSpec{
+		Kind: "command", Title: "本机命令", Description: "直接执行本机 CLI 程序（stdin 进、stdout 出，不经 shell；需管理员手动开启）。",
+		Input: MediaText, Output: MediaText, Trust: TrustSystem,
+		Params: []ParamSpec{
+			{Name: "program", Type: "string", Required: true, Description: "可执行程序名或路径"},
+			{Name: "args", Type: "string[]", Description: "命令行参数列表"},
+			{Name: "stdin", Type: "string", Description: "标准输入模板；空则传入上一步输出"},
+			{Name: "timeout_sec", Type: "int", Description: "超时秒数（1–60，默认 15）"},
+		},
+	}, handleCommandBlock)
 	return reg
 }
 

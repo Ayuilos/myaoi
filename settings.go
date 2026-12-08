@@ -90,18 +90,23 @@ type settingsState struct {
 	tPromptEl                    *ui.TextAreaElement
 	custom                       *ui.Signal[[]template]
 
-	flows       *ui.Signal[[]core.Flow]
-	blocks      *ui.Signal[[]core.BlockSpec]
-	ocrFlowID   *ui.Signal[string]
-	ocrFlowName *ui.Signal[string]
-	fInput      *ui.Signal[int]
-	fStages     *ui.Signal[[]*stageDraft]
-	fNextKey    int
-	draftID     string
-	trySteps    *ui.Signal[[]stepView]
-	tryStepIDs  *ui.Memo[[]string]
-	draftCancel context.CancelFunc
-	tryCancel   context.CancelFunc
+	flows            *ui.Signal[[]core.Flow]
+	blocks           *ui.Signal[[]core.BlockSpec]
+	ocrFlowID        *ui.Signal[string]
+	ocrFlowName      *ui.Signal[string]
+	allowExternal    *ui.Signal[bool]
+	allowSystem      *ui.Signal[bool]
+	fInput           *ui.Signal[int]
+	fStages          *ui.Signal[[]*stageDraft]
+	fNextKey         int
+	fTriggerOpen     *ui.Signal[bool]
+	fTriggerAppIDs   *ui.Signal[string]
+	fTriggerAppNames *ui.Signal[string]
+	draftID          string
+	trySteps         *ui.Signal[[]stepView]
+	tryStepIDs       *ui.Memo[[]string]
+	draftCancel      context.CancelFunc
+	tryCancel        context.CancelFunc
 
 	post    func(func())
 	openURL func(string)
@@ -132,13 +137,18 @@ func newSettingsState(a *app) *settingsState {
 		aiBusy: ui.NewSignal(false), tryBusy: ui.NewSignal(false), tStatus: ui.NewSignal(""),
 		custom: ui.NewSignalFunc(cfg.Templates, slices.Equal),
 
-		flows:       ui.NewSignalFunc(append([]core.Flow(nil), snap.Flows...), nil),
-		blocks:      ui.NewSignalFunc(append([]core.BlockSpec(nil), snap.Blocks...), nil),
-		ocrFlowID:   ui.NewSignal(cfg.OCRFlowID),
-		ocrFlowName: ui.NewSignal(flowNameByID(snap.Flows, cfg.OCRFlowID)),
-		fInput:      ui.NewSignal(0),
-		fStages:     ui.NewSignalFunc[[]*stageDraft](nil, nil),
-		trySteps:    ui.NewSignalFunc[[]stepView](nil, nil),
+		flows:            ui.NewSignalFunc(append([]core.Flow(nil), snap.Flows...), nil),
+		blocks:           ui.NewSignalFunc(append([]core.BlockSpec(nil), snap.Blocks...), nil),
+		ocrFlowID:        ui.NewSignal(cfg.OCRFlowID),
+		ocrFlowName:      ui.NewSignal(flowNameByID(snap.Flows, cfg.OCRFlowID)),
+		allowExternal:    ui.NewSignal(cfg.AllowExternalBlocks),
+		allowSystem:      ui.NewSignal(cfg.AllowSystemBlocks),
+		fInput:           ui.NewSignal(0),
+		fStages:          ui.NewSignalFunc[[]*stageDraft](nil, nil),
+		fTriggerOpen:     ui.NewSignal(false),
+		fTriggerAppIDs:   ui.NewSignal(""),
+		fTriggerAppNames: ui.NewSignal(""),
+		trySteps:         ui.NewSignalFunc[[]stepView](nil, nil),
 	}
 	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
 	st.sceneText, st.sceneOCR, st.sceneTpl = ui.NewSignal(name(cfg.TextProvider)), ui.NewSignal(name(cfg.OCRProvider)), ui.NewSignal(name(cfg.TemplateProvider))
@@ -377,6 +387,27 @@ func (a *app) generalTab(st *settingsState) {
 		}
 	})
 
+	ui.Text("高阶模块（默认关闭）").Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		ui.Text("仅限本人在原生面板与设置页中主动编排使用，外部 CLI / Agent 与 AI 自动编排永远不可调用。").Style(caption)
+		settingRowView("允许外部 HTTP 模块", "在流水线中调用 Webhook 或本地 HTTP API", func() {
+			ui.Switch(st.allowExternal, "").Label("允许外部 HTTP 模块")
+		})
+		settingRowView("允许本机命令模块", "在流水线中直接执行本机 CLI 程序（stdin 进、stdout 出，不经 shell）", func() {
+			ui.Switch(st.allowSystem, "").Label("允许本机命令模块")
+		})
+	})
+	ui.Watch(st.allowExternal.Get, func(v, _ bool) {
+		if v != a.config().AllowExternalBlocks {
+			_ = a.kernel.SetElevatedBlocks(v, a.config().AllowSystemBlocks)
+		}
+	})
+	ui.Watch(st.allowSystem.Get, func(v, _ bool) {
+		if v != a.config().AllowSystemBlocks {
+			_ = a.kernel.SetElevatedBlocks(a.config().AllowExternalBlocks, v)
+		}
+	})
+
 	ui.Text("系统行为").Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
 		settingRowView("登录时自动启动", "", func() { ui.Switch(st.login, "").Label("登录时自动启动") })
@@ -535,6 +566,12 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		if n := flowNameByID(snap.Flows, cfg.OCRFlowID); n != "" {
 			st.ocrFlowName.Set(n)
 		}
+	}
+	if st.allowExternal != nil {
+		st.allowExternal.Set(cfg.AllowExternalBlocks)
+	}
+	if st.allowSystem != nil {
+		st.allowSystem.Set(cfg.AllowSystemBlocks)
 	}
 
 	if id := st.editing.Peek(); id != "" {

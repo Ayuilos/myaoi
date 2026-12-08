@@ -108,6 +108,7 @@ type Workspace interface {
 	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
 
 	Blocks() []BlockSpec
+	SuggestedFlows(source SourceContext, input MediaKind) []Flow
 	RunFlow(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error)
 	ValidateFlow(f Flow) error
 	SaveFlow(f Flow) (Flow, error)
@@ -143,6 +144,11 @@ type Admin interface {
 	SetShortcuts(panel, ocr string) error
 	SetOCREngine(engine string) error
 	SetOCRFlow(flowID string) error
+	SetElevatedBlocks(allowExternal, allowSystem bool) error
+	ValidateFlowAdmin(f Flow) error
+	SaveFlowAdmin(f Flow) (Flow, error)
+	RunFlowAdmin(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error)
+	SetExternalAPI(enabled bool, allowedProviders []string) error
 	SetOnboarded(done bool) error
 }
 
@@ -340,34 +346,69 @@ func (c *Core) ListModels(ctx context.Context, providerID string) ([]ModelOption
 // Blocks returns the live block registry as immutable copies.
 func (c *Core) Blocks() []BlockSpec { return c.registry.Blocks() }
 
+// SuggestedFlows returns enabled flows whose FlowTrigger matches source.
+func (c *Core) SuggestedFlows(source SourceContext, input MediaKind) []Flow {
+	return MatchFlowsForSource(c.store.Snapshot().Flows, source, input)
+}
+
 // ValidateFlow statically validates a flow at the Workspace trust boundary.
 func (c *Core) ValidateFlow(f Flow) error { return ValidateFlow(c.registry, f, false) }
 
-// RunFlow executes a saved/builtin flow or an unsaved inline draft. Legacy
-// template IDs resolve through their one-step flow mapping for compatibility.
-func (c *Core) RunFlow(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error) {
-	var f Flow
-	if req.Inline != nil {
-		f = copyFlow(*req.Inline)
-	} else {
-		cfg := c.store.Snapshot().Config
-		flows := AllFlows(cfg.Flows, cfg.Templates)
-		i := slices.IndexFunc(flows, func(x Flow) bool { return x.ID == req.FlowID })
-		if i < 0 {
-			return FlowResult{}, errors.New("流水线不存在")
-		}
-		f = flows[i]
+// ValidateFlowAdmin validates a flow at the Admin trust boundary, enforcing
+// the user's explicit opt-in switches for elevated blocks.
+func (c *Core) ValidateFlowAdmin(f Flow) error {
+	if err := ValidateFlow(c.registry, f, true); err != nil {
+		return err
 	}
-	return c.flowEngine.run(ctx, f, req.Input, onEvent)
+	cfg := c.store.Snapshot().Config
+	needsExt, needsSys := FlowTrustNeeds(c.registry, f)
+	if needsExt && !cfg.AllowExternalBlocks {
+		return errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+	}
+	if needsSys && !cfg.AllowSystemBlocks {
+		return errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+	}
+	return nil
+}
+
+func (c *Core) resolveFlow(req FlowRequest) (Flow, error) {
+	if req.Inline != nil {
+		return copyFlow(*req.Inline), nil
+	}
+	cfg := c.store.Snapshot().Config
+	flows := AllFlows(cfg.Flows, cfg.Templates)
+	i := slices.IndexFunc(flows, func(x Flow) bool { return x.ID == req.FlowID })
+	if i < 0 {
+		return Flow{}, errors.New("流水线不存在")
+	}
+	return flows[i], nil
+}
+
+// RunFlow executes a saved/builtin safe flow or an unsaved inline safe draft.
+// Elevated blocks are always rejected at the Workspace boundary.
+func (c *Core) RunFlow(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error) {
+	f, err := c.resolveFlow(req)
+	if err != nil {
+		return FlowResult{}, err
+	}
+	return c.flowEngine.run(ctx, f, req.Input, false, onEvent)
+}
+
+// RunFlowAdmin executes a flow at the Admin trust boundary, permitting opt-in
+// elevated blocks only when enabled in Config.
+func (c *Core) RunFlowAdmin(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error) {
+	f, err := c.resolveFlow(req)
+	if err != nil {
+		return FlowResult{}, err
+	}
+	return c.flowEngine.run(ctx, f, req.Input, true, onEvent)
 }
 
 func flowIDTaken(flows []Flow, id string) bool {
 	return slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == id })
 }
 
-// SaveFlow creates or replaces a user flow. Built-in flows are immutable by
-// construction, and Workspace authoring never accepts elevated blocks.
-func (c *Core) SaveFlow(f Flow) (Flow, error) {
+func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 	f.ID = strings.TrimSpace(f.ID)
 	f.Name = strings.TrimSpace(f.Name)
 	f.Description = strings.TrimSpace(f.Description)
@@ -388,8 +429,17 @@ func (c *Core) SaveFlow(f Flow) (Flow, error) {
 			}
 		}
 		f.Builtin = false
-		if err := ValidateFlow(c.registry, f, false); err != nil {
+		if err := ValidateFlow(c.registry, f, allowElevated); err != nil {
 			return false, err
+		}
+		if allowElevated {
+			needsExt, needsSys := FlowTrustNeeds(c.registry, f)
+			if needsExt && !cfg.AllowExternalBlocks {
+				return false, errors.New("外部 HTTP 模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+			}
+			if needsSys && !cfg.AllowSystemBlocks {
+				return false, errors.New("本机命令模块未开启，请在「设置 › 通用 › 高阶模块」中手动启用")
+			}
 		}
 		if i := slices.IndexFunc(cfg.Flows, func(x Flow) bool { return x.ID == f.ID }); i >= 0 {
 			cfg.Flows[i] = copyFlow(f)
@@ -404,6 +454,14 @@ func (c *Core) SaveFlow(f Flow) (Flow, error) {
 	})
 	return out, err
 }
+
+// SaveFlow creates or replaces a safe user flow. Built-in flows are immutable
+// and Workspace authoring never accepts elevated blocks.
+func (c *Core) SaveFlow(f Flow) (Flow, error) { return c.saveFlowWithTrust(f, false) }
+
+// SaveFlowAdmin creates or replaces a user flow that may include opt-in
+// elevated blocks (http, command) when enabled in Config.
+func (c *Core) SaveFlowAdmin(f Flow) (Flow, error) { return c.saveFlowWithTrust(f, true) }
 
 // DeleteFlow deletes a user flow, never a built-in one. Deleting the active
 // OCR flow returns that setting to the safe built-in default.
@@ -717,6 +775,7 @@ func (c *Core) DeleteProvider(id string) error {
 				cfg.Templates[i].Provider = ""
 			}
 		}
+		cfg.ExternalProviders = slices.DeleteFunc(cfg.ExternalProviders, func(pid string) bool { return pid == id })
 		return true, nil
 	})
 	if err != nil {
@@ -855,6 +914,41 @@ func (c *Core) SetOCREngine(engine string) error {
 			return false, nil
 		}
 		cfg.OCREngine = engine
+		return true, nil
+	})
+}
+
+func (c *Core) SetElevatedBlocks(allowExternal, allowSystem bool) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.AllowExternalBlocks == allowExternal && cfg.AllowSystemBlocks == allowSystem {
+			return false, nil
+		}
+		cfg.AllowExternalBlocks = allowExternal
+		cfg.AllowSystemBlocks = allowSystem
+		return true, nil
+	})
+}
+
+func (c *Core) SetExternalAPI(enabled bool, allowedProviders []string) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		clean := make([]string, 0, len(allowedProviders))
+		seen := map[string]bool{}
+		for _, id := range allowedProviders {
+			id = strings.TrimSpace(id)
+			if id == "" || seen[id] {
+				continue
+			}
+			if _, ok := cfg.ProviderExact(id); !ok {
+				continue
+			}
+			seen[id] = true
+			clean = append(clean, id)
+		}
+		if cfg.ExternalAPIEnabled == enabled && slices.Equal(cfg.ExternalProviders, clean) {
+			return false, nil
+		}
+		cfg.ExternalAPIEnabled = enabled
+		cfg.ExternalProviders = clean
 		return true, nil
 	})
 }

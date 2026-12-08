@@ -206,6 +206,8 @@ func (a *app) summon() {
 				if text != a.panel.input.Peek() {
 					a.panel.loadSelection(text, true)
 					a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
+					a.panel.sourceAppName.Set(app.Name)
+					a.panel.suggestedFlows.Set(a.workspace().SuggestedFlows(a.panel.source, core.MediaText))
 				}
 				// The answer of a selection the panel already made is
 				// simply shown: regenerating it would spend the model

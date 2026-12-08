@@ -135,9 +135,24 @@ func blockShortTitle(kind string) string {
 		return "Prompt"
 	case "transform":
 		return "处理"
+	case "http":
+		return "HTTP"
+	case "command":
+		return "命令"
 	default:
 		return kind
 	}
+}
+
+func flowHasElevated(f core.Flow) bool {
+	for _, st := range f.Stages {
+		for _, step := range st.Steps {
+			if step.Block == "http" || step.Block == "command" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func flowStepsSummary(f core.Flow) string {

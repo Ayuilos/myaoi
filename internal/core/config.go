@@ -138,19 +138,23 @@ type Config struct {
 	OCRProvider      string `json:"ocrProvider"`
 	TemplateProvider string `json:"templateProvider"`
 
-	TargetLang        string     `json:"targetLang"`
-	PanelShortcut     string     `json:"panelShortcut"`
-	OCRShortcut       string     `json:"ocrShortcut"`
-	SelectionTrigger  bool       `json:"selectionTrigger"`
-	ClipboardFallback bool       `json:"clipboardFallback"`
-	Blocklist         []string   `json:"blocklist"`
-	OCREngine         string     `json:"ocrEngine"`
-	Theme             int        `json:"theme"`
-	FontSize          int        `json:"fontSize"`
-	Templates         []Template `json:"templates"`
-	Flows             []Flow     `json:"flows,omitempty"`
-	OCRFlowID         string     `json:"ocrFlowID,omitempty"`
-	Onboarded         bool       `json:"onboarded"`
+	TargetLang          string     `json:"targetLang"`
+	PanelShortcut       string     `json:"panelShortcut"`
+	OCRShortcut         string     `json:"ocrShortcut"`
+	SelectionTrigger    bool       `json:"selectionTrigger"`
+	ClipboardFallback   bool       `json:"clipboardFallback"`
+	Blocklist           []string   `json:"blocklist"`
+	OCREngine           string     `json:"ocrEngine"`
+	Theme               int        `json:"theme"`
+	FontSize            int        `json:"fontSize"`
+	Templates           []Template `json:"templates"`
+	Flows               []Flow     `json:"flows,omitempty"`
+	OCRFlowID           string     `json:"ocrFlowID,omitempty"`
+	AllowExternalBlocks bool       `json:"allowExternalBlocks,omitempty"`
+	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
+	ExternalAPIEnabled  bool       `json:"externalAPIEnabled,omitempty"`
+	ExternalProviders   []string   `json:"externalProviders,omitempty"`
+	Onboarded           bool       `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to
 	// migrate it.
@@ -285,6 +289,24 @@ func (c *Config) sanitize() {
 	if i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == c.OCRFlowID }); i < 0 || (flows[i].Input != MediaImage && flows[i].Input != MediaAny) {
 		c.OCRFlowID = defaults.OCRFlowID
 	}
+	if len(c.ExternalProviders) > 0 {
+		seen := map[string]bool{}
+		clean := make([]string, 0, len(c.ExternalProviders))
+		for _, id := range c.ExternalProviders {
+			id = strings.TrimSpace(id)
+			if id == "" || seen[id] {
+				continue
+			}
+			if len(c.Providers) > 0 {
+				if _, ok := c.ProviderExact(id); !ok {
+					continue
+				}
+			}
+			seen[id] = true
+			clean = append(clean, id)
+		}
+		c.ExternalProviders = clean
+	}
 }
 
 // MigrateLegacyKey moves the first version's API key to its provider.
@@ -337,5 +359,6 @@ func copyConfig(c Config) Config {
 	c.Blocklist = append([]string(nil), c.Blocklist...)
 	c.Templates = append([]Template(nil), c.Templates...)
 	c.Flows = copyFlows(c.Flows)
+	c.ExternalProviders = append([]string(nil), c.ExternalProviders...)
 	return c
 }

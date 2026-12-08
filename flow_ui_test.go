@@ -337,3 +337,84 @@ func TestSettingsFlowComposerAndDryRun(t *testing.T) {
 		t.Errorf("settings static effects: %q", e)
 	}
 }
+
+func TestPanelAppContextSuggestion(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{{
+		ID:          "custom.editor_helper",
+		Name:        "编辑器代码解释",
+		Description: "针对编辑器的快捷流水线",
+		Input:       core.MediaText,
+		Enabled:     true,
+		Trigger:     &core.FlowTrigger{AppIDs: []string{"com.example.Editor"}},
+		Stages:      []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "p", Name: "解释", Block: "prompt", Config: map[string]any{"prompt": "Explain:\n{{prev}}"}}}}},
+	}}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.selection = "func main() {}"
+	h.reply = "这是主函数"
+	h.a.summon()
+	h.settle(func() bool { return h.shown == 1 && !h.a.panel.busy.Peek() })
+
+	if !h.tt.HasText("匹配 Editor：") || !h.tt.HasText("✦ 编辑器代码解释") {
+		t.Fatalf("app suggestion strip missing: %q", h.tt.Texts())
+	}
+	if err := h.tt.Click("✦ 编辑器代码解释"); err != nil {
+		t.Fatal(err)
+	}
+	h.idle()
+	reqs := h.requests()
+	if len(reqs) < 2 || !strings.Contains(reqs[len(reqs)-1].User, "Explain:") {
+		t.Errorf("clicking suggestion did not run flow: %+v", reqs)
+	}
+	if u := h.tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := h.tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestSettingsElevatedModulesAndTriggers(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	// Opt-in to external HTTP module in general settings.
+	st.allowExternal.Set(true)
+	tt.Frame()
+	if !a.config().AllowExternalBlocks || a.config().AllowSystemBlocks {
+		t.Fatalf("elevated flags = %v %v", a.config().AllowExternalBlocks, a.config().AllowSystemBlocks)
+	}
+
+	// Open composer, configure trigger + http block, save via SaveFlowAdmin.
+	st.open(a, tabTemplates, newTemplateID)
+	tt.Frame()
+	st.tName.Set("推送到笔记")
+	st.tDesc.Set("Webhook 归档")
+	st.fTriggerOpen.Set(true)
+	st.fTriggerAppIDs.Set("com.apple.Safari")
+	st.fTriggerAppNames.Set("Safari")
+	sd := st.fStages.Peek()[0].steps.Peek()[0]
+	sd.block.Set(blockOptionLabel("http"))
+	sd.httpURL.Set("https://example.com/hook")
+	sd.httpMethod.Set("POST")
+	tt.Frame()
+
+	if err := tt.Click("✓ 保存流水线"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().Flows) != 1 {
+		t.Fatalf("elevated flow not saved: status=%q flows=%+v", st.tStatus.Peek(), a.config().Flows)
+	}
+	saved := a.config().Flows[0]
+	if saved.Trigger == nil || !slices.Equal(saved.Trigger.AppIDs, []string{"com.apple.Safari"}) || saved.Stages[0].Steps[0].Block != "http" {
+		t.Errorf("saved trigger/block = %+v", saved)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
