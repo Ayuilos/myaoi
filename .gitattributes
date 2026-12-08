@@ -1,0 +1,3 @@
+# Exclude design mockups and brand assets from GitHub language statistics.
+design/** linguist-documentation
+brand/** linguist-documentation
