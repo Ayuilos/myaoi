@@ -1,6 +1,6 @@
 # Myaoi (喵译) — agent notes
 
-Desktop (macOS / Windows / Linux) AI text panel built with MyGo native UI (`github.com/egoist/mygo`, v1.0.0-beta.2, Go 1.27+). PC only; this is not the Android Miffan app, so `~/miffan/AGENTS.md` does not apply here.
+Desktop (macOS / Windows / Linux) AI text panel built with MyGo native UI (`github.com/egoist/mygo`, v1.0.0-beta.7, Go 1.27+). PC only; this is not the Android Miffan app, so `~/miffan/AGENTS.md` does not apply here.
 
 ## Commands
 
