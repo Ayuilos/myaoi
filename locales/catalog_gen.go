@@ -954,6 +954,30 @@ func (msgs Messages) PanelKeyCopySource(key string) string {
 	return Catalog.Format(msgs.locale, "panelKeyCopySource", map[string]any{"key": key})
 }
 
+// PanelKeySwitch says "Switch"
+// in the language the app shows.
+func PanelKeySwitch() string {
+	return i18n.Say(func(l string) string { return In(l).PanelKeySwitch() })
+}
+
+// PanelKeySwitch says "Switch"
+// in the language of msgs.
+func (msgs Messages) PanelKeySwitch() string {
+	return Catalog.Format(msgs.locale, "panelKeySwitch", nil)
+}
+
+// PanelKeyCapture says "Capture"
+// in the language the app shows.
+func PanelKeyCapture() string {
+	return i18n.Say(func(l string) string { return In(l).PanelKeyCapture() })
+}
+
+// PanelKeyCapture says "Capture"
+// in the language of msgs.
+func (msgs Messages) PanelKeyCapture() string {
+	return Catalog.Format(msgs.locale, "panelKeyCapture", nil)
+}
+
 // PanelCmdHintWork says "{modes} Modes · {copySrc} Copy Source · {settings} Settings · {quit} Quit"
 // in the language the app shows.
 func PanelCmdHintWork(modes string, copySrc string, settings string, quit string) string {

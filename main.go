@@ -77,6 +77,8 @@ type app struct {
 	localeState     func() string
 	chosenLocale    func() string
 	setLocale       func(string)
+	lastPanelHeight int
+	setPanelHeight  func(int)
 }
 
 func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
@@ -307,11 +309,31 @@ func (a *app) applySettingsSnapshot(snap core.Snapshot) {
 	}
 }
 
-// showPanel centers the panel on the display with the pointer, a third down.
+// applyPanelHeight resizes the panel window vertically while keeping its
+// top-left corner anchored (Spotlight-style downward expansion).
+func (a *app) applyPanelHeight(h int) {
+	if h <= 0 || h == a.lastPanelHeight {
+		return
+	}
+	a.lastPanelHeight = h
+	if a.setPanelHeight != nil {
+		a.setPanelHeight(h)
+	}
+	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
+		a.panelWin.SetSize(panelWidth, h)
+	}
+}
+
+// showPanel centers the panel on the display with the pointer, anchored near
+// the upper quarter using the expanded height so compact ↔ expanded never jumps.
 func (a *app) showPanel() {
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	w, h := a.panelWin.Size()
-	a.panelWin.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, d.WorkArea.Y+(d.WorkArea.Height-h)/4)
+	w, _ := a.panelWin.Size()
+	if w <= 0 {
+		w = panelWidth
+	}
+	y := d.WorkArea.Y + max(56, (d.WorkArea.Height-panelHeight)/4)
+	a.panelWin.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, y)
 	a.panelWin.Show()
 	a.panelWin.Focus()
 	a.panelWin.Update(a.panel.focus)
@@ -504,10 +526,11 @@ func (a *app) ready() {
 		Vibrancy:      mygo.VibrancyGlass,
 		CornerRadius:  16,
 		Width:         panelWidth,
-		Height:        panelHeight,
+		Height:        panelHeightCompact,
 		DisableResize: true,
 		Content:       ui.View(a.panelView),
 	})
+	a.lastPanelHeight = panelHeightCompact
 	a.panelWin.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
 			e.PreventDefault()

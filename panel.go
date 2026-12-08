@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	panelWidth  = 680
-	panelHeight = 500
+	panelWidth         = 680
+	panelHeight        = 500
+	panelHeightCompact = 148
 )
 
 //go:embed resources/mascot.png
@@ -37,17 +38,17 @@ var mascot = sync.OnceValue(func() *ui.Bitmap {
 
 var (
 	page            = s.Of(s.Width(s.Fill), s.Height(s.Fill))
-	header          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(12, 14, 8, 14), s.Gap(6), s.Align(s.Center))
+	header          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(10, 14, 4, 14), s.Gap(6), s.Align(s.Center))
 	capsule          = s.Of(s.Padding(5, 12), s.Gap(4), s.Radius(999), s.FontSize(13), s.NoShrink(true), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
-	capsuleOn        = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)))
+	capsuleOn        = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), pillShadow, s.Hover(s.Background(s.Palette.AccentHover)))
 	capsuleCompact   = s.Of(capsule, s.Padding(5, 8))
 	capsuleOnCompact = s.Of(capsuleOn, s.Padding(5, 8))
 	chipRow         = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
 	ocrBar          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 14, 8, 14), s.Gap(8), s.Align(s.Center))
 	chip            = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
 	chipOn          = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent))
-	sourceBox       = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(8, 16))
-	sourceCard      = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.Gap(4))
+	sourceBox       = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(12, 16))
+	sourceCard      = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
 	cardHead        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
 	cardTitle       = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 	preview         = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
@@ -55,10 +56,9 @@ var (
 	resultHead      = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
 	resultLabel     = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
 	resultBox       = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
-	emptyBox        = s.Of(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8))
-	emptyLogo       = s.Of(s.Width(64), s.Height(64))
-	emptyTitle      = s.Of(s.FontSize(15), s.FontWeight(s.Bold))
-	smallLogo       = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
+	ocrReadyStrip    = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(10), s.Align(s.Center))
+	settingsGhostBtn = s.Of(s.FontSize(12), s.NoShrink(true), s.Gap(5), s.Padding(4, 8), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
+	smallLogo        = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
 	footer          = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
 	hint            = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	copiedStyle     = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7))
@@ -75,10 +75,10 @@ var (
 	stepPill        = s.Of(s.Padding(2, 8), s.Radius(999), s.FontSize(11), s.Background(s.Palette.Surface), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.MinHeight(0))
 	stepPillOn      = s.Of(stepPill, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent))
 	stepPillErr     = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
-	inspectCard     = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(4))
+	inspectCard     = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
 	branchBar       = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
 	splitRow        = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Gap(10), s.Padding(6, 14, 12, 14))
-	branchCard      = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
+	branchCard      = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
 	branchCardOn    = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
 	branchHead      = s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))
 	branchTitleBtn  = s.Of(s.Padding(0, 2), s.FontSize(12), s.FontWeight(s.Bold), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text), s.MinHeight(0))
@@ -1048,6 +1048,48 @@ func (a *app) panelView() {
 			a.copyItem.SetEnabled(r != "")
 		}
 	})
+	targetHeight := ui.NewMemo(func() int {
+		if p.listShown() {
+			return panelHeight
+		}
+		if p.result.Get() != "" || p.busy.Get() {
+			return panelHeight
+		}
+		o := p.outputs.Get()[p.key()]
+		if len(o.steps) > 0 || len(o.branches) > 0 {
+			return panelHeight
+		}
+		h := panelHeightCompact
+		sl, ok := p.activeSlot()
+		f, hasFlow := p.activeFlow()
+		if hasFlow && core.FlowUsesRuntimeRewriteStyle(f) {
+			h += 34
+		}
+		isShot := (ok && sl.InputSource.Kind == core.InputScreenshot) || (hasFlow && core.FlowIsImageInput(f))
+		if isShot {
+			h += 36
+			if strings.TrimSpace(p.input.Get()) == "" {
+				h += 38
+			}
+		}
+		if p.axMissing.Get() {
+			h += 54
+		}
+		if len(p.suggestedFlows.Get()) > 0 && (!ok || sl.Kind != core.SlotKindLibrary) {
+			h += 32
+		}
+		if ok && inputSourceShortBadge(sl, p.slots.Get(), p.flows.Get()) != "" {
+			h += 26
+		}
+		if extra := min(strings.Count(p.input.Get(), "\n"), 5); extra > 0 {
+			h += extra * 24
+		}
+		return min(h, panelHeight)
+	})
+	a.applyPanelHeight(targetHeight.Peek())
+	ui.Watch(targetHeight.Get, func(h, _ int) {
+		a.applyPanelHeight(h)
+	})
 	ui.Shortcut(0, ui.KeyEscape, a.escape)
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings(tabGeneral, "") })
 	ui.Shortcut(ui.Cmd, ui.KeyR, a.regenerate)
@@ -1186,7 +1228,8 @@ func (a *app) headerView() {
 		}, func() {
 			ui.Select(p.target, p.targetLangs.Get).Label(locales.PanelTargetLang).Style(s.MinWidth(88), s.MaxWidth(150), s.FontSize(12), s.NoShrink(true))
 		})
-		ui.Button("").Label(locales.PanelSettings).Style(s.FontSize(12), s.NoShrink(true), s.Gap(4)).Children(func() {
+		ui.Button("").Label(locales.PanelSettings).Style(settingsGhostBtn).Children(func() {
+			btnIcon(iconSettings)
 			ui.Text(locales.PanelSettings).Style(s.NoWrap(true), s.MaxLines(1))
 			ui.Show(func() bool { return cmdHeld(c) }, func() {
 				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyComma)).Style(kbdBadge)
@@ -1267,7 +1310,10 @@ func (a *app) ocrControlsView() {
 			}).Style(hint, s.NoShrink(true))
 		})
 		ui.Spacer()
-		ui.Button(locales.PanelRecapture).Style(s.FontSize(12), s.NoShrink(true)).OnClick(func() {
+		ui.Button("").Label(locales.PanelRecapture).Style(s.FontSize(12), s.NoShrink(true), s.Gap(5)).Children(func() {
+			btnIcon(iconCrop)
+			ui.Text(locales.PanelRecapture).Style(s.NoWrap(true), s.MaxLines(1))
+		}).OnClick(func() {
 			if sl, ok := p.activeSlotPeek(); ok {
 				a.startCaptureForSlot(sl.ID, "")
 			} else {
@@ -1365,7 +1411,10 @@ func (a *app) workView() {
 					k := sl.InputSource.Kind
 					return k == core.InputClipboard || k == core.InputSlotOutput || k == core.InputSlotInput
 				}, func() {
-					ui.Button(locales.PanelRefreshSource).Style(linkButton).OnClick(a.refreshActiveSlotSource)
+					ui.Button("").Label(locales.PanelRefreshSource).Style(linkButton, s.Gap(4)).Children(func() {
+						btnIcon(iconRefresh)
+						ui.Text(locales.PanelRefreshSource).Style(s.NoWrap(true), s.MaxLines(1))
+					}).OnClick(a.refreshActiveSlotSource)
 				})
 			})
 		})
@@ -1393,7 +1442,7 @@ func (a *app) workView() {
 					ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
 				})
 			})
-			p.field = ui.TextArea(p.input).Lines(2, 8).
+			p.field = ui.TextArea(p.input).Lines(1, 6).
 				Placeholder(func() string {
 					if isScreenshotActive() {
 						return locales.PanelPlaceholderOCR()
@@ -1405,26 +1454,22 @@ func (a *app) workView() {
 			p.field.Label(locales.PanelSourceLabel).Style(sourceBox).AutoFocus()
 		})
 		ui.Show(working, a.resultView, func() {
-			ui.Show(func() bool { return strings.TrimSpace(p.input.Get()) == "" }, func() {
-				ui.Column().Style(emptyBox).Children(func() {
-					ui.Image(mascot()).Style(emptyLogo)
-					ui.Text(func() string { return locales.PanelReadyTitle(appName()) }).Style(emptyTitle)
-					ui.Show(isScreenshotActive, func() {
-						ui.Text(locales.PanelScreenshotEmptyHint).Style(hint)
-						ui.PrimaryButton(locales.PanelStartCapture).Style(smallButton).OnClick(func() {
-							if sl, ok := p.activeSlotPeek(); ok {
-								a.startCaptureForSlot(sl.ID, "")
-							} else {
-								a.startCapture()
-							}
-						})
-					}, func() {
-						ui.Text(func() string {
-							return locales.PanelReadyHint(p.keys.Get(), p.ocrKeys.Get())
-						}).Style(hint)
+			ui.Show(func() bool { return isScreenshotActive() && strings.TrimSpace(p.input.Get()) == "" }, func() {
+				ui.Row().Style(ocrReadyStrip).Children(func() {
+					ui.Text(locales.PanelScreenshotEmptyHint).Style(hint, s.Grow(1), s.SingleLine(true))
+					ui.PrimaryButton("").Label(locales.PanelStartCapture).Style(smallButton, s.Gap(5), s.NoShrink(true)).Children(func() {
+						btnIcon(iconCrop)
+						ui.Text(locales.PanelStartCapture).Style(s.NoWrap(true), s.MaxLines(1))
+					}).OnClick(func() {
+						if sl, ok := p.activeSlotPeek(); ok {
+							a.startCaptureForSlot(sl.ID, "")
+						} else {
+							a.startCapture()
+						}
 					})
 				})
-			}, func() { ui.Spacer() })
+			})
+			ui.Spacer()
 		})
 	})
 }
@@ -1662,12 +1707,25 @@ func (a *app) parallelResultView() {
 		})
 		ui.Text(func() string { return locales.PanelBranchesCount(len(p.branchIDs.Get())) }).Style(badge)
 		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
-			ui.Button(func() string {
+			ui.Button("").Label(func() string {
 				if p.parallelLayout.Get() == 0 {
 					return locales.PanelTabsView()
 				}
 				return locales.PanelSplitView()
-			}).Style(linkButton).OnClick(func() {
+			}).Style(linkButton, s.Gap(4)).Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if p.parallelLayout.Get() == 0 {
+						return iconTabs
+					}
+					return iconColumns
+				}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					if p.parallelLayout.Get() == 0 {
+						return locales.PanelTabsView()
+					}
+					return locales.PanelSplitView()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(func() {
 				p.parallelLayout.Set(1 - p.parallelLayout.Peek())
 			})
 		})
@@ -1709,12 +1767,15 @@ func (a *app) parallelSplitView() {
 						}
 					})
 					ui.Spacer()
-					ui.Button(locales.PanelCopyBranch).Label(func() string {
+					ui.Button("").Label(func() string {
 						if b, _, ok := p.branchAt(stepID); ok && b.name != "" {
 							return locales.PanelCopyBranchAccessible(b.name)
 						}
 						return locales.PanelCopyBranchAccessible(initialName)
-					}).Style(linkButton).OnClick(func() {
+					}).Style(linkButton, s.Gap(4)).Children(func() {
+						btnIcon(iconCopy)
+						ui.Text(locales.PanelCopyBranch).Style(s.NoWrap(true), s.MaxLines(1))
+					}).OnClick(func() {
 						if b, i, ok := p.branchAtPeek(stepID); ok {
 							p.activeBranch.Set(i)
 							if b.text != "" {
@@ -1796,8 +1857,9 @@ func (a *app) templateListView() {
 			p.search = ui.TextInput(p.query).Placeholder(locales.PanelSearchFlows).Search().
 				OnTextKey(func(k ui.TextKey) bool { return a.listKey(k) })
 			p.search.Label(locales.PanelSearchFlows).Style(searchBox).AutoFocus()
-			ui.Button("").Label(locales.PanelNewWithAI).Style(s.FontSize(12), s.Gap(4)).Children(func() {
-				ui.Text(locales.PanelNewWithAI).Style(s.NoWrap(true), s.MaxLines(1))
+			ui.Button("").Label(locales.PanelNewWithAI).Style(s.FontSize(12), s.Gap(5)).Children(func() {
+				btnIcon(iconSparkles)
+				ui.Text(func() string { return strings.TrimPrefix(locales.PanelNewWithAI(), "+ ") }).Style(s.NoWrap(true), s.MaxLines(1))
 				ui.Show(func() bool { return cmdHeld(c) }, func() {
 					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyN)).Style(kbdBadge)
 				})
@@ -1871,6 +1933,24 @@ func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 func (a *app) footerView() {
 	p := a.panel
 	c := ui.Current()
+	isIdleEmpty := func() bool {
+		if p.listShown() || p.result.Get() != "" || p.busy.Get() || strings.TrimSpace(p.input.Get()) != "" {
+			return false
+		}
+		o := p.outputs.Get()[p.key()]
+		return len(o.steps) == 0 && len(o.branches) == 0
+	}
+	keycapPair := func(key any, label func() string) {
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			switch kv := key.(type) {
+			case string:
+				ui.Text(kv).Style(kbdKeycap)
+			case func() string:
+				ui.Text(kv).Style(kbdKeycap)
+			}
+			ui.Text(label).Style(hint, s.NoWrap(true))
+		})
+	}
 	ui.Row().Style(footer).Children(func() {
 		ui.Show(func() bool { return p.err.Get() != "" }, func() {
 			ui.Text(p.err).Style(errorText)
@@ -1924,6 +2004,12 @@ func (a *app) footerView() {
 					return locales.PanelFooterBranches(p.providerLabel.Get())
 				case p.result.Get() != "":
 					return p.providerLabel.Get()
+				case isIdleEmpty():
+					prov := p.providerLabel.Get()
+					if prov != "" {
+						return locales.PanelReadyTitle(appName()) + " · " + prov
+					}
+					return locales.PanelReadyTitle(appName())
 				}
 				return locales.PanelFooterIdle(p.providerLabel.Get())
 			}).Style(s.Dynamic(func() s.Attr {
@@ -1933,35 +2019,62 @@ func (a *app) footerView() {
 				return s.Of(hint, s.Grow(1), s.SingleLine(true))
 			}))
 		})
+		ui.Show(func() bool { return isIdleEmpty() && p.err.Get() == "" && !cmdHeld(c) && !altHeld(c) }, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				keycapPair("Tab", locales.PanelKeySwitch)
+				keycapPair("↵", locales.ShortcutRun)
+				keycapPair(p.ocrKeys.Get, locales.PanelKeyCapture)
+				keycapPair("Esc", locales.ShortcutClose)
+			})
+		})
 		ui.Show(func() bool { return p.result.Get() != "" && !p.listShown() }, func() {
-			ui.Button(func() string {
+			ui.Button("").Label(func() string {
 				if p.copied.Get() {
 					return locales.PanelCopied()
 				}
 				return locales.PanelCopyShortcut()
 			}).Style(s.Dynamic(func() s.Attr {
 				if p.copied.Get() {
-					return copiedStyle
+					return s.Of(copiedStyle, s.Gap(5))
 				}
 				if cmdHeld(c) {
-					return kbdBtnLit
+					return s.Of(kbdBtnLit, s.Gap(5))
 				}
-				return s.FontSize(12)
-			})).OnClick(a.copyResult)
-			ui.Show(p.fromSelection, func() {
-				ui.Button(locales.PanelReplaceShortcut).Style(s.Dynamic(func() s.Attr {
-					if cmdHeld(c) {
-						return kbdBtnLit
+				return s.Of(s.FontSize(12), s.Gap(5))
+			})).Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if p.copied.Get() {
+						return iconCheck
 					}
-					return s.FontSize(12)
-				})).OnClick(a.replaceSource)
+					return iconCopy
+				}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					if p.copied.Get() {
+						return locales.PanelCopied()
+					}
+					return locales.PanelCopyShortcut()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(a.copyResult)
+			ui.Show(p.fromSelection, func() {
+				ui.Button("").Label(locales.PanelReplaceShortcut).Style(s.Dynamic(func() s.Attr {
+					if cmdHeld(c) {
+						return s.Of(kbdBtnLit, s.Gap(5))
+					}
+					return s.Of(s.FontSize(12), s.Gap(5))
+				})).Children(func() {
+					btnIcon(iconReplace)
+					ui.Text(locales.PanelReplaceShortcut).Style(s.NoWrap(true), s.MaxLines(1))
+				}).OnClick(a.replaceSource)
 			})
-			ui.Button(locales.PanelRegenerateShortcut).Style(s.Dynamic(func() s.Attr {
+			ui.Button("").Label(locales.PanelRegenerateShortcut).Style(s.Dynamic(func() s.Attr {
 				if cmdHeld(c) {
-					return kbdBtnLit
+					return s.Of(kbdBtnLit, s.Gap(5))
 				}
-				return s.FontSize(12)
-			})).OnClick(a.regenerate)
+				return s.Of(s.FontSize(12), s.Gap(5))
+			})).Children(func() {
+				btnIcon(iconRefresh)
+				ui.Text(locales.PanelRegenerateShortcut).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(a.regenerate)
 		})
 	})
 }

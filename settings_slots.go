@@ -22,6 +22,7 @@ var (
 		s.Background(s.Palette.Surface),
 		s.BorderColor(s.Palette.Border),
 		s.BorderWidth(1),
+		cardShadow,
 		s.Width(s.Fill),
 	)
 	slotPreviewStrip = s.Of(
@@ -46,6 +47,7 @@ var (
 		s.Background(s.Palette.Accent.Alpha(0.10)),
 		s.BorderColor(s.Palette.Accent),
 		s.BorderWidth(1.5),
+		pillShadow,
 		s.Hover(s.Background(s.Palette.Accent.Alpha(0.14))),
 	)
 	slotAddBtn = s.Of(
@@ -67,6 +69,7 @@ var (
 		s.Background(s.Palette.Surface),
 		s.BorderColor(s.Palette.Border),
 		s.BorderWidth(1),
+		cardShadow,
 		s.Gap(12),
 	)
 	slotIdxBadge = s.Of(
@@ -103,6 +106,7 @@ var (
 		s.Background(s.Palette.Accent),
 		s.BorderColor(s.Transparent),
 		s.TextColor(s.Palette.AccentText),
+		pillShadow,
 		s.Hover(s.Background(s.Palette.AccentHover)),
 	)
 	slotChainBox = s.Of(
@@ -349,7 +353,10 @@ func (a *app) panelSlotsTab(st *settingsState) {
 		ui.Text(func() string {
 			return fmt.Sprintf("%d / %d", len(st.panelSlots.Get()), core.MaxPanelSlotsCap)
 		}).Style(caption, s.FontSize(12))
-		ui.Button(locales.SlotsResetBtn).Style(linkButton).OnClick(func() { a.resetPanelSlots(st) })
+		ui.Button("").Label(locales.SlotsResetBtn).Style(linkButton, s.Gap(4)).Children(func() {
+			btnIcon(iconRotateCcw)
+			ui.Text(locales.SlotsResetBtn).Style(s.NoWrap(true), s.MaxLines(1))
+		}).OnClick(func() { a.resetPanelSlots(st) })
 	})
 
 	// Section 1: Live WYSIWYG Panel Top-Bar Preview Strip.
@@ -410,8 +417,10 @@ func (a *app) panelSlotsTab(st *settingsState) {
 					}).OnClick(func() { st.selectSlot(slotID) })
 				})
 			})
-			ui.Button("+").Label(locales.SlotsAddBtn).Style(slotAddBtn).Disabled(func() bool {
+			ui.Button("").Label(locales.SlotsAddBtn).Style(slotAddBtn).Disabled(func() bool {
 				return len(st.panelSlots.Get()) >= core.MaxPanelSlotsCap
+			}).Children(func() {
+				ui.Icon(iconPlus).Style(s.Width(14), s.Height(14))
 			}).OnClick(func() { a.addPanelSlot(st) })
 		})
 	})
@@ -435,30 +444,37 @@ func (a *app) panelSlotsTab(st *settingsState) {
 					}
 					return slotDisplayName(cur, st.flows.Get())
 				}).Style(s.FontSize(15), s.FontWeight(s.Bold), s.Grow(1), s.NoWrap(true), s.MaxLines(1))
-				ui.Button("←").Label(locales.SlotsMoveLeft).Style(slotMoveBtn).Disabled(func() bool {
+				ui.Button("").Label(locales.SlotsMoveLeft).Style(slotMoveBtn).Disabled(func() bool {
 					_, idx, ok := st.activeSlot()
 					return !ok || idx <= 0
+				}).Children(func() {
+					btnIcon(iconArrowLeft)
 				}).OnClick(func() {
 					if cur, _, ok := st.slotByIDPeek(st.slotSelected.Peek()); ok {
 						a.movePanelSlot(st, cur.ID, -1)
 					}
 				})
-				ui.Button("→").Label(locales.SlotsMoveRight).Style(slotMoveBtn).Disabled(func() bool {
+				ui.Button("").Label(locales.SlotsMoveRight).Style(slotMoveBtn).Disabled(func() bool {
 					_, idx, ok := st.activeSlot()
 					return !ok || idx >= len(st.panelSlots.Get())-1
+				}).Children(func() {
+					btnIcon(iconArrowRight)
 				}).OnClick(func() {
 					if cur, _, ok := st.slotByIDPeek(st.slotSelected.Peek()); ok {
 						a.movePanelSlot(st, cur.ID, 1)
 					}
 				})
-				ui.Button(locales.SlotsDeleteBtn).Label(func() string {
+				ui.Button("").Label(func() string {
 					cur, _, ok := st.activeSlot()
 					if !ok {
 						return locales.SlotsDeleteBtn()
 					}
 					return locales.SlotsDeleteLabel(slotDisplayName(cur, st.flows.Get()))
-				}).Style(dangerBtnText).Disabled(func() bool {
+				}).Style(dangerBtnText, s.Gap(4)).Disabled(func() bool {
 					return len(st.panelSlots.Get()) <= core.MinPanelSlots
+				}).Children(func() {
+					btnIcon(iconTrash)
+					ui.Text(locales.SlotsDeleteBtn).Style(s.NoWrap(true), s.MaxLines(1))
 				}).OnClick(func() {
 					if cur, _, ok := st.slotByIDPeek(st.slotSelected.Peek()); ok {
 						a.deletePanelSlot(st, cur.ID)

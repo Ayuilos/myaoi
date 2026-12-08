@@ -82,6 +82,8 @@
   "panelRegenerateShortcut": "重新產生 ⌘R",
   "panelKeyEdit": "{key} 編輯",
   "panelKeyCopySource": "{key} 複製原文",
+  "panelKeySwitch": "切換",
+  "panelKeyCapture": "截圖",
   "panelCmdHintWork": "{modes} 切換模式 · {copySrc} 複製原文 · {settings} 設定 · {quit} 退出",
   "panelCmdHintList": "{modes} 模式 · {edit} 編輯 · {newFlow} 新建 · {settings} 設定 · {quit} 退出",
   "panelInputIsolatedBadge": "獨立輸入",

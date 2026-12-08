@@ -103,6 +103,8 @@
   "@panelKeyEdit": { "placeholders": { "key": { "type": "String" } } },
   "panelKeyCopySource": "{key} Copy Source",
   "@panelKeyCopySource": { "placeholders": { "key": { "type": "String" } } },
+  "panelKeySwitch": "Switch",
+  "panelKeyCapture": "Capture",
   "panelCmdHintWork": "{modes} Modes · {copySrc} Copy Source · {settings} Settings · {quit} Quit",
   "@panelCmdHintWork": { "placeholders": { "modes": { "type": "String" }, "copySrc": { "type": "String" }, "settings": { "type": "String" }, "quit": { "type": "String" } } },
   "panelCmdHintList": "{modes} Modes · {edit} Edit · {newFlow} New · {settings} Settings · {quit} Quit",

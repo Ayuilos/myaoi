@@ -48,11 +48,22 @@ func tabLabels() []string {
 	}
 }
 
+var tabIcons = []*ui.SVG{
+	iconSliders,
+	iconLayoutGrid,
+	iconServer,
+	iconWorkflow,
+	iconPalette,
+	iconKeyboard,
+	iconShield,
+	iconInfo,
+}
+
 var (
-	sidebar         = s.Of(s.Width(190), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface))
+	sidebar         = s.Of(s.Width(190), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border))
 	sideBrand       = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(4, 8, 14, 8))
-	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Gap(6), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)))
-	sideItemOn      = s.Of(sideItem, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.Accent.Alpha(0.2))))
+	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Gap(8), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
+	sideItemOn      = s.Of(sideItem, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.FontWeight(s.Semibold), s.Hover(s.Background(s.Palette.AccentHover), s.TextColor(s.Palette.AccentText)), pillShadow)
 	content         = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
 	contentInner    = s.Of(s.Padding(22, 26), s.Gap(14), s.Width(s.Fill))
 	pageTitle       = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
@@ -60,9 +71,9 @@ var (
 	sectionHeadRow  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Margin(6, 0, 0, 0), s.Width(s.Fill))
 	sectionHeadText = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
 	dangerHeadText  = s.Of(sectionHeadText, s.TextColor(s.Palette.Danger))
-	group           = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Surface), s.Gap(10))
+	group           = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(12), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(10))
 	cautionGroup    = s.Of(group, s.Background(s.Palette.Warning.Alpha(0.07)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1))
-	dangerZone      = s.Of(s.Width(s.Fill), s.Padding(14, 16), s.Radius(10), s.Background(s.Palette.Danger.Alpha(0.06)), s.BorderColor(s.Palette.Danger.Alpha(0.36)), s.BorderWidth(1), s.Gap(12))
+	dangerZone      = s.Of(s.Width(s.Fill), s.Padding(14, 16), s.Radius(12), s.Background(s.Palette.Danger.Alpha(0.06)), s.BorderColor(s.Palette.Danger.Alpha(0.36)), s.BorderWidth(1), s.Gap(12))
 	dangerDivider   = s.Of(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Danger.Alpha(0.20)))
 	badgeWarning    = s.Of(badge, s.Background(s.Palette.Warning.Alpha(0.16)), s.TextColor(s.Palette.Warning))
 	badgeDanger     = s.Of(badge, s.Background(s.Palette.Danger.Alpha(0.16)), s.TextColor(s.Palette.Danger))
@@ -76,7 +87,7 @@ var (
 	dangerBtnText   = s.Of(smallButton, s.TextColor(s.Palette.Danger), s.BorderColor(s.Palette.Danger.Alpha(0.4)), s.Hover(s.Background(s.Palette.Danger.Alpha(0.08))))
 	dangerBtnSolid  = s.Of(smallButton, s.Background(s.Palette.Danger), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)))
 	statusText      = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-	cardStyle       = s.Of(s.Width(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Gap(6))
+	cardStyle       = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(11), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
 	cardOn          = s.Of(cardStyle, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
 )
 
@@ -420,9 +431,15 @@ func (a *app) settingsView() {
 					}
 					return sideItem
 				})).Children(func() {
+					navIcon(tabIcons[i])
 					ui.Text(func() string { return tabLabels()[i] }).Style(s.NoWrap(true), s.MaxLines(1), s.Grow(1))
 					ui.Show(func() bool { return cmdHeld(c) }, func() {
-						ui.Text(ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(i))).Style(kbdBadge)
+						ui.Text(ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(i))).Style(s.Dynamic(func() s.Attr {
+							if st.tab.Get() == i {
+								return kbdBadgeOnAccent
+							}
+							return kbdBadge
+						}))
 					})
 				}).OnClick(func() { st.tab.Set(i) })
 			}

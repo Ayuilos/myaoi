@@ -29,7 +29,7 @@ var (
 		s.FontSize(10),
 		s.FontWeight(s.Bold),
 		s.Padding(1, 5),
-		s.Radius(4),
+		s.Radius(5),
 		s.NoShrink(true),
 		s.Background(s.Palette.Accent.Alpha(0.14)),
 		s.BorderColor(s.Palette.Accent.Alpha(0.32)),
@@ -40,7 +40,7 @@ var (
 		s.FontSize(10),
 		s.FontWeight(s.Bold),
 		s.Padding(1, 5),
-		s.Radius(4),
+		s.Radius(5),
 		s.NoShrink(true),
 		s.Background(s.RGB(255, 255, 255).Alpha(0.22)),
 		s.BorderColor(s.RGB(255, 255, 255).Alpha(0.42)),
@@ -55,4 +55,14 @@ var (
 		s.TextColor(s.Palette.Accent),
 	)
 	kbdFooterHint = s.Of(hint, s.TextColor(s.Palette.Accent), s.Grow(1), s.SingleLine(true))
+	kbdKeycap     = s.Of(
+		s.FontSize(10),
+		s.Padding(1, 5),
+		s.Radius(4),
+		s.NoShrink(true),
+		s.Background(s.Palette.Surface),
+		s.BorderColor(s.Palette.Border),
+		s.BorderWidth(1),
+		s.TextColor(s.Palette.TextMuted),
+	)
 )

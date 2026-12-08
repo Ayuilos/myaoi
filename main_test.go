@@ -858,3 +858,72 @@ func TestCustomPanelSlotsAndFlexibleInputSources(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestPanelSpotlightDynamicHeight(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	var heights []int
+	h.a.setPanelHeight = func(px int) { heights = append(heights, px) }
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	// Initial mount already ran during newHarness, so check lastPanelHeight directly.
+	if a.lastPanelHeight != panelHeightCompact {
+		t.Fatalf("initial idle height = %d, want %d", a.lastPanelHeight, panelHeightCompact)
+	}
+	for _, want := range []string{"喵译就绪", "Tab", "↵", "Esc"} {
+		if !tt.HasText(want) {
+			t.Fatalf("compact idle footer missing %q in %q", want, tt.Texts())
+		}
+	}
+
+	// Switching to empty Rewrite adds only the style-chips bar height, staying compact.
+	tt.Key(ui.Cmd, ui.Key2)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.lastPanelHeight != panelHeightCompact+34 {
+		t.Fatalf("empty rewrite height = %d, want %d", a.lastPanelHeight, panelHeightCompact+34)
+	}
+
+	// Switching to Pipeline Library expands to full panelHeight (500).
+	tt.Key(ui.Cmd, ui.Key4)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.lastPanelHeight != panelHeight {
+		t.Fatalf("flow library height = %d, want %d", a.lastPanelHeight, panelHeight)
+	}
+
+	// Switching back to empty Translate shrinks back to compact 148px.
+	tt.Key(ui.Cmd, ui.Key1)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.lastPanelHeight != panelHeightCompact {
+		t.Fatalf("back to empty translate height = %d, want %d", a.lastPanelHeight, panelHeightCompact)
+	}
+
+	// Running a translation expands to full panelHeight (500).
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("你好世界")
+		return nil
+	}
+	p.input.Set("Hello world")
+	a.run()
+	h.idle()
+	if a.lastPanelHeight != panelHeight || !tt.HasText("你好世界") {
+		t.Fatalf("working result height = %d, want %d", a.lastPanelHeight, panelHeight)
+	}
+
+	// Clearing input back to empty (no cached output for empty key) shrinks back to compact 148px.
+	p.input.Set("")
+	tt.Frame()
+	if a.lastPanelHeight != panelHeightCompact {
+		t.Fatalf("cleared input height = %d, want %d (transitions=%v)", a.lastPanelHeight, panelHeightCompact, heights)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

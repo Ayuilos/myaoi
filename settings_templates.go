@@ -351,9 +351,13 @@ func (a *app) templatesTab(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Text(locales.FlowsTitle).Style(pageTitle, s.Grow(1))
 		ui.Show(func() bool { return st.tplEditing.Get() == "" }, func() {
-			ui.PrimaryButton(locales.FlowsComposeAI).Style(smallButton).OnClick(func() { st.startAICompose(a) })
-			ui.Button("").Label(locales.FlowsNewBtn).Style(smallButton, s.Gap(4)).Children(func() {
-				ui.Text(locales.FlowsNewBtn).Style(s.NoWrap(true), s.MaxLines(1))
+			ui.PrimaryButton("").Label(locales.FlowsComposeAI).Style(smallButton, s.Gap(5)).Children(func() {
+				btnIcon(iconSparkles)
+				ui.Text(func() string { return strings.TrimPrefix(locales.FlowsComposeAI(), "✦ ") }).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(func() { st.startAICompose(a) })
+			ui.Button("").Label(locales.FlowsNewBtn).Style(smallButton, s.Gap(5)).Children(func() {
+				btnIcon(iconPlus)
+				ui.Text(func() string { return strings.TrimPrefix(locales.FlowsNewBtn(), "+ ") }).Style(s.NoWrap(true), s.MaxLines(1))
 				ui.Show(func() bool { return cmdHeld(c) }, func() {
 					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyN)).Style(kbdBadge)
 				})
@@ -430,10 +434,13 @@ func (a *app) templateList(st *settingsState) {
 				}, func() {
 					ui.Text(locales.SlotsPinnedBadge).Style(badgeAccent)
 				}, func() {
-					ui.Button(locales.SlotsPinBtn).Label(func() string {
+					ui.Button("").Label(func() string {
 						return locales.SlotsPinBtn() + " " + localizeFlow(f).Name
-					}).Style(smallButton).Disabled(func() bool {
+					}).Style(smallButton, s.Gap(4)).Disabled(func() bool {
 						return len(st.panelSlots.Get()) >= core.MaxPanelSlotsCap
+					}).Children(func() {
+						btnIcon(iconPin)
+						ui.Text(locales.SlotsPinBtn).Style(s.NoWrap(true), s.MaxLines(1))
 					}).OnClick(func() { a.pinFlowToPanel(st, f) })
 				})
 				if f.Builtin {
