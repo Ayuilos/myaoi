@@ -1,45 +1,86 @@
-# Myaoi（喵译）
+<div align="center">
 
-**一款原生、轻快、本地优先的桌面 AI 文本与截图翻译聚焦面板。**
-基于 Go + MyGo 原生 UI 构建（无 Electron / WebView 内存负担），像 macOS 聚焦（Spotlight）一样随呼随用。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/social-preview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/social-preview-light.png">
+  <img alt="Myaoi (喵译) — Native Spotlight AI Translation, OCR & Pipelines" src="docs/assets/social-preview-light.png" width="760">
+</picture>
 
-![Myaoi Spotlight Panel](design/stitch/round-6/18b-panel-spotlight-compact-light.png)
-![Myaoi Panel Functional Tabs Settings](design/stitch/round-5/17a-settings-panel-tab-light.png)
+<br/>
+<br/>
 
-## 核心特性
+[![Release](https://img.shields.io/github/v/release/ayuilos/myaoi?style=flat-square&color=C76644)](https://github.com/ayuilos/myaoi/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Win%20%2F%20Linux%20(preview)-5B544D?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
+[![Built with Go + MyGo](https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-1C1A17?style=flat-square)](https://github.com/egoist/mygo)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6E665E?style=flat-square)](LICENSE)
 
-- **聚焦式极简面板**：空态仅 `148px` 高，按 `⌥M` 随呼随用，划词自动翻译、`⌘↵` 原地替换，有结果时向下平滑展开；按住 `⌘` / `⌥` 实时显示上下文快捷键提示。
-- **1–9 个完全自定义顶栏功能区**：内置「面板功能区」可视化配置台，支持横向滚动、独立会话隔离与 7 种输入来源（共享文本池、独立手动、截图独立、剪贴板、独立划词，以及**跨区联动**——引用其他功能区的输出或原文）。
-- **模块化串并联 AI 流水线**：自由编排多步串联与多路并联分支（如「截图识图 → 去 PDF 硬换行 → 学术译文 // 核心要点」），支持自然语言 AI 编排与按前台应用智能推荐。
-- **多语言与开放扩展**：内置简/繁/英界面并支持用 AI 动态生成任意界面语言包；支持自定义翻译目标语言；提供可选的本机 Unix Socket CLI（`myaoi cli`）与 MCP Server（`myaoi mcp`）。
-- **本地优先与隐私保护**：所有密钥与会话令牌加密保存在本机单个 AES-256-GCM 保险箱（`vault.enc`）中，请求直连你自己的 AI 服务商，无云端中转与历史上传。
+**English** · [简体中文](README.zh-CN.md) · [AI Manual (`llms.txt`)](llms.txt) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ayuilos/myaoi/releases)
 
-## 下载与安装
+</div>
 
-前往 [GitHub Releases](https://github.com/ayuilos/myaoi/releases) 下载对应平台安装包：
+---
 
-| 平台 | 支持状态 | 说明 |
+**Myaoi (喵译)** is a fast, native, local-first desktop AI translation, OCR, and modular pipeline panel built with Go and [MyGo](https://github.com/egoist/mygo) (no Electron, no WebView). Summon it anywhere like macOS Spotlight, translate or run multi-step pipelines, and replace text in place.
+
+## Live App Showcase
+
+<p align="center">
+  <img src="docs/assets/app-panel-spotlight.png" alt="Myaoi compact 148px Spotlight idle panel" width="760">
+  <br/>
+  <sub><b>Compact Spotlight Bar</b> — 148px idle height anchored in the upper center, expanding smoothly downward when results stream in.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-panel-parallel.png" alt="Myaoi parallel pipeline side-by-side split result" width="760">
+  <br/>
+  <sub><b>Stage-Branch Parallel Pipelines</b> — Run serial + parallel workflows (e.g., Translate // Key Points) with hybrid side-by-side or tabbed results.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-settings-slots.png" alt="Myaoi Panel Functional Tabs studio in Settings" width="760">
+  <br/>
+  <sub><b>Customizable Panel Tabs (1–9)</b> — WYSIWYG top-bar preview, isolated sessions, and 7 input sources including cross-tab output/source chaining.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-panel-dark.png" alt="Myaoi warm charcoal dark mode translation result" width="760">
+  <br/>
+  <sub><b>Warm Charcoal Dark Mode</b> — Automatic Light / Dark / System appearance with live ⌘ / ⌥ modifier shortcut hints.</sub>
+</p>
+
+## Highlights
+
+- **Spotlight-grade speed**: Native Go + MyGo UI with zero WebView overhead; `⌥M` captures selection and translates immediately, `⌘↵` replaces text in place and restores your clipboard.
+- **1–9 customizable top-bar tabs**: Pin any built-in or custom pipeline, isolate screenshot OCR sessions so results persist when switching tabs, and chain one tab's output into another.
+- **Modular Stage-Branch pipelines**: Combine zero-latency local transforms (PDF line-unwrap, regex, glossary) with serial/parallel AI steps, AI flow drafting, and foreground-app auto-suggestions.
+- **Local-first privacy**: All API keys and OAuth tokens are sealed in a single AES-256-GCM vault (`vault.enc`) keyed by one OS keychain secret. Requests go directly to your configured provider — zero cloud relay, zero telemetry.
+- **Dynamic AI locales + CLI & MCP**: Built-in `en` / `zh-Hans` / `zh-Hant` plus on-demand AI generation of any UI language pack; optional owner-only Unix socket (`myaoi.sock`) exposing `myaoi cli` and `myaoi mcp`.
+
+## Installation
+
+Download the latest build from **[GitHub Releases](https://github.com/ayuilos/myaoi/releases)** (in-app Ed25519-signed delta updates included).
+
+| Platform | Status | Notes |
 |---|---|---|
-| **macOS**（Apple Silicon / Intel） | **正式支持** | 完整支持全局快捷键、划词抓取与原地替换、悬浮球、本机 Vision OCR 与 AI 识图 |
-| **Windows / Linux** | **实验性预览** | 原生面板、多服务商、流水线与 AI 识图可用；系统级划词抓取与本机 OCR 仍在完善中 |
+| **macOS** (Apple Silicon & Intel) | **Full Support** | Global hotkeys, Accessibility selection capture & in-place replace, floating trigger icon, offline Apple Vision OCR, AI Vision OCR |
+| **Windows / Linux** | **Experimental Preview** | Native panel, providers, pipelines, and AI Vision OCR; OS-level selection capture and native OCR are still in progress |
 
-> **macOS 首次打开提示**：当前版本暂未做 Apple 公证，如拖入 `/Applications` 后提示「无法验证开发者」或「已损坏」，在终端执行一次即可：
+> **macOS first-open tip**: Releases are currently self-signed (not Apple-notarized). If macOS warns that the app cannot be verified or appears damaged after dragging to `/Applications`, run once:
 > ```bash
 > xattr -cr /Applications/Myaoi.app
 > ```
 
-## 使用文档：直接问你的 AI
+## Documentation — Ask Your AI
 
-喵译不维护冗长的传统网页手册，而是提供一份完整、准确的面向 AI 的权威参考文档 **[`llms.txt`](llms.txt)**：
+Instead of a heavy multi-page wiki, Myaoi ships a single, dense, always-accurate AI reference manual: **[`llms.txt`](llms.txt)**.
 
-- 将 [`llms.txt`](llms.txt) 链接或内容发给任意 AI（也可以在应用内 **设置 › 关于喵译 › 复制给 AI** 一键复制），即可直接询问快捷键、跨区联动配置、流水线编排、CLI / MCP 接入或权限排障方法。
-- Agent / CLI 专项说明另见 [`skills/myaoi/SKILL.md`](skills/myaoi/SKILL.md)。
-- 版本变更记录见 [`CHANGELOG.md`](CHANGELOG.md)（应用内支持 Ed25519 签名验证的增量自动更新）。
+- Paste or link [`llms.txt`](llms.txt) to any LLM — or click **Settings › About › Copy for AI** inside the app — to ask about shortcuts, cross-tab chaining, pipeline authoring, CLI/MCP integration, or macOS permission troubleshooting.
+- Agent & CLI skill reference: [`skills/myaoi/SKILL.md`](skills/myaoi/SKILL.md).
 
-## 许可协议与版权声明
+## License & Brand Notice
 
-本项目源码采用 **[PolyForm Noncommercial 1.0.0](LICENSE)** 协议发布：
+Licensed under **[PolyForm Noncommercial 1.0.0](LICENSE)**:
 
-- **个人与职场免费使用**：任何人（含企业员工日常办公自用）均可免费下载和使用由 `ayuilos` 发布的官方安装包。
-- **禁止商业套壳与收费分发**：严禁将本仓库代码 fork、改名或二次打包后用于任何商业用途或收费产品。
-- **品牌与吉祥物保护**：`Myaoi` / `喵译` 名称与「书猫（Book-Cat）」吉祥物图标版权归 `ayuilos` 所有，任何修改分发版本不得沿用原名与原图标。
+- **Free for personal & workplace use**: Individuals and employees are granted free permission to download and use official Myaoi release binaries distributed by `ayuilos`.
+- **No commercial forks or repackaging**: Forking, rebranding, or redistributing this codebase as a paid or commercial product is strictly prohibited.
+- **Brand & mascot reservation**: The names **Myaoi** / **喵译** and the **Book-Cat (书猫)** mascot artwork are reserved to `ayuilos`.

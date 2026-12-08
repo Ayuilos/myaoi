@@ -1,0 +1,86 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/social-preview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/social-preview-light.png">
+  <img alt="Myaoi（喵译）— 一呼即达的本地优先 AI 聚焦翻译与流水线面板" src="docs/assets/social-preview-light.png" width="760">
+</picture>
+
+<br/>
+<br/>
+
+[![Release](https://img.shields.io/github/v/release/ayuilos/myaoi?style=flat-square&color=C76644)](https://github.com/ayuilos/myaoi/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Win%20%2F%20Linux%20(%E9%A2%84%E8%A7%88)-5B544D?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
+[![Built with Go + MyGo](https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-1C1A17?style=flat-square)](https://github.com/egoist/mygo)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6E665E?style=flat-square)](LICENSE)
+
+[English](README.md) · **简体中文** · [AI 使用手册 (`llms.txt`)](llms.txt) · [更新日志](CHANGELOG.md) · [下载发布版](https://github.com/ayuilos/myaoi/releases)
+
+</div>
+
+---
+
+**喵译（Myaoi）** 是一款原生、轻快、本地优先的桌面 AI 翻译、截图识别与模块化流水线聚焦面板，基于 Go 与 [MyGo](https://github.com/egoist/mygo) 原生 UI 构建（无 Electron / WebView 负担）。像 macOS 聚焦一样随呼随用，划词直译、原地替换。
+
+## 实机界面演示
+
+<p align="center">
+  <img src="docs/assets/app-panel-spotlight.png" alt="喵译 148px 极简聚焦初始面板" width="760">
+  <br/>
+  <sub><b>极简聚焦条</b> — 空态仅 148px 高，顶边锚定于屏幕上方居中；有结果时向下平滑展开。</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-panel-parallel.png" alt="喵译串并联流水线左右双栏对比结果" width="760">
+  <br/>
+  <sub><b>串并联模块化流水线</b> — 支持多步串联与多路并联（如「译文 // 核心要点」），双分支默认左右分栏对比并可一键切标签视图。</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-settings-slots.png" alt="喵译设置页：面板功能区可视化配置台" width="760">
+  <br/>
+  <sub><b>1–9 个完全自定义功能区</b> — 所见即所得顶栏预览、独立会话隔离与 7 种输入来源（支持跨区引用输出或原文）。</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-panel-dark.png" alt="喵译暖炭灰深色模式翻译结果" width="760">
+  <br/>
+  <sub><b>暖炭灰深色模式</b> — 支持浅色 / 深色 / 跟随系统，按住 ⌘ 或 ⌥ 实时显示上下文快捷键提示。</sub>
+</p>
+
+## 核心亮点
+
+- **聚焦级原生响应**：纯 Go + MyGo 原生渲染；按 `⌥M` 抓取选区即时翻译，按 `⌘↵` 原地替换回原应用并自动恢复剪贴板。
+- **1–9 个自定义顶栏功能区**：自由钉选内置或自定义流水线；截图识别会话完全隔离不串台、切走再切回保留结果；支持跨区接力（例如把「翻译」输出自动喂给「精修译文」）。
+- **模块化 Stage-Branch 流水线**：将零延迟本机变换（去 PDF 硬换行、正则替换、术语表）与串并联 AI 步骤自由组合，支持自然语言 AI 编排与按前台应用自动推荐。
+- **本地优先与隐私保护**：所有 API Key 与 OAuth 令牌加密存于本机单个 AES-256-GCM 保险箱（`vault.enc`），请求直连你自己的服务商，无云端中转与遥测。
+- **AI 动态多语言 + CLI / MCP**：内置简/繁/英界面并支持用 AI 动态生成任意语言包；可选开启仅限本人的本机 Unix Socket（`myaoi.sock`），对外提供 `myaoi cli` 与 `myaoi mcp`。
+
+## 下载与安装
+
+前往 **[GitHub Releases](https://github.com/ayuilos/myaoi/releases)** 下载对应安装包（应用内自带 Ed25519 签名验证的增量自动更新）。
+
+| 平台 | 支持状态 | 说明 |
+|---|---|---|
+| **macOS**（Apple Silicon / Intel） | **正式支持** | 完整支持全局快捷键、辅助功能划词抓取与原地替换、悬浮球、本机 Vision OCR 与 AI 识图 |
+| **Windows / Linux** | **实验性预览** | 原生面板、多服务商、流水线与 AI 识图可用；系统级划词抓取与本机 OCR 仍在完善中 |
+
+> **macOS 首次打开提示**：当前版本暂未做 Apple 公证，如拖入 `/Applications` 后提示「无法验证开发者」或「已损坏」，在终端执行一次即可：
+> ```bash
+> xattr -cr /Applications/Myaoi.app
+> ```
+
+## 使用文档：直接问你的 AI
+
+喵译不维护冗长的传统网页 Wiki，而是提供一份完整、准确的面向 AI 的权威参考文档：**[`llms.txt`](llms.txt)**。
+
+- 将 [`llms.txt`](llms.txt) 链接或内容发给任意 AI（或在应用内点击 **设置 › 关于喵译 › 复制给 AI** 一键复制），即可直接询问快捷键、跨区联动、流水线编排、CLI / MCP 接入或 macOS 权限排障方法。
+- Agent / CLI 专项说明另见 [`skills/myaoi/SKILL.md`](skills/myaoi/SKILL.md)。
+
+## 许可协议与版权声明
+
+本项目源码采用 **[PolyForm Noncommercial 1.0.0](LICENSE)** 协议发布：
+
+- **个人与职场免费使用**：任何人（含企业员工日常办公自用）均可免费下载和使用由 `ayuilos` 发布的官方安装包。
+- **严禁商业套壳与收费分发**：严禁将本仓库代码 fork、改名或二次打包后用于任何商业用途或收费产品。
+- **品牌与吉祥物保护**：**Myaoi** / **喵译** 名称与 **书猫（Book-Cat）** 吉祥物图标版权归 `ayuilos` 所有，任何修改分发版本不得沿用原名与原图标。
