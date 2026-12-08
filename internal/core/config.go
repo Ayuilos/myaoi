@@ -1,0 +1,329 @@
+package core
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Provider kinds, each an OpenAI-compatible chat completions endpoint.
+const (
+	KindWorkbuddy  = "workbuddy"
+	KindDeepseek   = "deepseek"
+	KindQwen       = "qwen"
+	KindOpenRouter = "openrouter"
+	KindOpenAI     = "openai"
+	KindAnthropic  = "anthropic"
+	KindGemini     = "gemini"
+	KindCustom     = "custom"
+)
+
+// Provider groups of the onboarding and the settings: "cn" are the
+// services reachable in mainland China, "global" those of elsewhere, and
+// "" everywhere.
+const (
+	GroupCN     = "cn"
+	GroupGlobal = "global"
+	GroupCustom = ""
+)
+
+// ProviderKind describes one kind of AI service the interface offers.
+type ProviderKind struct{ Kind, Name, BaseURL, Group string }
+
+// ProviderKinds are the kinds the settings offer, in order.
+var ProviderKinds = []ProviderKind{
+	{KindWorkbuddy, "WorkBuddy", WorkBuddyAPI, GroupCN},
+	{KindDeepseek, "DeepSeek", "https://api.deepseek.com/v1", GroupCN},
+	{KindQwen, "通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", GroupCN},
+	{KindOpenRouter, "OpenRouter", "https://openrouter.ai/api/v1", GroupGlobal},
+	{KindOpenAI, "OpenAI", "https://api.openai.com/v1", GroupGlobal},
+	{KindAnthropic, "Anthropic", "https://api.anthropic.com/v1", GroupGlobal},
+	{KindGemini, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", GroupGlobal},
+	{KindCustom, "OpenAI 兼容", "http://127.0.0.1:11434/v1", GroupCustom},
+}
+
+// GroupLabel names a provider group in the interface.
+func GroupLabel(group string) string {
+	switch group {
+	case GroupCN:
+		return "中国大陆"
+	case GroupGlobal:
+		return "海外"
+	}
+	return "自定义"
+}
+
+// KindName is the display name of a provider kind.
+func KindName(kind string) string {
+	for _, k := range ProviderKinds {
+		if k.Kind == kind {
+			return k.Name
+		}
+	}
+	return kind
+}
+
+// KindBaseURL is the default endpoint of a provider kind.
+func KindBaseURL(kind string) string {
+	for _, k := range ProviderKinds {
+		if k.Kind == kind {
+			return k.BaseURL
+		}
+	}
+	return ""
+}
+
+// KindUsesKey reports whether a kind signs in with an API key. WorkBuddy
+// may use an account sign-in instead, and a custom endpoint may be open.
+func KindUsesKey(kind string) bool {
+	switch kind {
+	case KindCustom, KindWorkbuddy:
+		return false
+	}
+	return true
+}
+
+// Provider is a configured AI service. Its API key is kept in the secret
+// store under SecretKey, never in Config.
+type Provider struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	BaseURL string `json:"baseURL"`
+	Model   string `json:"model"`
+}
+
+// SecretKey is the secret-store key of the provider's API key.
+func (p Provider) SecretKey() string { return "provider." + p.ID }
+
+// SessionKey is the secret-store key naming the provider's WorkBuddy
+// sign-in metadata.
+func (p Provider) SessionKey() string { return p.SecretKey() + ".session" }
+
+// Label is how the interface names the provider and its model.
+func (p Provider) Label() string {
+	m := p.Model
+	if m == "" {
+		m = "未选模型"
+	}
+	return p.Name + " · " + m
+}
+
+// OCR engines.
+const (
+	OCRSystem = "system"
+	OCRAI     = "ai"
+)
+
+// Themes and font sizes of the appearance settings.
+var (
+	ThemeLabels    = []string{"浅色", "深色", "跟随系统"}
+	FontSizeLabels = []string{"小", "中", "大"}
+)
+
+// Config is what the app keeps in config.json of the user data directory.
+// API keys are kept in the secret store instead.
+type Config struct {
+	Providers []Provider `json:"providers"`
+	// TextProvider, OCRProvider and TemplateProvider are the IDs of the
+	// providers translating and rewriting, recognizing screenshots (with
+	// OCREngine OCRAI) and writing templates.
+	TextProvider     string `json:"textProvider"`
+	OCRProvider      string `json:"ocrProvider"`
+	TemplateProvider string `json:"templateProvider"`
+
+	TargetLang        string     `json:"targetLang"`
+	PanelShortcut     string     `json:"panelShortcut"`
+	OCRShortcut       string     `json:"ocrShortcut"`
+	SelectionTrigger  bool       `json:"selectionTrigger"`
+	ClipboardFallback bool       `json:"clipboardFallback"`
+	Blocklist         []string   `json:"blocklist"`
+	OCREngine         string     `json:"ocrEngine"`
+	Theme             int        `json:"theme"`
+	FontSize          int        `json:"fontSize"`
+	Templates         []Template `json:"templates"`
+	Onboarded         bool       `json:"onboarded"`
+
+	// BaseURL and Model are the first version's single provider, read to
+	// migrate it.
+	BaseURL string `json:"baseURL,omitempty"`
+	Model   string `json:"model,omitempty"`
+}
+
+const (
+	DefaultPanelShortcut = "Alt+M"
+	DefaultOCRShortcut   = "Alt+Shift+M"
+)
+
+// DefaultConfig returns the configuration of a first run.
+func DefaultConfig() Config {
+	return Config{
+		Providers:         []Provider{{ID: "openai", Kind: KindOpenAI, Name: "OpenAI", BaseURL: KindBaseURL(KindOpenAI)}},
+		TextProvider:      "openai",
+		OCRProvider:       "openai",
+		TemplateProvider:  "openai",
+		TargetLang:        TargetLanguages[0],
+		PanelShortcut:     DefaultPanelShortcut,
+		OCRShortcut:       DefaultOCRShortcut,
+		ClipboardFallback: true,
+		Blocklist:         []string{},
+		OCREngine:         OCRSystem,
+		Theme:             2,
+		FontSize:          1,
+		Templates:         []Template{},
+	}
+}
+
+// Provider returns the provider of id, or the first one.
+func (c Config) Provider(id string) (Provider, bool) {
+	if i := slices.IndexFunc(c.Providers, func(p Provider) bool { return p.ID == id }); i >= 0 {
+		return c.Providers[i], true
+	}
+	if len(c.Providers) > 0 {
+		return c.Providers[0], true
+	}
+	return Provider{}, false
+}
+
+// ProviderExact returns only the provider whose ID is id.
+func (c Config) ProviderExact(id string) (Provider, bool) {
+	if i := slices.IndexFunc(c.Providers, func(p Provider) bool { return p.ID == id }); i >= 0 {
+		return c.Providers[i], true
+	}
+	return Provider{}, false
+}
+
+// Blocked reports whether the app of id or name is on the blocklist.
+func (c Config) Blocked(app AppInfo) bool {
+	for _, b := range c.Blocklist {
+		if b = strings.TrimSpace(b); b != "" && (strings.EqualFold(b, app.ID) || strings.EqualFold(b, app.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
+// NewProviderID returns an ID for a provider of kind no provider has.
+func (c Config) NewProviderID(kind string) string {
+	id := kind
+	for n := 2; slices.ContainsFunc(c.Providers, func(p Provider) bool { return p.ID == id }); n++ {
+		id = kind + "-" + strconv.Itoa(n)
+	}
+	return id
+}
+
+// LoadConfig reads the config at path, the defaults where it has none.
+// migrated reports a config of the first version, whose API key is to be
+// moved (see MigrateLegacyKey).
+func LoadConfig(path string) (c Config, migrated bool, err error) {
+	c = DefaultConfig()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return c, false, nil
+	}
+	if err != nil {
+		return c, false, err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return DefaultConfig(), false, err
+	}
+	if err := json.Unmarshal(data, &c); err != nil {
+		return DefaultConfig(), false, err
+	}
+	if _, ok := raw["providers"]; !ok && c.BaseURL != "" {
+		c.Providers = []Provider{{ID: "default", Kind: KindCustom, Name: "OpenAI 兼容", BaseURL: c.BaseURL, Model: c.Model}}
+		c.TextProvider, c.OCRProvider, c.TemplateProvider = "default", "default", "default"
+		migrated = true
+	}
+	c.BaseURL, c.Model = "", ""
+	if c.PanelShortcut == "" {
+		c.PanelShortcut = DefaultPanelShortcut
+	}
+	if c.OCREngine == "" {
+		c.OCREngine = OCRSystem
+	}
+	c.sanitize()
+	return c, migrated, nil
+}
+
+// sanitize clamps hand-edited or forward-compatible config values back into
+// the closed enumerations the kernel can safely interpolate or interpret.
+// Unknown JSON keys are ignored by encoding/json; this pass handles values
+// whose keys are known but whose contents are not.
+func (c *Config) sanitize() {
+	defaults := DefaultConfig()
+	if !ValidTargetLang(c.TargetLang) {
+		c.TargetLang = defaults.TargetLang
+	}
+	if c.Theme < 0 || c.Theme >= len(ThemeLabels) {
+		c.Theme = defaults.Theme
+	}
+	if c.FontSize < 0 || c.FontSize >= len(FontSizeLabels) {
+		c.FontSize = defaults.FontSize
+	}
+	if c.OCREngine != OCRSystem && c.OCREngine != OCRAI {
+		c.OCREngine = OCRSystem
+	}
+	c.Templates = slices.DeleteFunc(c.Templates, func(t Template) bool {
+		return t.Builtin || strings.HasPrefix(t.ID, "builtin.")
+	})
+}
+
+// MigrateLegacyKey moves the first version's API key to its provider.
+func MigrateLegacyKey(s SecretStore) {
+	if k, err := s.Get(LegacyKeySecret); err == nil && len(k) > 0 {
+		if s.Set((Provider{ID: "default"}).SecretKey(), k) == nil {
+			_ = s.Set(LegacyKeySecret, nil)
+		}
+	}
+}
+
+// LegacyKeySecret is the first version's credential-store key.
+const LegacyKeySecret = "api-key"
+
+// SaveConfig writes c to path, through a temporary file so that a crash
+// leaves the old config whole.
+func SaveConfig(path string, c Config) error {
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// ValidateBaseURL rejects endpoints that are not HTTP or HTTPS URLs.
+func ValidateBaseURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return errors.New("接口地址需要以 https:// 或 http:// 开头")
+	}
+	return nil
+}
+
+// SecretStore is the credential store backing the vault. It is deliberately
+// the shape of mygo.Secrets without depending on mygo.
+type SecretStore interface {
+	Get(key string) ([]byte, error)
+	Set(key string, value []byte) error
+}
+
+func copyConfig(c Config) Config {
+	c.Providers = append([]Provider(nil), c.Providers...)
+	c.Blocklist = append([]string(nil), c.Blocklist...)
+	c.Templates = append([]Template(nil), c.Templates...)
+	return c
+}

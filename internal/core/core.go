@@ -1,0 +1,743 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// User-visible error sentinels. Their Chinese text is part of the UI's
+// compatibility contract and must not change casually.
+var (
+	ErrNoAPIKey   = errors.New("还没有填写 API Key，请先打开设置（⌘,）")
+	ErrNoModel    = errors.New("还没有选择模型，请先打开设置（⌘,）")
+	ErrNoProvider = errors.New("还没有配置 AI 服务商，请先打开设置（⌘,）")
+)
+
+type SystemOCRFunc func(ctx context.Context, png []byte) (string, error)
+type StreamFunc func(ctx context.Context, req ChatRequest, onDelta func(string)) error
+type FetchModelsFunc func(ctx context.Context, p Provider, apiKey string) ([]ModelOption, error)
+
+// Options injects every platform capability the otherwise pure-standard-library
+// core needs. DataDir empty means pure memory mode: no config.json and no
+// session-*.enc files are read or written.
+type Options struct {
+	DataDir    string
+	Secrets    SecretStore
+	HTTPClient *http.Client
+	SystemOCR  SystemOCRFunc
+	AuthLog    io.Writer
+
+	// Test seams; non-nil replaces the default network implementation.
+	Stream            StreamFunc
+	FetchModels       FetchModelsFunc
+	WorkBuddyEndpoint string
+}
+
+// AuthState: "key" | "session" | "keyless" | "none".
+type ProviderStatus struct {
+	Provider    Provider
+	AuthState   string
+	HasKey      bool
+	MaskedKey   string
+	AccountName string
+	Usable      bool
+	BadgeText   string
+}
+
+// Snapshot is an immutable deep copy of the core state at one moment.
+type Snapshot struct {
+	Rev       uint64
+	Config    Config
+	Providers []ProviderStatus
+	Templates []Template // built-ins first, then user templates
+}
+
+type RunResult struct {
+	Text       string
+	Label      string
+	ProviderID string
+	Elapsed    time.Duration
+}
+
+type TranslateRequest struct {
+	Text       string
+	TargetLang string
+	ProviderID string
+	Source     SourceContext
+}
+
+type RewriteRequest struct {
+	Text              string
+	StyleIndex        int
+	CustomInstruction string
+	ProviderID        string
+	Source            SourceContext
+}
+
+type TemplateRequest struct {
+	TemplateID string
+	Inline     *Template
+	Text       string
+	TargetLang string
+	Source     SourceContext
+}
+
+// Workspace is the safe work surface: the panel uses it today, and a future
+// CLI, socket service or MCP adapter can expose it without gaining access to
+// the trust-root operations of Admin.
+type Workspace interface {
+	Snapshot() Snapshot
+	Subscribe(fn func(Snapshot)) (unsubscribe func())
+
+	Translate(ctx context.Context, req TranslateRequest, onDelta func(string)) (RunResult, error)
+	Rewrite(ctx context.Context, req RewriteRequest, onDelta func(string)) (RunResult, error)
+	RunTemplate(ctx context.Context, req TemplateRequest, onDelta func(string)) (RunResult, error)
+	DraftTemplate(ctx context.Context, ask string) (Template, error)
+	RecognizeImage(ctx context.Context, png []byte) (string, error)
+	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
+
+	SaveTemplate(t Template) (Template, error)
+	DeleteTemplate(id string) error
+	SetTargetLang(lang string) error
+	SetAppearance(theme, fontSize int) error
+}
+
+// Admin is the trust-root management surface. Only the native GUI shell may
+// hold it; external adapters must never be handed this interface.
+type Admin interface {
+	Workspace
+
+	AddDefaultProvider() (Provider, error)
+	SaveProvider(p Provider, newAPIKey string) (Provider, error)
+	SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, error)
+	DeleteProvider(id string) error
+	SetSceneProviders(textID, ocrID, templateID string) error
+
+	ListDraftModels(ctx context.Context, draft Provider, tempAPIKey string) ([]ModelOption, error)
+	TestProvider(ctx context.Context, draft Provider, tempAPIKey string) (RunResult, error)
+
+	SignInWorkBuddy(ctx context.Context, p Provider, openURL func(string)) (accountName string, err error)
+	SignOutWorkBuddy(providerID string) error
+	ConnectOpenRouter(ctx context.Context, saveToProviderID string, openURL func(string)) (apiKey string, err error)
+
+	SetBlocklist(apps []string) error
+	SetSelectionBehavior(trigger, clipboardFallback bool) error
+	SetShortcuts(panel, ocr string) error
+	SetOCREngine(engine string) error
+	SetOnboarded(done bool) error
+}
+
+// Core is the in-process headless kernel. It implements both Workspace and
+// Admin; callers choose the narrower interface they are allowed to see.
+type Core struct {
+	store  *Store
+	engine *engine
+}
+
+var _ Admin = (*Core)(nil)
+
+// New opens a core with opts. When opts.DataDir is non-empty it reads
+// config.json there; production startup should normally use OpenDataDir,
+// which also performs the legacy key and vault migrations in order.
+func New(opts Options) (*Core, error) {
+	cfg := DefaultConfig()
+	if opts.DataDir != "" {
+		loaded, _, err := LoadConfig(filepath.Join(opts.DataDir, "config.json"))
+		if err != nil {
+			return nil, err
+		}
+		cfg = loaded
+	}
+	return NewWithConfig(cfg, opts)
+}
+
+// NewWithConfig opens a core over cfg. It is primarily useful for tests and
+// for embedders that perform their own migration before construction.
+func NewWithConfig(cfg Config, opts Options) (*Core, error) {
+	store := newStore(cfg, opts.DataDir, opts.Secrets)
+	return &Core{store: store, engine: newEngine(store, opts)}, nil
+}
+
+// OpenDataDir opens the production core rooted at dir, preserving the
+// legacy migration order: load config, move the v0 API key in the backing
+// credential store, then initialize the vault and migrate loose secrets once.
+func OpenDataDir(dir string, backing SecretStore, opts Options) (*Core, error) {
+	configPath := filepath.Join(dir, "config.json")
+	cfg, migrated, err := LoadConfig(configPath)
+	if err != nil {
+		return nil, err
+	}
+	if migrated && backing != nil {
+		MigrateLegacyKey(backing)
+		cfg.Onboarded = true
+	}
+	secrets := opts.Secrets
+	if backing != nil {
+		v := NewVault(backing, VaultFile(configPath))
+		MigrateSecretsToVault(v, backing, cfg)
+		secrets = v
+	}
+	opts.DataDir = dir
+	opts.Secrets = secrets
+	return NewWithConfig(cfg, opts)
+}
+
+func (c *Core) Snapshot() Snapshot { return c.store.Snapshot() }
+
+func (c *Core) Subscribe(fn func(Snapshot)) func() { return c.store.Subscribe(fn) }
+
+func validTarget(lang string) bool { return ValidTargetLang(lang) }
+
+func targetOrDefault(configured, requested string) string {
+	if strings.TrimSpace(requested) != "" {
+		return requested
+	}
+	return configured
+}
+
+var errInvalidTargetLang = errors.New("目标语言不在支持列表中")
+
+func validateTargetLang(lang string) error {
+	if !validTarget(lang) {
+		return errInvalidTargetLang
+	}
+	return nil
+}
+
+// Translate runs a translation request.
+func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func(string)) (RunResult, error) {
+	cfg := c.store.Snapshot().Config
+	target := targetOrDefault(cfg.TargetLang, req.TargetLang)
+	if err := validateTargetLang(target); err != nil {
+		return RunResult{}, err
+	}
+	providerID := req.ProviderID
+	if providerID == "" {
+		providerID = cfg.TextProvider
+	}
+	return c.engine.run(ctx, providerID, TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
+}
+
+// Rewrite runs a rewrite request.
+func (c *Core) Rewrite(ctx context.Context, req RewriteRequest, onDelta func(string)) (RunResult, error) {
+	cfg := c.store.Snapshot().Config
+	if req.StyleIndex < 0 || req.StyleIndex > len(RewriteStyles) {
+		return RunResult{}, errors.New("重排风格不在支持列表中")
+	}
+	instruction := ""
+	label := ""
+	if req.StyleIndex < len(RewriteStyles) {
+		style := RewriteStyles[req.StyleIndex]
+		instruction = style.Instruction
+		label = "重排结果 · " + style.Name
+	} else {
+		instruction = strings.TrimSpace(req.CustomInstruction)
+		if instruction == "" {
+			instruction = "Improve its clarity and structure."
+		}
+		label = "重排结果 · 自定义"
+	}
+	providerID := req.ProviderID
+	if providerID == "" {
+		providerID = cfg.TextProvider
+	}
+	return c.engine.run(ctx, providerID, RewritePrompt(instruction), req.Text, nil, label, onDelta)
+}
+
+// RunTemplate runs a saved template or an unsaved inline draft.
+func (c *Core) RunTemplate(ctx context.Context, req TemplateRequest, onDelta func(string)) (RunResult, error) {
+	cfg := c.store.Snapshot().Config
+	target := targetOrDefault(cfg.TargetLang, req.TargetLang)
+	if err := validateTargetLang(target); err != nil {
+		return RunResult{}, err
+	}
+	var t Template
+	if req.Inline != nil {
+		t = *req.Inline
+		if strings.TrimSpace(t.Prompt) == "" {
+			return RunResult{}, errors.New("请填写提示词正文")
+		}
+	} else {
+		ts := AllTemplates(cfg.Templates)
+		i := slices.IndexFunc(ts, func(x Template) bool { return x.ID == req.TemplateID })
+		if i < 0 {
+			return RunResult{}, errors.New("模板不存在")
+		}
+		t = ts[i]
+	}
+	system, user := t.Render(req.Text, target)
+	providerID := t.Provider
+	if providerID == "" {
+		providerID = cfg.TextProvider
+	}
+	label := t.Name
+	if label == "" {
+		label = "模板试跑"
+	}
+	return c.engine.run(ctx, providerID, system, user, nil, label, onDelta)
+}
+
+// DraftTemplate asks the template provider to draft a template.
+func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) {
+	ask = strings.TrimSpace(ask)
+	if ask == "" {
+		return Template{}, errors.New("先描述一下模板要做什么")
+	}
+	cfg := c.store.Snapshot().Config
+	result, err := c.engine.run(ctx, cfg.TemplateProvider, TemplateDraftPrompt, ask, nil, "模板草稿", nil)
+	if err != nil {
+		return Template{}, err
+	}
+	return ParseTemplateDraft(result.Text)
+}
+
+// RecognizeImage reads text from a PNG offline first, falling back to the
+// configured vision model where the platform OCR is unavailable.
+func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
+	return c.engine.recognize(ctx, png)
+}
+
+// ListModels lists the models of a configured provider.
+func (c *Core) ListModels(ctx context.Context, providerID string) ([]ModelOption, error) {
+	cfg := c.store.Snapshot().Config
+	var p Provider
+	var ok bool
+	if providerID == "" {
+		p, ok = cfg.Provider(providerID)
+	} else {
+		p, ok = cfg.ProviderExact(providerID)
+	}
+	if !ok {
+		return nil, ErrNoProvider
+	}
+	return c.engine.listModels(ctx, p, "")
+}
+
+var (
+	errBuiltinTemplate  = errors.New("内置模板不能修改或删除")
+	errTemplateRequired = errors.New("模板名称和提示词正文不能为空")
+)
+
+func validateTemplateInput(t Template) error {
+	if t.Builtin || strings.HasPrefix(t.ID, "builtin.") {
+		return errBuiltinTemplate
+	}
+	if strings.TrimSpace(t.Name) == "" || strings.TrimSpace(t.Prompt) == "" {
+		return errTemplateRequired
+	}
+	return nil
+}
+
+// SaveTemplate creates or replaces a user template. Built-in templates are
+// immutable by construction, not merely hidden in the UI.
+func (c *Core) SaveTemplate(t Template) (Template, error) {
+	t.Name = strings.TrimSpace(t.Name)
+	t.Description = strings.TrimSpace(t.Description)
+	t.Prompt = strings.TrimSpace(t.Prompt)
+	if err := validateTemplateInput(t); err != nil {
+		return Template{}, err
+	}
+	var out Template
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		if t.ID == "" || t.ID == "new" {
+			base := "custom." + strconv.FormatInt(time.Now().UnixNano(), 36)
+			t.ID = base
+			for n := 2; slices.ContainsFunc(cfg.Templates, func(x Template) bool { return x.ID == t.ID }); n++ {
+				t.ID = base + "-" + strconv.Itoa(n)
+			}
+		}
+		if t.Provider != "" {
+			if _, ok := cfg.ProviderExact(t.Provider); !ok {
+				t.Provider = ""
+			}
+		}
+		t.Builtin = false
+		if i := slices.IndexFunc(cfg.Templates, func(x Template) bool { return x.ID == t.ID }); i >= 0 {
+			cfg.Templates[i] = t
+		} else {
+			cfg.Templates = append(cfg.Templates, t)
+		}
+		out = t
+		return true, nil
+	})
+	return out, err
+}
+
+// DeleteTemplate deletes a user template, never a built-in one.
+func (c *Core) DeleteTemplate(id string) error {
+	if strings.HasPrefix(id, "builtin.") {
+		return errBuiltinTemplate
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		before := len(cfg.Templates)
+		cfg.Templates = slices.DeleteFunc(cfg.Templates, func(t Template) bool { return t.ID == id })
+		if len(cfg.Templates) == before {
+			return false, errors.New("模板不存在")
+		}
+		return true, nil
+	})
+}
+
+// SetTargetLang changes the target language, strictly inside the whitelist
+// whose values are safe to interpolate into prompts.
+func (c *Core) SetTargetLang(lang string) error {
+	if err := validateTargetLang(lang); err != nil {
+		return err
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.TargetLang == lang {
+			return false, nil
+		}
+		cfg.TargetLang = lang
+		return true, nil
+	})
+}
+
+// SetAppearance changes theme and font size, both closed enumerations.
+func (c *Core) SetAppearance(theme, fontSize int) error {
+	if theme < 0 || theme > 2 || fontSize < 0 || fontSize > 2 {
+		return errors.New("外观设置超出支持范围")
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.Theme == theme && cfg.FontSize == fontSize {
+			return false, nil
+		}
+		cfg.Theme, cfg.FontSize = theme, fontSize
+		return true, nil
+	})
+}
+
+func validProviderKind(kind string) bool {
+	return slices.ContainsFunc(ProviderKinds, func(k ProviderKind) bool { return k.Kind == kind })
+}
+
+func normalizeProvider(cfg *Config, p Provider, excludeID string) (Provider, error) {
+	p.ID = strings.TrimSpace(p.ID)
+	p.Kind = strings.TrimSpace(p.Kind)
+	p.Name = strings.TrimSpace(p.Name)
+	p.BaseURL = strings.TrimSpace(p.BaseURL)
+	p.Model = strings.TrimSpace(p.Model)
+	if p.ID == "" {
+		p.ID = cfg.NewProviderID(p.Kind)
+	}
+	if !validProviderKind(p.Kind) {
+		return p, errors.New("不支持的服务商类型")
+	}
+	if err := ValidateBaseURL(p.BaseURL); err != nil {
+		return p, err
+	}
+	if p.Name == "" {
+		p.Name = KindName(p.Kind)
+	}
+	p.Name = uniqueProviderName(cfg, p.Name, excludeID)
+	return p, nil
+}
+
+func uniqueProviderName(cfg *Config, name, id string) string {
+	taken := func(n string) bool {
+		return slices.ContainsFunc(cfg.Providers, func(p Provider) bool { return p.ID != id && p.Name == n })
+	}
+	out := name
+	for n := 2; taken(out); n++ {
+		out = name + " " + strconv.Itoa(n)
+	}
+	return out
+}
+
+// AddDefaultProvider adds the first kind of provider not configured yet.
+func (c *Core) AddDefaultProvider() (Provider, error) {
+	var out Provider
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		kind := KindOpenAI
+		for _, k := range ProviderKinds {
+			if !slices.ContainsFunc(cfg.Providers, func(p Provider) bool { return p.Kind == k.Kind }) {
+				kind = k.Kind
+				break
+			}
+		}
+		p := Provider{ID: cfg.NewProviderID(kind), Kind: kind, Name: uniqueProviderName(cfg, KindName(kind), ""), BaseURL: KindBaseURL(kind)}
+		cfg.Providers = append(cfg.Providers, p)
+		out = p
+		return true, nil
+	})
+	return out, err
+}
+
+// SaveProvider saves a provider. newAPIKey empty preserves the existing key.
+func (c *Core) SaveProvider(p Provider, newAPIKey string) (Provider, error) {
+	newAPIKey = strings.TrimSpace(newAPIKey)
+	var out Provider
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		var err error
+		p, err = normalizeProvider(cfg, p, p.ID)
+		if err != nil {
+			return false, err
+		}
+		if newAPIKey != "" {
+			if err := c.store.setAPIKey(p, newAPIKey); err != nil {
+				return false, fmt.Errorf("保存 API Key 失败：%w", err)
+			}
+		}
+		if i := slices.IndexFunc(cfg.Providers, func(x Provider) bool { return x.ID == p.ID }); i >= 0 {
+			cfg.Providers[i] = p
+		} else {
+			cfg.Providers = append(cfg.Providers, p)
+		}
+		out = p
+		return true, nil
+	})
+	return out, err
+}
+
+// SaveOnboardingProvider keeps the provider of the first-run guide as the
+// default for every scene.
+func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, error) {
+	newAPIKey = strings.TrimSpace(newAPIKey)
+	if strings.TrimSpace(p.Model) == "" {
+		return Provider{}, ErrNoModel
+	}
+	// Resolve the ID exactly as the mutation below will before checking how
+	// the provider is authenticated; a WorkBuddy sign-in is stored by ID.
+	resolved := p
+	cfgSnapshot := c.store.Snapshot().Config
+	if cur, ok := cfgSnapshot.Provider(cfgSnapshot.TextProvider); ok && cur.Kind == p.Kind {
+		resolved.ID = cur.ID
+	}
+	state := "none"
+	if newAPIKey != "" {
+		state = "key"
+	} else {
+		state = c.store.authState(resolved)
+		if state == "none" && resolved.ID != p.ID {
+			// A just-finished browser sign-in is still stored under the
+			// unresolved draft ID; the mutation below moves it to resolved.
+			state = c.store.authState(p)
+		}
+	}
+	if state == "none" {
+		if p.Kind == KindWorkbuddy {
+			return Provider{}, errors.New("请先登录 WorkBuddy 或填写 API Key")
+		}
+		return Provider{}, ErrNoAPIKey
+	}
+	original := p
+	var out Provider
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		if cur, ok := cfg.Provider(cfg.TextProvider); ok && cur.Kind == p.Kind {
+			p.ID = cur.ID
+		}
+		var err error
+		p, err = normalizeProvider(cfg, p, p.ID)
+		if err != nil {
+			return false, err
+		}
+		if original.Kind == KindWorkbuddy && original.ID != p.ID {
+			from := original
+			from.Kind = KindWorkbuddy
+			if err := c.store.moveSession(from, p); err != nil {
+				return false, err
+			}
+		}
+		if newAPIKey != "" {
+			if err := c.store.setAPIKey(p, newAPIKey); err != nil {
+				return false, err
+			}
+		}
+		if i := slices.IndexFunc(cfg.Providers, func(x Provider) bool { return x.ID == p.ID }); i >= 0 {
+			cfg.Providers[i] = p
+		} else {
+			cfg.Providers = append(cfg.Providers, p)
+		}
+		cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = p.ID, p.ID, p.ID
+		out = p
+		return true, nil
+	})
+	return out, err
+}
+
+// DeleteProvider removes a provider and gives its scenes and templates back
+// to the first remaining provider/default. Credentials are removed only after
+// the config mutation has committed, so a failed save can never orphan the
+// still-configured provider without a way to authenticate it.
+func (c *Core) DeleteProvider(id string) error {
+	var victim Provider
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		if len(cfg.Providers) <= 1 {
+			return false, errors.New("至少保留一个服务商")
+		}
+		p, ok := cfg.ProviderExact(id)
+		if !ok {
+			return false, errors.New("服务商不存在")
+		}
+		victim = p
+		cfg.Providers = slices.DeleteFunc(cfg.Providers, func(x Provider) bool { return x.ID == id })
+		first := cfg.Providers[0].ID
+		for _, sc := range []*string{&cfg.TextProvider, &cfg.OCRProvider, &cfg.TemplateProvider} {
+			if *sc == id {
+				*sc = first
+			}
+		}
+		for i := range cfg.Templates {
+			if cfg.Templates[i].Provider == id {
+				cfg.Templates[i].Provider = ""
+			}
+		}
+		return true, nil
+	})
+	if err != nil {
+		return err
+	}
+	_ = c.store.setAPIKey(victim, "")
+	c.store.dropSession(victim)
+	return nil
+}
+
+// SetSceneProviders assigns the providers of the three scenes.
+func (c *Core) SetSceneProviders(textID, ocrID, templateID string) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		for _, id := range []string{textID, ocrID, templateID} {
+			if _, ok := cfg.ProviderExact(id); !ok {
+				return false, errors.New("场景服务商不存在")
+			}
+		}
+		if cfg.TextProvider == textID && cfg.OCRProvider == ocrID && cfg.TemplateProvider == templateID {
+			return false, nil
+		}
+		cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = textID, ocrID, templateID
+		return true, nil
+	})
+}
+
+// ListDraftModels lists models for an unsaved provider form.
+func (c *Core) ListDraftModels(ctx context.Context, draft Provider, tempAPIKey string) ([]ModelOption, error) {
+	if err := ValidateBaseURL(strings.TrimSpace(draft.BaseURL)); err != nil {
+		return nil, err
+	}
+	return c.engine.listModels(ctx, draft, strings.TrimSpace(tempAPIKey))
+}
+
+// TestProvider runs a tiny streaming request against an unsaved provider form.
+func (c *Core) TestProvider(ctx context.Context, draft Provider, tempAPIKey string) (RunResult, error) {
+	if strings.TrimSpace(draft.Model) == "" {
+		return RunResult{}, ErrNoModel
+	}
+	if err := ValidateBaseURL(strings.TrimSpace(draft.BaseURL)); err != nil {
+		return RunResult{}, err
+	}
+	return c.engine.runWithProvider(ctx, draft, strings.TrimSpace(tempAPIKey), "", "Reply with the single word OK.", nil, "连接测试", nil)
+}
+
+// SignInWorkBuddy signs in and stores the session against p.
+func (c *Core) SignInWorkBuddy(ctx context.Context, p Provider, openURL func(string)) (string, error) {
+	if p.Kind != KindWorkbuddy {
+		return "", errors.New("只有 WorkBuddy 服务商可以登录")
+	}
+	return c.engine.signInWorkBuddy(ctx, p, openURL)
+}
+
+// SignOutWorkBuddy drops a provider's session.
+func (c *Core) SignOutWorkBuddy(providerID string) error {
+	p, ok := c.store.Snapshot().Config.ProviderExact(providerID)
+	if !ok {
+		return errors.New("服务商不存在")
+	}
+	c.store.dropSession(p)
+	return c.store.touch()
+}
+
+// ConnectOpenRouter runs the PKCE flow. When saveToProviderID is non-empty
+// the resulting key is stored immediately; otherwise it is only returned to
+// the trusted native onboarding view.
+func (c *Core) ConnectOpenRouter(ctx context.Context, saveToProviderID string, openURL func(string)) (string, error) {
+	si, err := orBeginSignIn()
+	if err != nil {
+		return "", err
+	}
+	if openURL != nil {
+		openURL(si.AuthURL)
+	}
+	key, err := si.waitSignIn(ctx, c.engine.client)
+	if err != nil || saveToProviderID == "" {
+		return key, err
+	}
+	p, ok := c.store.Snapshot().Config.ProviderExact(saveToProviderID)
+	if !ok {
+		return key, errors.New("服务商不存在")
+	}
+	return key, c.store.mutate(func(*Config) (bool, error) {
+		if err := c.store.setAPIKey(p, key); err != nil {
+			return false, fmt.Errorf("密钥保存失败：%w", err)
+		}
+		return true, nil
+	})
+}
+
+// SetBlocklist replaces the applications in which selection reads and the
+// selection trigger are suppressed.
+func (c *Core) SetBlocklist(apps []string) error {
+	clean := make([]string, 0, len(apps))
+	for _, app := range apps {
+		if app = strings.TrimSpace(app); app != "" {
+			clean = append(clean, app)
+		}
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if slices.Equal(cfg.Blocklist, clean) {
+			return false, nil
+		}
+		cfg.Blocklist = append([]string(nil), clean...)
+		return true, nil
+	})
+}
+
+func (c *Core) SetSelectionBehavior(trigger, clipboardFallback bool) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.SelectionTrigger == trigger && cfg.ClipboardFallback == clipboardFallback {
+			return false, nil
+		}
+		cfg.SelectionTrigger, cfg.ClipboardFallback = trigger, clipboardFallback
+		return true, nil
+	})
+}
+
+func (c *Core) SetShortcuts(panel, ocr string) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.PanelShortcut == panel && cfg.OCRShortcut == ocr {
+			return false, nil
+		}
+		cfg.PanelShortcut, cfg.OCRShortcut = panel, ocr
+		return true, nil
+	})
+}
+
+// SetOCREngine accepts only the closed enumeration "system" or "ai".
+func (c *Core) SetOCREngine(engine string) error {
+	if engine != OCRSystem && engine != OCRAI {
+		return errors.New("识别引擎必须是 system 或 ai")
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.OCREngine == engine {
+			return false, nil
+		}
+		cfg.OCREngine = engine
+		return true, nil
+	})
+}
+
+func (c *Core) SetOnboarded(done bool) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.Onboarded == done {
+			return false, nil
+		}
+		cfg.Onboarded = done
+		return true, nil
+	})
+}

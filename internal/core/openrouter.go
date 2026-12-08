@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -73,7 +73,7 @@ func orBeginSignIn() (*orSignIn, error) {
 <h2>已连接 OpenRouter</h2><p>回到喵译继续，这个标签页可以关闭了。</p></div>`)
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go srv.Serve(lis)
+	go func() { _ = srv.Serve(lis) }()
 	return si, nil
 }
 
@@ -92,7 +92,7 @@ func (si *orSignIn) waitSignIn(ctx context.Context, client *http.Client) (key st
 		"code_verifier":         si.verifier,
 		"code_challenge_method": "S256",
 	})
-	req, err := http.NewRequestWithContext(ctx, "POST", orKeysEndpoint, strings.NewReader(string(body)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, orKeysEndpoint, strings.NewReader(string(body)))
 	if err != nil {
 		return "", err
 	}
@@ -106,7 +106,7 @@ func (si *orSignIn) waitSignIn(ctx context.Context, client *http.Client) (key st
 	if err != nil {
 		return "", err
 	}
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("换取密钥失败（%d）", resp.StatusCode)
 	}
 	var out struct {
@@ -116,15 +116,4 @@ func (si *orSignIn) waitSignIn(ctx context.Context, client *http.Client) (key st
 		return "", errors.New("OpenRouter 的回应中没有密钥")
 	}
 	return out.Key, nil
-}
-
-// runOpenRouterSignIn drives the flow of the guide and the settings: open
-// the browser, wait, keep the key it yields.
-func (a *app) runOpenRouterSignIn(ctx context.Context, post func(func()), openURL func(string)) (string, error) {
-	si, err := orBeginSignIn()
-	if err != nil {
-		return "", err
-	}
-	post(func() { openURL(si.AuthURL) })
-	return si.waitSignIn(ctx, a.httpClient())
 }

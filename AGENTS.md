@@ -8,6 +8,7 @@ Desktop (macOS / Windows / Linux) AI text panel built with MyGo native UI (`gith
 go test ./...                       # unit + headless UI tests (ui.NewTester)
 go test -race -count=1 ./...
 go vet ./...
+go tool mygo vet .
 GOOS=windows go build -o /dev/null . && GOOS=linux go build -o /dev/null .   # cross-compile check
 go tool mygo dev                    # run with live reload
 go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on macOS)
@@ -15,26 +16,34 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
 
 ## Layout
 
-- `main.go` — app lifecycle: single instance, tray, panel window, global shortcuts (⌥M panel, ⌥⇧M screenshot OCR; fallbacks if occupied), selection and screenshot flows.
-- `panel.go` — central panel view: modes 翻译/重排/截图识别/模板, streaming output, copy/replace/regenerate, collapsible source. Biggest file.
-- `settings.go`, `settings_templates.go` — settings window (5 tabs: 通用/服务商与模型/提示词模板/外观/关于). API keys go to `mygo.Secrets`, never `config.json`.
-- `onboarding.go` — 4-step first-run flow (permissions → provider → shortcuts → done).
-- `config.go` — `config.json` in `PathUserData`.
-- `llm.go` — OpenAI-compatible streaming chat client (SSE).
-- `prompts.go`, `templates.go` — built-in modes/prompts and user templates with `{{text}}`/`{{target_lang}}`.
+- `internal/core/` — pure Go stdlib headless kernel (zero `mygo` or `purego` imports):
+  - `core.go` — `Core`, `OpenDataDir`, `Workspace` (safe work surface) vs `Admin` (trust-root surface).
+  - `store.go` — thread-safe `Store` (`RWMutex`), deep-copied redacted `Snapshot`, out-of-lock `Subscribe`.
+  - `engine.go` — unified streaming execution, Vision/AI OCR routing, per-provider serialized WorkBuddy token refresh.
+  - `config.go` — `config.json` in `PathUserData`, legacy v0 migration, whitelist sanitization.
+  - `vault.go` — AES-256-GCM `Vault` behind `SecretStore`, key masking.
+  - `templates.go` — built-in prompts, rewrite styles, target language whitelist, user templates.
+  - `context.go` — `SourceContext` desktop context envelope and `AppInfo`.
+  - `llm.go`, `workbuddy.go`, `openrouter.go` — OpenAI-compatible SSE client, WorkBuddy & OpenRouter OAuth flows.
+- `main.go` — desktop GUI shell lifecycle: single instance, wires `core.OpenDataDir` + `Subscribe` to windows/tray/mouse, global shortcuts (⌥M panel, ⌥⇧M screenshot OCR; fallbacks if occupied), selection and screenshot flows.
+- `panel.go` — central panel view consuming `core.Workspace`: modes 翻译/重排/截图识别/模板, streaming output, copy/replace/regenerate, collapsible source, lazy-loaded `mascot` bitmap (`sync.OnceValue`).
+- `settings.go`, `settings_templates.go` — settings window (5 tabs: 通用/服务商与模型/提示词模板/外观/关于) consuming `core.Admin` (and `core.Workspace` for templates); renders redacted `ProviderStatus` from `Snapshot`, never raw secrets.
+- `onboarding.go` — 4-step first-run flow (permissions → provider → shortcuts → done) consuming `core.Admin`.
+- `core_types.go`, `modes.go`, `appname.go` — shell-side aliases for `core` value types, panel mode enums, localized app name.
 - `theme.go` — light/dark/system themes.
 - `trigger.go` — 划词悬浮 floating icon window.
 - `desktop.go` + `desktop_darwin.go` / `desktop_windows.go` / `desktop_linux.go` — platform integration. macOS is implemented in **pure Go** via `github.com/ebitengine/purego` + the objc runtime (AX selected-text read, synthetic Cmd+C/V, frontmost-app detection, global mouse monitor, Vision OCR). Windows/Linux are stubs. **No cgo anywhere.** The Swift native module approach was abandoned (broken toolchain on the dev machine); do not resurrect `modules/macdesktop`.
 - `e2e.go` — build tag `e2e`: imports the automation plugin (`MYGO_AUTOMATION` socket) and honors `MYAOI_DATA` for an isolated config dir.
 - `resources/` — icon and tray PNGs rendered from `brand/mascot/*.svg` with `rsvg-convert`.
-- `docs/DESIGN_BRIEF.md`, `design/stitch/`, `design/e2e/` — product and UI design source of truth; e2e screenshots.
+- `docs/DESIGN_BRIEF.md`, `docs/MCP_API_DESIGN.md`, `design/stitch/`, `design/e2e/` — product/architecture design source of truth; e2e screenshots.
 
 ## Conventions
 
+- `internal/core` must stay pure Go standard library (no `mygo` or `purego` imports) and never expose raw API keys or WorkBuddy session tokens in `Snapshot` or errors. Only trusted native GUI (`settings`, `onboarding`, `main`) holds `core.Admin`; panel and any future CLI/socket/MCP adapters take `core.Workspace`.
 - Results always show in the central panel; the mascot never appears inside results.
-- Background goroutines update signals only via the `Post` captured from `ui.Current()` in the view.
+- Background goroutines must snapshot UI signals on the UI thread before spawning, and update signals only via `Post` (captured from `ui.Current()`) or `Window.Update`.
 - Screenshot OCR uses `/usr/sbin/screencapture -i` (the system interactive region picker) rather than a custom overlay.
-- Nothing is committed to git yet — the user reviews first. Do not commit unless asked.
+- Do not commit unless asked — the user reviews first.
 
 ## End-to-end harness
 
@@ -63,6 +72,6 @@ is not for Gatekeeper: users open via right-click or Homebrew. `cert.p12`/keys s
 
 All secrets (API keys, session sealing keys) live in ONE AES-GCM sealed file `vault.enc` in the
 user data dir; the credential store holds only the 32-byte master key `vault.key`, so macOS asks
-the user once ever. `vault.go` implements it behind the `secretStore` interface — never write
+the user once ever. `internal/core/vault.go` implements it behind the `core.SecretStore` interface — never write
 secrets directly to `mygo.Secrets`. Legacy keychain items from the adhoc-signed builds can't be
 deleted by the new signing identity; migration runs once (marker `vault.migrated`) and leaves them.

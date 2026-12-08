@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -57,11 +57,8 @@ func (a *app) templateList(st *settingsState) {
 }
 
 // templatesSig is the user's templates as a signal of the window, kept in
-// line with the config by the editor.
+// line with core snapshots.
 func (a *app) templatesSig(st *settingsState) *ui.Signal[[]template] {
-	if st.custom == nil {
-		st.custom = ui.NewSignalFunc(a.cfg.Templates, slices.Equal)
-	}
 	return st.custom
 }
 
@@ -69,8 +66,8 @@ func (a *app) templateProviderName(t template) string {
 	if t.Provider == "" {
 		return followDefault
 	}
-	if p, ok := a.cfg.provider(t.Provider); ok && p.ID == t.Provider {
-		return p.label()
+	if p, ok := a.config().Provider(t.Provider); ok && p.ID == t.Provider {
+		return p.Label()
 	}
 	return followDefault
 }
@@ -82,7 +79,7 @@ func (st *settingsState) editTemplate(a *app, id string) {
 	st.tryOutput.Set("")
 	t := template{}
 	if id != newTemplateID {
-		ts := allTemplates(a.cfg.Templates)
+		ts := allTemplates(a.config().Templates)
 		i := slices.IndexFunc(ts, func(t template) bool { return t.ID == id })
 		if i < 0 {
 			id = newTemplateID
@@ -96,7 +93,7 @@ func (st *settingsState) editTemplate(a *app, id string) {
 	st.tPrompt.Set(t.Prompt)
 	st.tBuiltin.Set(t.Builtin)
 	st.tProv.Set(followDefault)
-	if p, ok := a.cfg.provider(t.Provider); ok && t.Provider != "" && p.ID == t.Provider {
+	if p, ok := a.config().Provider(t.Provider); ok && t.Provider != "" && p.ID == t.Provider {
 		st.tProv.Set(p.Name)
 	}
 }
@@ -104,7 +101,7 @@ func (st *settingsState) editTemplate(a *app, id string) {
 func (a *app) templateEditor(st *settingsState) {
 	provNames := func() []string {
 		ns := []string{followDefault}
-		for _, p := range a.cfg.Providers {
+		for _, p := range a.config().Providers {
 			ns = append(ns, p.Name)
 		}
 		return ns
@@ -198,8 +195,8 @@ func (a *app) formTemplate(st *settingsState) template {
 		ID: st.tplEditing.Peek(), Name: strings.TrimSpace(st.tName.Peek()), Description: strings.TrimSpace(st.tDesc.Peek()),
 		Prompt: strings.TrimSpace(st.tPrompt.Peek()),
 	}
-	if i := slices.IndexFunc(a.cfg.Providers, func(p provider) bool { return p.Name == st.tProv.Peek() }); i >= 0 {
-		t.Provider = a.cfg.Providers[i].ID
+	if i := slices.IndexFunc(a.config().Providers, func(p provider) bool { return p.Name == st.tProv.Peek() }); i >= 0 {
+		t.Provider = a.config().Providers[i].ID
 	}
 	return t
 }
@@ -215,26 +212,23 @@ func (a *app) saveTemplate(st *settingsState) {
 		return
 	}
 	if t.ID == newTemplateID {
-		t.ID = "custom." + strconv.FormatInt(time.Now().UnixNano(), 36)
+		t.ID = ""
 	}
-	a.updateConfig(func(c *config) {
-		if i := slices.IndexFunc(c.Templates, func(x template) bool { return x.ID == t.ID }); i >= 0 {
-			c.Templates[i] = t
-		} else {
-			c.Templates = append(c.Templates, t)
-		}
-	})
-	a.templatesSig(st).Set(a.cfg.Templates)
+	t, err := a.workspace().SaveTemplate(t)
+	if err != nil {
+		st.tStatus.Set(err.Error())
+		return
+	}
 	st.tplEditing.Set(t.ID)
 	st.tStatus.Set("已保存，面板里按 ⌘4 使用")
 }
 
 func (a *app) deleteTemplate(st *settingsState) {
 	id := st.tplEditing.Peek()
-	a.updateConfig(func(c *config) {
-		c.Templates = slices.DeleteFunc(c.Templates, func(x template) bool { return x.ID == id })
-	})
-	a.templatesSig(st).Set(a.cfg.Templates)
+	if err := a.workspace().DeleteTemplate(id); err != nil {
+		st.tStatus.Set(err.Error())
+		return
+	}
 	st.tplEditing.Set("")
 }
 
@@ -259,16 +253,7 @@ func (a *app) draftTemplate(st *settingsState) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		var b strings.Builder
-		req, err := a.request(ctx, a.cfg.TemplateProvider)
-		if err == nil {
-			req.System, req.User = templateDraftPrompt, ask
-			err = a.stream(ctx, req, func(d string) { b.WriteString(d) })
-		}
-		var t template
-		if err == nil {
-			t, err = parseTemplateDraft(b.String())
-		}
+		t, err := a.workspace().DraftTemplate(ctx, ask)
 		post(func() {
 			st.aiBusy.Set(false)
 			if err != nil {
@@ -287,7 +272,7 @@ func (a *app) draftTemplate(st *settingsState) {
 	}()
 }
 
-// tryTemplate runs the template of the editor on the test input.
+// tryTemplate runs the unsaved template draft of the editor on the test input.
 func (a *app) tryTemplate(st *settingsState) {
 	t := a.formTemplate(st)
 	in := strings.TrimSpace(st.tryInput.Peek())
@@ -299,23 +284,16 @@ func (a *app) tryTemplate(st *settingsState) {
 		st.tStatus.Set("请填写测试输入")
 		return
 	}
-	pid := t.Provider
-	if pid == "" {
-		pid = a.cfg.TextProvider
-	}
 	st.tryBusy.Set(true)
 	st.tryOutput.Set("")
 	st.tStatus.Set("运行中…")
 	post := st.post
-	system, user := t.render(in, a.cfg.TargetLang)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		req, err := a.request(ctx, pid)
-		if err == nil {
-			req.System, req.User = system, user
-			err = a.stream(ctx, req, func(d string) { post(func() { st.tryOutput.Update(func(o string) string { return o + d }) }) })
-		}
+		_, err := a.workspace().RunTemplate(ctx, core.TemplateRequest{Inline: &t, Text: in}, func(d string) {
+			post(func() { st.tryOutput.Update(func(o string) string { return o + d }) })
+		})
 		post(func() {
 			st.tryBusy.Set(false)
 			if err != nil {

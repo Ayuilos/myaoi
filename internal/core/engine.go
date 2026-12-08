@@ -1,0 +1,249 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// engine is the core's execution engine: request preparation, streaming,
+// OCR routing, model listing and WorkBuddy session renewal.
+type engine struct {
+	store       *Store
+	client      *http.Client
+	systemOCR   SystemOCRFunc
+	stream      StreamFunc
+	fetchModels FetchModelsFunc
+	wbEndpoint  string
+	authLog     io.Writer
+
+	refreshLocks sync.Map // provider ID -> *sync.Mutex
+}
+
+func newEngine(store *Store, opts Options) *engine {
+	e := &engine{
+		store:       store,
+		client:      opts.HTTPClient,
+		systemOCR:   opts.SystemOCR,
+		stream:      opts.Stream,
+		fetchModels: opts.FetchModels,
+		wbEndpoint:  opts.WorkBuddyEndpoint,
+		authLog:     opts.AuthLog,
+	}
+	if e.client == nil {
+		e.client = &http.Client{}
+	}
+	if e.stream == nil {
+		client := e.client
+		e.stream = func(ctx context.Context, req ChatRequest, onDelta func(string)) error {
+			return StreamChat(ctx, client, req, onDelta)
+		}
+	}
+	return e
+}
+
+func (e *engine) refreshLock(id string) *sync.Mutex {
+	v, _ := e.refreshLocks.LoadOrStore(id, &sync.Mutex{})
+	return v.(*sync.Mutex)
+}
+
+// prepareRequest readies a request to the provider: its key, and for
+// WorkBuddy the client headers, renewing the sign-in when it is aged. It
+// runs off the UI thread, as renewal is a network call.
+func (e *engine) prepareRequest(ctx context.Context, p Provider) (ChatRequest, error) {
+	return e.prepareRequestWithKey(ctx, p, e.store.apiKey(p))
+}
+
+// prepareRequestWithKey is prepareRequest for a draft form: tempAPIKey,
+// when non-empty, is the unsaved key the form currently shows.
+func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIKey string) (ChatRequest, error) {
+	key := tempAPIKey
+	if key == "" {
+		key = e.store.apiKey(p)
+	}
+	req := ChatRequest{BaseURL: p.BaseURL, Kind: p.Kind, Model: strings.TrimSpace(p.Model)}
+	if p.Kind != KindWorkbuddy {
+		req.APIKey = key
+		if req.APIKey == "" && p.Kind != KindCustom {
+			return req, ErrNoAPIKey
+		}
+		return req, nil
+	}
+
+	// WorkBuddy answers a sign-in's session and an API key alike; a saved
+	// sign-in goes first.
+	if sess := e.store.loadSession(p); sess != nil {
+		if sess.expired() || sess.aged() {
+			if !sess.refreshable() {
+				if sess.expired() {
+					return req, errors.New("WorkBuddy 登录已过期，请在设置里重新登录")
+				}
+			} else {
+				// Refresh tokens are single-use. Serialize renewal per provider and
+				// re-read the session after taking the lock: a concurrent request
+				// may already have spent the old token for us.
+				lock := e.refreshLock(p.ID)
+				lock.Lock()
+				refreshed := false
+				var refreshErr error
+				latest := e.store.loadSession(p)
+				if latest == nil {
+					sess = nil
+				} else {
+					sess = latest
+					if sess.expired() || sess.aged() {
+						rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+						err := wbRefresh(rctx, e.client, e.wbEndpoint, sess)
+						cancel()
+						if err != nil && sess.expired() {
+							refreshErr = err
+						}
+						if err == nil {
+							if err := e.store.saveSession(p, sess); err == nil {
+								refreshed = true
+							}
+						}
+					}
+				}
+				lock.Unlock()
+				// Broadcast after releasing the refresh mutex as well as the store
+				// lock, so a subscriber can never nest back into this critical section.
+				if refreshed {
+					_ = e.store.touch()
+				}
+				if refreshErr != nil {
+					return req, fmt.Errorf("WorkBuddy 登录续期失败：%w", refreshErr)
+				}
+			}
+		}
+		if sess != nil {
+			req.APIKey = sess.AccessToken
+			req.Headers = wbHeaders(sess, "")
+			return req, nil
+		}
+	}
+	if key != "" {
+		req.APIKey = key
+		req.Headers = wbHeaders(nil, key)
+		return req, nil
+	}
+	return req, errors.New("WorkBuddy 未登录：请在设置里登录或填写 API Key")
+}
+
+// run executes one streaming request through the provider of id.
+func (e *engine) run(ctx context.Context, providerID, system, user string, image []byte, label string, onDelta func(string)) (RunResult, error) {
+	p, ok := e.store.provider(providerID)
+	if !ok {
+		return RunResult{Label: label, ProviderID: providerID}, ErrNoProvider
+	}
+	return e.runWithProvider(ctx, p, "", system, user, image, label, onDelta)
+}
+
+// runWithProvider executes one streaming request through an explicit provider,
+// optionally with an unsaved draft key.
+func (e *engine) runWithProvider(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, onDelta func(string)) (RunResult, error) {
+	start := time.Now()
+	result := RunResult{Label: label, ProviderID: p.ID}
+	if strings.TrimSpace(p.Model) == "" {
+		return result, ErrNoModel
+	}
+	req, err := e.prepareRequestWithKey(ctx, p, tempAPIKey)
+	if err != nil {
+		return result, err
+	}
+	req.System, req.User, req.Image = system, user, image
+	var mu sync.Mutex
+	var text strings.Builder
+	err = e.stream(ctx, req, func(delta string) {
+		mu.Lock()
+		text.WriteString(delta)
+		mu.Unlock()
+		if onDelta != nil {
+			onDelta(delta)
+		}
+	})
+	result.Elapsed = time.Since(start)
+	mu.Lock()
+	result.Text = text.String()
+	mu.Unlock()
+	return result, err
+}
+
+// defaultFetchModels lists the models of a provider: WorkBuddy's from its
+// product config, the others' from their OpenAI-compatible endpoint.
+func (e *engine) defaultFetchModels(ctx context.Context, p Provider, apiKey string) ([]ModelOption, error) {
+	if p.Kind == KindWorkbuddy {
+		sess := e.store.loadSession(p)
+		if sess == nil && apiKey == "" {
+			return nil, errors.New("WorkBuddy 未登录")
+		}
+		models, err := wbModels(ctx, e.client, e.wbEndpoint, sess, apiKey)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]ModelOption, 0, len(models))
+		for _, m := range models {
+			label := m.Name
+			if label != m.ID {
+				label = m.Name + " · " + m.ID
+			}
+			out = append(out, ModelOption{ID: m.ID, Label: label, Images: m.Images})
+		}
+		return out, nil
+	}
+	return ListModels(ctx, e.client, p.BaseURL, p.Kind, apiKey)
+}
+
+// listModels lists models, through the test seam when one is injected.
+func (e *engine) listModels(ctx context.Context, p Provider, tempAPIKey string) ([]ModelOption, error) {
+	key := tempAPIKey
+	if key == "" {
+		key = e.store.apiKey(p)
+	}
+	if e.fetchModels != nil {
+		return e.fetchModels(ctx, p, key)
+	}
+	return e.defaultFetchModels(ctx, p, key)
+}
+
+// recognize reads the text of a screenshot, with the system OCR first and
+// the configured vision model where the system cannot.
+func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
+	cfg := e.store.Snapshot().Config
+	if cfg.OCREngine != OCRAI && e.systemOCR != nil {
+		text, err := e.systemOCR(ctx, png)
+		if err == nil || !errors.Is(err, errors.ErrUnsupported) {
+			return text, err
+		}
+	}
+	result, err := e.run(ctx, cfg.OCRProvider, "", OCRPrompt, png, "截图识别", nil)
+	return strings.TrimSpace(result.Text), err
+}
+
+// signInWorkBuddy runs WorkBuddy's browser sign-in and stores the session
+// under p. Only the account name leaves the core.
+func (e *engine) signInWorkBuddy(ctx context.Context, p Provider, openURL func(string)) (string, error) {
+	si, err := wbBeginSignIn(ctx, e.client, e.wbEndpoint, e.authLog)
+	if err != nil {
+		return "", err
+	}
+	if openURL != nil {
+		openURL(si.AuthURL)
+	}
+	sess, err := si.waitSignIn(ctx, e.client)
+	if err != nil {
+		return "", err
+	}
+	if err := e.store.saveSession(p, sess); err != nil {
+		return "", err
+	}
+	if err := e.store.touch(); err != nil {
+		return "", err
+	}
+	return sess.Nickname, nil
+}

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -142,6 +143,8 @@ type harness struct {
 	mu      sync.Mutex
 	reqs    []chatRequest
 	reply   string
+	stream  core.StreamFunc
+	models  core.FetchModelsFunc
 	hidden  int
 	shown   int
 	visible bool
@@ -155,20 +158,11 @@ func testConfig() config {
 	return cfg
 }
 
-func newHarness(t *testing.T, cfg config, secrets *memSecrets) *harness {
+func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...string) *harness {
 	t.Helper()
 	clip := &fakeClipboard{}
 	h := &harness{t: t, desk: &fakeDesktop{clip: clip, app: appInfo{ID: "com.example.Editor", Name: "Editor"}}, clip: clip, secrets: secrets, reply: "Hello, world"}
-	a := newApp(cfg, secrets, h.desk, clip)
-	a.hide = func() { h.hidden++; h.visible = false }
-	a.show = func() { h.shown++; h.visible = true }
-	a.visible = func() bool { return h.visible }
-	a.openSettings = func(tab int, tpl string) { h.opened = append(h.opened, tabLabels()[tab]+":"+tpl) }
-	a.registerKeys = func() []string { return nil }
-	a.loginState = func() bool { return false }
-	a.setLogin = func(bool) error { return nil }
-	a.afterConfig = func() { a.panel.sync(a, a.cfg) }
-	a.stream = func(_ context.Context, r chatRequest, onDelta func(string)) error {
+	h.stream = func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
 		h.mu.Lock()
 		h.reqs = append(h.reqs, r)
 		reply := h.reply
@@ -178,6 +172,36 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets) *harness {
 		}
 		return nil
 	}
+	h.models = func(context.Context, core.Provider, string) ([]core.ModelOption, error) {
+		return nil, errors.New("no test models")
+	}
+	endpoint := ""
+	if len(wbEndpoints) > 0 {
+		endpoint = wbEndpoints[0]
+	}
+	kernel, err := core.NewWithConfig(cfg, core.Options{
+		DataDir:           t.TempDir(),
+		Secrets:           secrets,
+		WorkBuddyEndpoint: endpoint,
+		SystemOCR:         h.desk.recognizeText,
+		Stream: func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
+			return h.stream(ctx, r, onDelta)
+		},
+		FetchModels: func(ctx context.Context, p core.Provider, key string) ([]core.ModelOption, error) {
+			return h.models(ctx, p, key)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(kernel, h.desk, clip)
+	a.hide = func() { h.hidden++; h.visible = false }
+	a.show = func() { h.shown++; h.visible = true }
+	a.visible = func() bool { return h.visible }
+	a.openSettings = func(tab int, tpl string) { h.opened = append(h.opened, tabLabels()[tab]+":"+tpl) }
+	a.registerKeys = func() []string { return nil }
+	a.loginState = func() bool { return false }
+	a.setLogin = func(bool) error { return nil }
 	h.a = a
 	h.tt = ui.NewTester(a.panelView, panelWidth, panelHeight)
 	return h

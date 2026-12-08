@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -119,8 +120,8 @@ func TestTargetLanguageChangeRetranslates(t *testing.T) {
 	h.tt.Key(ui.Cmd, ui.KeyR)
 	h.idle()
 	reqs = h.requests()
-	if len(reqs) != 2 || !strings.Contains(reqs[1].System, "日本語") || h.a.cfg.TargetLang != "日本語" {
-		t.Errorf("requests %d, cfg %q", len(reqs), h.a.cfg.TargetLang)
+	if len(reqs) != 2 || !strings.Contains(reqs[1].System, "日本語") || h.a.config().TargetLang != "日本語" {
+		t.Errorf("requests %d, cfg %q", len(reqs), h.a.config().TargetLang)
 	}
 	// Both answers are kept: flipping the dial back and forth shows
 	// them, generating nothing.
@@ -294,7 +295,7 @@ func TestMissingSettings(t *testing.T) {
 func TestEscape(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
 	started := make(chan struct{})
-	h.a.stream = func(ctx context.Context, _ chatRequest, onDelta func(string)) error {
+	h.stream = func(ctx context.Context, _ chatRequest, onDelta func(string)) error {
 		onDelta("partial")
 		close(started)
 		<-ctx.Done()
@@ -468,7 +469,6 @@ func TestSelectionTrigger(t *testing.T) {
 	}
 }
 
-
 func TestKeysAfterTranslation(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
 	tt := h.tt
@@ -532,5 +532,28 @@ func TestCopyFeedbackOnButton(t *testing.T) {
 	}
 	if tt.Clipboard() != "Hello, world" {
 		t.Errorf("clipboard %q", tt.Clipboard())
+	}
+}
+
+// A core broadcast can arrive before the panel view has ever been mounted
+// (as it does in headless startup paths). Without a window there is no
+// ui.Current, so reconciliation must leave theme application to real window
+// updates rather than panic here.
+func TestAppearanceBeforePanelViewMounted(t *testing.T) {
+	clip := &fakeClipboard{}
+	desk := &fakeDesktop{clip: clip}
+	kernel, err := core.NewWithConfig(testConfig(), core.Options{DataDir: t.TempDir(), Secrets: newSecrets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(kernel, desk, clip)
+	if a.unsubscribe != nil {
+		defer a.unsubscribe()
+	}
+	if err := a.kernel.SetAppearance(1, 2); err != nil {
+		t.Fatal(err)
+	}
+	if a.panel.fontSize.Peek() != 2 {
+		t.Errorf("panel font size %d", a.panel.fontSize.Peek())
 	}
 }

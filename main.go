@@ -6,15 +6,17 @@ import (
 	"context"
 	_ "embed"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	core "github.com/ayuilos/myaoi/internal/core"
 
 	// The app's language catalogs, which register themselves.
 	_ "github.com/ayuilos/myaoi/locales"
@@ -29,16 +31,12 @@ var trayTemplatePNG []byte
 var trayColorPNG []byte
 
 type app struct {
-	cfg        config
-	configPath          string
+	kernel              core.Admin
+	unsubscribe         func()
 	copyItem            *mygo.MenuItem
 	panelBeforeSettings bool
-	secrets    secretStore
-	desk       desktop
-	clip       clipboard
-	client     *http.Client
-	stream     func(context.Context, chatRequest, func(string)) error
-	models     func(ctx context.Context, p provider) ([]modelOption, error)
+	desk                desktop
+	clip                clipboard
 
 	panel       *panel
 	panelWin    *mygo.Window
@@ -61,27 +59,14 @@ type app struct {
 	openSettings func(tab int, template string)
 	registerKeys func() []string
 	loginState   func() bool
-	afterConfig  func()
 	setLogin     func(bool) error
 }
 
-func newApp(cfg config, secrets secretStore, d desktop, cb clipboard) *app {
-	client := &http.Client{}
-	a := &app{
-		cfg:     cfg,
-		secrets: secrets,
-		desk:    d,
-		clip:    cb,
-		client:  client,
-		stream: func(ctx context.Context, r chatRequest, onDelta func(string)) error {
-			return streamChat(ctx, client, r, onDelta)
-		},
-	}
-	a.models = func(ctx context.Context, p provider) ([]modelOption, error) {
-		return fetchProviderModels(ctx, client, a, p)
-	}
-	a.panel = newPanel(cfg)
-	a.panel.sync(a, cfg)
+func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
+	a := &app{kernel: kernel, desk: d, clip: cb}
+	snap := kernel.Snapshot()
+	a.panel = newPanel(snap.Config)
+	a.panel.sync(a, snap)
 	a.hide = func() { a.panelWin.Hide() }
 	a.show = a.showPanel
 	// A panel left behind another app shows again rather than hides.
@@ -93,11 +78,17 @@ func newApp(cfg config, secrets secretStore, d desktop, cb clipboard) *app {
 	}
 	a.registerKeys = a.registerShortcuts
 	a.loginState = mygo.App.OpenAtLogin
-	a.afterConfig = a.configChanged
 	a.setLogin = mygo.App.SetOpenAtLogin
 	a.copyItem = a.newCopyItem()
+	a.unsubscribe = kernel.Subscribe(a.coreChanged)
 	return a
 }
+
+// config is the current deeply copied core configuration.
+func (a *app) config() config { return a.kernel.Snapshot().Config }
+
+// workspace is the safe execution surface the panel and template UI use.
+func (a *app) workspace() core.Workspace { return a.kernel }
 
 // keysText writes an accelerator as the platform does: "⌥M" on a Mac.
 func keysText(accel string) string {
@@ -107,44 +98,75 @@ func keysText(accel string) string {
 	return accel
 }
 
-// updateConfig changes the config with fn, saves it and brings the app in
-// line with it.
-func (a *app) updateConfig(fn func(c *config)) error {
-	c := a.cfg
-	c.Providers = append([]provider(nil), c.Providers...)
-	c.Templates = append([]template(nil), c.Templates...)
-	c.Blocklist = append([]string(nil), c.Blocklist...)
-	fn(&c)
-	a.cfg = c
-	var err error
-	if a.configPath != "" {
-		if err = saveConfig(a.configPath, c); err != nil {
-			log.Print("config: ", err)
-		}
+// coreChanged queues core broadcasts on the UI thread of each window. The
+// snapshot passed by the core is deliberately not captured: by the time the
+// queued callback runs, a newer mutation may already have landed, and applying
+// the stale one would make consecutive edits appear to bounce back.
+func (a *app) coreChanged(snap core.Snapshot) {
+	var panelPost, settingsPost func(func())
+	if a.panelWin != nil {
+		panelPost = a.panelWin.Update
+	} else if a.panel != nil && a.panel.post != nil {
+		panelPost = a.panel.post
 	}
-	a.afterConfig()
-	return err
+	if a.settingsWin != nil {
+		settingsPost = a.settingsWin.Update
+	} else if a.settings != nil && a.settings.post != nil {
+		settingsPost = a.settings.post
+	}
+
+	switch {
+	case panelPost != nil:
+		panelPost(func() { a.applyPanelSnapshot(a.kernel.Snapshot()) })
+	case settingsPost != nil:
+		// A headless settings-only test still needs shell-level mouse/tray
+		// reconciliation; production always has the panel as well.
+		settingsPost(func() { a.applyPanelSnapshot(a.kernel.Snapshot()) })
+	default:
+		a.applyPanelSnapshot(a.kernel.Snapshot())
+	}
+	if settingsPost != nil {
+		settingsPost(func() { a.applySettingsSnapshot(a.kernel.Snapshot()) })
+	} else if panelPost == nil {
+		a.applySettingsSnapshot(a.kernel.Snapshot())
+	}
+	a.syncWindowThemes(snap.Config.Theme)
 }
 
-// configChanged brings the windows, the tray and the mouse watch in line
-// with the config.
-func (a *app) configChanged() {
-	cfg := a.cfg
-	if a.panelWin != nil {
-		a.panelWin.Update(func() { a.panel.sync(a, cfg) })
-	}
+// syncWindowThemes applies an appearance change inside every real window.
+// Unlike the headless tester paths, a window update has a ui.Context, so
+// applyTheme is safe there; a window closed before the update runs is left
+// alone.
+func (a *app) syncWindowThemes(theme int) {
 	for _, w := range []*mygo.Window{a.panelWin, a.settingsWin, a.onboardWin} {
-		if w != nil {
-			w.Update(func() {
-				// A window may close before its update runs.
-				if !w.IsDestroyed() {
-					applyTheme(cfg.Theme)
-				}
-			})
+		if w == nil {
+			continue
 		}
+		w := w
+		w.Update(func() {
+			if !w.IsDestroyed() {
+				applyTheme(theme)
+			}
+		})
+	}
+}
+
+// applyPanelSnapshot brings the panel and shell chrome in line with the
+// latest core state. It must run on the panel's UI thread.
+func (a *app) applyPanelSnapshot(snap core.Snapshot) {
+	if a.panel != nil {
+		a.panel.sync(a, snap)
 	}
 	a.setUpMouse()
 	a.updateTray()
+}
+
+// applySettingsSnapshot brings the settings window in line with the latest
+// core state. It must run on the settings window's UI thread.
+func (a *app) applySettingsSnapshot(snap core.Snapshot) {
+	if a.settings != nil {
+		a.settings.sync(a, snap)
+	}
 }
 
 // showPanel centers the panel on the display with the pointer, a third down.
@@ -170,11 +192,11 @@ func (a *app) summon() {
 		return
 	}
 	app := a.desk.frontmostApp()
-	if ownApp(app) || a.cfg.blocked(app) {
+	if ownApp(app) || a.config().Blocked(app) {
 		a.show()
 		return
 	}
-	useClipboard := a.cfg.ClipboardFallback
+	useClipboard := a.config().ClipboardFallback
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 		defer cancel()
@@ -183,6 +205,7 @@ func (a *app) summon() {
 			if strings.TrimSpace(text) != "" {
 				if text != a.panel.input.Peek() {
 					a.panel.loadSelection(text, true)
+					a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
 				}
 				// The answer of a selection the panel already made is
 				// simply shown: regenerating it would spend the model
@@ -246,6 +269,7 @@ func (a *app) startCapture() {
 				a.panel.err.Set("没有在截图里找到文字")
 			default:
 				a.panel.loadSelection(text, false)
+				a.panel.source = core.SourceContext{Origin: core.OriginCapture}
 				a.run()
 			}
 		})
@@ -254,20 +278,7 @@ func (a *app) startCapture() {
 
 // recognize reads the text of a screenshot, with the system or a model.
 func (a *app) recognize(ctx context.Context, img []byte) (string, error) {
-	if a.cfg.OCREngine != ocrAI {
-		text, err := a.desk.recognizeText(ctx, img)
-		if err == nil || !isUnsupported(err) {
-			return text, err
-		}
-	}
-	req, err := a.request(ctx, a.cfg.OCRProvider)
-	if err != nil {
-		return "", err
-	}
-	req.User, req.Image = ocrPrompt, img
-	var b strings.Builder
-	err = a.stream(ctx, req, func(d string) { b.WriteString(d) })
-	return strings.TrimSpace(b.String()), err
+	return a.workspace().RecognizeImage(ctx, img)
 }
 
 // registerShortcuts registers the global shortcuts of the config, keeping
@@ -277,7 +288,7 @@ func (a *app) registerShortcuts() (errs []string) {
 		want string
 		have *string
 		fn   func()
-	}{{a.cfg.PanelShortcut, &a.panelKeys, a.summon}, {a.cfg.OCRShortcut, &a.ocrKeys, a.startCapture}} {
+	}{{a.config().PanelShortcut, &a.panelKeys, a.summon}, {a.config().OCRShortcut, &a.ocrKeys, a.startCapture}} {
 		if sameKeys(s.want, *s.have) && (s.want == "") == (*s.have == "") {
 			continue
 		}
@@ -327,7 +338,7 @@ func (a *app) ready() {
 	a.trigger = newTrigger(a)
 	a.setUpMouse()
 	a.setUpTray()
-	if !a.cfg.Onboarded || !a.hasUsableProvider() {
+	if !a.config().Onboarded || !a.hasUsableProvider() {
 		a.showOnboarding()
 	} else if !mygo.App.WasOpenedAtLogin() {
 		a.show()
@@ -338,13 +349,17 @@ func (a *app) ready() {
 // request: authenticated and named a model. The guide opens while there is
 // none, as the app can do nothing without one.
 func (a *app) hasUsableProvider() bool {
-	p, ok := a.cfg.provider(a.cfg.TextProvider)
-	return ok && a.usable(p)
+	snap := a.kernel.Snapshot()
+	p, ok := snap.Config.Provider(snap.Config.TextProvider)
+	if !ok {
+		return false
+	}
+	return slices.ContainsFunc(snap.Providers, func(st core.ProviderStatus) bool { return st.Provider.ID == p.ID && st.Usable })
 }
 
 // setUpMouse watches the mouse for the selection trigger while it is on.
 func (a *app) setUpMouse() {
-	on := a.cfg.SelectionTrigger && a.trigger != nil
+	on := a.config().SelectionTrigger && a.trigger != nil
 	switch {
 	case on && a.stopMouse == nil:
 		stop, err := a.desk.watchMouse(a.trigger.gesture)
@@ -405,17 +420,17 @@ func (a *app) smartCopy() {
 
 func (a *app) trayMenu() *mygo.Menu {
 	label := "未配置模型"
-	if p, ok := a.cfg.provider(a.cfg.TextProvider); ok {
-		label = p.label()
+	if p, ok := a.config().Provider(a.config().TextProvider); ok {
+		label = p.Label()
 	}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Label: appName() + " · 就绪", Disabled: true},
 		mygo.Separator(),
 		{Label: "打开翻译面板", Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
 		{Label: "截图识别并翻译", Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.startCapture() }},
-		{Label: "划词悬浮小图标", Type: mygo.MenuItemCheckbox, Checked: a.cfg.SelectionTrigger,
+		{Label: "划词悬浮小图标", Type: mygo.MenuItemCheckbox, Checked: a.config().SelectionTrigger,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
-				a.updateConfig(func(c *config) { c.SelectionTrigger = it.Checked })
+				_ = a.kernel.SetSelectionBehavior(it.Checked, a.config().ClipboardFallback)
 			}},
 		mygo.Separator(),
 		{Label: "当前模型：" + label, Disabled: true},
@@ -438,7 +453,6 @@ func (a *app) setUpTray() {
 		return
 	}
 	a.tray.SetMenu(a.trayMenu())
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.tray.Destroy() })
 }
 
 func (a *app) updateTray() {
@@ -452,40 +466,51 @@ func main() {
 		return
 	}
 	mygo.App.SetName("Myaoi")
-	cfg, configPath := defaultConfig(), ""
-	migrated := false
+	desk := newDesktop()
+	opts := core.Options{SystemOCR: desk.recognizeText}
+	var kernel core.Admin
 	if dir, err := mygo.App.Path(mygo.PathUserData); err != nil {
 		log.Print("user data: ", err)
+		kernel, err = core.NewWithConfig(core.DefaultConfig(), opts)
+		if err != nil {
+			log.Fatal(err)
+		}
 	} else {
 		// Sign-in diagnostics land next to the config, so a stuck login
 		// has something to show.
 		if f, err := os.OpenFile(filepath.Join(dir, "auth-debug.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
-			authLog = f
+			opts.AuthLog = f
 		}
-		configPath = filepath.Join(dir, "config.json")
-		if cfg, migrated, err = loadConfig(configPath); err != nil {
-			log.Print("config: ", err)
+		k, err := core.OpenDataDir(dir, mygo.Secrets, opts)
+		if err != nil {
+			log.Print("core: ", err)
+			// A corrupt config must not turn the app into an unpersisted,
+			// keyless memory-mode install. Keep the data directory and the
+			// same vault backing even though the config itself falls back.
+			fallback := opts
+			fallback.DataDir = dir
+			fallback.Secrets = core.NewVault(mygo.Secrets, core.VaultFile(filepath.Join(dir, "config.json")))
+			k, err = core.NewWithConfig(core.DefaultConfig(), fallback)
+			if err != nil {
+				log.Fatal(err)
+			}
 		}
+		kernel = k
 	}
-	if migrated {
-		migrateKey(mygo.Secrets)
-		cfg.Onboarded = true
-	}
-	// Secrets live in one sealed vault; the credential store holds only
-	// its key, so the system asks the user once, not once per item.
-	secrets := secretStore(mygo.Secrets)
-	if configPath != "" {
-		v := newVault(mygo.Secrets, vaultFile(configPath))
-		migrateSecretsToVault(v, mygo.Secrets, cfg)
-		secrets = v
-	}
-	a := newApp(cfg, secrets, newDesktop(), systemClipboard{})
-	a.configPath = configPath
+	a := newApp(kernel, desk, systemClipboard{})
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnSecondInstance(func([]string, string) { a.show() })
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		if a.unsubscribe != nil {
+			a.unsubscribe()
+		}
+		if a.tray != nil {
+			a.tray.Destroy()
+		}
+	})
 	mygo.App.WhenReady(a.ready)
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

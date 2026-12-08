@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,13 +24,13 @@ const (
 //go:embed resources/mascot.png
 var mascotPNG []byte
 
-var mascot = func() *ui.Bitmap {
+var mascot = sync.OnceValue(func() *ui.Bitmap {
 	b, err := ui.DecodeBitmap(mascotPNG)
 	if err != nil {
 		panic(err)
 	}
 	return b
-}()
+})
 
 var (
 	page        = s.Of(s.Width(s.Fill), s.Height(s.Fill))
@@ -82,8 +84,8 @@ type panel struct {
 	resultLabel *ui.Memo[string]
 	err, status *ui.Signal[string]
 	copied      *ui.Signal[bool]
-	mode                       *ui.Signal[int]
-	target                     *ui.Signal[string]
+	mode        *ui.Signal[int]
+	target      *ui.Signal[string]
 	// style is the rewrite chosen, an index of rewriteStyles, or
 	// len(rewriteStyles) for the user's own instruction in custom.
 	style  *ui.Signal[int]
@@ -109,6 +111,7 @@ type panel struct {
 	shown  *ui.Memo[[]template]
 	post   func(func())
 	clip   ui.Clipboard
+	source core.SourceContext
 }
 
 func newPanel(cfg config) *panel {
@@ -119,22 +122,24 @@ func newPanel(cfg config) *panel {
 		style: ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
 		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false),
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
-		templates: ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
+		templates:     ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
 		providerLabel: ui.NewSignal(""),
-		fontSize: ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
+		fontSize:      ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
 	}
 	p.post = func(fn func()) { fn() }
 	return p
 }
 
-// sync brings the panel in line with the config.
-func (p *panel) sync(a *app, cfg config) {
-	p.templates.Set(allTemplates(cfg.Templates))
-	if pr, ok := cfg.provider(cfg.TextProvider); ok {
-		p.providerLabel.Set(pr.label())
+// sync brings the panel in line with a core snapshot.
+func (p *panel) sync(a *app, snap core.Snapshot) {
+	cfg := snap.Config
+	p.templates.Set(core.AllTemplates(cfg.Templates))
+	if pr, ok := cfg.Provider(cfg.TextProvider); ok {
+		p.providerLabel.Set(pr.Label())
 	} else {
 		p.providerLabel.Set("未配置服务商")
 	}
+	p.target.Set(cfg.TargetLang)
 	p.fontSize.Set(cfg.FontSize)
 	p.keys.Set(keysText(cfg.PanelShortcut))
 	p.ocrKeys.Set(keysText(cfg.OCRShortcut))
@@ -142,13 +147,6 @@ func (p *panel) sync(a *app, cfg config) {
 		p.template.Set("")
 	}
 }
-
-// errNoAPIKey and errNoModel ask the user to finish the settings.
-var (
-	errNoAPIKey   = errors.New("还没有填写 API Key，请先打开设置（⌘,）")
-	errNoModel    = errors.New("还没有选择模型，请先打开设置（⌘,）")
-	errNoProvider = errors.New("还没有配置 AI 服务商，请先打开设置（⌘,）")
-)
 
 func isUnsupported(err error) bool { return errors.Is(err, errors.ErrUnsupported) }
 
@@ -306,7 +304,7 @@ func (a *app) panelView() {
 	p := a.panel
 	c := ui.Current()
 	p.post, p.clip = c.Post, c.Clipboard()
-	applyTheme(a.cfg.Theme)
+	applyTheme(a.config().Theme)
 	vibrant := c.Vibrancy()
 	c.Root().Style(s.Dynamic(func() s.Attr {
 		if vibrant.Get() {
@@ -369,7 +367,7 @@ func (a *app) panelView() {
 func (a *app) headerView() {
 	p := a.panel
 	ui.Row().Style(header).Children(func() {
-		ui.Image(mascot).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
+		ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
 		for i, label := range modeLabels {
 			ui.Button(label).Style(s.Dynamic(func() s.Attr {
 				if p.mode.Get() == i {
@@ -388,8 +386,8 @@ func (a *app) headerView() {
 		ui.Button("设置").Style(s.FontSize(12)).OnClick(func() { a.openSettings(tabGeneral, "") })
 	})
 	ui.Watch(p.target.Get, func(t, prev string) {
-		if t != a.cfg.TargetLang {
-			a.updateConfig(func(c *config) { c.TargetLang = t })
+		if t != a.config().TargetLang {
+			_ = a.workspace().SetTargetLang(t)
 		}
 		// Languages are dials like the rewrite styles: switching shows
 		// the answer made for it, generating nothing — ⌘R or ↵ does.
@@ -460,7 +458,7 @@ func (a *app) workView() {
 		ui.Show(working, a.resultView, func() {
 			ui.Show(func() bool { return strings.TrimSpace(p.input.Get()) == "" }, func() {
 				ui.Column().Style(emptyBox).Children(func() {
-					ui.Image(mascot).Style(emptyLogo)
+					ui.Image(mascot()).Style(emptyLogo)
 					ui.Text("喵译就绪").Style(emptyTitle)
 					ui.Text(func() string {
 						return "选中文字后按 " + p.keys.Get() + " 自动填入并执行 · " + p.ocrKeys.Get() + " 截图识别"
@@ -495,7 +493,7 @@ func (a *app) resultView() {
 		ui.Text(p.resultLabel).Style(resultLabel)
 		ui.Text(p.status).Style(hint, s.Grow(1))
 		ui.Show(p.busy, func() {
-			ui.Image(mascot).Style(smallLogo)
+			ui.Image(mascot()).Style(smallLogo)
 			ui.Button("停止").Style(linkButton).OnClick(a.stop)
 		})
 	})
@@ -674,38 +672,22 @@ func firstLine(s string) string {
 	return s
 }
 
-// prompt returns the messages of the panel's mode for text, the provider
-// to send them to and the label of the result.
-func (a *app) prompt(text string) (system, user, providerID, label string) {
+// runLabel is the label the result will carry, shown before the first delta.
+func (a *app) runLabel() string {
 	p := a.panel
-	target := p.target.Peek()
 	switch p.mode.Peek() {
 	case modeRewrite:
-		i := p.style.Peek()
-		if i < len(rewriteStyles) {
-			return rewritePrompt(rewriteStyles[i].Instruction), text, a.cfg.TextProvider, "重排结果 · " + rewriteStyles[i].Name
+		if i := p.style.Peek(); i < len(rewriteStyles) {
+			return "重排结果 · " + rewriteStyles[i].Name
 		}
-		instr := strings.TrimSpace(p.custom.Peek())
-		if instr == "" {
-			instr = "Improve its clarity and structure."
-		}
-		return rewritePrompt(instr), text, a.cfg.TextProvider, "重排结果 · 自定义"
+		return "重排结果 · 自定义"
 	case modeTemplates:
-		ts := p.templates.Peek()
-		if i := slices.IndexFunc(ts, func(t template) bool { return t.ID == p.template.Peek() }); i >= 0 {
-			t := ts[i]
-			system, user = t.render(text, target)
-			pid := t.Provider
-			if pid == "" {
-				pid = a.cfg.TextProvider
-			}
-			return system, user, pid, t.Name
-		}
+		return a.templateName(p.template.Peek())
 	}
-	return translatePrompt(target), text, a.cfg.TextProvider, "译文 · " + target
+	return "译文 · " + p.target.Peek()
 }
 
-// run sends the input to the model, streaming the reply into the result.
+// run sends the input to the core, streaming the reply into the result.
 func (a *app) run() {
 	p := a.panel
 	text := strings.TrimSpace(p.input.Peek())
@@ -715,7 +697,7 @@ func (a *app) run() {
 	if p.cancel != nil {
 		p.cancel()
 	}
-	system, user, providerID, label := a.prompt(text)
+	label := a.runLabel()
 	key := p.key()
 	p.gen++
 	gen := p.gen
@@ -728,23 +710,49 @@ func (a *app) run() {
 	p.sourceOpen.Set(false)
 	post := p.post
 	start := time.Now()
+	source := p.source
+	if source.Origin == "" {
+		source.Origin = core.OriginManual
+	}
+	// Signals belong to the UI thread. Snapshot every request input here;
+	// the worker below must not touch the panel's signals.
+	mode := p.mode.Peek()
+	style := p.style.Peek()
+	custom := p.custom.Peek()
+	templateID := p.template.Peek()
+	target := p.target.Peek()
 	go func() {
 		defer cancel()
-		req, err := a.request(ctx, providerID)
-		if err == nil {
-			req.System, req.User = system, user
-			err = a.stream(ctx, req, func(delta string) {
-				post(func() {
-					if p.gen == gen {
-						p.updateOutput(key, func(o output) output {
-							o.text += delta
-							return o
-						})
-					}
-				})
+		onDelta := func(delta string) {
+			post(func() {
+				if p.gen == gen {
+					p.updateOutput(key, func(o output) output {
+						o.text += delta
+						return o
+					})
+				}
 			})
 		}
-		elapsed := time.Since(start)
+		var result core.RunResult
+		var err error
+		switch mode {
+		case modeRewrite:
+			result, err = a.workspace().Rewrite(ctx, core.RewriteRequest{
+				Text: text, StyleIndex: style, CustomInstruction: custom, Source: source,
+			}, onDelta)
+		case modeTemplates:
+			result, err = a.workspace().RunTemplate(ctx, core.TemplateRequest{
+				TemplateID: templateID, Text: text, TargetLang: target, Source: source,
+			}, onDelta)
+		default:
+			result, err = a.workspace().Translate(ctx, core.TranslateRequest{
+				Text: text, TargetLang: target, Source: source,
+			}, onDelta)
+		}
+		elapsed := result.Elapsed
+		if elapsed == 0 {
+			elapsed = time.Since(start)
+		}
 		post(func() {
 			if p.gen != gen {
 				return
@@ -765,20 +773,6 @@ func (a *app) run() {
 			}
 		})
 	}()
-}
-
-// request returns a request to the provider of id, with its key or
-// sign-in. It runs off the main thread: a WorkBuddy sign-in may be renewed
-// here, which is a network call.
-func (a *app) request(ctx context.Context, id string) (chatRequest, error) {
-	pr, ok := a.cfg.provider(id)
-	if !ok {
-		return chatRequest{}, errNoProvider
-	}
-	if strings.TrimSpace(pr.Model) == "" {
-		return chatRequest{}, errNoModel
-	}
-	return a.prepareRequest(ctx, pr)
 }
 
 func (a *app) regenerate() {

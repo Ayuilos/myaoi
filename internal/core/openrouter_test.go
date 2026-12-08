@@ -1,7 +1,8 @@
-package main
+package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,7 +25,7 @@ func TestORSignInFlow(t *testing.T) {
 			ChallengeMethod string `json:"code_challenge_method"`
 		}
 		data, _ := io.ReadAll(r.Body)
-		_ = jsonUnmarshal(data, &body)
+		_ = json.Unmarshal(data, &body)
 		gotCode, gotVerifier, gotMethod = body.Code, body.Verifier, body.ChallengeMethod
 		fmt.Fprint(w, `{"key":"sk-or-test-key","user_id":"u1"}`)
 	}))

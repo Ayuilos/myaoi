@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -22,16 +22,17 @@ import (
 // page, and the token endpoint answers the state's token once the page
 // finishes.
 const (
-	wbAPI = "https://copilot.tencent.com/v2"
-	wbAppVersion = "5.9.3"
-	wbCLIVersion = "2.165.0"
-	wbAppName    = "WorkBuddy"
-	wbKeysPage   = "https://www.workbuddy.cn/profile/keys"
+	WorkBuddyAPI  = "https://copilot.tencent.com/v2"
+	wbAppVersion  = "5.9.3"
+	wbCLIVersion  = "2.165.0"
+	wbAppName     = "WorkBuddy"
+	WBKeysPage    = "https://www.workbuddy.cn/profile/keys"
+	wbDefaultHost = "https://copilot.tencent.com"
 )
 
 // wbSession is a WorkBuddy sign-in: the tokens Tencent's page gave, the
 // account they belong to and when they end, times in milliseconds. It is
-// kept in the system's credential store as JSON.
+// kept sealed on disk; neither Snapshot nor any public result exposes it.
 type wbSession struct {
 	AccessToken      string `json:"accessToken"`
 	RefreshToken     string `json:"refreshToken"`
@@ -44,9 +45,20 @@ type wbSession struct {
 	Nickname         string `json:"nickname"`
 }
 
-// wbEndpoint is where WorkBuddy's plugin API is, a variable so tests put
-// a fake in its place.
-var wbEndpoint = "https://copilot.tencent.com"
+func (s *wbSession) copy() *wbSession {
+	if s == nil {
+		return nil
+	}
+	c := *s
+	return &c
+}
+
+func wbHost(endpoint string) string {
+	if strings.TrimSpace(endpoint) != "" {
+		return strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	}
+	return wbDefaultHost
+}
 
 // wbError is an answer of WorkBuddy's plugin API, which wraps its data in
 // {code, msg, data}; a code but 0 is an error.
@@ -64,7 +76,7 @@ func (e *wbError) Error() string {
 }
 
 // wbCall makes a request of WorkBuddy's plugin API and returns its data.
-func wbCall(ctx context.Context, client *http.Client, method, path string, headers map[string]string, body any) (json.RawMessage, error) {
+func wbCall(ctx context.Context, client *http.Client, endpoint, method, path string, headers map[string]string, body any) (json.RawMessage, error) {
 	var r io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -73,7 +85,7 @@ func wbCall(ctx context.Context, client *http.Client, method, path string, heade
 		}
 		r = strings.NewReader(string(data))
 	}
-	req, err := http.NewRequestWithContext(ctx, method, wbEndpoint+path, r)
+	req, err := http.NewRequestWithContext(ctx, method, wbHost(endpoint)+path, r)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +102,8 @@ func wbCall(ctx context.Context, client *http.Client, method, path string, heade
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	var env struct {
-		Code any `json:"code"`
-		Msg  string `json:"msg"`
+		Code any             `json:"code"`
+		Msg  string          `json:"msg"`
 		Data json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(data, &env) != nil {
@@ -105,7 +117,7 @@ func wbCall(ctx context.Context, client *http.Client, method, path string, heade
 	case float64:
 		code = int(c)
 	case string:
-		fmt.Sscan(c, &code)
+		_, _ = fmt.Sscan(c, &code)
 	}
 	if resp.StatusCode != http.StatusOK || code != 0 {
 		msg := env.Msg
@@ -117,27 +129,25 @@ func wbCall(ctx context.Context, client *http.Client, method, path string, heade
 	return env.Data, nil
 }
 
-// authLog is where sign-in diagnostics go, set at the app's start.
-var authLog io.Writer
-
-// logAuthf notes a sign-in event for diagnosis; it is a no-op until the
-// app sets authLog.
-func logAuthf(format string, args ...any) {
-	if authLog != nil {
-		fmt.Fprintf(authLog, time.Now().Format("15:04:05 ")+format+"\n", args...)
+// logAuthf notes a sign-in event for diagnosis.
+func logAuthf(log io.Writer, format string, args ...any) {
+	if log != nil {
+		_, _ = fmt.Fprintf(log, time.Now().Format("15:04:05 ")+format+"\n", args...)
 	}
 }
 
 // wbSignIn is a browser sign-in under way: the page the user signs in on,
 // and the state its token is polled with.
 type wbSignIn struct {
-	AuthURL string
-	state   string
+	AuthURL  string
+	state    string
+	log      io.Writer
+	endpoint string
 }
 
 // wbBeginSignIn asks WorkBuddy for a sign-in state and the page to open.
-func wbBeginSignIn(ctx context.Context, client *http.Client) (*wbSignIn, error) {
-	data, err := wbCall(ctx, client, http.MethodPost, "/v2/plugin/auth/state?platform=workbuddy", map[string]string{
+func wbBeginSignIn(ctx context.Context, client *http.Client, endpoint string, log io.Writer) (*wbSignIn, error) {
+	data, err := wbCall(ctx, client, endpoint, http.MethodPost, "/v2/plugin/auth/state?platform=workbuddy", map[string]string{
 		"X-No-Authorization": "true", "X-No-User-Id": "true", "X-No-Enterprise-Id": "true", "X-No-Department-Info": "true",
 	}, map[string]any{})
 	if err != nil {
@@ -157,7 +167,7 @@ func wbBeginSignIn(ctx context.Context, client *http.Client) (*wbSignIn, error) 
 	// version and loginSessionId are what WorkBuddy's desktop sends opening
 	// the page: the page ties the sign-in to the state through them.
 	sid, _ := randomHex(16)
-	return &wbSignIn{AuthURL: got.AuthURL + sep + "version=" + wbAppVersion + "&loginSessionId=" + sid, state: got.State}, nil
+	return &wbSignIn{AuthURL: got.AuthURL + sep + "version=" + wbAppVersion + "&loginSessionId=" + sid, state: got.State, log: log, endpoint: endpoint}, nil
 }
 
 // randomHex is n random bytes as hex.
@@ -232,20 +242,20 @@ func jwtClaims(token string) map[string]any {
 
 // wbPoll asks path until WorkBuddy answers with data, retrying the codes
 // that mean the sign-in is not finished yet, until the context ends.
-func wbPoll(ctx context.Context, client *http.Client, path string, headers map[string]string, retryCodes ...int) (json.RawMessage, error) {
+func wbPoll(ctx context.Context, client *http.Client, endpoint, path string, headers map[string]string, log io.Writer, retryCodes ...int) (json.RawMessage, error) {
 	for {
-		data, err := wbCall(ctx, client, http.MethodGet, path, headers, nil)
+		data, err := wbCall(ctx, client, endpoint, http.MethodGet, path, headers, nil)
 		if err == nil && len(data) > 0 && string(data) != "{}" {
-			logAuthf("%s: 完成", path)
+			logAuthf(log, "%s: 完成", path)
 			return data, nil
 		}
 		if err != nil {
 			wb, ok := err.(*wbError)
 			if !ok {
-				logAuthf("%s: 网络错误 %v", path, err)
+				logAuthf(log, "%s: 网络错误 %v", path, err)
 				return nil, err
 			}
-			logAuthf("%s: code %d %s", path, wb.Code, wb.Msg)
+			logAuthf(log, "%s: code %d %s", path, wb.Code, wb.Msg)
 			retry := wb.Status == http.StatusRequestTimeout || wb.Status == http.StatusTooManyRequests
 			for _, c := range retryCodes {
 				if wb.Code == c {
@@ -268,7 +278,7 @@ func wbPoll(ctx context.Context, client *http.Client, path string, headers map[s
 // the account it gave. The context bounds the wait.
 func (s *wbSignIn) waitSignIn(ctx context.Context, client *http.Client) (*wbSession, error) {
 	q := "?state=" + s.state
-	data, err := wbPoll(ctx, client, "/v2/plugin/auth/token"+q, nil, 11217)
+	data, err := wbPoll(ctx, client, s.endpoint, "/v2/plugin/auth/token"+q, nil, s.log, 11217)
 	if err != nil {
 		return nil, err
 	}
@@ -278,11 +288,11 @@ func (s *wbSignIn) waitSignIn(ctx context.Context, client *http.Client) (*wbSess
 	}
 	sess := &wbSession{}
 	sess.mergeToken(token)
-	who, err := wbPoll(ctx, client, "/v2/plugin/login/account"+q, map[string]string{
+	who, err := wbPoll(ctx, client, s.endpoint, "/v2/plugin/login/account"+q, map[string]string{
 		"Authorization": "Bearer " + sess.AccessToken,
 		"X-Domain":      sess.domain(),
 		"X-No-User-Id":  "true", "X-No-Enterprise-Id": "true",
-	}, 12151)
+	}, s.log, 12151)
 	if err == nil {
 		var account struct {
 			UID          string `json:"uid"`
@@ -333,7 +343,7 @@ func (s *wbSession) refreshable() bool {
 }
 
 // wbRefresh spends the session's refresh token on a new one.
-func wbRefresh(ctx context.Context, client *http.Client, s *wbSession) error {
+func wbRefresh(ctx context.Context, client *http.Client, endpoint string, s *wbSession) error {
 	headers := map[string]string{
 		"X-Refresh-Token":       s.RefreshToken,
 		"X-Auth-Refresh-Source": "plugin",
@@ -343,7 +353,7 @@ func wbRefresh(ctx context.Context, client *http.Client, s *wbSession) error {
 		headers["X-Enterprise-Id"] = s.EnterpriseID
 		headers["X-Tenant-Id"] = s.EnterpriseID
 	}
-	data, err := wbCall(ctx, client, http.MethodPost, "/v2/plugin/auth/token/refresh", headers, map[string]any{})
+	data, err := wbCall(ctx, client, endpoint, http.MethodPost, "/v2/plugin/auth/token/refresh", headers, map[string]any{})
 	if err != nil {
 		return err
 	}
@@ -366,19 +376,19 @@ func wbUserAgent() string {
 // the access token instead.
 func wbHeaders(s *wbSession, key string) map[string]string {
 	h := map[string]string{
-		"X-Product":          "SaaS",
-		"X-IDE-Type":         "WorkBuddy",
-		"X-IDE-Name":         "WorkBuddy",
-		"X-IDE-Version":      wbAppVersion,
-		"X-Requested-With":   "XMLHttpRequest",
-		"X-Agent-Intent":     "craft",
-		"X-Agent-Purpose":    "conversation",
-		"X-Agent-Type":       "main",
-		"X-Agent-Runtime":    "local-agent",
-		"User-Agent":         wbUserAgent(),
-		"X-Stainless-Lang":   "js",
-		"X-Stainless-Arch":   "arm64",
-		"X-Stainless-OS":     "MacOS",
+		"X-Product":           "SaaS",
+		"X-IDE-Type":          "WorkBuddy",
+		"X-IDE-Name":          "WorkBuddy",
+		"X-IDE-Version":       wbAppVersion,
+		"X-Requested-With":    "XMLHttpRequest",
+		"X-Agent-Intent":      "craft",
+		"X-Agent-Purpose":     "conversation",
+		"X-Agent-Type":        "main",
+		"X-Agent-Runtime":     "local-agent",
+		"User-Agent":          wbUserAgent(),
+		"X-Stainless-Lang":    "js",
+		"X-Stainless-Arch":    "arm64",
+		"X-Stainless-OS":      "MacOS",
 		"X-Stainless-Runtime": "node",
 	}
 	if key != "" {
@@ -404,9 +414,9 @@ type wbModel struct {
 
 // wbModels reads the plan's models from WorkBuddy's product config: the
 // "cli" agent's list, with each model's details.
-func wbModels(ctx context.Context, client *http.Client, s *wbSession, key string) ([]wbModel, error) {
+func wbModels(ctx context.Context, client *http.Client, endpoint string, s *wbSession, key string) ([]wbModel, error) {
 	path := "/v3/config"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, wbEndpoint+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, wbHost(endpoint)+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +436,7 @@ func wbModels(ctx context.Context, client *http.Client, s *wbSession, key string
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	var env struct {
-		Code any `json:"code"`
+		Code any    `json:"code"`
 		Msg  string `json:"msg"`
 		Data struct {
 			Agents []struct {
@@ -447,9 +457,15 @@ func wbModels(ctx context.Context, client *http.Client, s *wbSession, key string
 		return nil, fmt.Errorf("读取模型列表失败：HTTP %d", resp.StatusCode)
 	}
 	var out []wbModel
-	details := map[string]struct{ name string; images bool }{}
+	details := map[string]struct {
+		name   string
+		images bool
+	}{}
 	for _, m := range env.Data.Models {
-		details[m.ID] = struct{ name string; images bool }{m.Name, m.SupportsImages}
+		details[m.ID] = struct {
+			name   string
+			images bool
+		}{m.Name, m.SupportsImages}
 	}
 	for _, agent := range env.Data.Agents {
 		if agent.Name != "cli" {

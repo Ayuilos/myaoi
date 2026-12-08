@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"bufio"
@@ -14,8 +14,8 @@ import (
 	"strings"
 )
 
-// chatRequest is one streamed chat completion of an OpenAI-compatible API.
-type chatRequest struct {
+// ChatRequest is one streamed chat completion of an OpenAI-compatible API.
+type ChatRequest struct {
 	BaseURL string
 	APIKey  string
 	Kind    string
@@ -47,7 +47,7 @@ func endpoint(baseURL, path string) string {
 
 func authorize(req *http.Request, kind, key string) {
 	req.Header.Set("Authorization", "Bearer "+key)
-	if kind == kindAnthropic {
+	if kind == KindAnthropic {
 		req.Header.Set("x-api-key", key)
 		req.Header.Set("anthropic-version", "2023-06-01")
 	}
@@ -65,9 +65,9 @@ func httpError(resp *http.Response) error {
 	return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 }
 
-// streamChat posts r to the chat completions endpoint of r.BaseURL and calls
+// StreamChat posts r to the chat completions endpoint of r.BaseURL and calls
 // onDelta with each piece of the reply as it arrives.
-func streamChat(ctx context.Context, client *http.Client, r chatRequest, onDelta func(string)) error {
+func StreamChat(ctx context.Context, client *http.Client, r ChatRequest, onDelta func(string)) error {
 	var messages []map[string]any
 	if r.System != "" {
 		messages = append(messages, map[string]any{"role": "system", "content": r.System})
@@ -132,19 +132,19 @@ func streamChat(ctx context.Context, client *http.Client, r chatRequest, onDelta
 	return ctx.Err()
 }
 
-// modelOption is one model a provider offers, for the pickers of the
+// ModelOption is one model a provider offers, for the pickers of the
 // onboarding and the settings.
-type modelOption struct {
+type ModelOption struct {
 	ID     string
 	Label  string
 	Free   bool
 	Images bool
 }
 
-// listModels returns the models of an OpenAI-compatible API. OpenRouter's
+// ListModels returns the models of an OpenAI-compatible API. OpenRouter's
 // answer names each model and says its price, which the free models are
 // read from; the free ones come first.
-func listModels(ctx context.Context, client *http.Client, baseURL, kind, key string) ([]modelOption, error) {
+func ListModels(ctx context.Context, client *http.Client, baseURL, kind, key string) ([]ModelOption, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint(baseURL, "/models"), nil)
 	if err != nil {
 		return nil, err
@@ -171,22 +171,22 @@ func listModels(ctx context.Context, client *http.Client, baseURL, kind, key str
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&list); err != nil {
 		return nil, err
 	}
-	var out []modelOption
+	var out []ModelOption
 	for _, m := range list.Data {
 		id := strings.TrimPrefix(m.ID, "models/")
 		if id == "" {
 			continue
 		}
-		o := modelOption{ID: id, Label: id}
-		if m.Name != "" && kind == kindOpenRouter {
+		o := ModelOption{ID: id, Label: id}
+		if m.Name != "" && kind == KindOpenRouter {
 			o.Label = m.Name
 		}
-		if kind == kindOpenRouter {
+		if kind == KindOpenRouter {
 			o.Free = strings.HasSuffix(id, ":free") || (m.Pricing.Prompt == "0" && m.Pricing.Completion == "0")
 		}
 		out = append(out, o)
 	}
-	slices.SortFunc(out, func(x, y modelOption) int {
+	slices.SortFunc(out, func(x, y ModelOption) int {
 		if x.Free != y.Free {
 			if x.Free {
 				return -1
@@ -195,5 +195,5 @@ func listModels(ctx context.Context, client *http.Client, baseURL, kind, key str
 		}
 		return strings.Compare(x.ID, y.ID)
 	})
-	return slices.CompactFunc(out, func(x, y modelOption) bool { return x.ID == y.ID }), nil
+	return slices.CompactFunc(out, func(x, y ModelOption) bool { return x.ID == y.ID }), nil
 }

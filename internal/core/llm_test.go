@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -34,8 +34,8 @@ func TestStreamChat(t *testing.T) {
 	defer srv.Close()
 
 	var out strings.Builder
-	err := streamChat(context.Background(), srv.Client(), chatRequest{
-		BaseURL: srv.URL + "/v1/", APIKey: "sk-test", Kind: kindOpenAI, Model: "m", System: "sys", User: "hello",
+	err := StreamChat(context.Background(), srv.Client(), ChatRequest{
+		BaseURL: srv.URL + "/v1/", APIKey: "sk-test", Kind: KindOpenAI, Model: "m", System: "sys", User: "hello",
 	}, func(d string) { out.WriteString(d) })
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestStreamChatImage(t *testing.T) {
 		fmt.Fprint(w, "data: [DONE]\n\n")
 	}))
 	defer srv.Close()
-	err := streamChat(context.Background(), srv.Client(), chatRequest{BaseURL: srv.URL, APIKey: "sk-ant", Kind: kindAnthropic, User: "read", Image: []byte{1, 2, 3}}, func(string) {})
+	err := StreamChat(context.Background(), srv.Client(), ChatRequest{BaseURL: srv.URL, APIKey: "sk-ant", Kind: KindAnthropic, User: "read", Image: []byte{1, 2, 3}}, func(string) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestStreamChatErrors(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { tc.handler(w) }))
 			defer srv.Close()
-			err := streamChat(context.Background(), srv.Client(), chatRequest{BaseURL: srv.URL}, func(string) {})
+			err := StreamChat(context.Background(), srv.Client(), ChatRequest{BaseURL: srv.URL}, func(string) {})
 			if err == nil || err.Error() != tc.want {
 				t.Errorf("error %v, want %q", err, tc.want)
 			}
@@ -109,7 +109,7 @@ func TestListModels(t *testing.T) {
 		fmt.Fprint(w, `{"data":[{"id":"models/gemini-x"},{"id":"b"},{"id":"a"},{"id":"b"}]}`)
 	}))
 	defer srv.Close()
-	list, err := listModels(context.Background(), srv.Client(), srv.URL+"/v1", kindGemini, "k")
+	list, err := ListModels(context.Background(), srv.Client(), srv.URL+"/v1", KindGemini, "k")
 	var ids []string
 	for _, m := range list {
 		ids = append(ids, m.ID)
@@ -119,11 +119,23 @@ func TestListModels(t *testing.T) {
 	}
 }
 
-func TestPrompts(t *testing.T) {
-	if p := translatePrompt("日本語"); !strings.Contains(p, "into 日本語") {
-		t.Errorf("translate prompt %q", p)
+func TestOpenRouterFreeFirst(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[
+			{"id":"openai/gpt-x","name":"GPT-X","pricing":{"prompt":"0.00001","completion":"0.00002"}},
+			{"id":"google/gemini-free:free","name":"Gemini Free","pricing":{"prompt":"0","completion":"0"}},
+			{"id":"meta/llama-free:free","name":"Llama Free","pricing":{"prompt":"0","completion":"0"}}
+		]}`)
+	}))
+	defer srv.Close()
+	list, err := ListModels(context.Background(), srv.Client(), srv.URL, KindOpenRouter, "k")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if p := rewritePrompt("Make it shorter."); !strings.Contains(p, "Make it shorter.") || !strings.Contains(p, "original language") {
-		t.Errorf("rewrite prompt %q", p)
+	if len(list) != 3 || !list[0].Free || !list[1].Free || list[2].Free {
+		t.Errorf("free models not first: %+v", list)
+	}
+	if list[0].Label != "Gemini Free" && list[1].Label != "Gemini Free" {
+		t.Errorf("openrouter labels %+v", list)
 	}
 }

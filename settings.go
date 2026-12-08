@@ -2,14 +2,13 @@ package main
 
 import (
 	"context"
-	"errors"
-	"net/url"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -65,14 +64,13 @@ type settingsState struct {
 	blocklist                *ui.Signal[[]string]
 	ocrEngine, theme, fontSz *ui.Signal[int]
 
-	providers                     *ui.Signal[[]provider]
+	providers                     *ui.Signal[[]core.ProviderStatus]
 	editing                       *ui.Signal[string]
 	pKind                         *ui.Signal[string]
 	pName, pBase, pModel, pKey    *ui.Signal[string]
 	pHasKey                       *ui.Signal[bool]
 	modelList                     *ui.Signal[[]modelOption]
 	pStatus                       *ui.Signal[string]
-	keyGen                        *ui.Signal[int]
 	wbAccount                     *ui.Signal[string]
 	loggingIn                     *ui.Signal[bool]
 	fetchingModels                *ui.Signal[bool]
@@ -99,7 +97,8 @@ type settingsState struct {
 const newTemplateID = "new"
 
 func newSettingsState(a *app) *settingsState {
-	cfg := a.cfg
+	snap := a.kernel.Snapshot()
+	cfg := snap.Config
 	ks := func(accel string) ui.KeyShortcut { k, _ := ui.ParseKeyShortcut(accel); return k }
 	st := &settingsState{
 		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""),
@@ -109,17 +108,18 @@ func newSettingsState(a *app) *settingsState {
 		ocrEngine: ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:     ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
 
-		providers: ui.NewSignalFunc(cfg.Providers, slices.Equal), editing: ui.NewSignal(""),
+		providers: ui.NewSignalFunc(snap.Providers, func(x, y []core.ProviderStatus) bool { return slices.Equal(x, y) }), editing: ui.NewSignal(""),
 		pKind: ui.NewSignal(""), pName: ui.NewSignal(""), pBase: ui.NewSignal(""), pModel: ui.NewSignal(""), pKey: ui.NewSignal(""),
-		pHasKey: ui.NewSignal(false), modelList: ui.NewSignalFunc[[]modelOption](nil, slices.Equal), pStatus: ui.NewSignal(""), keyGen: ui.NewSignal(0),
+		pHasKey: ui.NewSignal(false), modelList: ui.NewSignalFunc[[]modelOption](nil, slices.Equal), pStatus: ui.NewSignal(""),
 		wbAccount: ui.NewSignal(""), loggingIn: ui.NewSignal(false), fetchingModels: ui.NewSignal(false), orConnecting: ui.NewSignal(false),
 
 		tplFilter: ui.NewSignal(0), tplQuery: ui.NewSignal(""), tplEditing: ui.NewSignal(""),
 		tName: ui.NewSignal(""), tDesc: ui.NewSignal(""), tPrompt: ui.NewSignal(""), tProv: ui.NewSignal(followDefault),
 		tBuiltin: ui.NewSignal(false), aiAsk: ui.NewSignal(""), tryInput: ui.NewSignal(""), tryOutput: ui.NewSignal(""),
 		aiBusy: ui.NewSignal(false), tryBusy: ui.NewSignal(false), tStatus: ui.NewSignal(""),
+		custom: ui.NewSignalFunc(cfg.Templates, slices.Equal),
 	}
-	name := func(id string) string { p, _ := cfg.provider(id); return p.Name }
+	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
 	st.sceneText, st.sceneOCR, st.sceneTpl = ui.NewSignal(name(cfg.TextProvider)), ui.NewSignal(name(cfg.OCRProvider)), ui.NewSignal(name(cfg.TemplateProvider))
 	st.post = func(fn func()) { fn() }
 	return st
@@ -160,6 +160,12 @@ func (a *app) showSettingsWith(tab int, id string) {
 		}),
 	})
 	a.settingsWin.OnClosed(func() {
+		if st.loginCancel != nil {
+			st.loginCancel()
+		}
+		if st.orCancel != nil {
+			st.orCancel()
+		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
 			a.panelBeforeSettings = false
@@ -176,7 +182,7 @@ func (a *app) settingsView() {
 	st := a.settings
 	st.post = ui.Current().Post
 	st.openURL = ui.Current().OpenURL
-	applyTheme(a.cfg.Theme)
+	applyTheme(a.config().Theme)
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if a.settingsWin != nil {
 			a.settingsWin.Close()
@@ -185,7 +191,7 @@ func (a *app) settingsView() {
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(sidebar).Children(func() {
 			ui.Row().Style(sideBrand).Children(func() {
-				ui.Image(mascot).Style(s.Width(26), s.Height(26))
+				ui.Image(mascot()).Style(s.Width(26), s.Height(26))
 				ui.Text(appName()).Style(s.FontSize(16), s.FontWeight(s.Bold))
 			})
 			for i, label := range tabLabels() {
@@ -272,13 +278,13 @@ func (a *app) generalTab(st *settingsState) {
 		})
 	})
 	ui.Watch(st.trigger.Get, func(v, _ bool) {
-		if v != a.cfg.SelectionTrigger {
-			a.updateConfig(func(c *config) { c.SelectionTrigger = v })
+		if v != a.config().SelectionTrigger {
+			_ = a.kernel.SetSelectionBehavior(v, a.config().ClipboardFallback)
 		}
 	})
 	ui.Watch(st.clip.Get, func(v, _ bool) {
-		if v != a.cfg.ClipboardFallback {
-			a.updateConfig(func(c *config) { c.ClipboardFallback = v })
+		if v != a.config().ClipboardFallback {
+			_ = a.kernel.SetSelectionBehavior(a.config().SelectionTrigger, v)
 		}
 	})
 
@@ -316,8 +322,8 @@ func (a *app) generalTab(st *settingsState) {
 		if v == 1 {
 			e = ocrAI
 		}
-		if e != a.cfg.OCREngine {
-			a.updateConfig(func(c *config) { c.OCREngine = e })
+		if e != a.config().OCREngine {
+			_ = a.kernel.SetOCREngine(e)
 		}
 	})
 
@@ -343,17 +349,17 @@ func (a *app) generalTab(st *settingsState) {
 // setShortcuts registers the shortcuts recorded, saying which fail.
 func (a *app) setShortcuts(st *settingsState) {
 	pk, ok := st.panelKeys.Peek().Accelerator(), st.ocrKeys.Peek().Accelerator()
-	if sameKeys(pk, a.cfg.PanelShortcut) && sameKeys(ok, a.cfg.OCRShortcut) {
+	if sameKeys(pk, a.config().PanelShortcut) && sameKeys(ok, a.config().OCRShortcut) {
 		return
 	}
 	if pk != "" && pk == ok {
 		st.status.Set("两个快捷键不能相同")
 		return
 	}
-	a.updateConfig(func(c *config) { c.PanelShortcut, c.OCRShortcut = pk, ok })
+	_ = a.kernel.SetShortcuts(pk, ok)
 	if errs := a.registerKeys(); len(errs) > 0 {
 		st.status.Set("快捷键注册失败，可能已被其他应用占用：" + strings.Join(errs, "；"))
-		a.updateConfig(func(c *config) { c.PanelShortcut, c.OCRShortcut = a.panelKeys, a.ocrKeys })
+		_ = a.kernel.SetShortcuts(a.panelKeys, a.ocrKeys)
 		return
 	}
 	st.status.Set("快捷键已更新")
@@ -368,18 +374,19 @@ func sameKeys(x, y string) bool {
 
 func (a *app) block(st *settingsState) {
 	b := strings.TrimSpace(st.blockEntry.Peek())
-	if b == "" || slices.ContainsFunc(a.cfg.Blocklist, func(x string) bool { return strings.EqualFold(x, b) }) {
+	if b == "" || slices.ContainsFunc(a.config().Blocklist, func(x string) bool { return strings.EqualFold(x, b) }) {
 		st.blockEntry.Set("")
 		return
 	}
-	a.updateConfig(func(c *config) { c.Blocklist = append(c.Blocklist, b) })
-	st.blocklist.Set(a.cfg.Blocklist)
+	apps := append([]string(nil), a.config().Blocklist...)
+	apps = append(apps, b)
+	_ = a.kernel.SetBlocklist(apps)
 	st.blockEntry.Set("")
 }
 
 func (a *app) unblock(st *settingsState, b string) {
-	a.updateConfig(func(c *config) { c.Blocklist = slices.DeleteFunc(c.Blocklist, func(x string) bool { return x == b }) })
-	st.blocklist.Set(a.cfg.Blocklist)
+	apps := slices.DeleteFunc(append([]string(nil), a.config().Blocklist...), func(x string) bool { return x == b })
+	_ = a.kernel.SetBlocklist(apps)
 }
 
 func (a *app) appearanceTab(st *settingsState) {
@@ -389,20 +396,20 @@ func (a *app) appearanceTab(st *settingsState) {
 		settingRowView("结果字号", "面板里译文和改写结果的字号", func() { ui.Segmented(st.fontSz, fontSizeLabels...).Label("结果字号") })
 	})
 	ui.Watch(st.theme.Get, func(v, _ int) {
-		if v != a.cfg.Theme {
-			a.updateConfig(func(c *config) { c.Theme = v })
+		if v != a.config().Theme {
+			_ = a.kernel.SetAppearance(v, a.config().FontSize)
 			applyTheme(v)
 		}
 	})
 	ui.Watch(st.fontSz.Get, func(v, _ int) {
-		if v != a.cfg.FontSize {
-			a.updateConfig(func(c *config) { c.FontSize = v })
+		if v != a.config().FontSize {
+			_ = a.kernel.SetAppearance(a.config().Theme, v)
 		}
 	})
 	ui.Text("快捷键参考").Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
 		for _, r := range [][2]string{
-			{"唤出面板", keysText(a.cfg.PanelShortcut)}, {"截图识别", keysText(a.cfg.OCRShortcut)},
+			{"唤出面板", keysText(a.config().PanelShortcut)}, {"截图识别", keysText(a.config().OCRShortcut)},
 			{"切换模式", "Tab · " + ui.ShortcutText(ui.Cmd, ui.Key1) + "–4"}, {"执行", "↵"}, {"换行", "⇧↵"},
 			{"复制结果", ui.ShortcutText(ui.Cmd, ui.KeyC)}, {"替换原文", ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
 			{"重新生成", ui.ShortcutText(ui.Cmd, ui.KeyR)}, {"使用第 n 个模板", ui.ShortcutText(ui.Alt, ui.Key1) + "–9"}, {"关闭", "Esc"},
@@ -415,7 +422,7 @@ func (a *app) appearanceTab(st *settingsState) {
 func (a *app) aboutTab(st *settingsState) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(20, 0)).Children(func() {
 		ui.Box().Style(s.Width(160), s.Height(160), s.Radius(36), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Image(mascot).Style(s.Width(116), s.Height(116))
+			ui.Image(mascot()).Style(s.Width(116), s.Height(116))
 		})
 		ui.Text(appName()).Style(s.FontSize(24), s.FontWeight(s.Bold))
 		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(13))
@@ -435,6 +442,57 @@ func (a *app) openAtLogin() bool {
 
 // --- Providers ---
 
+// sync refreshes the settings window's shared state from a core snapshot.
+// It deliberately leaves the provider and template form fields alone while
+// they are open: those are unsaved drafts owned by the user, not mirror state.
+func (st *settingsState) sync(a *app, snap core.Snapshot) {
+	cfg := snap.Config
+	ks := func(accel string) ui.KeyShortcut { k, _ := ui.ParseKeyShortcut(accel); return k }
+	st.panelKeys.Set(ks(cfg.PanelShortcut))
+	st.ocrKeys.Set(ks(cfg.OCRShortcut))
+	st.trigger.Set(cfg.SelectionTrigger)
+	st.clip.Set(cfg.ClipboardFallback)
+	st.blocklist.Set(append([]string(nil), cfg.Blocklist...))
+	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])
+	st.theme.Set(cfg.Theme)
+	st.fontSz.Set(cfg.FontSize)
+	st.providers.Set(append([]core.ProviderStatus(nil), snap.Providers...))
+	name := func(id string) string {
+		for _, p := range snap.Providers {
+			if p.Provider.ID == id {
+				return p.Provider.Name
+			}
+		}
+		return ""
+	}
+	st.sceneText.Set(name(cfg.TextProvider))
+	st.sceneOCR.Set(name(cfg.OCRProvider))
+	st.sceneTpl.Set(name(cfg.TemplateProvider))
+	if st.custom != nil {
+		st.custom.Set(append([]template(nil), cfg.Templates...))
+	}
+
+	if id := st.editing.Peek(); id != "" {
+		if ps, ok := providerStatusOf(snap, id); ok {
+			st.pHasKey.Set(ps.HasKey)
+			st.wbAccount.Set(ps.AccountName)
+		} else {
+			// The editor's subject is gone. Close the editor shell, while
+			// drafts for providers that still exist remain untouched.
+			st.editing.Set("")
+		}
+	}
+}
+
+func providerStatusOf(snap core.Snapshot, id string) (core.ProviderStatus, bool) {
+	for _, p := range snap.Providers {
+		if p.Provider.ID == id {
+			return p, true
+		}
+	}
+	return core.ProviderStatus{}, false
+}
+
 func (a *app) providersTab(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Text("服务商与模型").Style(pageTitle, s.Grow(1))
@@ -444,7 +502,7 @@ func (a *app) providersTab(st *settingsState) {
 	names := func() []string {
 		var ns []string
 		for _, p := range st.providers.Get() {
-			ns = append(ns, p.Name)
+			ns = append(ns, p.Provider.Name)
 		}
 		return ns
 	}
@@ -453,27 +511,21 @@ func (a *app) providersTab(st *settingsState) {
 		settingRowView("截图 OCR 识别", "使用 AI 识图时，需要支持图片输入的模型", func() { ui.Select(st.sceneOCR, names).Label("截图 OCR 识别") })
 		settingRowView("AI 辅助生成模板", "", func() { ui.Select(st.sceneTpl, names).Label("AI 辅助生成模板") })
 	})
-	for _, sc := range []struct {
-		sig *ui.Signal[string]
-		set func(c *config, id string)
-	}{
-		{st.sceneText, func(c *config, id string) { c.TextProvider = id }},
-		{st.sceneOCR, func(c *config, id string) { c.OCRProvider = id }},
-		{st.sceneTpl, func(c *config, id string) { c.TemplateProvider = id }},
-	} {
-		ui.Watch(sc.sig.Get, func(name, prev string) {
+	watchScene := func(sig *ui.Signal[string], which string) {
+		ui.Watch(sig.Get, func(name, prev string) {
 			if prev == "" || name == prev {
 				return
 			}
-			if i := slices.IndexFunc(a.cfg.Providers, func(p provider) bool { return p.Name == name }); i >= 0 {
-				id := a.cfg.Providers[i].ID
-				a.updateConfig(func(c *config) { sc.set(c, id) })
-			}
+			a.setSceneProvider(which, name)
 		})
 	}
+	watchScene(st.sceneText, "text")
+	watchScene(st.sceneOCR, "ocr")
+	watchScene(st.sceneTpl, "template")
 
 	ui.Text("已配置服务商").Style(sectionTitle)
-	ui.For(st.providers, func(p provider) string { return p.ID }, func(p provider) {
+	ui.For(st.providers, func(ps core.ProviderStatus) string { return ps.Provider.ID }, func(ps core.ProviderStatus) {
+		p := ps.Provider
 		ui.Column().Style(s.Dynamic(func() s.Attr {
 			if st.editing.Get() == p.ID {
 				return cardOn
@@ -485,7 +537,7 @@ func (a *app) providersTab(st *settingsState) {
 					ui.Text(p.Name).Style(s.FontWeight(s.Bold))
 					ui.Text(kindName(p.Kind)+" · "+p.BaseURL).Style(caption, s.SingleLine(true))
 				})
-				ui.Text(func() string { st.keyGen.Get(); return a.keyState(p) }).Style(badge)
+				ui.Text(ps.BadgeText).Style(badge)
 				ui.Button("配置").Style(smallButton).OnClick(func() { st.editProvider(a, p.ID) })
 			})
 			ui.Text(func() string {
@@ -499,76 +551,67 @@ func (a *app) providersTab(st *settingsState) {
 	ui.Show(func() bool { return st.editing.Get() != "" }, func() { a.providerEditor(st) })
 }
 
-// keyState says whether the provider has its key or sign-in.
-func (a *app) keyState(p provider) string {
-	if p.Kind == kindWorkbuddy {
-		if s := a.loadSession(p); s != nil {
-			if s.Nickname != "" {
-				return "已登录 · " + s.Nickname
-			}
-			return "已登录"
+// setSceneProvider assigns one scene by provider display name, preserving
+// the other two scene assignments.
+func (a *app) setSceneProvider(which, name string) {
+	snap := a.kernel.Snapshot()
+	id := ""
+	for _, p := range snap.Providers {
+		if p.Provider.Name == name {
+			id = p.Provider.ID
+			break
 		}
-		if k, err := a.secrets.Get(p.secretKey()); err == nil && len(k) > 0 {
-			return "已保存密钥 " + maskKey(string(k))
-		}
-		return "未登录"
 	}
-	if k, err := a.secrets.Get(p.secretKey()); err == nil && len(k) > 0 {
-		return "已保存密钥 " + maskKey(string(k))
+	if id == "" {
+		return
 	}
-	if p.Kind == kindCustom {
-		return "无需密钥"
+	cfg := snap.Config
+	text, ocr, tpl := cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider
+	switch which {
+	case "text":
+		text = id
+	case "ocr":
+		ocr = id
+	case "template":
+		tpl = id
 	}
-	return "未填写密钥"
-}
-
-func maskKey(k string) string {
-	if len(k) <= 8 {
-		return "••••"
-	}
-	return k[:3] + "••••" + k[len(k)-4:]
+	_ = a.kernel.SetSceneProviders(text, ocr, tpl)
 }
 
 func (st *settingsState) editProvider(a *app, id string) {
-	p, ok := a.cfg.provider(id)
-	if !ok || p.ID != id {
+	snap := a.kernel.Snapshot()
+	ps, ok := providerStatusOf(snap, id)
+	if !ok {
 		return
 	}
+	p := ps.Provider
 	st.editing.Set(id)
 	st.pKind.Set(kindName(p.Kind))
 	st.pName.Set(p.Name)
 	st.pBase.Set(p.BaseURL)
 	st.pModel.Set(p.Model)
 	st.pKey.Set("")
-	k, err := a.secrets.Get(p.secretKey())
-	st.pHasKey.Set(err == nil && len(k) > 0)
+	st.pHasKey.Set(ps.HasKey)
 	st.modelList.Set(nil)
 	st.pStatus.Set("")
-	st.wbAccount.Set("")
-	if s := a.loadSession(p); s != nil {
-		st.wbAccount.Set(s.Nickname)
-	}
+	st.wbAccount.Set(ps.AccountName)
 	st.loggingIn.Set(false)
 }
 
 func (a *app) addProvider(st *settingsState) {
-	kind := kindOpenAI
-	for _, k := range providerKinds {
-		if !slices.ContainsFunc(a.cfg.Providers, func(p provider) bool { return p.Kind == k.Kind }) {
-			kind = k.Kind
-			break
-		}
+	p, err := a.kernel.AddDefaultProvider()
+	if err != nil {
+		st.pStatus.Set(err.Error())
+		return
 	}
-	p := provider{ID: a.cfg.newProviderID(kind), Kind: kind, Name: a.uniqueName(kindName(kind), ""), BaseURL: kindBaseURL(kind)}
-	a.updateConfig(func(c *config) { c.Providers = append(c.Providers, p) })
-	st.providers.Set(a.cfg.Providers)
 	st.editProvider(a, p.ID)
 }
 
 // uniqueName returns name, numbered if another provider than id has it.
 func (a *app) uniqueName(name, id string) string {
+	cfg := a.config()
 	taken := func(n string) bool {
-		return slices.ContainsFunc(a.cfg.Providers, func(p provider) bool { return p.ID != id && p.Name == n })
+		return slices.ContainsFunc(cfg.Providers, func(p provider) bool { return p.ID != id && p.Name == n })
 	}
 	out := name
 	for n := 2; taken(out); n++ {
@@ -607,8 +650,6 @@ func (a *app) orConnectEditor(st *settingsState) {
 	})
 }
 
-// settingsORSignIn connects OpenRouter in the settings: the key the flow
-// yields is kept right away, as the account it came from is the point.
 func (a *app) settingsORSignIn(st *settingsState) {
 	if st.orConnecting.Peek() {
 		return
@@ -617,9 +658,10 @@ func (a *app) settingsORSignIn(st *settingsState) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	st.orCancel = cancel
 	post, openURL := st.post, st.openURL
+	providerID := st.editing.Peek()
 	go func() {
 		defer cancel()
-		key, err := a.runOpenRouterSignIn(ctx, post, openURL)
+		_, err := a.kernel.ConnectOpenRouter(ctx, providerID, func(u string) { post(func() { openURL(u) }) })
 		post(func() {
 			st.orConnecting.Set(false)
 			if err != nil {
@@ -628,19 +670,13 @@ func (a *app) settingsORSignIn(st *settingsState) {
 				}
 				return
 			}
-			if err := a.secrets.Set((provider{ID: st.editing.Peek()}).secretKey(), []byte(key)); err != nil {
-				st.pStatus.Set("密钥保存失败：" + err.Error())
-				return
-			}
-			st.keyGen.Set(st.keyGen.Peek() + 1)
 			st.pHasKey.Set(true)
 			st.pStatus.Set("已连接 OpenRouter")
 		})
 	}()
 }
 
-// wbSignInEditor is the WorkBuddy sign-in of the provider editor: the
-// account signed in with a sign-out, or the login button.
+// wbSignInEditor is the WorkBuddy sign-in of the provider editor.
 func (a *app) wbSignInEditor(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Column().Style(rowLabel).Children(func() {
@@ -657,12 +693,8 @@ func (a *app) wbSignInEditor(st *settingsState) {
 		})
 		ui.Show(func() bool { return st.wbAccount.Get() != "" }, func() {
 			ui.Button("退出登录").Style(smallButton).OnClick(func() {
-				p, ok := a.cfg.provider(st.editing.Peek())
-				if ok {
-					a.dropSession(p)
-				}
+				_ = a.kernel.SignOutWorkBuddy(st.editing.Peek())
 				st.wbAccount.Set("")
-				st.keyGen.Update(func(n int) int { return n + 1 })
 			})
 		}, func() {
 			ui.Show(st.loggingIn, func() {
@@ -689,9 +721,17 @@ func (a *app) settingsSignIn(st *settingsState) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	st.loginCancel = cancel
 	post := st.post
+	// Form fields are UI signals; read them before the worker starts.
+	p, _, formErr := a.formProvider(st)
 	go func() {
 		defer cancel()
-		sess, err := a.signInWorkbuddy(ctx, post, st.openURL)
+		var account string
+		var err error
+		if formErr == nil {
+			account, err = a.kernel.SignInWorkBuddy(ctx, p, func(u string) { post(func() { st.openURL(u) }) })
+		} else {
+			err = formErr
+		}
 		post(func() {
 			st.loggingIn.Set(false)
 			if err != nil {
@@ -700,17 +740,7 @@ func (a *app) settingsSignIn(st *settingsState) {
 				}
 				return
 			}
-			p, _, err2 := a.formProvider(st)
-			if err2 != nil {
-				st.pStatus.Set(err2.Error())
-				return
-			}
-			if err := a.saveSession(p, sess); err != nil {
-				st.pStatus.Set("保存登录信息失败：" + err.Error())
-				return
-			}
-			st.wbAccount.Set(sess.Nickname)
-			st.keyGen.Update(func(n int) int { return n + 1 })
+			st.wbAccount.Set(account)
 			st.pStatus.Set("登录成功")
 			a.fetchModels(post, st.pModel, st.modelList, st.fetchingModels, st.pStatus, p, true)
 		})
@@ -775,16 +805,7 @@ func (a *app) providerEditor(st *settingsState) {
 	})
 }
 
-func validateBaseURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return errors.New("接口地址需要以 https:// 或 http:// 开头")
-	}
-	return nil
-}
-
-// formProvider returns the provider the editor shows and the key to use:
-// the one typed, else the one kept.
+// formProvider returns the provider the editor shows and the unsaved key typed in it.
 func (a *app) formProvider(st *settingsState) (provider, string, error) {
 	p := provider{ID: st.editing.Peek(), Kind: kindOf(st.pKind.Peek()), Name: strings.TrimSpace(st.pName.Peek()),
 		BaseURL: strings.TrimSpace(st.pBase.Peek()), Model: strings.TrimSpace(st.pModel.Peek())}
@@ -795,86 +816,42 @@ func (a *app) formProvider(st *settingsState) (provider, string, error) {
 	if err := validateBaseURL(p.BaseURL); err != nil {
 		return p, "", err
 	}
-	key := strings.TrimSpace(st.pKey.Peek())
-	if key == "" {
-		if k, err := a.secrets.Get(p.secretKey()); err == nil {
-			key = string(k)
-		}
-	}
-	return p, key, nil
+	return p, strings.TrimSpace(st.pKey.Peek()), nil
 }
 
 func (a *app) saveProvider(st *settingsState) {
-	p, _, err := a.formProvider(st)
+	p, key, err := a.formProvider(st)
 	if err != nil {
 		st.pStatus.Set(err.Error())
 		return
 	}
-	if k := strings.TrimSpace(st.pKey.Peek()); k != "" {
-		if err := a.secrets.Set(p.secretKey(), []byte(k)); err != nil {
-			st.pStatus.Set("保存 API Key 失败：" + err.Error())
-			return
-		}
-		st.pKey.Set("")
-		st.pHasKey.Set(true)
-		st.keyGen.Update(func(n int) int { return n + 1 })
-	}
-	old, _ := a.cfg.provider(p.ID)
-	if err := a.updateConfig(func(c *config) {
-		if i := slices.IndexFunc(c.Providers, func(x provider) bool { return x.ID == p.ID }); i >= 0 {
-			c.Providers[i] = p
-		}
-	}); err != nil {
+	p, err = a.kernel.SaveProvider(p, key)
+	if err != nil {
 		st.pStatus.Set("保存失败：" + err.Error())
 		return
 	}
-	st.providers.Set(a.cfg.Providers)
+	st.pKey.Set("")
+	st.pHasKey.Set(st.pHasKey.Peek() || key != "")
 	st.pName.Set(p.Name)
-	for _, sig := range []*ui.Signal[string]{st.sceneText, st.sceneOCR, st.sceneTpl} {
-		if sig.Peek() == old.Name {
-			sig.Set(p.Name)
-		}
-	}
 	st.pStatus.Set("已保存")
 }
 
 func (a *app) deleteProvider(st *settingsState) {
-	id := st.editing.Peek()
-	if len(a.cfg.Providers) <= 1 {
+	if err := a.kernel.DeleteProvider(st.editing.Peek()); err != nil {
+		st.pStatus.Set(err.Error())
 		return
 	}
-	p, _ := a.cfg.provider(id)
-	a.secrets.Set(p.secretKey(), nil)
-	a.updateConfig(func(c *config) {
-		c.Providers = slices.DeleteFunc(c.Providers, func(x provider) bool { return x.ID == id })
-		first := c.Providers[0].ID
-		for _, sc := range []*string{&c.TextProvider, &c.OCRProvider, &c.TemplateProvider} {
-			if *sc == id {
-				*sc = first
-			}
-		}
-		for i := range c.Templates {
-			if c.Templates[i].Provider == id {
-				c.Templates[i].Provider = ""
-			}
-		}
-	})
-	st.providers.Set(a.cfg.Providers)
 	st.editing.Set("")
-	name := func(id string) string { p, _ := a.cfg.provider(id); return p.Name }
-	st.sceneText.Set(name(a.cfg.TextProvider))
-	st.sceneOCR.Set(name(a.cfg.OCRProvider))
-	st.sceneTpl.Set(name(a.cfg.TemplateProvider))
 }
 
 // fetchProviderModels lists the models of the provider the editor shows.
 func (a *app) fetchProviderModels(st *settingsState) {
-	p, _, err := a.formProvider(st)
+	p, key, err := a.formProvider(st)
 	if err != nil {
 		st.pStatus.Set(err.Error())
 		return
 	}
-	a.fetchModels(st.post, st.pModel, st.modelList, st.fetchingModels, st.pStatus, p, false)
+	a.fetchModels(st.post, st.pModel, st.modelList, st.fetchingModels, st.pStatus, p, false, key)
 }
 
 func (a *app) testProvider(st *settingsState) {
@@ -891,23 +868,14 @@ func (a *app) testProvider(st *settingsState) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		_ = key
-		var b strings.Builder
 		start := time.Now()
-		req, err := a.prepareRequest(ctx, p)
-		if err == nil {
-			if k := strings.TrimSpace(st.pKey.Peek()); k != "" && p.Kind != kindWorkbuddy {
-				req.APIKey = k
-			}
-			req.User = "Reply with the single word OK."
-			err = a.stream(ctx, req, func(d string) { b.WriteString(d) })
-		}
+		result, err := a.kernel.TestProvider(ctx, p, key)
 		post(func() {
 			if err != nil {
 				st.pStatus.Set("连接失败：" + err.Error())
 				return
 			}
-			st.pStatus.Set("连接成功 · " + strconv.FormatFloat(time.Since(start).Seconds(), 'f', 1, 64) + "s · 回复：" + firstLine(b.String()))
+			st.pStatus.Set("连接成功 · " + strconv.FormatFloat(time.Since(start).Seconds(), 'f', 1, 64) + "s · 回复：" + firstLine(result.Text))
 		})
 	}()
 }

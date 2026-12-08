@@ -11,7 +11,6 @@ import (
 
 func settingsHarness(t *testing.T, cfg config, secrets *memSecrets) (*harness, *ui.Tester) {
 	h := newHarness(t, cfg, secrets)
-	h.a.configPath = t.TempDir() + "/config.json"
 	return h, ui.NewTester(h.a.settingsView, settingsWidth, 1800)
 }
 
@@ -34,39 +33,38 @@ func TestSettingsProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if k, _ := h.secrets.Get("provider.openai"); string(k) != "sk-secret-1234" {
-		t.Fatalf("key %q", k)
+	if ps, ok := providerStatusOf(a.kernel.Snapshot(), "openai"); !ok || !ps.HasKey {
+		t.Fatalf("provider status %+v", ps)
 	}
 	if !tt.HasText("已保存密钥 sk-••••1234") {
 		t.Errorf("texts %q", tt.Texts())
 	}
-	if b, _ := readFile(a.configPath); strings.Contains(b, "sk-secret") {
-		t.Error("API key written to the config file")
-	}
-
 	// A second provider, of the next kind, to use for screenshots.
 	if err := tt.Click("+ 添加服务商"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.cfg.Providers) != 2 || a.cfg.Providers[1].Kind != kindWorkbuddy || a.cfg.Providers[1].BaseURL != wbAPI {
-		t.Fatalf("providers %+v", a.cfg.Providers)
+	if len(a.config().Providers) != 2 || a.config().Providers[1].Kind != kindWorkbuddy || a.config().Providers[1].BaseURL != wbAPI {
+		t.Fatalf("providers %+v", a.config().Providers)
 	}
 	a.settings.pModel.Set("deepseek-v4.1-flash")
 	a.settings.pKey.Set("sk-wb")
 	a.saveProvider(a.settings)
 	a.settings.sceneOCR.Set("WorkBuddy")
 	tt.Frame()
-	if a.cfg.OCRProvider != "workbuddy" || a.cfg.TextProvider != "openai" {
-		t.Errorf("scenes %q %q", a.cfg.TextProvider, a.cfg.OCRProvider)
+	if a.config().OCRProvider != "workbuddy" || a.config().TextProvider != "openai" {
+		t.Errorf("scenes %q %q", a.config().TextProvider, a.config().OCRProvider)
 	}
 	// Deleting it gives its scenes back to the first.
 	a.deleteProvider(a.settings)
-	tt.Frame()
-	if len(a.cfg.Providers) != 1 || a.cfg.OCRProvider != "openai" {
-		t.Errorf("after delete %+v", a.cfg)
+	if st := a.settings.pStatus.Peek(); strings.Contains(st, "不存在") || strings.Contains(st, "至少") {
+		t.Fatalf("delete status %q", st)
 	}
-	if _, err := h.secrets.Get("provider.workbuddy"); err == nil {
+	tt.Frame()
+	if len(a.config().Providers) != 1 || a.config().OCRProvider != "openai" {
+		t.Errorf("after delete %+v", a.config())
+	}
+	if ps, ok := providerStatusOf(a.kernel.Snapshot(), "workbuddy"); ok && ps.HasKey {
 		t.Error("deleted provider's key kept")
 	}
 }
@@ -74,7 +72,7 @@ func TestSettingsProviders(t *testing.T) {
 func TestSettingsFetchModelsAndTest(t *testing.T) {
 	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 	a := h.a
-	a.models = func(_ context.Context, p provider) ([]modelOption, error) {
+	h.models = func(_ context.Context, p provider, _ string) ([]modelOption, error) {
 		if p.Kind != kindOpenAI {
 			t.Errorf("models %q", p.Kind)
 		}
@@ -133,8 +131,9 @@ func TestSettingsTemplateEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.cfg.Templates) != 1 || a.cfg.Templates[0].Name != "代码注释翻译" || !strings.HasPrefix(a.cfg.Templates[0].ID, "custom.") {
-		t.Fatalf("templates %+v", a.cfg.Templates)
+	h.tt.Frame()
+	if len(a.config().Templates) != 1 || a.config().Templates[0].Name != "代码注释翻译" || !strings.HasPrefix(a.config().Templates[0].ID, "custom.") {
+		t.Fatalf("templates %+v", a.config().Templates)
 	}
 	if !slices.ContainsFunc(a.panel.templates.Peek(), func(x template) bool { return x.Name == "代码注释翻译" }) {
 		t.Error("panel does not list the template")
@@ -143,8 +142,8 @@ func TestSettingsTemplateEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.cfg.Templates) != 0 || !tt.HasText("学术润色翻译") {
-		t.Errorf("after delete %+v, %q", a.cfg.Templates, tt.Texts())
+	if len(a.config().Templates) != 0 || !tt.HasText("学术润色翻译") {
+		t.Errorf("after delete %+v, %q", a.config().Templates, tt.Texts())
 	}
 }
 
@@ -161,8 +160,8 @@ func TestSettingsBuiltinTemplateIsReadOnly(t *testing.T) {
 	if err := tt.Click("✓ 保存模板"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.cfg.Templates) != 1 || a.cfg.Templates[0].Name != "中英邮件改写（副本）" || !strings.Contains(a.cfg.Templates[0].Prompt, "business email") {
-		t.Errorf("templates %+v", a.cfg.Templates)
+	if len(a.config().Templates) != 1 || a.config().Templates[0].Name != "中英邮件改写（副本）" || !strings.Contains(a.config().Templates[0].Prompt, "business email") {
+		t.Errorf("templates %+v", a.config().Templates)
 	}
 }
 
@@ -177,34 +176,35 @@ func TestSettingsGeneral(t *testing.T) {
 	tt.Type("Terminal")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if !slices.Equal(a.cfg.Blocklist, []string{"Terminal"}) || !tt.HasText("Terminal") {
-		t.Fatalf("blocklist %q", a.cfg.Blocklist)
+	if !slices.Equal(a.config().Blocklist, []string{"Terminal"}) || !tt.HasText("Terminal") {
+		t.Fatalf("blocklist %q", a.config().Blocklist)
 	}
 	if err := tt.Click("移除 Terminal"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.cfg.Blocklist) != 0 {
-		t.Errorf("blocklist %q", a.cfg.Blocklist)
+	if len(a.config().Blocklist) != 0 {
+		t.Errorf("blocklist %q", a.config().Blocklist)
 	}
 	a.settings.panelKeys.Set(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyT})
 	tt.Frame()
-	if !strings.EqualFold(a.cfg.PanelShortcut, "Alt+T") || registered != 1 || !tt.HasText("快捷键已更新") {
-		t.Errorf("shortcut %q, registered %d", a.cfg.PanelShortcut, registered)
+	if !strings.EqualFold(a.config().PanelShortcut, "Alt+T") || registered != 1 || !tt.HasText("快捷键已更新") {
+		t.Errorf("shortcut %q, registered %d", a.config().PanelShortcut, registered)
 	}
 	a.settings.clip.Set(false)
 	a.settings.trigger.Set(true)
 	tt.Frame()
-	if a.cfg.ClipboardFallback || (!a.cfg.SelectionTrigger && tt.HasText("目前仅支持 macOS") == false) {
-		t.Errorf("switches %+v", a.cfg)
+	if a.config().ClipboardFallback || (!a.config().SelectionTrigger && tt.HasText("目前仅支持 macOS") == false) {
+		t.Errorf("switches %+v", a.config())
 	}
 	a.settings.tab.Set(tabAppearance)
 	tt.Frame()
 	a.settings.theme.Set(1)
 	a.settings.fontSz.Set(2)
 	tt.Frame()
-	if a.cfg.Theme != 1 || a.cfg.FontSize != 2 || a.panel.fontSize.Peek() != 2 {
-		t.Errorf("appearance %d %d", a.cfg.Theme, a.cfg.FontSize)
+	h.tt.Frame()
+	if a.config().Theme != 1 || a.config().FontSize != 2 || a.panel.fontSize.Peek() != 2 {
+		t.Errorf("appearance %d %d", a.config().Theme, a.config().FontSize)
 	}
 }
 
@@ -235,11 +235,11 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	if o.step.Peek() != 2 {
 		t.Fatalf("step %d, status %q", o.step.Peek(), o.status.Peek())
 	}
-	p, _ := a.cfg.provider(a.cfg.TextProvider)
-	if p.Kind != kindGemini || p.Model != "gemini-flash" || p.BaseURL != kindBaseURL(kindGemini) || a.cfg.OCRProvider != p.ID {
+	p, _ := a.config().Provider(a.config().TextProvider)
+	if p.Kind != kindGemini || p.Model != "gemini-flash" || p.BaseURL != kindBaseURL(kindGemini) || a.config().OCRProvider != p.ID {
 		t.Errorf("provider %+v", p)
 	}
-	if k, _ := h.secrets.Get(p.secretKey()); string(k) != "g-key" {
+	if k, _ := h.secrets.Get(p.SecretKey()); string(k) != "g-key" {
 		t.Errorf("key %q", k)
 	}
 	o.step.Set(3)
@@ -281,5 +281,37 @@ func TestViewsTrackSignals(t *testing.T) {
 		if e := x.StaticEffects(); len(e) > 0 {
 			t.Errorf("%s has static effects: %q", name, e)
 		}
+	}
+}
+
+// A core change made outside an open settings window refreshes the list and
+// ordinary configuration mirrors, but never overwrites the unsaved template
+// draft the user is editing.
+func TestSettingsSyncPreservesUnsavedDraft(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	st := a.settings
+	st.open(a, tabTemplates, newTemplateID)
+	tt.Frame()
+	st.tName.Set("未保存草稿")
+	st.tDesc.Set("草稿说明")
+	st.tPrompt.Set("草稿提示词 {{text}}")
+
+	if _, err := a.kernel.SaveTemplate(template{Name: "外部模板", Prompt: "External {{text}}"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.kernel.SetAppearance(1, 2); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	if !slices.ContainsFunc(st.custom.Peek(), func(x template) bool { return x.Name == "外部模板" }) {
+		t.Errorf("external template not synced: %+v", st.custom.Peek())
+	}
+	if st.theme.Peek() != 1 || st.fontSz.Peek() != 2 {
+		t.Errorf("appearance not synced: %d %d", st.theme.Peek(), st.fontSz.Peek())
+	}
+	if st.tplEditing.Peek() != newTemplateID || st.tName.Peek() != "未保存草稿" || st.tDesc.Peek() != "草稿说明" || st.tPrompt.Peek() != "草稿提示词 {{text}}" {
+		t.Errorf("draft overwritten: editing=%q name=%q desc=%q prompt=%q", st.tplEditing.Peek(), st.tName.Peek(), st.tDesc.Peek(), st.tPrompt.Peek())
 	}
 }

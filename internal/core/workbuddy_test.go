@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // wbFake is WorkBuddy's plugin API, faked: the sign-in answers its token
@@ -71,20 +71,11 @@ func newWbFake(t *testing.T) *wbFake {
 	return f
 }
 
-// withEndpoint points the WorkBuddy API at the fake for the test.
-func withEndpoint(t *testing.T, f *wbFake) {
-	t.Helper()
-	old := wbEndpoint
-	wbEndpoint = f.srv.URL
-	t.Cleanup(func() { wbEndpoint = old })
-}
-
 func TestWbSignInFlow(t *testing.T) {
 	f := newWbFake(t)
-	withEndpoint(t, f)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	si, err := wbBeginSignIn(ctx, f.srv.Client())
+	si, err := wbBeginSignIn(ctx, f.srv.Client(), f.srv.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,9 +96,8 @@ func TestWbSignInFlow(t *testing.T) {
 
 func TestWbRefresh(t *testing.T) {
 	f := newWbFake(t)
-	withEndpoint(t, f)
 	s := &wbSession{AccessToken: "acc-1", RefreshToken: "ref-1", Domain: "copilot.tencent.com"}
-	if err := wbRefresh(context.Background(), f.srv.Client(), s); err != nil {
+	if err := wbRefresh(context.Background(), f.srv.Client(), f.srv.URL, s); err != nil {
 		t.Fatal(err)
 	}
 	if s.AccessToken != "acc-2" || s.RefreshToken != "ref-2" {
@@ -125,9 +115,8 @@ func TestWbRefresh(t *testing.T) {
 
 func TestWbModels(t *testing.T) {
 	f := newWbFake(t)
-	withEndpoint(t, f)
 	s := &wbSession{AccessToken: "acc-1", UID: "u-1", Domain: "copilot.tencent.com"}
-	models, err := wbModels(context.Background(), f.srv.Client(), s, "")
+	models, err := wbModels(context.Background(), f.srv.Client(), f.srv.URL, s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,21 +171,25 @@ func b64url(s string) string {
 
 func TestPrepareRequestWorkbuddy(t *testing.T) {
 	f := newWbFake(t)
-	withEndpoint(t, f)
-	cfg := defaultConfig()
-	cfg.Providers = []provider{{ID: "workbuddy", Kind: kindWorkbuddy, Name: "WorkBuddy", BaseURL: wbAPI, Model: "kimi-k3-1"}}
-	sess := &wbSession{AccessToken: "acc-old", RefreshToken: "ref-1", Domain: "copilot.tencent.com", UID: "u-1",
-		Expires: time.Now().UnixMilli() + 3600*1000, RefreshExpiresAt: time.Now().UnixMilli() + 86400*1000}
-	// The token is a day old: the request renews it first.
-	payload := `{"iat":` + fmt.Sprint(time.Now().Unix()-2*86400) + `}`
-	sess.AccessToken = "x." + b64url(payload) + ".y"
-	secrets := newSecrets()
-	a := newApp(cfg, secrets, &fakeDesktop{}, &fakeClipboard{})
-	a.configPath = t.TempDir() + "/config.json"
-	if err := a.saveSession(cfg.Providers[0], sess); err != nil {
+	cfg := testCoreConfig()
+	cfg.Providers = []Provider{{ID: "workbuddy", Kind: KindWorkbuddy, Name: "WorkBuddy", BaseURL: WorkBuddyAPI, Model: "kimi-k3-1"}}
+	cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = "workbuddy", "workbuddy", "workbuddy"
+	dir := t.TempDir()
+	secrets := newMemorySecrets()
+	c, err := NewWithConfig(cfg, Options{DataDir: dir, Secrets: secrets, WorkBuddyEndpoint: f.srv.URL})
+	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := a.prepareRequest(context.Background(), cfg.Providers[0])
+	p := cfg.Providers[0]
+	sess := &wbSession{AccessToken: "acc-old", RefreshToken: "ref-1", Domain: "copilot.tencent.com", UID: "u-1",
+		Expires: time.Now().UnixMilli() + 3600*1000, RefreshExpiresAt: time.Now().UnixMilli() + 86400*1000}
+	// The token is two days old: preparing the request renews it first.
+	payload := `{"iat":` + fmt.Sprint(time.Now().Unix()-2*86400) + `}`
+	sess.AccessToken = "x." + b64url(payload) + ".y"
+	if err := c.store.saveSession(p, sess); err != nil {
+		t.Fatal(err)
+	}
+	req, err := c.engine.prepareRequest(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,109 +199,39 @@ func TestPrepareRequestWorkbuddy(t *testing.T) {
 	if req.Headers["X-User-Id"] != "u-1" || req.Headers["User-Agent"] != wbUserAgent() {
 		t.Errorf("headers %+v", req.Headers)
 	}
-	// The renewed session is saved.
-	if saved := a.loadSession(cfg.Providers[0]); saved == nil || saved.AccessToken != "acc-2" {
+	// The renewed session is durable and can be read back by a fresh store,
+	// not merely served from this store's in-memory cache.
+	if saved := c.store.loadSession(p); saved == nil || saved.AccessToken != "acc-2" {
 		t.Errorf("saved session %+v", saved)
+	}
+	file := filepath.Join(dir, "session-workbuddy.enc")
+	data, err := os.ReadFile(file)
+	if err != nil || len(data) == 0 {
+		t.Fatalf("session file: %v, %d bytes", err, len(data))
+	}
+	if strings.Contains(string(data), "acc-2") {
+		t.Error("session file contains a plaintext access token")
+	}
+	fresh := newStore(cfg, dir, secrets)
+	if saved := fresh.loadSession(p); saved == nil || saved.AccessToken != "acc-2" || saved.RefreshToken != "ref-2" {
+		t.Errorf("reloaded session %+v", saved)
 	}
 }
 
 func TestPrepareRequestWorkbuddyKey(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.Providers = []provider{{ID: "workbuddy", Kind: kindWorkbuddy, Name: "WorkBuddy", BaseURL: wbAPI, Model: "kimi-k3-1"}}
-	a := newApp(cfg, newSecrets("provider.workbuddy", "ck-test1234"), &fakeDesktop{}, &fakeClipboard{})
-	req, err := a.prepareRequest(context.Background(), cfg.Providers[0])
+	cfg := testCoreConfig()
+	cfg.Providers = []Provider{{ID: "workbuddy", Kind: KindWorkbuddy, Name: "WorkBuddy", BaseURL: WorkBuddyAPI, Model: "kimi-k3-1"}}
+	secrets := newMemorySecrets()
+	_ = secrets.Set("provider.workbuddy", []byte("ck-test1234"))
+	c, err := NewWithConfig(cfg, Options{Secrets: secrets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := c.engine.prepareRequest(context.Background(), cfg.Providers[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if req.APIKey != "ck-test1234" || req.Headers["X-API-Key"] != "ck-test1234" {
 		t.Errorf("key request %+v", req)
-	}
-}
-
-func TestAppNameLanguages(t *testing.T) {
-	for _, tc := range []struct {
-		langs []string
-		want  string
-	}{
-		{[]string{"zh-Hans-CN"}, nameHans},
-		{[]string{"zh-CN"}, nameHans},
-		{[]string{"zh-Hant-TW"}, nameHant},
-		{[]string{"zh-TW"}, nameHant},
-		{[]string{"zh-HK"}, nameHant},
-		{[]string{"zh-MO"}, nameHant},
-		{[]string{"en-US"}, nameEn},
-		{[]string{"ja-JP"}, nameEn},
-		{[]string{"en-US", "zh-Hans-CN"}, nameEn},
-		{[]string{"zh-Hans-CN", "en-US"}, nameHans},
-		{nil, nameEn},
-	} {
-		if got := nameForLanguages(tc.langs); got != tc.want {
-			t.Errorf("%v: %q, want %q", tc.langs, got, tc.want)
-		}
-	}
-}
-
-func TestOpenRouterFreeFirst(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"data":[
-			{"id":"openai/gpt-x","name":"GPT-X","pricing":{"prompt":"0.00001","completion":"0.00002"}},
-			{"id":"google/gemini-free:free","name":"Gemini Free","pricing":{"prompt":"0","completion":"0"}},
-			{"id":"meta/llama-free:free","name":"Llama Free","pricing":{"prompt":"0","completion":"0"}}
-		]}`)
-	}))
-	defer srv.Close()
-	list, err := listModels(context.Background(), srv.Client(), srv.URL, kindOpenRouter, "k")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(list) != 3 || !list[0].Free || !list[1].Free || list[2].Free {
-		t.Errorf("free models not first: %+v", list)
-	}
-	if list[0].Label != "Gemini Free" && list[1].Label != "Gemini Free" {
-		t.Errorf("openrouter labels %+v", list)
-	}
-}
-
-func TestOnboardingWorkbuddySignIn(t *testing.T) {
-	f := newWbFake(t)
-	withEndpoint(t, f)
-	cfg := defaultConfig()
-	h := newHarness(t, cfg, newSecrets())
-	h.a.configPath = t.TempDir() + "/config.json"
-	a := h.a
-	o := newOnboarding(a)
-	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
-	// step onto the model step; WorkBuddy is the default in the CN region.
-	o.step.Set(1)
-	tt.Frame()
-	if err := tt.Click("中国大陆"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("登录 WorkBuddy") {
-		t.Fatalf("texts %q", tt.Texts())
-	}
-	if err := tt.Click("登录 WorkBuddy"); err != nil {
-		t.Fatal(err)
-	}
-	// The browser flow runs in the background; wait for it to finish.
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		tt.Frame()
-		if o.account.Peek() != "" {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if o.account.Peek() == "" {
-		t.Fatalf("no account after sign-in; status %q", o.status.Peek())
-	}
-	tt.Frame()
-	if !tt.HasText("已登录 · 小米") {
-		t.Errorf("texts %q", tt.Texts())
-	}
-	// The session is in the sealed file, readable back.
-	if saved := a.loadSession(provider{ID: "workbuddy", Kind: kindWorkbuddy}); saved == nil || saved.AccessToken != "acc-1" {
-		t.Errorf("saved session %+v", saved)
 	}
 }

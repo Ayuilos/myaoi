@@ -2,13 +2,13 @@ package main
 
 import (
 	"context"
-	"errors"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
@@ -34,9 +34,9 @@ type onboarding struct {
 	loggingIn                *ui.Signal[bool]
 	fetching                 *ui.Signal[bool]
 
-	post   func(func())
+	post    func(func())
 	openURL func(string)
-	cancel context.CancelFunc
+	cancel  context.CancelFunc
 }
 
 // regionOrder is the regions of the region picker, in order.
@@ -91,8 +91,8 @@ func newOnboarding(a *app) *onboarding {
 
 	// The provider the user already has, so its kind and region are chosen
 	// when the guide re-opens over a half-finished configuration.
-	if p, ok := a.cfg.provider(a.cfg.TextProvider); ok {
-		if i := slices.IndexFunc(providerKinds, func(k struct{ Kind, Name, BaseURL, Group string }) bool { return k.Kind == p.Kind }); i >= 0 {
+	if p, ok := a.config().Provider(a.config().TextProvider); ok {
+		if i := slices.IndexFunc(providerKinds, func(k core.ProviderKind) bool { return k.Kind == p.Kind }); i >= 0 {
 			o.kind.Set(i)
 			for r := range regionOrder {
 				if slices.Contains(kindsOf(r), i) {
@@ -135,8 +135,8 @@ func (a *app) showOnboarding() {
 		if o.cancel != nil {
 			o.cancel()
 		}
-		if !a.cfg.Onboarded {
-			a.updateConfig(func(c *config) { c.Onboarded = true })
+		if !a.config().Onboarded {
+			_ = a.kernel.SetOnboarded(true)
 		}
 	})
 	a.onboardWin.Center()
@@ -148,24 +148,24 @@ func (a *app) finishOnboarding() {
 		a.onboardWin = nil
 		w.Close()
 	}
-	a.updateConfig(func(c *config) { c.Onboarded = true })
+	_ = a.kernel.SetOnboarded(true)
 }
 
 var (
-	stepDot   = s.Of(s.FontSize(12), s.Padding(3, 10), s.Radius(999), s.TextColor(s.Palette.TextMuted))
-	stepOn    = s.Of(stepDot, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
-	permCard  = s.Of(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Surface))
-	obTitle   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
-	obPage    = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 32, 16, 32), s.Gap(12))
-	obButtons = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Width(s.Fill))
-	provCard  = s.Of(s.Padding(7, 12), s.Radius(9), s.Gap(1), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
+	stepDot    = s.Of(s.FontSize(12), s.Padding(3, 10), s.Radius(999), s.TextColor(s.Palette.TextMuted))
+	stepOn     = s.Of(stepDot, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+	permCard   = s.Of(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.Padding(12, 14), s.Radius(10), s.Background(s.Palette.Surface))
+	obTitle    = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
+	obPage     = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 32, 16, 32), s.Gap(12))
+	obButtons  = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Width(s.Fill))
+	provCard   = s.Of(s.Padding(7, 12), s.Radius(9), s.Gap(1), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	provCardOn = s.Of(provCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2), s.Background(s.Palette.Accent.Alpha(0.12)))
 )
 
 func (a *app) onboardingView(o *onboarding) {
 	c := ui.Current()
 	o.post, o.openURL = c.Post, c.OpenURL
-	applyTheme(a.cfg.Theme)
+	applyTheme(a.config().Theme)
 	// Permissions change in System Settings: look again while the guide is open.
 	refresh := func() {
 		if runtime.GOOS == "darwin" {
@@ -209,7 +209,7 @@ func (a *app) onboardingView(o *onboarding) {
 func (a *app) permissionsStep(o *onboarding) {
 	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(14), s.Align(s.Center)).Children(func() {
 		ui.Box().Style(s.Width(64), s.Height(64), s.Radius(16), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Image(mascot).Style(s.Width(48), s.Height(48))
+			ui.Image(mascot()).Style(s.Width(48), s.Height(48))
 		})
 		ui.Column().Style(s.Gap(4), s.Grow(1)).Children(func() {
 			ui.Text("授予必要的系统权限").Style(obTitle)
@@ -345,7 +345,7 @@ func (a *app) modelStep(o *onboarding) {
 	})
 	a.modelPicker(o.post, o.model, o.models, o.fetching, o.status, func() provider {
 		return a.onboardingProvider(o)
-	})
+	}, func() string { return strings.TrimSpace(o.key.Peek()) })
 	ui.Text(o.status).Style(statusText)
 	ui.Spacer()
 	ui.Row().Style(obButtons).Children(func() {
@@ -400,7 +400,7 @@ func (a *app) onboardingORSignIn(o *onboarding) {
 	post, openURL := o.post, o.openURL
 	go func() {
 		defer cancel()
-		key, err := a.runOpenRouterSignIn(ctx, post, openURL)
+		key, err := a.kernel.ConnectOpenRouter(ctx, "", func(u string) { post(func() { openURL(u) }) })
 		post(func() {
 			o.loggingIn.Set(false)
 			if err != nil {
@@ -424,9 +424,10 @@ func (a *app) onboardingSignIn(o *onboarding) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	o.cancel = cancel
 	post, openURL := o.post, o.openURL
+	provider := a.onboardingProvider(o)
 	go func() {
 		defer cancel()
-		sess, err := a.signInWorkbuddy(ctx, post, openURL)
+		account, err := a.kernel.SignInWorkBuddy(ctx, provider, func(u string) { post(func() { openURL(u) }) })
 		post(func() {
 			o.loggingIn.Set(false)
 			if err != nil {
@@ -435,19 +436,12 @@ func (a *app) onboardingSignIn(o *onboarding) {
 				}
 				return
 			}
-			p := a.onboardingProvider(o)
-			if err := a.saveSession(p, sess); err != nil {
-				logAuthf("saveSession: %v", err)
-				o.status.Set("保存登录信息失败：" + err.Error())
-				return
-			}
-			logAuthf("saveSession: 完成")
-			name := sess.Nickname
+			name := account
 			if name == "" {
 				name = "WorkBuddy 账号"
 			}
 			o.account.Set(name)
-			a.fetchModels(post, o.model, o.models, o.fetching, o.status, p, true)
+			a.fetchModels(post, o.model, o.models, o.fetching, o.status, provider, true)
 		})
 	}()
 }
@@ -467,11 +461,11 @@ func (a *app) onboardingProvider(o *onboarding) provider {
 
 // modelPicker is the model row of the guide and the settings: a manual
 // input, a dropdown of the models fetched, and the fetch button.
-func (a *app) modelPicker(post func(func()), model *ui.Signal[string], models *ui.Signal[[]modelOption], fetching *ui.Signal[bool], status *ui.Signal[string], p func() provider) {
+func (a *app) modelPicker(post func(func()), model *ui.Signal[string], models *ui.Signal[[]modelOption], fetching *ui.Signal[bool], status *ui.Signal[string], p func() provider, key func() string) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.TextInput(model).Placeholder("模型 ID").Label("模型").Style(s.Grow(1))
 		ui.Button("获取模型列表").Style(smallButton).Disabled(fetching.Get).OnClick(func() {
-			a.fetchModels(post, model, models, fetching, status, p(), false)
+			a.fetchModels(post, model, models, fetching, status, p(), false, key())
 		})
 	})
 	ui.Show(func() bool { return len(models.Get()) > 0 }, func() {
@@ -494,7 +488,7 @@ func modelIDs(models *ui.Signal[[]modelOption]) func() []string {
 
 // fetchModels lists the provider's models into the picker, picking a free
 // one first where there is one.
-func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *ui.Signal[[]modelOption], fetching *ui.Signal[bool], status *ui.Signal[string], p provider, silent bool) {
+func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *ui.Signal[[]modelOption], fetching *ui.Signal[bool], status *ui.Signal[string], p provider, silent bool, keys ...string) {
 	if fetching.Peek() {
 		return
 	}
@@ -502,10 +496,14 @@ func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *u
 	if !silent {
 		status.Set("正在获取模型列表…")
 	}
-		go func() {
+	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		list, err := a.models(ctx, p)
+		key := ""
+		if len(keys) > 0 {
+			key = keys[0]
+		}
+		list, err := a.kernel.ListDraftModels(ctx, p, key)
 		post(func() {
 			fetching.Set(false)
 			if err != nil {
@@ -538,54 +536,16 @@ func (a *app) saveOnboardingProvider(o *onboarding) error {
 	if err := validateBaseURL(p.BaseURL); err != nil {
 		return err
 	}
-	key := strings.TrimSpace(o.key.Peek())
-	if p.Model == "" {
-		return errNoModel
-	}
-	switch a.authStateSaveable(p, key) {
-	case "none":
-		if p.Kind == kindWorkbuddy {
-			return errors.New("请先登录 WorkBuddy 或填写 API Key")
-		}
-		return errNoAPIKey
-	}
-	if id := p.ID; true {
-		if cur, ok := a.cfg.provider(a.cfg.TextProvider); ok && cur.Kind == p.Kind {
-			p.ID = cur.ID
-		} else {
-			p.ID = id
-		}
-	}
-	p.Name = a.uniqueName(p.Name, p.ID)
-	if key != "" {
-		if err := a.secrets.Set(p.secretKey(), []byte(key)); err != nil {
-			return err
-		}
-	}
-	return a.updateConfig(func(c *config) {
-		if i := slices.IndexFunc(c.Providers, func(x provider) bool { return x.ID == p.ID }); i >= 0 {
-			c.Providers[i] = p
-		} else {
-			c.Providers = append(c.Providers, p)
-		}
-		c.TextProvider, c.OCRProvider, c.TemplateProvider = p.ID, p.ID, p.ID
-	})
-}
-
-// authStateSaveable is authState with a key typed but not saved yet.
-func (a *app) authStateSaveable(p provider, key string) string {
-	if key != "" {
-		return "key"
-	}
-	return a.authState(p)
+	_, err := a.kernel.SaveOnboardingProvider(p, strings.TrimSpace(o.key.Peek()))
+	return err
 }
 
 func (a *app) keysStep(o *onboarding) {
 	ui.Text("快捷键说明").Style(obTitle)
 	ui.Column().Style(group).Children(func() {
 		for _, r := range [][2]string{
-			{"唤出面板，有选中文字时自动翻译", keysText(a.cfg.PanelShortcut)},
-			{"截图识别并翻译", keysText(a.cfg.OCRShortcut)},
+			{"唤出面板，有选中文字时自动翻译", keysText(a.config().PanelShortcut)},
+			{"截图识别并翻译", keysText(a.config().OCRShortcut)},
 			{"在面板里切换翻译 / 重排 / 截图 / 模板", "Tab"},
 			{"执行 · 换行", "↵ · ⇧↵"},
 			{"用结果替换原来选中的文字", ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
@@ -607,10 +567,10 @@ func (a *app) keysStep(o *onboarding) {
 func (a *app) doneStep(o *onboarding) {
 	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Width(120), s.Height(120), s.Radius(28), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Image(mascot).Style(s.Width(88), s.Height(88))
+			ui.Image(mascot()).Style(s.Width(88), s.Height(88))
 		})
 		ui.Text("一切就绪").Style(obTitle)
-		ui.Text("喵译会待在菜单栏里。选中文字，按 " + keysText(a.cfg.PanelShortcut) + " 就能翻译。").Style(caption)
+		ui.Text("喵译会待在菜单栏里。选中文字，按 " + keysText(a.config().PanelShortcut) + " 就能翻译。").Style(caption)
 	})
 	ui.Row().Style(obButtons).Children(func() {
 		ui.Spacer()

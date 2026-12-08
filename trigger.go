@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -36,7 +37,7 @@ func (t *trigger) gesture(g string) {
 		// Let the app take the selection in.
 		time.Sleep(60 * time.Millisecond)
 		app := t.a.desk.frontmostApp()
-		if ownApp(app) || t.a.cfg.blocked(app) {
+		if ownApp(app) || t.a.config().Blocked(app) {
 			return
 		}
 		text, err := t.a.desk.selectedText()
@@ -96,6 +97,8 @@ func (t *trigger) open() {
 	a := t.a
 	a.onPanel(func() {
 		a.panel.loadSelection(text, true)
+		app := a.desk.frontmostApp()
+		a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
 		a.run()
 		a.show()
 	})
@@ -106,6 +109,6 @@ func (t *trigger) view() {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(triggerSize/2), s.Background(s.Palette.Background),
 		s.BorderColor(terracotta.Alpha(0.5)), s.BorderWidth(1), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
 		Label("用喵译打开").OnClick(t.open).Children(func() {
-		ui.Image(mascot).Style(s.Width(20), s.Height(20))
+		ui.Image(mascot()).Style(s.Width(20), s.Height(20))
 	})
 }

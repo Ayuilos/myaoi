@@ -10,13 +10,6 @@ import (
 	"github.com/egoist/mygo/transfer"
 )
 
-// appInfo names the app the user is in: its bundle identifier on macOS,
-// its executable elsewhere.
-type appInfo struct {
-	ID   string
-	Name string
-}
-
 // desktop is what the app reaches of the desktop around it, which each
 // platform implements (desktop_darwin.go, desktop_windows.go,
 // desktop_linux.go) and tests fake.
