@@ -3,6 +3,17 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.1] - 2026-12-08
+
+### Changed
+- **Upgraded MyGo runtime to `v1.0.0-beta.7`**: brings ~37× faster zero-allocation UI layout, cleaner element binding disposal on removed views, and focus preservation across dynamic view updates.
+- **Bilingual README & release automation**: added English/Chinese READMEs with authentic Retina app screenshots, vertical promo poster, serialized artifact uploads, and automatic release publishing.
+
+### Fixed
+- **macOS**: `Window.Hide()` now exits fullscreen cleanly before hiding, and packaged `.dmg` images no longer contain `.fseventsd` artifacts.
+- **Windows**: removed the 1px light border artifact along the top edge of frameless floating windows (panel and selection trigger).
+- **Linux**: fixed startup crashes on NVIDIA proprietary drivers under Wayland + GTK4 + Vulkan, and improved high-resolution / Wayland scroll wheel behavior.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
