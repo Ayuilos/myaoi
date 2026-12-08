@@ -135,11 +135,13 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		}
 	}
 	return BlockInput{
-		Text:             currentText,
-		Image:            input.Image,
-		InputText:        input.Text,
-		TargetLang:       target,
-		DefaultOCREngine: defaultOCREngine,
+		Text:               currentText,
+		Image:              input.Image,
+		InputText:          input.Text,
+		TargetLang:         target,
+		RewriteStyle:       input.RewriteStyle,
+		RewriteInstruction: input.RewriteInstruction,
+		DefaultOCREngine:   defaultOCREngine,
 		Source:           input.Source,
 		StepOutputs:      copyStepOutputs(outputs),
 		Params:           copyStepConfig(step.Config),
@@ -173,10 +175,10 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	if f.Input == "" {
 		f.Input = MediaText
 	}
-	if err := ValidateFlow(fe.registry, f, allowElevated); err != nil {
+	cfg := fe.store.Snapshot().Config
+	if err := validateFlowWithTargets(fe.registry, f, allowElevated, cfg.ValidTargetLang); err != nil {
 		return result, err
 	}
-	cfg := fe.store.Snapshot().Config
 	needsExt, needsSys := FlowTrustNeeds(fe.registry, f)
 	if needsExt && (!allowElevated || !cfg.AllowExternalBlocks) {
 		return result, errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
@@ -188,8 +190,8 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		return result, errors.New("图像流水线需要截图输入")
 	}
 	target := targetOrDefault(cfg.TargetLang, input.TargetLang)
-	if err := validateTargetLang(target); err != nil {
-		return result, err
+	if !cfg.ValidTargetLang(target) {
+		return result, errInvalidTargetLang
 	}
 
 	result.FlowID, result.FlowName = f.ID, f.Name

@@ -226,6 +226,12 @@ func TestPanelOCRFlowSwitchAndEditRerun(t *testing.T) {
 	h.a.show = func() { h.shown++; h.visible = true }
 	h.a.visible = func() bool { return h.visible }
 	h.tt = ui.NewTester(h.a.panelView, panelWidth, panelHeight)
+	t.Cleanup(func() { h.tt.SetLocale("") })
+	h.tt.SetLocale("")
+	h.tt.SetLocale("zh-Hans")
+	h.tt.Frame()
+	h.a.panel.sync(h.a, h.a.kernel.Snapshot())
+	h.tt.Frame()
 
 	h.a.startCapture()
 	h.settle(func() bool { return h.a.panel.input.Peek() != "" && !h.a.panel.busy.Peek() })
@@ -294,7 +300,45 @@ func TestSettingsFlowComposerAndDryRun(t *testing.T) {
 	st.tplFilter.Set(0)
 	tt.Frame()
 
-	// 3. Open AI Flow Composer, single-turn then multi-turn incremental refinement.
+	// 2b. "+ 新建" opens the clean manual editor directly with AI composer collapsed.
+	if err := tt.Click("+ 新建"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.aiComposeMode.Peek() || st.aiPanelOpen.Peek() || !tt.HasText("流水线名称") || !tt.HasText("✦ 用 AI 辅助") || tt.HasText("描述你的需求") {
+		t.Fatalf("manual new flow should open clean editor without AI composer expanded: compose=%v panel=%v texts=%q", st.aiComposeMode.Peek(), st.aiPanelOpen.Peek(), tt.Texts())
+	}
+	if err := tt.Click("← 返回列表"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// 3. Open focused AI Flow Composer, test example chip & switch-to-manual, then run single-turn & multi-turn refinement.
+	if err := tt.Click("✦ 用 AI 组合流水线"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !st.aiComposeMode.Peek() || !tt.HasText("描述你想要的处理流程") || !tt.HasText("改为手动编辑") || tt.HasText("流水线名称") || tt.HasText("✓ 保存流水线") {
+		t.Fatalf("AI compose button should open focused AI creation view: compose=%v texts=%q", st.aiComposeMode.Peek(), tt.Texts())
+	}
+	if err := tt.Click("先去掉 PDF 断行，再同时输出中文译文和 3 条核心要点"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.aiAsk.Peek() != "先去掉 PDF 断行，再同时输出中文译文和 3 条核心要点" {
+		t.Fatalf("example chip did not populate aiAsk: %q", st.aiAsk.Peek())
+	}
+	if err := tt.Click("改为手动编辑"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.aiComposeMode.Peek() || st.aiPanelOpen.Peek() || !tt.HasText("流水线名称") {
+		t.Fatalf("switch to manual editor failed: compose=%v panel=%v texts=%q", st.aiComposeMode.Peek(), st.aiPanelOpen.Peek(), tt.Texts())
+	}
+	if err := tt.Click("← 返回列表"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if err := tt.Click("✦ 用 AI 组合流水线"); err != nil {
 		t.Fatal(err)
 	}
@@ -303,6 +347,9 @@ func TestSettingsFlowComposerAndDryRun(t *testing.T) {
 	st.aiAsk.Set("先去断行再翻译成中文")
 	a.draftFlow(st)
 	h.settle(func() bool { tt.Frame(); return st.tName.Peek() == "论文速读" })
+	if st.aiComposeMode.Peek() || !st.aiPanelOpen.Peek() || st.aiAsk.Peek() != "" || !tt.HasText("更新流水线") || !tt.HasText("流水线名称") {
+		t.Fatalf("after AI draft generation should transition into editor with AI refine open: compose=%v panel=%v ask=%q texts=%q", st.aiComposeMode.Peek(), st.aiPanelOpen.Peek(), st.aiAsk.Peek(), tt.Texts())
+	}
 	if len(st.fStages.Peek()) != 2 {
 		t.Fatalf("expected 2 stages after turn 1, got %d", len(st.fStages.Peek()))
 	}

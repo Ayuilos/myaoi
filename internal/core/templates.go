@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Template is a prompt the user runs on text. Prompt may use {{text}},
@@ -88,11 +90,75 @@ func ParseTemplateDraft(reply string) (Template, error) {
 	return t, nil
 }
 
-// TargetLanguages is the closed whitelist every target language is
-// validated against before it is interpolated into a prompt.
+// TargetLanguages is the built-in target language list. Together with
+// Config.CustomTargetLanguages it forms the closed whitelist validated before
+// interpolating into prompts.
 var TargetLanguages = []string{"简体中文", "繁體中文", "English", "日本語", "한국어", "Français", "Deutsch", "Español"}
 
-// ValidTargetLang reports whether lang is in TargetLanguages.
+// ErrInvalidCustomTargetLang is returned when a user-supplied custom target
+// language name fails safety validation (empty, too long, control characters,
+// or prompt-injection punctuation).
+var ErrInvalidCustomTargetLang = errors.New("目标语言名称不合法：仅支持 1–40 字的语言名称，不能包含换行或特殊控制符号")
+
+// ValidateCustomTargetLang normalizes and validates a user-supplied custom
+// target language name so it is safe to interpolate into prompts.
+func ValidateCustomTargetLang(raw string) (string, error) {
+	lang := strings.TrimSpace(raw)
+	if lang == "" {
+		return "", ErrInvalidCustomTargetLang
+	}
+	if utf8.RuneCountInString(lang) > 40 {
+		return "", ErrInvalidCustomTargetLang
+	}
+	hasLetter := false
+	for _, r := range lang {
+		if unicode.IsControl(r) {
+			return "", ErrInvalidCustomTargetLang
+		}
+		if unicode.IsLetter(r) {
+			hasLetter = true
+			continue
+		}
+		if unicode.IsMark(r) || unicode.IsDigit(r) || r == ' ' {
+			continue
+		}
+		switch r {
+		case '-', '(', ')', '/', '·', '（', '）':
+			continue
+		default:
+			return "", ErrInvalidCustomTargetLang
+		}
+	}
+	if !hasLetter {
+		return "", ErrInvalidCustomTargetLang
+	}
+	return lang, nil
+}
+
+// AllTargetLanguages returns the built-in TargetLanguages followed by valid,
+// deduplicated custom target languages.
+func AllTargetLanguages(custom []string) []string {
+	out := append([]string(nil), TargetLanguages...)
+	seen := make(map[string]bool, len(out)+len(custom))
+	for _, x := range out {
+		seen[strings.ToLower(x)] = true
+	}
+	for _, raw := range custom {
+		lang, err := ValidateCustomTargetLang(raw)
+		if err != nil {
+			continue
+		}
+		key := strings.ToLower(lang)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, lang)
+	}
+	return out
+}
+
+// ValidTargetLang reports whether lang is in the built-in TargetLanguages.
 func ValidTargetLang(lang string) bool {
 	for _, x := range TargetLanguages {
 		if x == lang {

@@ -35,3 +35,7667 @@ type Messages struct{ locale string }
 // "zh-Hant", or of the catalog's language that suits it best, "" for the
 // source language.
 func In(locale string) Messages { return Messages{locale} }
+
+// AppName says "Myaoi"
+// in the language the app shows.
+//
+// Brand name of the app. Keep as 'Myaoi' in non-Chinese languages, '喵译'
+// in Simplified Chinese, '喵譯' in Traditional Chinese.
+func AppName() string {
+	return i18n.Say(func(l string) string { return In(l).AppName() })
+}
+
+// AppName says "Myaoi"
+// in the language of msgs.
+//
+// Brand name of the app. Keep as 'Myaoi' in non-Chinese languages, '喵译'
+// in Simplified Chinese, '喵譯' in Traditional Chinese.
+func (msgs Messages) AppName() string {
+	return Catalog.Format(msgs.locale, "appName", nil)
+}
+
+// AppTagline says "AI translation, rewriting and recognition anywhere, one shortcut away."
+// in the language the app shows.
+func AppTagline() string {
+	return i18n.Say(func(l string) string { return In(l).AppTagline() })
+}
+
+// AppTagline says "AI translation, rewriting and recognition anywhere, one shortcut away."
+// in the language of msgs.
+func (msgs Messages) AppTagline() string {
+	return Catalog.Format(msgs.locale, "appTagline", nil)
+}
+
+// AppPrivacyNote says "API keys are stored in the system keychain; selections and screenshots are only sent to your configured AI provider."
+// in the language the app shows.
+func AppPrivacyNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppPrivacyNote() })
+}
+
+// AppPrivacyNote says "API keys are stored in the system keychain; selections and screenshots are only sent to your configured AI provider."
+// in the language of msgs.
+func (msgs Messages) AppPrivacyNote() string {
+	return Catalog.Format(msgs.locale, "appPrivacyNote", nil)
+}
+
+// AppVersion says "Version {version}"
+// in the language the app shows.
+func AppVersion(version string) string {
+	return i18n.Say(func(l string) string { return In(l).AppVersion(version) })
+}
+
+// AppVersion says "Version {version}"
+// in the language of msgs.
+func (msgs Messages) AppVersion(version string) string {
+	return Catalog.Format(msgs.locale, "appVersion", map[string]any{"version": version})
+}
+
+// MenuEdit says "Edit"
+// in the language the app shows.
+func MenuEdit() string {
+	return i18n.Say(func(l string) string { return In(l).MenuEdit() })
+}
+
+// MenuEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) MenuEdit() string {
+	return Catalog.Format(msgs.locale, "menuEdit", nil)
+}
+
+// MenuCopy says "Copy"
+// in the language the app shows.
+func MenuCopy() string {
+	return i18n.Say(func(l string) string { return In(l).MenuCopy() })
+}
+
+// MenuCopy says "Copy"
+// in the language of msgs.
+func (msgs Messages) MenuCopy() string {
+	return Catalog.Format(msgs.locale, "menuCopy", nil)
+}
+
+// TrayReady says "{app} · Ready"
+// in the language the app shows.
+func TrayReady(app string) string {
+	return i18n.Say(func(l string) string { return In(l).TrayReady(app) })
+}
+
+// TrayReady says "{app} · Ready"
+// in the language of msgs.
+func (msgs Messages) TrayReady(app string) string {
+	return Catalog.Format(msgs.locale, "trayReady", map[string]any{"app": app})
+}
+
+// TrayOpenPanel says "Open Translation Panel"
+// in the language the app shows.
+func TrayOpenPanel() string {
+	return i18n.Say(func(l string) string { return In(l).TrayOpenPanel() })
+}
+
+// TrayOpenPanel says "Open Translation Panel"
+// in the language of msgs.
+func (msgs Messages) TrayOpenPanel() string {
+	return Catalog.Format(msgs.locale, "trayOpenPanel", nil)
+}
+
+// TrayScreenshotOCR says "Screenshot OCR & Translate"
+// in the language the app shows.
+func TrayScreenshotOCR() string {
+	return i18n.Say(func(l string) string { return In(l).TrayScreenshotOCR() })
+}
+
+// TrayScreenshotOCR says "Screenshot OCR & Translate"
+// in the language of msgs.
+func (msgs Messages) TrayScreenshotOCR() string {
+	return Catalog.Format(msgs.locale, "trayScreenshotOCR", nil)
+}
+
+// TraySelectionTrigger says "Floating Selection Icon"
+// in the language the app shows.
+func TraySelectionTrigger() string {
+	return i18n.Say(func(l string) string { return In(l).TraySelectionTrigger() })
+}
+
+// TraySelectionTrigger says "Floating Selection Icon"
+// in the language of msgs.
+func (msgs Messages) TraySelectionTrigger() string {
+	return Catalog.Format(msgs.locale, "traySelectionTrigger", nil)
+}
+
+// TrayCurrentModel says "Model: {model}"
+// in the language the app shows.
+func TrayCurrentModel(model string) string {
+	return i18n.Say(func(l string) string { return In(l).TrayCurrentModel(model) })
+}
+
+// TrayCurrentModel says "Model: {model}"
+// in the language of msgs.
+func (msgs Messages) TrayCurrentModel(model string) string {
+	return Catalog.Format(msgs.locale, "trayCurrentModel", map[string]any{"model": model})
+}
+
+// TrayNoModel says "No model configured"
+// in the language the app shows.
+func TrayNoModel() string {
+	return i18n.Say(func(l string) string { return In(l).TrayNoModel() })
+}
+
+// TrayNoModel says "No model configured"
+// in the language of msgs.
+func (msgs Messages) TrayNoModel() string {
+	return Catalog.Format(msgs.locale, "trayNoModel", nil)
+}
+
+// TrayPreferences says "Settings…"
+// in the language the app shows.
+func TrayPreferences() string {
+	return i18n.Say(func(l string) string { return In(l).TrayPreferences() })
+}
+
+// TrayPreferences says "Settings…"
+// in the language of msgs.
+func (msgs Messages) TrayPreferences() string {
+	return Catalog.Format(msgs.locale, "trayPreferences", nil)
+}
+
+// TrayAboutApp says "About {app}"
+// in the language the app shows.
+func TrayAboutApp(app string) string {
+	return i18n.Say(func(l string) string { return In(l).TrayAboutApp(app) })
+}
+
+// TrayAboutApp says "About {app}"
+// in the language of msgs.
+func (msgs Messages) TrayAboutApp(app string) string {
+	return Catalog.Format(msgs.locale, "trayAboutApp", map[string]any{"app": app})
+}
+
+// TrayQuitApp says "Quit {app}"
+// in the language the app shows.
+func TrayQuitApp(app string) string {
+	return i18n.Say(func(l string) string { return In(l).TrayQuitApp(app) })
+}
+
+// TrayQuitApp says "Quit {app}"
+// in the language of msgs.
+func (msgs Messages) TrayQuitApp(app string) string {
+	return Catalog.Format(msgs.locale, "trayQuitApp", map[string]any{"app": app})
+}
+
+// TriggerOpen says "Open with {app}"
+// in the language the app shows.
+func TriggerOpen(app string) string {
+	return i18n.Say(func(l string) string { return In(l).TriggerOpen(app) })
+}
+
+// TriggerOpen says "Open with {app}"
+// in the language of msgs.
+func (msgs Messages) TriggerOpen(app string) string {
+	return Catalog.Format(msgs.locale, "triggerOpen", map[string]any{"app": app})
+}
+
+// ModeTranslate says "Translate"
+// in the language the app shows.
+func ModeTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).ModeTranslate() })
+}
+
+// ModeTranslate says "Translate"
+// in the language of msgs.
+func (msgs Messages) ModeTranslate() string {
+	return Catalog.Format(msgs.locale, "modeTranslate", nil)
+}
+
+// ModeRewrite says "Rewrite"
+// in the language the app shows.
+func ModeRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).ModeRewrite() })
+}
+
+// ModeRewrite says "Rewrite"
+// in the language of msgs.
+func (msgs Messages) ModeRewrite() string {
+	return Catalog.Format(msgs.locale, "modeRewrite", nil)
+}
+
+// ModeOCR says "Screenshot"
+// in the language the app shows.
+func ModeOCR() string {
+	return i18n.Say(func(l string) string { return In(l).ModeOCR() })
+}
+
+// ModeOCR says "Screenshot"
+// in the language of msgs.
+func (msgs Messages) ModeOCR() string {
+	return Catalog.Format(msgs.locale, "modeOCR", nil)
+}
+
+// ModeFlows says "Pipelines"
+// in the language the app shows.
+func ModeFlows() string {
+	return i18n.Say(func(l string) string { return In(l).ModeFlows() })
+}
+
+// ModeFlows says "Pipelines"
+// in the language of msgs.
+func (msgs Messages) ModeFlows() string {
+	return Catalog.Format(msgs.locale, "modeFlows", nil)
+}
+
+// PanelOCRFlowLabel says "OCR Pipeline:"
+// in the language the app shows.
+func PanelOCRFlowLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PanelOCRFlowLabel() })
+}
+
+// PanelOCRFlowLabel says "OCR Pipeline:"
+// in the language of msgs.
+func (msgs Messages) PanelOCRFlowLabel() string {
+	return Catalog.Format(msgs.locale, "panelOCRFlowLabel", nil)
+}
+
+// PanelOCRFlowAccessible says "OCR Pipeline"
+// in the language the app shows.
+func PanelOCRFlowAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).PanelOCRFlowAccessible() })
+}
+
+// PanelOCRFlowAccessible says "OCR Pipeline"
+// in the language of msgs.
+func (msgs Messages) PanelOCRFlowAccessible() string {
+	return Catalog.Format(msgs.locale, "panelOCRFlowAccessible", nil)
+}
+
+// PanelRecapture says "Recapture"
+// in the language the app shows.
+func PanelRecapture() string {
+	return i18n.Say(func(l string) string { return In(l).PanelRecapture() })
+}
+
+// PanelRecapture says "Recapture"
+// in the language of msgs.
+func (msgs Messages) PanelRecapture() string {
+	return Catalog.Format(msgs.locale, "panelRecapture", nil)
+}
+
+// PanelTargetLang says "Target Language"
+// in the language the app shows.
+func PanelTargetLang() string {
+	return i18n.Say(func(l string) string { return In(l).PanelTargetLang() })
+}
+
+// PanelTargetLang says "Target Language"
+// in the language of msgs.
+func (msgs Messages) PanelTargetLang() string {
+	return Catalog.Format(msgs.locale, "panelTargetLang", nil)
+}
+
+// PanelSettings says "Settings"
+// in the language the app shows.
+func PanelSettings() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSettings() })
+}
+
+// PanelSettings says "Settings"
+// in the language of msgs.
+func (msgs Messages) PanelSettings() string {
+	return Catalog.Format(msgs.locale, "panelSettings", nil)
+}
+
+// PanelCustomInstruction says "+ Custom Instruction"
+// in the language the app shows.
+func PanelCustomInstruction() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCustomInstruction() })
+}
+
+// PanelCustomInstruction says "+ Custom Instruction"
+// in the language of msgs.
+func (msgs Messages) PanelCustomInstruction() string {
+	return Catalog.Format(msgs.locale, "panelCustomInstruction", nil)
+}
+
+// PanelCustomInstructionLabel says "Custom Instruction"
+// in the language the app shows.
+func PanelCustomInstructionLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCustomInstructionLabel() })
+}
+
+// PanelCustomInstructionLabel says "Custom Instruction"
+// in the language of msgs.
+func (msgs Messages) PanelCustomInstructionLabel() string {
+	return Catalog.Format(msgs.locale, "panelCustomInstructionLabel", nil)
+}
+
+// PanelCustomInstructionPlaceholder says "e.g. Rewrite in a tweet-friendly tone"
+// in the language the app shows.
+func PanelCustomInstructionPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCustomInstructionPlaceholder() })
+}
+
+// PanelCustomInstructionPlaceholder says "e.g. Rewrite in a tweet-friendly tone"
+// in the language of msgs.
+func (msgs Messages) PanelCustomInstructionPlaceholder() string {
+	return Catalog.Format(msgs.locale, "panelCustomInstructionPlaceholder", nil)
+}
+
+// PanelAxMissingTitle says "Accessibility permission is required to read selected text automatically"
+// in the language the app shows.
+func PanelAxMissingTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PanelAxMissingTitle() })
+}
+
+// PanelAxMissingTitle says "Accessibility permission is required to read selected text automatically"
+// in the language of msgs.
+func (msgs Messages) PanelAxMissingTitle() string {
+	return Catalog.Format(msgs.locale, "panelAxMissingTitle", nil)
+}
+
+// PanelAxMissingHint says "If it is already enabled in System Settings, select Myaoi, click \"-\" to remove it, then add it again."
+// in the language the app shows.
+func PanelAxMissingHint() string {
+	return i18n.Say(func(l string) string { return In(l).PanelAxMissingHint() })
+}
+
+// PanelAxMissingHint says "If it is already enabled in System Settings, select Myaoi, click \"-\" to remove it, then add it again."
+// in the language of msgs.
+func (msgs Messages) PanelAxMissingHint() string {
+	return Catalog.Format(msgs.locale, "panelAxMissingHint", nil)
+}
+
+// PanelAxRecheck says "Recheck"
+// in the language the app shows.
+func PanelAxRecheck() string {
+	return i18n.Say(func(l string) string { return In(l).PanelAxRecheck() })
+}
+
+// PanelAxRecheck says "Recheck"
+// in the language of msgs.
+func (msgs Messages) PanelAxRecheck() string {
+	return Catalog.Format(msgs.locale, "panelAxRecheck", nil)
+}
+
+// PanelAuthorize says "Authorize"
+// in the language the app shows.
+func PanelAuthorize() string {
+	return i18n.Say(func(l string) string { return In(l).PanelAuthorize() })
+}
+
+// PanelAuthorize says "Authorize"
+// in the language of msgs.
+func (msgs Messages) PanelAuthorize() string {
+	return Catalog.Format(msgs.locale, "panelAuthorize", nil)
+}
+
+// PanelMatchedApp says "For {app}:"
+// in the language the app shows.
+func PanelMatchedApp(app string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelMatchedApp(app) })
+}
+
+// PanelMatchedApp says "For {app}:"
+// in the language of msgs.
+func (msgs Messages) PanelMatchedApp(app string) string {
+	return Catalog.Format(msgs.locale, "panelMatchedApp", map[string]any{"app": app})
+}
+
+// PanelSuggestedFlows says "Suggested pipelines:"
+// in the language the app shows.
+func PanelSuggestedFlows() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSuggestedFlows() })
+}
+
+// PanelSuggestedFlows says "Suggested pipelines:"
+// in the language of msgs.
+func (msgs Messages) PanelSuggestedFlows() string {
+	return Catalog.Format(msgs.locale, "panelSuggestedFlows", nil)
+}
+
+// PanelBackToFlowList says "← Pipeline List"
+// in the language the app shows.
+func PanelBackToFlowList() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBackToFlowList() })
+}
+
+// PanelBackToFlowList says "← Pipeline List"
+// in the language of msgs.
+func (msgs Messages) PanelBackToFlowList() string {
+	return Catalog.Format(msgs.locale, "panelBackToFlowList", nil)
+}
+
+// PanelFlowLabel says "Pipeline · {name}"
+// in the language the app shows.
+func PanelFlowLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFlowLabel(name) })
+}
+
+// PanelFlowLabel says "Pipeline · {name}"
+// in the language of msgs.
+func (msgs Messages) PanelFlowLabel(name string) string {
+	return Catalog.Format(msgs.locale, "panelFlowLabel", map[string]any{"name": name})
+}
+
+// PanelEdit says "Edit"
+// in the language the app shows.
+func PanelEdit() string {
+	return i18n.Say(func(l string) string { return In(l).PanelEdit() })
+}
+
+// PanelEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) PanelEdit() string {
+	return Catalog.Format(msgs.locale, "panelEdit", nil)
+}
+
+// PanelCollapse says "Collapse"
+// in the language the app shows.
+func PanelCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCollapse() })
+}
+
+// PanelCollapse says "Collapse"
+// in the language of msgs.
+func (msgs Messages) PanelCollapse() string {
+	return Catalog.Format(msgs.locale, "panelCollapse", nil)
+}
+
+// PanelSourceLabel says "Source"
+// in the language the app shows.
+func PanelSourceLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSourceLabel() })
+}
+
+// PanelSourceLabel says "Source"
+// in the language of msgs.
+func (msgs Messages) PanelSourceLabel() string {
+	return Catalog.Format(msgs.locale, "panelSourceLabel", nil)
+}
+
+// PanelSourceOCR says "Recognized Text (Editable)"
+// in the language the app shows.
+func PanelSourceOCR() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSourceOCR() })
+}
+
+// PanelSourceOCR says "Recognized Text (Editable)"
+// in the language of msgs.
+func (msgs Messages) PanelSourceOCR() string {
+	return Catalog.Format(msgs.locale, "panelSourceOCR", nil)
+}
+
+// PanelSourceSelection says "Source · From Selection"
+// in the language the app shows.
+func PanelSourceSelection() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSourceSelection() })
+}
+
+// PanelSourceSelection says "Source · From Selection"
+// in the language of msgs.
+func (msgs Messages) PanelSourceSelection() string {
+	return Catalog.Format(msgs.locale, "panelSourceSelection", nil)
+}
+
+// PanelPlaceholderOCR says "Recognized text appears here — edit and press ↵ to rerun"
+// in the language the app shows.
+func PanelPlaceholderOCR() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPlaceholderOCR() })
+}
+
+// PanelPlaceholderOCR says "Recognized text appears here — edit and press ↵ to rerun"
+// in the language of msgs.
+func (msgs Messages) PanelPlaceholderOCR() string {
+	return Catalog.Format(msgs.locale, "panelPlaceholderOCR", nil)
+}
+
+// PanelPlaceholderText says "Type or paste text, press ↵ to run, ⇧↵ for newline"
+// in the language the app shows.
+func PanelPlaceholderText() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPlaceholderText() })
+}
+
+// PanelPlaceholderText says "Type or paste text, press ↵ to run, ⇧↵ for newline"
+// in the language of msgs.
+func (msgs Messages) PanelPlaceholderText() string {
+	return Catalog.Format(msgs.locale, "panelPlaceholderText", nil)
+}
+
+// PanelReadyTitle says "{app} Ready"
+// in the language the app shows.
+func PanelReadyTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelReadyTitle(app) })
+}
+
+// PanelReadyTitle says "{app} Ready"
+// in the language of msgs.
+func (msgs Messages) PanelReadyTitle(app string) string {
+	return Catalog.Format(msgs.locale, "panelReadyTitle", map[string]any{"app": app})
+}
+
+// PanelReadyHint says "Select text and press {panelKeys} to fill & run · {ocrKeys} for screenshot OCR"
+// in the language the app shows.
+func PanelReadyHint(panelKeys string, ocrKeys string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelReadyHint(panelKeys, ocrKeys) })
+}
+
+// PanelReadyHint says "Select text and press {panelKeys} to fill & run · {ocrKeys} for screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) PanelReadyHint(panelKeys string, ocrKeys string) string {
+	return Catalog.Format(msgs.locale, "panelReadyHint", map[string]any{"panelKeys": panelKeys, "ocrKeys": ocrKeys})
+}
+
+// PanelStop says "Stop"
+// in the language the app shows.
+func PanelStop() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStop() })
+}
+
+// PanelStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) PanelStop() string {
+	return Catalog.Format(msgs.locale, "panelStop", nil)
+}
+
+// PanelStepOutput says "Step Output · {name}"
+// in the language the app shows.
+func PanelStepOutput(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStepOutput(name) })
+}
+
+// PanelStepOutput says "Step Output · {name}"
+// in the language of msgs.
+func (msgs Messages) PanelStepOutput(name string) string {
+	return Catalog.Format(msgs.locale, "panelStepOutput", map[string]any{"name": name})
+}
+
+// PanelStepOutputTimed says "Step Output · {name} · {ms}ms"
+// in the language the app shows.
+func PanelStepOutputTimed(name string, ms int) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStepOutputTimed(name, ms) })
+}
+
+// PanelStepOutputTimed says "Step Output · {name} · {ms}ms"
+// in the language of msgs.
+func (msgs Messages) PanelStepOutputTimed(name string, ms int) string {
+	return Catalog.Format(msgs.locale, "panelStepOutputTimed", map[string]any{"name": name, "ms": ms})
+}
+
+// PanelCopyStep says "Copy Step"
+// in the language the app shows.
+func PanelCopyStep() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopyStep() })
+}
+
+// PanelCopyStep says "Copy Step"
+// in the language of msgs.
+func (msgs Messages) PanelCopyStep() string {
+	return Catalog.Format(msgs.locale, "panelCopyStep", nil)
+}
+
+// PanelErrorPrefix says "Error: {msg}"
+// in the language the app shows.
+func PanelErrorPrefix(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelErrorPrefix(msg) })
+}
+
+// PanelErrorPrefix says "Error: {msg}"
+// in the language of msgs.
+func (msgs Messages) PanelErrorPrefix(msg string) string {
+	return Catalog.Format(msgs.locale, "panelErrorPrefix", map[string]any{"msg": msg})
+}
+
+// PanelStepSkippedDetail says "(Condition not met, skipped)"
+// in the language the app shows.
+func PanelStepSkippedDetail() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStepSkippedDetail() })
+}
+
+// PanelStepSkippedDetail says "(Condition not met, skipped)"
+// in the language of msgs.
+func (msgs Messages) PanelStepSkippedDetail() string {
+	return Catalog.Format(msgs.locale, "panelStepSkippedDetail", nil)
+}
+
+// PanelStepSkippedShort says "(Skipped)"
+// in the language the app shows.
+func PanelStepSkippedShort() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStepSkippedShort() })
+}
+
+// PanelStepSkippedShort says "(Skipped)"
+// in the language of msgs.
+func (msgs Messages) PanelStepSkippedShort() string {
+	return Catalog.Format(msgs.locale, "panelStepSkippedShort", nil)
+}
+
+// PanelStepMarkSkipped says " Skipped"
+// in the language the app shows.
+func PanelStepMarkSkipped() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStepMarkSkipped() })
+}
+
+// PanelStepMarkSkipped says " Skipped"
+// in the language of msgs.
+func (msgs Messages) PanelStepMarkSkipped() string {
+	return Catalog.Format(msgs.locale, "panelStepMarkSkipped", nil)
+}
+
+// PanelBranchesCount says "{count} branches"
+// in the language the app shows.
+func PanelBranchesCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).PanelBranchesCount(count) })
+}
+
+// PanelBranchesCount says "{count} branches"
+// in the language of msgs.
+func (msgs Messages) PanelBranchesCount(count int) string {
+	return Catalog.Format(msgs.locale, "panelBranchesCount", map[string]any{"count": count})
+}
+
+// PanelTabsView says "Tab View"
+// in the language the app shows.
+func PanelTabsView() string {
+	return i18n.Say(func(l string) string { return In(l).PanelTabsView() })
+}
+
+// PanelTabsView says "Tab View"
+// in the language of msgs.
+func (msgs Messages) PanelTabsView() string {
+	return Catalog.Format(msgs.locale, "panelTabsView", nil)
+}
+
+// PanelSplitView says "Side-by-Side"
+// in the language the app shows.
+func PanelSplitView() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSplitView() })
+}
+
+// PanelSplitView says "Side-by-Side"
+// in the language of msgs.
+func (msgs Messages) PanelSplitView() string {
+	return Catalog.Format(msgs.locale, "panelSplitView", nil)
+}
+
+// PanelCopyBranch says "Copy"
+// in the language the app shows.
+func PanelCopyBranch() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopyBranch() })
+}
+
+// PanelCopyBranch says "Copy"
+// in the language of msgs.
+func (msgs Messages) PanelCopyBranch() string {
+	return Catalog.Format(msgs.locale, "panelCopyBranch", nil)
+}
+
+// PanelCopyBranchAccessible says "Copy {name}"
+// in the language the app shows.
+func PanelCopyBranchAccessible(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopyBranchAccessible(name) })
+}
+
+// PanelCopyBranchAccessible says "Copy {name}"
+// in the language of msgs.
+func (msgs Messages) PanelCopyBranchAccessible(name string) string {
+	return Catalog.Format(msgs.locale, "panelCopyBranchAccessible", map[string]any{"name": name})
+}
+
+// PanelSearchFlows says "Search pipelines or templates"
+// in the language the app shows.
+func PanelSearchFlows() string {
+	return i18n.Say(func(l string) string { return In(l).PanelSearchFlows() })
+}
+
+// PanelSearchFlows says "Search pipelines or templates"
+// in the language of msgs.
+func (msgs Messages) PanelSearchFlows() string {
+	return Catalog.Format(msgs.locale, "panelSearchFlows", nil)
+}
+
+// PanelNewWithAI says "+ Compose with AI"
+// in the language the app shows.
+func PanelNewWithAI() string {
+	return i18n.Say(func(l string) string { return In(l).PanelNewWithAI() })
+}
+
+// PanelNewWithAI says "+ Compose with AI"
+// in the language of msgs.
+func (msgs Messages) PanelNewWithAI() string {
+	return Catalog.Format(msgs.locale, "panelNewWithAI", nil)
+}
+
+// PanelNoFlowsFound says "No pipelines or templates found"
+// in the language the app shows.
+func PanelNoFlowsFound() string {
+	return i18n.Say(func(l string) string { return In(l).PanelNoFlowsFound() })
+}
+
+// PanelNoFlowsFound says "No pipelines or templates found"
+// in the language of msgs.
+func (msgs Messages) PanelNoFlowsFound() string {
+	return Catalog.Format(msgs.locale, "panelNoFlowsFound", nil)
+}
+
+// PanelBadgeCurrentApp says "Current App"
+// in the language the app shows.
+func PanelBadgeCurrentApp() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBadgeCurrentApp() })
+}
+
+// PanelBadgeCurrentApp says "Current App"
+// in the language of msgs.
+func (msgs Messages) PanelBadgeCurrentApp() string {
+	return Catalog.Format(msgs.locale, "panelBadgeCurrentApp", nil)
+}
+
+// PanelBadgeImage says "Image"
+// in the language the app shows.
+func PanelBadgeImage() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBadgeImage() })
+}
+
+// PanelBadgeImage says "Image"
+// in the language of msgs.
+func (msgs Messages) PanelBadgeImage() string {
+	return Catalog.Format(msgs.locale, "panelBadgeImage", nil)
+}
+
+// PanelBadgeText says "Text"
+// in the language the app shows.
+func PanelBadgeText() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBadgeText() })
+}
+
+// PanelBadgeText says "Text"
+// in the language of msgs.
+func (msgs Messages) PanelBadgeText() string {
+	return Catalog.Format(msgs.locale, "panelBadgeText", nil)
+}
+
+// PanelBadgeBuiltin says "Built-in"
+// in the language the app shows.
+func PanelBadgeBuiltin() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBadgeBuiltin() })
+}
+
+// PanelBadgeBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) PanelBadgeBuiltin() string {
+	return Catalog.Format(msgs.locale, "panelBadgeBuiltin", nil)
+}
+
+// PanelBadgeCustom says "Custom"
+// in the language the app shows.
+func PanelBadgeCustom() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBadgeCustom() })
+}
+
+// PanelBadgeCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) PanelBadgeCustom() string {
+	return Catalog.Format(msgs.locale, "panelBadgeCustom", nil)
+}
+
+// PanelFooterList says "↑↓ Select   ↵ Run   ⌘E Edit   ⌘N Compose with AI   Esc Back"
+// in the language the app shows.
+func PanelFooterList() string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterList() })
+}
+
+// PanelFooterList says "↑↓ Select   ↵ Run   ⌘E Edit   ⌘N Compose with AI   Esc Back"
+// in the language of msgs.
+func (msgs Messages) PanelFooterList() string {
+	return Catalog.Format(msgs.locale, "panelFooterList", nil)
+}
+
+// PanelFooterBusy says "{provider} · Esc Stop"
+// in the language the app shows.
+func PanelFooterBusy(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterBusy(provider) })
+}
+
+// PanelFooterBusy says "{provider} · Esc Stop"
+// in the language of msgs.
+func (msgs Messages) PanelFooterBusy(provider string) string {
+	return Catalog.Format(msgs.locale, "panelFooterBusy", map[string]any{"provider": provider})
+}
+
+// PanelFooterBranches says "{provider} · ←/→ Switch Branch"
+// in the language the app shows.
+func PanelFooterBranches(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterBranches(provider) })
+}
+
+// PanelFooterBranches says "{provider} · ←/→ Switch Branch"
+// in the language of msgs.
+func (msgs Messages) PanelFooterBranches(provider string) string {
+	return Catalog.Format(msgs.locale, "panelFooterBranches", map[string]any{"provider": provider})
+}
+
+// PanelFooterIdle says "{provider} · Tab Switch Mode   ↵ Run   Esc Close"
+// in the language the app shows.
+func PanelFooterIdle(provider string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterIdle(provider) })
+}
+
+// PanelFooterIdle says "{provider} · Tab Switch Mode   ↵ Run   Esc Close"
+// in the language of msgs.
+func (msgs Messages) PanelFooterIdle(provider string) string {
+	return Catalog.Format(msgs.locale, "panelFooterIdle", map[string]any{"provider": provider})
+}
+
+// PanelCopied says "Copied ✓"
+// in the language the app shows.
+func PanelCopied() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopied() })
+}
+
+// PanelCopied says "Copied ✓"
+// in the language of msgs.
+func (msgs Messages) PanelCopied() string {
+	return Catalog.Format(msgs.locale, "panelCopied", nil)
+}
+
+// PanelCopyShortcut says "Copy ⌘C"
+// in the language the app shows.
+func PanelCopyShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopyShortcut() })
+}
+
+// PanelCopyShortcut says "Copy ⌘C"
+// in the language of msgs.
+func (msgs Messages) PanelCopyShortcut() string {
+	return Catalog.Format(msgs.locale, "panelCopyShortcut", nil)
+}
+
+// PanelReplaceShortcut says "Replace ⌘↵"
+// in the language the app shows.
+func PanelReplaceShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).PanelReplaceShortcut() })
+}
+
+// PanelReplaceShortcut says "Replace ⌘↵"
+// in the language of msgs.
+func (msgs Messages) PanelReplaceShortcut() string {
+	return Catalog.Format(msgs.locale, "panelReplaceShortcut", nil)
+}
+
+// PanelRegenerateShortcut says "Regenerate ⌘R"
+// in the language the app shows.
+func PanelRegenerateShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).PanelRegenerateShortcut() })
+}
+
+// PanelRegenerateShortcut says "Regenerate ⌘R"
+// in the language of msgs.
+func (msgs Messages) PanelRegenerateShortcut() string {
+	return Catalog.Format(msgs.locale, "panelRegenerateShortcut", nil)
+}
+
+// PanelKeyEdit says "{key} Edit"
+// in the language the app shows.
+func PanelKeyEdit(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelKeyEdit(key) })
+}
+
+// PanelKeyEdit says "{key} Edit"
+// in the language of msgs.
+func (msgs Messages) PanelKeyEdit(key string) string {
+	return Catalog.Format(msgs.locale, "panelKeyEdit", map[string]any{"key": key})
+}
+
+// PanelKeyCopySource says "{key} Copy Source"
+// in the language the app shows.
+func PanelKeyCopySource(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelKeyCopySource(key) })
+}
+
+// PanelKeyCopySource says "{key} Copy Source"
+// in the language of msgs.
+func (msgs Messages) PanelKeyCopySource(key string) string {
+	return Catalog.Format(msgs.locale, "panelKeyCopySource", map[string]any{"key": key})
+}
+
+// PanelCmdHintWork says "{modes} Modes · {copySrc} Copy Source · {settings} Settings · {quit} Quit"
+// in the language the app shows.
+func PanelCmdHintWork(modes string, copySrc string, settings string, quit string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelCmdHintWork(modes, copySrc, settings, quit) })
+}
+
+// PanelCmdHintWork says "{modes} Modes · {copySrc} Copy Source · {settings} Settings · {quit} Quit"
+// in the language of msgs.
+func (msgs Messages) PanelCmdHintWork(modes string, copySrc string, settings string, quit string) string {
+	return Catalog.Format(msgs.locale, "panelCmdHintWork", map[string]any{"modes": modes, "copySrc": copySrc, "settings": settings, "quit": quit})
+}
+
+// PanelCmdHintList says "{modes} Modes · {edit} Edit · {newFlow} New · {settings} Settings · {quit} Quit"
+// in the language the app shows.
+func PanelCmdHintList(modes string, edit string, newFlow string, settings string, quit string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelCmdHintList(modes, edit, newFlow, settings, quit) })
+}
+
+// PanelCmdHintList says "{modes} Modes · {edit} Edit · {newFlow} New · {settings} Settings · {quit} Quit"
+// in the language of msgs.
+func (msgs Messages) PanelCmdHintList(modes string, edit string, newFlow string, settings string, quit string) string {
+	return Catalog.Format(msgs.locale, "panelCmdHintList", map[string]any{"modes": modes, "edit": edit, "newFlow": newFlow, "settings": settings, "quit": quit})
+}
+
+// PanelInputIsolatedBadge says "Isolated"
+// in the language the app shows.
+func PanelInputIsolatedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).PanelInputIsolatedBadge() })
+}
+
+// PanelInputIsolatedBadge says "Isolated"
+// in the language of msgs.
+func (msgs Messages) PanelInputIsolatedBadge() string {
+	return Catalog.Format(msgs.locale, "panelInputIsolatedBadge", nil)
+}
+
+// PanelInputClipboardBadge says "Clipboard"
+// in the language the app shows.
+func PanelInputClipboardBadge() string {
+	return i18n.Say(func(l string) string { return In(l).PanelInputClipboardBadge() })
+}
+
+// PanelInputClipboardBadge says "Clipboard"
+// in the language of msgs.
+func (msgs Messages) PanelInputClipboardBadge() string {
+	return Catalog.Format(msgs.locale, "panelInputClipboardBadge", nil)
+}
+
+// PanelInputSelectionBadge says "Selection"
+// in the language the app shows.
+func PanelInputSelectionBadge() string {
+	return i18n.Say(func(l string) string { return In(l).PanelInputSelectionBadge() })
+}
+
+// PanelInputSelectionBadge says "Selection"
+// in the language of msgs.
+func (msgs Messages) PanelInputSelectionBadge() string {
+	return Catalog.Format(msgs.locale, "panelInputSelectionBadge", nil)
+}
+
+// PanelInputFromOutputBadge says "From {slot} output"
+// in the language the app shows.
+func PanelInputFromOutputBadge(slot string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelInputFromOutputBadge(slot) })
+}
+
+// PanelInputFromOutputBadge says "From {slot} output"
+// in the language of msgs.
+func (msgs Messages) PanelInputFromOutputBadge(slot string) string {
+	return Catalog.Format(msgs.locale, "panelInputFromOutputBadge", map[string]any{"slot": slot})
+}
+
+// PanelInputFromInputBadge says "From {slot} source"
+// in the language the app shows.
+func PanelInputFromInputBadge(slot string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelInputFromInputBadge(slot) })
+}
+
+// PanelInputFromInputBadge says "From {slot} source"
+// in the language of msgs.
+func (msgs Messages) PanelInputFromInputBadge(slot string) string {
+	return Catalog.Format(msgs.locale, "panelInputFromInputBadge", map[string]any{"slot": slot})
+}
+
+// PanelRefreshSource says "Refresh"
+// in the language the app shows.
+func PanelRefreshSource() string {
+	return i18n.Say(func(l string) string { return In(l).PanelRefreshSource() })
+}
+
+// PanelRefreshSource says "Refresh"
+// in the language of msgs.
+func (msgs Messages) PanelRefreshSource() string {
+	return Catalog.Format(msgs.locale, "panelRefreshSource", nil)
+}
+
+// PanelScreenshotEmptyHint says "Capture a screen region to recognize and process it in this isolated tab."
+// in the language the app shows.
+func PanelScreenshotEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).PanelScreenshotEmptyHint() })
+}
+
+// PanelScreenshotEmptyHint says "Capture a screen region to recognize and process it in this isolated tab."
+// in the language of msgs.
+func (msgs Messages) PanelScreenshotEmptyHint() string {
+	return Catalog.Format(msgs.locale, "panelScreenshotEmptyHint", nil)
+}
+
+// PanelStartCapture says "Capture Region"
+// in the language the app shows.
+func PanelStartCapture() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStartCapture() })
+}
+
+// PanelStartCapture says "Capture Region"
+// in the language of msgs.
+func (msgs Messages) PanelStartCapture() string {
+	return Catalog.Format(msgs.locale, "panelStartCapture", nil)
+}
+
+// PanelAltHintBranches says "{left}/{right} Switch Branch"
+// in the language the app shows.
+func PanelAltHintBranches(left string, right string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelAltHintBranches(left, right) })
+}
+
+// PanelAltHintBranches says "{left}/{right} Switch Branch"
+// in the language of msgs.
+func (msgs Messages) PanelAltHintBranches(left string, right string) string {
+	return Catalog.Format(msgs.locale, "panelAltHintBranches", map[string]any{"left": left, "right": right})
+}
+
+// PanelNoProvider says "No provider configured"
+// in the language the app shows.
+func PanelNoProvider() string {
+	return i18n.Say(func(l string) string { return In(l).PanelNoProvider() })
+}
+
+// PanelNoProvider says "No provider configured"
+// in the language of msgs.
+func (msgs Messages) PanelNoProvider() string {
+	return Catalog.Format(msgs.locale, "panelNoProvider", nil)
+}
+
+// PanelResultTranslate says "Translation · {lang}"
+// in the language the app shows.
+func PanelResultTranslate(lang string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelResultTranslate(lang) })
+}
+
+// PanelResultTranslate says "Translation · {lang}"
+// in the language of msgs.
+func (msgs Messages) PanelResultTranslate(lang string) string {
+	return Catalog.Format(msgs.locale, "panelResultTranslate", map[string]any{"lang": lang})
+}
+
+// PanelResultRewrite says "Rewrite · {style}"
+// in the language the app shows.
+func PanelResultRewrite(style string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelResultRewrite(style) })
+}
+
+// PanelResultRewrite says "Rewrite · {style}"
+// in the language of msgs.
+func (msgs Messages) PanelResultRewrite(style string) string {
+	return Catalog.Format(msgs.locale, "panelResultRewrite", map[string]any{"style": style})
+}
+
+// PanelResultRewriteCustom says "Rewrite · Custom"
+// in the language the app shows.
+func PanelResultRewriteCustom() string {
+	return i18n.Say(func(l string) string { return In(l).PanelResultRewriteCustom() })
+}
+
+// PanelResultRewriteCustom says "Rewrite · Custom"
+// in the language of msgs.
+func (msgs Messages) PanelResultRewriteCustom() string {
+	return Catalog.Format(msgs.locale, "panelResultRewriteCustom", nil)
+}
+
+// PanelStatusRecognizing says "Recognizing…"
+// in the language the app shows.
+func PanelStatusRecognizing() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusRecognizing() })
+}
+
+// PanelStatusRecognizing says "Recognizing…"
+// in the language of msgs.
+func (msgs Messages) PanelStatusRecognizing() string {
+	return Catalog.Format(msgs.locale, "panelStatusRecognizing", nil)
+}
+
+// PanelStatusGenerating says "Generating…"
+// in the language the app shows.
+func PanelStatusGenerating() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusGenerating() })
+}
+
+// PanelStatusGenerating says "Generating…"
+// in the language of msgs.
+func (msgs Messages) PanelStatusGenerating() string {
+	return Catalog.Format(msgs.locale, "panelStatusGenerating", nil)
+}
+
+// PanelStatusStopped says "Stopped"
+// in the language the app shows.
+func PanelStatusStopped() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusStopped() })
+}
+
+// PanelStatusStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) PanelStatusStopped() string {
+	return Catalog.Format(msgs.locale, "panelStatusStopped", nil)
+}
+
+// PanelStatusStepsDone says "{count} steps done · {sec}s"
+// in the language the app shows.
+func PanelStatusStepsDone(count int, sec string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusStepsDone(count, sec) })
+}
+
+// PanelStatusStepsDone says "{count} steps done · {sec}s"
+// in the language of msgs.
+func (msgs Messages) PanelStatusStepsDone(count int, sec string) string {
+	return Catalog.Format(msgs.locale, "panelStatusStepsDone", map[string]any{"count": count, "sec": sec})
+}
+
+// PanelStatusDone says "Done · {sec}s"
+// in the language the app shows.
+func PanelStatusDone(sec string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusDone(sec) })
+}
+
+// PanelStatusDone says "Done · {sec}s"
+// in the language of msgs.
+func (msgs Messages) PanelStatusDone(sec string) string {
+	return Catalog.Format(msgs.locale, "panelStatusDone", map[string]any{"sec": sec})
+}
+
+// PanelStatusSourceCopied says "Source copied"
+// in the language the app shows.
+func PanelStatusSourceCopied() string {
+	return i18n.Say(func(l string) string { return In(l).PanelStatusSourceCopied() })
+}
+
+// PanelStatusSourceCopied says "Source copied"
+// in the language of msgs.
+func (msgs Messages) PanelStatusSourceCopied() string {
+	return Catalog.Format(msgs.locale, "panelStatusSourceCopied", nil)
+}
+
+// PanelErrCaptureFailed says "Screenshot failed: {msg}"
+// in the language the app shows.
+func PanelErrCaptureFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelErrCaptureFailed(msg) })
+}
+
+// PanelErrCaptureFailed says "Screenshot failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) PanelErrCaptureFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "panelErrCaptureFailed", map[string]any{"msg": msg})
+}
+
+// PanelErrOCRFailed says "Recognition failed: {msg}"
+// in the language the app shows.
+func PanelErrOCRFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelErrOCRFailed(msg) })
+}
+
+// PanelErrOCRFailed says "Recognition failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) PanelErrOCRFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "panelErrOCRFailed", map[string]any{"msg": msg})
+}
+
+// PanelErrReplaceFailed says "Replace failed: {msg}"
+// in the language the app shows.
+func PanelErrReplaceFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelErrReplaceFailed(msg) })
+}
+
+// PanelErrReplaceFailed says "Replace failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) PanelErrReplaceFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "panelErrReplaceFailed", map[string]any{"msg": msg})
+}
+
+// PanelErrFlowNotFound says "Pipeline not found"
+// in the language the app shows.
+func PanelErrFlowNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).PanelErrFlowNotFound() })
+}
+
+// PanelErrFlowNotFound says "Pipeline not found"
+// in the language of msgs.
+func (msgs Messages) PanelErrFlowNotFound() string {
+	return Catalog.Format(msgs.locale, "panelErrFlowNotFound", nil)
+}
+
+// SettingsWindowTitle says "{app} Settings"
+// in the language the app shows.
+func SettingsWindowTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWindowTitle(app) })
+}
+
+// SettingsWindowTitle says "{app} Settings"
+// in the language of msgs.
+func (msgs Messages) SettingsWindowTitle(app string) string {
+	return Catalog.Format(msgs.locale, "settingsWindowTitle", map[string]any{"app": app})
+}
+
+// SettingsTabGeneral says "General"
+// in the language the app shows.
+func SettingsTabGeneral() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabGeneral() })
+}
+
+// SettingsTabGeneral says "General"
+// in the language of msgs.
+func (msgs Messages) SettingsTabGeneral() string {
+	return Catalog.Format(msgs.locale, "settingsTabGeneral", nil)
+}
+
+// SettingsTabPanelSlots says "Panel Tabs"
+// in the language the app shows.
+func SettingsTabPanelSlots() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabPanelSlots() })
+}
+
+// SettingsTabPanelSlots says "Panel Tabs"
+// in the language of msgs.
+func (msgs Messages) SettingsTabPanelSlots() string {
+	return Catalog.Format(msgs.locale, "settingsTabPanelSlots", nil)
+}
+
+// SettingsTabProviders says "Providers & Models"
+// in the language the app shows.
+func SettingsTabProviders() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabProviders() })
+}
+
+// SettingsTabProviders says "Providers & Models"
+// in the language of msgs.
+func (msgs Messages) SettingsTabProviders() string {
+	return Catalog.Format(msgs.locale, "settingsTabProviders", nil)
+}
+
+// SettingsTabFlows says "Pipelines & Templates"
+// in the language the app shows.
+func SettingsTabFlows() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabFlows() })
+}
+
+// SettingsTabFlows says "Pipelines & Templates"
+// in the language of msgs.
+func (msgs Messages) SettingsTabFlows() string {
+	return Catalog.Format(msgs.locale, "settingsTabFlows", nil)
+}
+
+// SettingsTabAppearance says "Appearance & Language"
+// in the language the app shows.
+func SettingsTabAppearance() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabAppearance() })
+}
+
+// SettingsTabAppearance says "Appearance & Language"
+// in the language of msgs.
+func (msgs Messages) SettingsTabAppearance() string {
+	return Catalog.Format(msgs.locale, "settingsTabAppearance", nil)
+}
+
+// SettingsTabShortcuts says "Shortcuts"
+// in the language the app shows.
+func SettingsTabShortcuts() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabShortcuts() })
+}
+
+// SettingsTabShortcuts says "Shortcuts"
+// in the language of msgs.
+func (msgs Messages) SettingsTabShortcuts() string {
+	return Catalog.Format(msgs.locale, "settingsTabShortcuts", nil)
+}
+
+// SettingsTabAdvanced says "Advanced"
+// in the language the app shows.
+func SettingsTabAdvanced() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabAdvanced() })
+}
+
+// SettingsTabAdvanced says "Advanced"
+// in the language of msgs.
+func (msgs Messages) SettingsTabAdvanced() string {
+	return Catalog.Format(msgs.locale, "settingsTabAdvanced", nil)
+}
+
+// SettingsTabAbout says "About {app}"
+// in the language the app shows.
+func SettingsTabAbout(app string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTabAbout(app) })
+}
+
+// SettingsTabAbout says "About {app}"
+// in the language of msgs.
+func (msgs Messages) SettingsTabAbout(app string) string {
+	return Catalog.Format(msgs.locale, "settingsTabAbout", map[string]any{"app": app})
+}
+
+// SettingsCmdHintClose says "{key} Close Window"
+// in the language the app shows.
+func SettingsCmdHintClose(key string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCmdHintClose(key) })
+}
+
+// SettingsCmdHintClose says "{key} Close Window"
+// in the language of msgs.
+func (msgs Messages) SettingsCmdHintClose(key string) string {
+	return Catalog.Format(msgs.locale, "settingsCmdHintClose", map[string]any{"key": key})
+}
+
+// GeneralShortcutsTitle says "Global Shortcuts"
+// in the language the app shows.
+func GeneralShortcutsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralShortcutsTitle() })
+}
+
+// GeneralShortcutsTitle says "Global Shortcuts"
+// in the language of msgs.
+func (msgs Messages) GeneralShortcutsTitle() string {
+	return Catalog.Format(msgs.locale, "generalShortcutsTitle", nil)
+}
+
+// GeneralPanelShortcut says "Summon Translation Panel"
+// in the language the app shows.
+func GeneralPanelShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPanelShortcut() })
+}
+
+// GeneralPanelShortcut says "Summon Translation Panel"
+// in the language of msgs.
+func (msgs Messages) GeneralPanelShortcut() string {
+	return Catalog.Format(msgs.locale, "generalPanelShortcut", nil)
+}
+
+// GeneralPanelShortcutNote says "Auto-fills and translates selected text when available"
+// in the language the app shows.
+func GeneralPanelShortcutNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPanelShortcutNote() })
+}
+
+// GeneralPanelShortcutNote says "Auto-fills and translates selected text when available"
+// in the language of msgs.
+func (msgs Messages) GeneralPanelShortcutNote() string {
+	return Catalog.Format(msgs.locale, "generalPanelShortcutNote", nil)
+}
+
+// GeneralOCRShortcut says "Screenshot OCR & Translate"
+// in the language the app shows.
+func GeneralOCRShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCRShortcut() })
+}
+
+// GeneralOCRShortcut says "Screenshot OCR & Translate"
+// in the language of msgs.
+func (msgs Messages) GeneralOCRShortcut() string {
+	return Catalog.Format(msgs.locale, "generalOCRShortcut", nil)
+}
+
+// GeneralOCRShortcutNote says "Capture a screen region, recognize text and translate in the panel"
+// in the language the app shows.
+func GeneralOCRShortcutNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCRShortcutNote() })
+}
+
+// GeneralOCRShortcutNote says "Capture a screen region, recognize text and translate in the panel"
+// in the language of msgs.
+func (msgs Messages) GeneralOCRShortcutNote() string {
+	return Catalog.Format(msgs.locale, "generalOCRShortcutNote", nil)
+}
+
+// GeneralShortcutConflict says "The two shortcuts cannot be the same"
+// in the language the app shows.
+func GeneralShortcutConflict() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralShortcutConflict() })
+}
+
+// GeneralShortcutConflict says "The two shortcuts cannot be the same"
+// in the language of msgs.
+func (msgs Messages) GeneralShortcutConflict() string {
+	return Catalog.Format(msgs.locale, "generalShortcutConflict", nil)
+}
+
+// GeneralShortcutFailed says "Failed to register shortcut (may already be in use): {msg}"
+// in the language the app shows.
+func GeneralShortcutFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).GeneralShortcutFailed(msg) })
+}
+
+// GeneralShortcutFailed says "Failed to register shortcut (may already be in use): {msg}"
+// in the language of msgs.
+func (msgs Messages) GeneralShortcutFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "generalShortcutFailed", map[string]any{"msg": msg})
+}
+
+// GeneralShortcutUpdated says "Shortcuts updated"
+// in the language the app shows.
+func GeneralShortcutUpdated() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralShortcutUpdated() })
+}
+
+// GeneralShortcutUpdated says "Shortcuts updated"
+// in the language of msgs.
+func (msgs Messages) GeneralShortcutUpdated() string {
+	return Catalog.Format(msgs.locale, "generalShortcutUpdated", nil)
+}
+
+// GeneralSelectionTitle says "Selection"
+// in the language the app shows.
+func GeneralSelectionTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralSelectionTitle() })
+}
+
+// GeneralSelectionTitle says "Selection"
+// in the language of msgs.
+func (msgs Messages) GeneralSelectionTitle() string {
+	return Catalog.Format(msgs.locale, "generalSelectionTitle", nil)
+}
+
+// GeneralSelectionTrigger says "Show floating icon on text selection"
+// in the language the app shows.
+func GeneralSelectionTrigger() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralSelectionTrigger() })
+}
+
+// GeneralSelectionTrigger says "Show floating icon on text selection"
+// in the language of msgs.
+func (msgs Messages) GeneralSelectionTrigger() string {
+	return Catalog.Format(msgs.locale, "generalSelectionTrigger", nil)
+}
+
+// GeneralSelectionTriggerNote says "Show a small cat icon near the cursor to open the panel (off by default)"
+// in the language the app shows.
+func GeneralSelectionTriggerNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralSelectionTriggerNote() })
+}
+
+// GeneralSelectionTriggerNote says "Show a small cat icon near the cursor to open the panel (off by default)"
+// in the language of msgs.
+func (msgs Messages) GeneralSelectionTriggerNote() string {
+	return Catalog.Format(msgs.locale, "generalSelectionTriggerNote", nil)
+}
+
+// GeneralSelectionTriggerMacOnly says "Currently macOS only"
+// in the language the app shows.
+func GeneralSelectionTriggerMacOnly() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralSelectionTriggerMacOnly() })
+}
+
+// GeneralSelectionTriggerMacOnly says "Currently macOS only"
+// in the language of msgs.
+func (msgs Messages) GeneralSelectionTriggerMacOnly() string {
+	return Catalog.Format(msgs.locale, "generalSelectionTriggerMacOnly", nil)
+}
+
+// GeneralClipboardFallback says "Fallback to Copy when selection is unreadable"
+// in the language the app shows.
+func GeneralClipboardFallback() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralClipboardFallback() })
+}
+
+// GeneralClipboardFallback says "Fallback to Copy when selection is unreadable"
+// in the language of msgs.
+func (msgs Messages) GeneralClipboardFallback() string {
+	return Catalog.Format(msgs.locale, "generalClipboardFallback", nil)
+}
+
+// GeneralClipboardFallbackNote says "Briefly uses the clipboard for apps without Accessibility selection, then restores it"
+// in the language the app shows.
+func GeneralClipboardFallbackNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralClipboardFallbackNote() })
+}
+
+// GeneralClipboardFallbackNote says "Briefly uses the clipboard for apps without Accessibility selection, then restores it"
+// in the language of msgs.
+func (msgs Messages) GeneralClipboardFallbackNote() string {
+	return Catalog.Format(msgs.locale, "generalClipboardFallbackNote", nil)
+}
+
+// GeneralTargetLangsTitle says "Translation Target Languages"
+// in the language the app shows.
+func GeneralTargetLangsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangsTitle() })
+}
+
+// GeneralTargetLangsTitle says "Translation Target Languages"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangsTitle() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangsTitle", nil)
+}
+
+// GeneralTargetLangsNote says "Built-in languages are always available. Add any custom target language or style (e.g. Русский, Tiếng Việt…"
+// in the language the app shows.
+func GeneralTargetLangsNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangsNote() })
+}
+
+// GeneralTargetLangsNote says "Built-in languages are always available. Add any custom target language or style (e.g. Русский, Tiếng Việt…"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangsNote() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangsNote", nil)
+}
+
+// GeneralTargetLangBuiltinBadge says "Built-in"
+// in the language the app shows.
+func GeneralTargetLangBuiltinBadge() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangBuiltinBadge() })
+}
+
+// GeneralTargetLangBuiltinBadge says "Built-in"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangBuiltinBadge() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangBuiltinBadge", nil)
+}
+
+// GeneralTargetLangPlaceholder says "e.g. Русский, Tiếng Việt, Classical Chinese"
+// in the language the app shows.
+func GeneralTargetLangPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangPlaceholder() })
+}
+
+// GeneralTargetLangPlaceholder says "e.g. Русский, Tiếng Việt, Classical Chinese"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangPlaceholder() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangPlaceholder", nil)
+}
+
+// GeneralTargetLangAddLabel says "Add target language"
+// in the language the app shows.
+func GeneralTargetLangAddLabel() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangAddLabel() })
+}
+
+// GeneralTargetLangAddLabel says "Add target language"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangAddLabel() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangAddLabel", nil)
+}
+
+// GeneralTargetLangAddBtn says "+ Add Language"
+// in the language the app shows.
+func GeneralTargetLangAddBtn() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangAddBtn() })
+}
+
+// GeneralTargetLangAddBtn says "+ Add Language"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangAddBtn() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangAddBtn", nil)
+}
+
+// GeneralTargetLangRemoveLabel says "Remove {lang}"
+// in the language the app shows.
+func GeneralTargetLangRemoveLabel(lang string) string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangRemoveLabel(lang) })
+}
+
+// GeneralTargetLangRemoveLabel says "Remove {lang}"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangRemoveLabel(lang string) string {
+	return Catalog.Format(msgs.locale, "generalTargetLangRemoveLabel", map[string]any{"lang": lang})
+}
+
+// GeneralTargetLangDuplicate says "This target language is already in the list"
+// in the language the app shows.
+func GeneralTargetLangDuplicate() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralTargetLangDuplicate() })
+}
+
+// GeneralTargetLangDuplicate says "This target language is already in the list"
+// in the language of msgs.
+func (msgs Messages) GeneralTargetLangDuplicate() string {
+	return Catalog.Format(msgs.locale, "generalTargetLangDuplicate", nil)
+}
+
+// GeneralOCRTitle says "Screenshot OCR"
+// in the language the app shows.
+func GeneralOCRTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCRTitle() })
+}
+
+// GeneralOCRTitle says "Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) GeneralOCRTitle() string {
+	return Catalog.Format(msgs.locale, "generalOCRTitle", nil)
+}
+
+// GeneralOCREngine says "Recognition Engine"
+// in the language the app shows.
+func GeneralOCREngine() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCREngine() })
+}
+
+// GeneralOCREngine says "Recognition Engine"
+// in the language of msgs.
+func (msgs Messages) GeneralOCREngine() string {
+	return Catalog.Format(msgs.locale, "generalOCREngine", nil)
+}
+
+// GeneralOCREngineNote says "AI Vision uses the model assigned to Screenshot OCR in Providers & Models"
+// in the language the app shows.
+func GeneralOCREngineNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCREngineNote() })
+}
+
+// GeneralOCREngineNote says "AI Vision uses the model assigned to Screenshot OCR in Providers & Models"
+// in the language of msgs.
+func (msgs Messages) GeneralOCREngineNote() string {
+	return Catalog.Format(msgs.locale, "generalOCREngineNote", nil)
+}
+
+// GeneralOCREngineNonMacNote says "This platform uses AI Vision and requires an image-capable model"
+// in the language the app shows.
+func GeneralOCREngineNonMacNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCREngineNonMacNote() })
+}
+
+// GeneralOCREngineNonMacNote says "This platform uses AI Vision and requires an image-capable model"
+// in the language of msgs.
+func (msgs Messages) GeneralOCREngineNonMacNote() string {
+	return Catalog.Format(msgs.locale, "generalOCREngineNonMacNote", nil)
+}
+
+// GeneralOCREngineSystem says "System OCR (Local)"
+// in the language the app shows.
+func GeneralOCREngineSystem() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCREngineSystem() })
+}
+
+// GeneralOCREngineSystem says "System OCR (Local)"
+// in the language of msgs.
+func (msgs Messages) GeneralOCREngineSystem() string {
+	return Catalog.Format(msgs.locale, "generalOCREngineSystem", nil)
+}
+
+// GeneralOCREngineAI says "AI Vision"
+// in the language the app shows.
+func GeneralOCREngineAI() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOCREngineAI() })
+}
+
+// GeneralOCREngineAI says "AI Vision"
+// in the language of msgs.
+func (msgs Messages) GeneralOCREngineAI() string {
+	return Catalog.Format(msgs.locale, "generalOCREngineAI", nil)
+}
+
+// GeneralDefaultOCRFlow says "Default Screenshot Pipeline"
+// in the language the app shows.
+func GeneralDefaultOCRFlow() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralDefaultOCRFlow() })
+}
+
+// GeneralDefaultOCRFlow says "Default Screenshot Pipeline"
+// in the language of msgs.
+func (msgs Messages) GeneralDefaultOCRFlow() string {
+	return Catalog.Format(msgs.locale, "generalDefaultOCRFlow", nil)
+}
+
+// GeneralDefaultOCRFlowNote says "Image pipeline run automatically after pressing the screenshot shortcut"
+// in the language the app shows.
+func GeneralDefaultOCRFlowNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralDefaultOCRFlowNote() })
+}
+
+// GeneralDefaultOCRFlowNote says "Image pipeline run automatically after pressing the screenshot shortcut"
+// in the language of msgs.
+func (msgs Messages) GeneralDefaultOCRFlowNote() string {
+	return Catalog.Format(msgs.locale, "generalDefaultOCRFlowNote", nil)
+}
+
+// GeneralPermissionsTitle says "System Permissions"
+// in the language the app shows.
+func GeneralPermissionsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermissionsTitle() })
+}
+
+// GeneralPermissionsTitle says "System Permissions"
+// in the language of msgs.
+func (msgs Messages) GeneralPermissionsTitle() string {
+	return Catalog.Format(msgs.locale, "generalPermissionsTitle", nil)
+}
+
+// GeneralPermAxTitle says "Accessibility"
+// in the language the app shows.
+func GeneralPermAxTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermAxTitle() })
+}
+
+// GeneralPermAxTitle says "Accessibility"
+// in the language of msgs.
+func (msgs Messages) GeneralPermAxTitle() string {
+	return Catalog.Format(msgs.locale, "generalPermAxTitle", nil)
+}
+
+// GeneralPermAxNote says "Read selected text and replace results back into the source app"
+// in the language the app shows.
+func GeneralPermAxNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermAxNote() })
+}
+
+// GeneralPermAxNote says "Read selected text and replace results back into the source app"
+// in the language of msgs.
+func (msgs Messages) GeneralPermAxNote() string {
+	return Catalog.Format(msgs.locale, "generalPermAxNote", nil)
+}
+
+// GeneralPermScrTitle says "Screen Recording"
+// in the language the app shows.
+func GeneralPermScrTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermScrTitle() })
+}
+
+// GeneralPermScrTitle says "Screen Recording"
+// in the language of msgs.
+func (msgs Messages) GeneralPermScrTitle() string {
+	return Catalog.Format(msgs.locale, "generalPermScrTitle", nil)
+}
+
+// GeneralPermScrNote says "Capture screen regions for text recognition (restart required after granting)"
+// in the language the app shows.
+func GeneralPermScrNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermScrNote() })
+}
+
+// GeneralPermScrNote says "Capture screen regions for text recognition (restart required after granting)"
+// in the language of msgs.
+func (msgs Messages) GeneralPermScrNote() string {
+	return Catalog.Format(msgs.locale, "generalPermScrNote", nil)
+}
+
+// GeneralPermGranted says "Granted"
+// in the language the app shows.
+func GeneralPermGranted() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermGranted() })
+}
+
+// GeneralPermGranted says "Granted"
+// in the language of msgs.
+func (msgs Messages) GeneralPermGranted() string {
+	return Catalog.Format(msgs.locale, "generalPermGranted", nil)
+}
+
+// GeneralPermNotGranted says "Not Granted"
+// in the language the app shows.
+func GeneralPermNotGranted() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermNotGranted() })
+}
+
+// GeneralPermNotGranted says "Not Granted"
+// in the language of msgs.
+func (msgs Messages) GeneralPermNotGranted() string {
+	return Catalog.Format(msgs.locale, "generalPermNotGranted", nil)
+}
+
+// GeneralPermGrantAxLabel says "Grant Accessibility Permission"
+// in the language the app shows.
+func GeneralPermGrantAxLabel() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermGrantAxLabel() })
+}
+
+// GeneralPermGrantAxLabel says "Grant Accessibility Permission"
+// in the language of msgs.
+func (msgs Messages) GeneralPermGrantAxLabel() string {
+	return Catalog.Format(msgs.locale, "generalPermGrantAxLabel", nil)
+}
+
+// GeneralPermGrantScrLabel says "Grant Screen Recording Permission"
+// in the language the app shows.
+func GeneralPermGrantScrLabel() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermGrantScrLabel() })
+}
+
+// GeneralPermGrantScrLabel says "Grant Screen Recording Permission"
+// in the language of msgs.
+func (msgs Messages) GeneralPermGrantScrLabel() string {
+	return Catalog.Format(msgs.locale, "generalPermGrantScrLabel", nil)
+}
+
+// GeneralPermStaleHint says "If enabled in System Settings but still shown as Not Granted, select Myaoi in System Settings, click \"-\" to remove it…"
+// in the language the app shows.
+func GeneralPermStaleHint() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralPermStaleHint() })
+}
+
+// GeneralPermStaleHint says "If enabled in System Settings but still shown as Not Granted, select Myaoi in System Settings, click \"-\" to remove it…"
+// in the language of msgs.
+func (msgs Messages) GeneralPermStaleHint() string {
+	return Catalog.Format(msgs.locale, "generalPermStaleHint", nil)
+}
+
+// GeneralSystemTitle says "System Behavior"
+// in the language the app shows.
+func GeneralSystemTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralSystemTitle() })
+}
+
+// GeneralSystemTitle says "System Behavior"
+// in the language of msgs.
+func (msgs Messages) GeneralSystemTitle() string {
+	return Catalog.Format(msgs.locale, "generalSystemTitle", nil)
+}
+
+// GeneralOpenAtLogin says "Launch at login"
+// in the language the app shows.
+func GeneralOpenAtLogin() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOpenAtLogin() })
+}
+
+// GeneralOpenAtLogin says "Launch at login"
+// in the language of msgs.
+func (msgs Messages) GeneralOpenAtLogin() string {
+	return Catalog.Format(msgs.locale, "generalOpenAtLogin", nil)
+}
+
+// GeneralMenuBarOnly says "Menu bar app"
+// in the language the app shows.
+func GeneralMenuBarOnly() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralMenuBarOnly() })
+}
+
+// GeneralMenuBarOnly says "Menu bar app"
+// in the language of msgs.
+func (msgs Messages) GeneralMenuBarOnly() string {
+	return Catalog.Format(msgs.locale, "generalMenuBarOnly", nil)
+}
+
+// GeneralMenuBarOnlyNote says "Hidden from the Dock; open from the menu bar or shortcuts"
+// in the language the app shows.
+func GeneralMenuBarOnlyNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralMenuBarOnlyNote() })
+}
+
+// GeneralMenuBarOnlyNote says "Hidden from the Dock; open from the menu bar or shortcuts"
+// in the language of msgs.
+func (msgs Messages) GeneralMenuBarOnlyNote() string {
+	return Catalog.Format(msgs.locale, "generalMenuBarOnlyNote", nil)
+}
+
+// GeneralOnboarding says "Setup Guide"
+// in the language the app shows.
+func GeneralOnboarding() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOnboarding() })
+}
+
+// GeneralOnboarding says "Setup Guide"
+// in the language of msgs.
+func (msgs Messages) GeneralOnboarding() string {
+	return Catalog.Format(msgs.locale, "generalOnboarding", nil)
+}
+
+// GeneralOnboardingNote says "Review permissions, models and shortcuts again"
+// in the language the app shows.
+func GeneralOnboardingNote() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOnboardingNote() })
+}
+
+// GeneralOnboardingNote says "Review permissions, models and shortcuts again"
+// in the language of msgs.
+func (msgs Messages) GeneralOnboardingNote() string {
+	return Catalog.Format(msgs.locale, "generalOnboardingNote", nil)
+}
+
+// GeneralOpenOnboarding says "Open Guide"
+// in the language the app shows.
+func GeneralOpenOnboarding() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralOpenOnboarding() })
+}
+
+// GeneralOpenOnboarding says "Open Guide"
+// in the language of msgs.
+func (msgs Messages) GeneralOpenOnboarding() string {
+	return Catalog.Format(msgs.locale, "generalOpenOnboarding", nil)
+}
+
+// GeneralLoginFailed says "Failed to update launch at login: {msg}"
+// in the language the app shows.
+func GeneralLoginFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).GeneralLoginFailed(msg) })
+}
+
+// GeneralLoginFailed says "Failed to update launch at login: {msg}"
+// in the language of msgs.
+func (msgs Messages) GeneralLoginFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "generalLoginFailed", map[string]any{"msg": msg})
+}
+
+// AppearanceTitle says "Appearance & Language"
+// in the language the app shows.
+func AppearanceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTitle() })
+}
+
+// AppearanceTitle says "Appearance & Language"
+// in the language of msgs.
+func (msgs Messages) AppearanceTitle() string {
+	return Catalog.Format(msgs.locale, "appearanceTitle", nil)
+}
+
+// AppearanceLangSection says "Interface Language"
+// in the language the app shows.
+func AppearanceLangSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangSection() })
+}
+
+// AppearanceLangSection says "Interface Language"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangSection() string {
+	return Catalog.Format(msgs.locale, "appearanceLangSection", nil)
+}
+
+// AppearanceLangFollowSystem says "Follow System"
+// in the language the app shows.
+func AppearanceLangFollowSystem() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangFollowSystem() })
+}
+
+// AppearanceLangFollowSystem says "Follow System"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangFollowSystem() string {
+	return Catalog.Format(msgs.locale, "appearanceLangFollowSystem", nil)
+}
+
+// AppearanceLangFollowSystemNote says "Automatically match your OS display language"
+// in the language the app shows.
+func AppearanceLangFollowSystemNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangFollowSystemNote() })
+}
+
+// AppearanceLangFollowSystemNote says "Automatically match your OS display language"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangFollowSystemNote() string {
+	return Catalog.Format(msgs.locale, "appearanceLangFollowSystemNote", nil)
+}
+
+// AppearanceLangActive says "Active"
+// in the language the app shows.
+func AppearanceLangActive() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangActive() })
+}
+
+// AppearanceLangActive says "Active"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangActive() string {
+	return Catalog.Format(msgs.locale, "appearanceLangActive", nil)
+}
+
+// AppearanceLangBuiltin says "Built-in"
+// in the language the app shows.
+func AppearanceLangBuiltin() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangBuiltin() })
+}
+
+// AppearanceLangBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangBuiltin() string {
+	return Catalog.Format(msgs.locale, "appearanceLangBuiltin", nil)
+}
+
+// AppearanceLangAIBadge says "AI Pack"
+// in the language the app shows.
+func AppearanceLangAIBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangAIBadge() })
+}
+
+// AppearanceLangAIBadge says "AI Pack"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangAIBadge() string {
+	return Catalog.Format(msgs.locale, "appearanceLangAIBadge", nil)
+}
+
+// AppearanceLangCoverage says "{done}/{total} strings"
+// in the language the app shows.
+func AppearanceLangCoverage(done int, total int) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangCoverage(done, total) })
+}
+
+// AppearanceLangCoverage says "{done}/{total} strings"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangCoverage(done int, total int) string {
+	return Catalog.Format(msgs.locale, "appearanceLangCoverage", map[string]any{"done": done, "total": total})
+}
+
+// AppearanceLangMissing says "{count} missing"
+// in the language the app shows.
+func AppearanceLangMissing(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangMissing(count) })
+}
+
+// AppearanceLangMissing says "{count} missing"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangMissing(count int) string {
+	return Catalog.Format(msgs.locale, "appearanceLangMissing", map[string]any{"count": count})
+}
+
+// AppearanceLangRestartBadge says "Restart to apply"
+// in the language the app shows.
+func AppearanceLangRestartBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangRestartBadge() })
+}
+
+// AppearanceLangRestartBadge says "Restart to apply"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangRestartBadge() string {
+	return Catalog.Format(msgs.locale, "appearanceLangRestartBadge", nil)
+}
+
+// AppearanceLangFillMissing says "Fill Missing"
+// in the language the app shows.
+func AppearanceLangFillMissing() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangFillMissing() })
+}
+
+// AppearanceLangFillMissing says "Fill Missing"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangFillMissing() string {
+	return Catalog.Format(msgs.locale, "appearanceLangFillMissing", nil)
+}
+
+// AppearanceLangRegenerate says "Retranslate"
+// in the language the app shows.
+func AppearanceLangRegenerate() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangRegenerate() })
+}
+
+// AppearanceLangRegenerate says "Retranslate"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangRegenerate() string {
+	return Catalog.Format(msgs.locale, "appearanceLangRegenerate", nil)
+}
+
+// AppearanceLangDelete says "Delete"
+// in the language the app shows.
+func AppearanceLangDelete() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangDelete() })
+}
+
+// AppearanceLangDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangDelete() string {
+	return Catalog.Format(msgs.locale, "appearanceLangDelete", nil)
+}
+
+// AppearanceLangUse says "Use"
+// in the language the app shows.
+func AppearanceLangUse() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangUse() })
+}
+
+// AppearanceLangUse says "Use"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangUse() string {
+	return Catalog.Format(msgs.locale, "appearanceLangUse", nil)
+}
+
+// AppearanceAIGenSection says "Generate New Language with AI"
+// in the language the app shows.
+func AppearanceAIGenSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenSection() })
+}
+
+// AppearanceAIGenSection says "Generate New Language with AI"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenSection() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenSection", nil)
+}
+
+// AppearanceAIGenNote says "Use your configured AI model to translate Myaoi's interface into any language. New languages take effect immediately;…"
+// in the language the app shows.
+func AppearanceAIGenNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenNote() })
+}
+
+// AppearanceAIGenNote says "Use your configured AI model to translate Myaoi's interface into any language. New languages take effect immediately;…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenNote() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenNote", nil)
+}
+
+// AppearanceAIGenPlaceholder says "Language code or name, e.g. ja, Français, German"
+// in the language the app shows.
+func AppearanceAIGenPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenPlaceholder() })
+}
+
+// AppearanceAIGenPlaceholder says "Language code or name, e.g. ja, Français, German"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenPlaceholder", nil)
+}
+
+// AppearanceAIGenInputLabel says "Target UI language"
+// in the language the app shows.
+func AppearanceAIGenInputLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenInputLabel() })
+}
+
+// AppearanceAIGenInputLabel says "Target UI language"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenInputLabel() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenInputLabel", nil)
+}
+
+// AppearanceAIGenStart says "Generate with AI"
+// in the language the app shows.
+func AppearanceAIGenStart() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenStart() })
+}
+
+// AppearanceAIGenStart says "Generate with AI"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenStart() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenStart", nil)
+}
+
+// AppearanceAIGenCancel says "Cancel"
+// in the language the app shows.
+func AppearanceAIGenCancel() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenCancel() })
+}
+
+// AppearanceAIGenCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenCancel() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenCancel", nil)
+}
+
+// AppearanceAIGenProgress says "Translating {name} ({tag}): batch {batch}/{totalBatches} ({done}/{total} strings)…"
+// in the language the app shows.
+func AppearanceAIGenProgress(name string, tag string, batch int, totalBatches int, done int, total int) string {
+	return i18n.Say(func(l string) string {
+		return In(l).AppearanceAIGenProgress(name, tag, batch, totalBatches, done, total)
+	})
+}
+
+// AppearanceAIGenProgress says "Translating {name} ({tag}): batch {batch}/{totalBatches} ({done}/{total} strings)…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenProgress(name string, tag string, batch int, totalBatches int, done int, total int) string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenProgress", map[string]any{"name": name, "tag": tag, "batch": batch, "totalBatches": totalBatches, "done": done, "total": total})
+}
+
+// AppearanceAIGenStarting says "Preparing AI translation for {name} ({tag})…"
+// in the language the app shows.
+func AppearanceAIGenStarting(name string, tag string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenStarting(name, tag) })
+}
+
+// AppearanceAIGenStarting says "Preparing AI translation for {name} ({tag})…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenStarting(name string, tag string) string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenStarting", map[string]any{"name": name, "tag": tag})
+}
+
+// AppearanceAIGenDoneLive says "Generated and switched to {name} ({tag}) ({count} strings)."
+// in the language the app shows.
+func AppearanceAIGenDoneLive(name string, tag string, count int) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenDoneLive(name, tag, count) })
+}
+
+// AppearanceAIGenDoneLive says "Generated and switched to {name} ({tag}) ({count} strings)."
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenDoneLive(name string, tag string, count int) string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenDoneLive", map[string]any{"name": name, "tag": tag, "count": count})
+}
+
+// AppearanceAIGenDoneRestart says "Updated {name} ({tag}) ({count} strings). Restart {app} to apply changes."
+// in the language the app shows.
+func AppearanceAIGenDoneRestart(name string, tag string, count int, app string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenDoneRestart(name, tag, count, app) })
+}
+
+// AppearanceAIGenDoneRestart says "Updated {name} ({tag}) ({count} strings). Restart {app} to apply changes."
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenDoneRestart(name string, tag string, count int, app string) string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenDoneRestart", map[string]any{"name": name, "tag": tag, "count": count, "app": app})
+}
+
+// AppearanceAIGenInvalidTag says "Unrecognized language. Enter a BCP 47 code (e.g. ja, fr, pt-BR) or language name."
+// in the language the app shows.
+func AppearanceAIGenInvalidTag() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenInvalidTag() })
+}
+
+// AppearanceAIGenInvalidTag says "Unrecognized language. Enter a BCP 47 code (e.g. ja, fr, pt-BR) or language name."
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenInvalidTag() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenInvalidTag", nil)
+}
+
+// AppearanceAIGenBuiltinTag says "This language is already built in."
+// in the language the app shows.
+func AppearanceAIGenBuiltinTag() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenBuiltinTag() })
+}
+
+// AppearanceAIGenBuiltinTag says "This language is already built in."
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenBuiltinTag() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenBuiltinTag", nil)
+}
+
+// AppearanceAIGenFailed says "Generation failed: {msg}"
+// in the language the app shows.
+func AppearanceAIGenFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenFailed(msg) })
+}
+
+// AppearanceAIGenFailed says "Generation failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenFailed", map[string]any{"msg": msg})
+}
+
+// AppearanceAIGenCanceled says "Language pack generation canceled"
+// in the language the app shows.
+func AppearanceAIGenCanceled() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenCanceled() })
+}
+
+// AppearanceAIGenCanceled says "Language pack generation canceled"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenCanceled() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenCanceled", nil)
+}
+
+// AppearanceLangDeleted says "Deleted language pack {tag}"
+// in the language the app shows.
+func AppearanceLangDeleted(tag string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLangDeleted(tag) })
+}
+
+// AppearanceLangDeleted says "Deleted language pack {tag}"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangDeleted(tag string) string {
+	return Catalog.Format(msgs.locale, "appearanceLangDeleted", map[string]any{"tag": tag})
+}
+
+// AppearanceVisualSection says "Visual"
+// in the language the app shows.
+func AppearanceVisualSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceVisualSection() })
+}
+
+// AppearanceVisualSection says "Visual"
+// in the language of msgs.
+func (msgs Messages) AppearanceVisualSection() string {
+	return Catalog.Format(msgs.locale, "appearanceVisualSection", nil)
+}
+
+// AppearanceTheme says "Theme"
+// in the language the app shows.
+func AppearanceTheme() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTheme() })
+}
+
+// AppearanceTheme says "Theme"
+// in the language of msgs.
+func (msgs Messages) AppearanceTheme() string {
+	return Catalog.Format(msgs.locale, "appearanceTheme", nil)
+}
+
+// AppearanceThemeLight says "Light"
+// in the language the app shows.
+func AppearanceThemeLight() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceThemeLight() })
+}
+
+// AppearanceThemeLight says "Light"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeLight() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeLight", nil)
+}
+
+// AppearanceThemeDark says "Dark"
+// in the language the app shows.
+func AppearanceThemeDark() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceThemeDark() })
+}
+
+// AppearanceThemeDark says "Dark"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeDark() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeDark", nil)
+}
+
+// AppearanceThemeSystem says "System"
+// in the language the app shows.
+func AppearanceThemeSystem() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceThemeSystem() })
+}
+
+// AppearanceThemeSystem says "System"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeSystem() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeSystem", nil)
+}
+
+// AppearanceFontSize says "Result Font Size"
+// in the language the app shows.
+func AppearanceFontSize() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontSize() })
+}
+
+// AppearanceFontSize says "Result Font Size"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontSize() string {
+	return Catalog.Format(msgs.locale, "appearanceFontSize", nil)
+}
+
+// AppearanceFontSizeNote says "Font size for translation and rewrite results in the panel"
+// in the language the app shows.
+func AppearanceFontSizeNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontSizeNote() })
+}
+
+// AppearanceFontSizeNote says "Font size for translation and rewrite results in the panel"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontSizeNote() string {
+	return Catalog.Format(msgs.locale, "appearanceFontSizeNote", nil)
+}
+
+// AppearanceFontSmall says "Small"
+// in the language the app shows.
+func AppearanceFontSmall() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontSmall() })
+}
+
+// AppearanceFontSmall says "Small"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontSmall() string {
+	return Catalog.Format(msgs.locale, "appearanceFontSmall", nil)
+}
+
+// AppearanceFontMedium says "Medium"
+// in the language the app shows.
+func AppearanceFontMedium() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontMedium() })
+}
+
+// AppearanceFontMedium says "Medium"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontMedium() string {
+	return Catalog.Format(msgs.locale, "appearanceFontMedium", nil)
+}
+
+// AppearanceFontLarge says "Large"
+// in the language the app shows.
+func AppearanceFontLarge() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontLarge() })
+}
+
+// AppearanceFontLarge says "Large"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontLarge() string {
+	return Catalog.Format(msgs.locale, "appearanceFontLarge", nil)
+}
+
+// ShortcutsLiveHintNote says "Hold {cmd} (or {alt}) in the panel or Settings window to preview live shortcut hints on buttons and navigation."
+// in the language the app shows.
+func ShortcutsLiveHintNote(cmd string, alt string) string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsLiveHintNote(cmd, alt) })
+}
+
+// ShortcutsLiveHintNote says "Hold {cmd} (or {alt}) in the panel or Settings window to preview live shortcut hints on buttons and navigation."
+// in the language of msgs.
+func (msgs Messages) ShortcutsLiveHintNote(cmd string, alt string) string {
+	return Catalog.Format(msgs.locale, "shortcutsLiveHintNote", map[string]any{"cmd": cmd, "alt": alt})
+}
+
+// ShortcutsPanelTitle says "Panel Shortcuts"
+// in the language the app shows.
+func ShortcutsPanelTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsPanelTitle() })
+}
+
+// ShortcutsPanelTitle says "Panel Shortcuts"
+// in the language of msgs.
+func (msgs Messages) ShortcutsPanelTitle() string {
+	return Catalog.Format(msgs.locale, "shortcutsPanelTitle", nil)
+}
+
+// ShortcutsFlowListTitle says "Pipeline List Shortcuts"
+// in the language the app shows.
+func ShortcutsFlowListTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsFlowListTitle() })
+}
+
+// ShortcutsFlowListTitle says "Pipeline List Shortcuts"
+// in the language of msgs.
+func (msgs Messages) ShortcutsFlowListTitle() string {
+	return Catalog.Format(msgs.locale, "shortcutsFlowListTitle", nil)
+}
+
+// ShortcutsSettingsTitle says "Settings Window Shortcuts"
+// in the language the app shows.
+func ShortcutsSettingsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsSettingsTitle() })
+}
+
+// ShortcutsSettingsTitle says "Settings Window Shortcuts"
+// in the language of msgs.
+func (msgs Messages) ShortcutsSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "shortcutsSettingsTitle", nil)
+}
+
+// ShortcutSummon says "Summon panel"
+// in the language the app shows.
+func ShortcutSummon() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSummon() })
+}
+
+// ShortcutSummon says "Summon panel"
+// in the language of msgs.
+func (msgs Messages) ShortcutSummon() string {
+	return Catalog.Format(msgs.locale, "shortcutSummon", nil)
+}
+
+// ShortcutCapture says "Screenshot OCR"
+// in the language the app shows.
+func ShortcutCapture() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutCapture() })
+}
+
+// ShortcutCapture says "Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) ShortcutCapture() string {
+	return Catalog.Format(msgs.locale, "shortcutCapture", nil)
+}
+
+// ShortcutSwitchMode says "Switch mode"
+// in the language the app shows.
+func ShortcutSwitchMode() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSwitchMode() })
+}
+
+// ShortcutSwitchMode says "Switch mode"
+// in the language of msgs.
+func (msgs Messages) ShortcutSwitchMode() string {
+	return Catalog.Format(msgs.locale, "shortcutSwitchMode", nil)
+}
+
+// ShortcutRun says "Run"
+// in the language the app shows.
+func ShortcutRun() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutRun() })
+}
+
+// ShortcutRun says "Run"
+// in the language of msgs.
+func (msgs Messages) ShortcutRun() string {
+	return Catalog.Format(msgs.locale, "shortcutRun", nil)
+}
+
+// ShortcutNewline says "New line"
+// in the language the app shows.
+func ShortcutNewline() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutNewline() })
+}
+
+// ShortcutNewline says "New line"
+// in the language of msgs.
+func (msgs Messages) ShortcutNewline() string {
+	return Catalog.Format(msgs.locale, "shortcutNewline", nil)
+}
+
+// ShortcutCopyResult says "Copy result"
+// in the language the app shows.
+func ShortcutCopyResult() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutCopyResult() })
+}
+
+// ShortcutCopyResult says "Copy result"
+// in the language of msgs.
+func (msgs Messages) ShortcutCopyResult() string {
+	return Catalog.Format(msgs.locale, "shortcutCopyResult", nil)
+}
+
+// ShortcutCopySource says "Copy source text"
+// in the language the app shows.
+func ShortcutCopySource() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutCopySource() })
+}
+
+// ShortcutCopySource says "Copy source text"
+// in the language of msgs.
+func (msgs Messages) ShortcutCopySource() string {
+	return Catalog.Format(msgs.locale, "shortcutCopySource", nil)
+}
+
+// ShortcutReplace says "Replace selection"
+// in the language the app shows.
+func ShortcutReplace() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutReplace() })
+}
+
+// ShortcutReplace says "Replace selection"
+// in the language of msgs.
+func (msgs Messages) ShortcutReplace() string {
+	return Catalog.Format(msgs.locale, "shortcutReplace", nil)
+}
+
+// ShortcutRegenerate says "Regenerate"
+// in the language the app shows.
+func ShortcutRegenerate() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutRegenerate() })
+}
+
+// ShortcutRegenerate says "Regenerate"
+// in the language of msgs.
+func (msgs Messages) ShortcutRegenerate() string {
+	return Catalog.Format(msgs.locale, "shortcutRegenerate", nil)
+}
+
+// ShortcutRunNthFlow says "Run nth pipeline"
+// in the language the app shows.
+func ShortcutRunNthFlow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutRunNthFlow() })
+}
+
+// ShortcutRunNthFlow says "Run nth pipeline"
+// in the language of msgs.
+func (msgs Messages) ShortcutRunNthFlow() string {
+	return Catalog.Format(msgs.locale, "shortcutRunNthFlow", nil)
+}
+
+// ShortcutSwitchBranch says "Switch result branch"
+// in the language the app shows.
+func ShortcutSwitchBranch() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSwitchBranch() })
+}
+
+// ShortcutSwitchBranch says "Switch result branch"
+// in the language of msgs.
+func (msgs Messages) ShortcutSwitchBranch() string {
+	return Catalog.Format(msgs.locale, "shortcutSwitchBranch", nil)
+}
+
+// ShortcutOpenSettings says "Open Settings"
+// in the language the app shows.
+func ShortcutOpenSettings() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutOpenSettings() })
+}
+
+// ShortcutOpenSettings says "Open Settings"
+// in the language of msgs.
+func (msgs Messages) ShortcutOpenSettings() string {
+	return Catalog.Format(msgs.locale, "shortcutOpenSettings", nil)
+}
+
+// ShortcutClose says "Close"
+// in the language the app shows.
+func ShortcutClose() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutClose() })
+}
+
+// ShortcutClose says "Close"
+// in the language of msgs.
+func (msgs Messages) ShortcutClose() string {
+	return Catalog.Format(msgs.locale, "shortcutClose", nil)
+}
+
+// ShortcutQuit says "Quit app"
+// in the language the app shows.
+func ShortcutQuit() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutQuit() })
+}
+
+// ShortcutQuit says "Quit app"
+// in the language of msgs.
+func (msgs Messages) ShortcutQuit() string {
+	return Catalog.Format(msgs.locale, "shortcutQuit", nil)
+}
+
+// ShortcutSelectFlow says "Move selection"
+// in the language the app shows.
+func ShortcutSelectFlow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSelectFlow() })
+}
+
+// ShortcutSelectFlow says "Move selection"
+// in the language of msgs.
+func (msgs Messages) ShortcutSelectFlow() string {
+	return Catalog.Format(msgs.locale, "shortcutSelectFlow", nil)
+}
+
+// ShortcutRunSelectedFlow says "Run selected pipeline"
+// in the language the app shows.
+func ShortcutRunSelectedFlow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutRunSelectedFlow() })
+}
+
+// ShortcutRunSelectedFlow says "Run selected pipeline"
+// in the language of msgs.
+func (msgs Messages) ShortcutRunSelectedFlow() string {
+	return Catalog.Format(msgs.locale, "shortcutRunSelectedFlow", nil)
+}
+
+// ShortcutEditFlow says "Edit selected pipeline"
+// in the language the app shows.
+func ShortcutEditFlow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutEditFlow() })
+}
+
+// ShortcutEditFlow says "Edit selected pipeline"
+// in the language of msgs.
+func (msgs Messages) ShortcutEditFlow() string {
+	return Catalog.Format(msgs.locale, "shortcutEditFlow", nil)
+}
+
+// ShortcutNewFlow says "New pipeline"
+// in the language the app shows.
+func ShortcutNewFlow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutNewFlow() })
+}
+
+// ShortcutNewFlow says "New pipeline"
+// in the language of msgs.
+func (msgs Messages) ShortcutNewFlow() string {
+	return Catalog.Format(msgs.locale, "shortcutNewFlow", nil)
+}
+
+// ShortcutSwitchTab says "Switch settings tab"
+// in the language the app shows.
+func ShortcutSwitchTab() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSwitchTab() })
+}
+
+// ShortcutSwitchTab says "Switch settings tab"
+// in the language of msgs.
+func (msgs Messages) ShortcutSwitchTab() string {
+	return Catalog.Format(msgs.locale, "shortcutSwitchTab", nil)
+}
+
+// ShortcutSaveEditor says "Save active provider or pipeline"
+// in the language the app shows.
+func ShortcutSaveEditor() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutSaveEditor() })
+}
+
+// ShortcutSaveEditor says "Save active provider or pipeline"
+// in the language of msgs.
+func (msgs Messages) ShortcutSaveEditor() string {
+	return Catalog.Format(msgs.locale, "shortcutSaveEditor", nil)
+}
+
+// ShortcutCloseWindow says "Close Settings window"
+// in the language the app shows.
+func ShortcutCloseWindow() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutCloseWindow() })
+}
+
+// ShortcutCloseWindow says "Close Settings window"
+// in the language of msgs.
+func (msgs Messages) ShortcutCloseWindow() string {
+	return Catalog.Format(msgs.locale, "shortcutCloseWindow", nil)
+}
+
+// AdvancedTitle says "Advanced"
+// in the language the app shows.
+func AdvancedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedTitle() })
+}
+
+// AdvancedTitle says "Advanced"
+// in the language of msgs.
+func (msgs Messages) AdvancedTitle() string {
+	return Catalog.Format(msgs.locale, "advancedTitle", nil)
+}
+
+// AdvancedSubtitle says "Privacy exclusions, local external API and high-risk pipeline capabilities. Least privilege by default."
+// in the language the app shows.
+func AdvancedSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedSubtitle() })
+}
+
+// AdvancedSubtitle says "Privacy exclusions, local external API and high-risk pipeline capabilities. Least privilege by default."
+// in the language of msgs.
+func (msgs Messages) AdvancedSubtitle() string {
+	return Catalog.Format(msgs.locale, "advancedSubtitle", nil)
+}
+
+// AdvancedBlocklistTitle says "Application Blocklist"
+// in the language the app shows.
+func AdvancedBlocklistTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistTitle() })
+}
+
+// AdvancedBlocklistTitle says "Application Blocklist"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistTitle() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistTitle", nil)
+}
+
+// AdvancedBlocklistBadge says "Privacy"
+// in the language the app shows.
+func AdvancedBlocklistBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistBadge() })
+}
+
+// AdvancedBlocklistBadge says "Privacy"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistBadge() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistBadge", nil)
+}
+
+// AdvancedBlocklistNote says "Never read selections or show the floating icon in these apps. Enter app name or Bundle ID."
+// in the language the app shows.
+func AdvancedBlocklistNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistNote() })
+}
+
+// AdvancedBlocklistNote says "Never read selections or show the floating icon in these apps. Enter app name or Bundle ID."
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistNote() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistNote", nil)
+}
+
+// AdvancedBlocklistPlaceholder says "e.g. Terminal or com.apple.Terminal"
+// in the language the app shows.
+func AdvancedBlocklistPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistPlaceholder() })
+}
+
+// AdvancedBlocklistPlaceholder says "e.g. Terminal or com.apple.Terminal"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistPlaceholder() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistPlaceholder", nil)
+}
+
+// AdvancedBlocklistAddLabel says "Add application"
+// in the language the app shows.
+func AdvancedBlocklistAddLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistAddLabel() })
+}
+
+// AdvancedBlocklistAddLabel says "Add application"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistAddLabel() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistAddLabel", nil)
+}
+
+// AdvancedBlocklistAddBtn says "+ Add App"
+// in the language the app shows.
+func AdvancedBlocklistAddBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistAddBtn() })
+}
+
+// AdvancedBlocklistAddBtn says "+ Add App"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistAddBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistAddBtn", nil)
+}
+
+// AdvancedExternalTitle says "External CLI / Agent Integration"
+// in the language the app shows.
+func AdvancedExternalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalTitle() })
+}
+
+// AdvancedExternalTitle says "External CLI / Agent Integration"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalTitle() string {
+	return Catalog.Format(msgs.locale, "advancedExternalTitle", nil)
+}
+
+// AdvancedExternalBadge says "Medium Risk · Local IPC"
+// in the language the app shows.
+func AdvancedExternalBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalBadge() })
+}
+
+// AdvancedExternalBadge says "Medium Risk · Local IPC"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalBadge() string {
+	return Catalog.Format(msgs.locale, "advancedExternalBadge", nil)
+}
+
+// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys, history or elevated…"
+// in the language the app shows.
+func AdvancedExternalNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalNote() })
+}
+
+// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys, history or elevated…"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalNote", nil)
+}
+
+// AdvancedExternalEnable says "Allow local CLI / Agent calls"
+// in the language the app shows.
+func AdvancedExternalEnable() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalEnable() })
+}
+
+// AdvancedExternalEnable says "Allow local CLI / Agent calls"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalEnable() string {
+	return Catalog.Format(msgs.locale, "advancedExternalEnable", nil)
+}
+
+// AdvancedExternalEnableNote says "Connect to running Myaoi via myaoi cli or myaoi mcp"
+// in the language the app shows.
+func AdvancedExternalEnableNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalEnableNote() })
+}
+
+// AdvancedExternalEnableNote says "Connect to running Myaoi via myaoi cli or myaoi mcp"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalEnableNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalEnableNote", nil)
+}
+
+// AdvancedExternalProvidersNote says "Authorize providers for external calls (WorkBuddy is unchecked by default to avoid rate limits)"
+// in the language the app shows.
+func AdvancedExternalProvidersNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalProvidersNote() })
+}
+
+// AdvancedExternalProvidersNote says "Authorize providers for external calls (WorkBuddy is unchecked by default to avoid rate limits)"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalProvidersNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalProvidersNote", nil)
+}
+
+// AdvancedExternalNoModel says "No default model selected"
+// in the language the app shows.
+func AdvancedExternalNoModel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalNoModel() })
+}
+
+// AdvancedExternalNoModel says "No default model selected"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalNoModel() string {
+	return Catalog.Format(msgs.locale, "advancedExternalNoModel", nil)
+}
+
+// AdvancedExternalWBNote says "WorkBuddy is unchecked by default to avoid account risk"
+// in the language the app shows.
+func AdvancedExternalWBNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalWBNote() })
+}
+
+// AdvancedExternalWBNote says "WorkBuddy is unchecked by default to avoid account risk"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalWBNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalWBNote", nil)
+}
+
+// AdvancedExternalWBBadge says "Risk Notice"
+// in the language the app shows.
+func AdvancedExternalWBBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalWBBadge() })
+}
+
+// AdvancedExternalWBBadge says "Risk Notice"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalWBBadge() string {
+	return Catalog.Format(msgs.locale, "advancedExternalWBBadge", nil)
+}
+
+// AdvancedExternalAuthorized says "Authorized ✓"
+// in the language the app shows.
+func AdvancedExternalAuthorized() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalAuthorized() })
+}
+
+// AdvancedExternalAuthorized says "Authorized ✓"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalAuthorized() string {
+	return Catalog.Format(msgs.locale, "advancedExternalAuthorized", nil)
+}
+
+// AdvancedExternalUnauthorized says "Not Authorized"
+// in the language the app shows.
+func AdvancedExternalUnauthorized() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalUnauthorized() })
+}
+
+// AdvancedExternalUnauthorized says "Not Authorized"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalUnauthorized() string {
+	return Catalog.Format(msgs.locale, "advancedExternalUnauthorized", nil)
+}
+
+// AdvancedExternalAuthLabel says "External access for {name}"
+// in the language the app shows.
+func AdvancedExternalAuthLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalAuthLabel(name) })
+}
+
+// AdvancedExternalAuthLabel says "External access for {name}"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalAuthLabel(name string) string {
+	return Catalog.Format(msgs.locale, "advancedExternalAuthLabel", map[string]any{"name": name})
+}
+
+// AdvancedDangerTitle says "Danger Zone"
+// in the language the app shows.
+func AdvancedDangerTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedDangerTitle() })
+}
+
+// AdvancedDangerTitle says "Danger Zone"
+// in the language of msgs.
+func (msgs Messages) AdvancedDangerTitle() string {
+	return Catalog.Format(msgs.locale, "advancedDangerTitle", nil)
+}
+
+// AdvancedDangerBadge says "High Risk · Caution"
+// in the language the app shows.
+func AdvancedDangerBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedDangerBadge() })
+}
+
+// AdvancedDangerBadge says "High Risk · Caution"
+// in the language of msgs.
+func (msgs Messages) AdvancedDangerBadge() string {
+	return Catalog.Format(msgs.locale, "advancedDangerBadge", nil)
+}
+
+// AdvancedDangerNote says "Elevated blocks can send data externally or execute local binaries (off by default). Only usable in native GUI, never…"
+// in the language the app shows.
+func AdvancedDangerNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedDangerNote() })
+}
+
+// AdvancedDangerNote says "Elevated blocks can send data externally or execute local binaries (off by default). Only usable in native GUI, never…"
+// in the language of msgs.
+func (msgs Messages) AdvancedDangerNote() string {
+	return Catalog.Format(msgs.locale, "advancedDangerNote", nil)
+}
+
+// AdvancedHTTPTitle says "Allow External HTTP Block"
+// in the language the app shows.
+func AdvancedHTTPTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHTTPTitle() })
+}
+
+// AdvancedHTTPTitle says "Allow External HTTP Block"
+// in the language of msgs.
+func (msgs Messages) AdvancedHTTPTitle() string {
+	return Catalog.Format(msgs.locale, "advancedHTTPTitle", nil)
+}
+
+// AdvancedHTTPBadge says "Medium-High · Outbound Data"
+// in the language the app shows.
+func AdvancedHTTPBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHTTPBadge() })
+}
+
+// AdvancedHTTPBadge says "Medium-High · Outbound Data"
+// in the language of msgs.
+func (msgs Messages) AdvancedHTTPBadge() string {
+	return Catalog.Format(msgs.locale, "advancedHTTPBadge", nil)
+}
+
+// AdvancedEnabledBadge says "Enabled"
+// in the language the app shows.
+func AdvancedEnabledBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedEnabledBadge() })
+}
+
+// AdvancedEnabledBadge says "Enabled"
+// in the language of msgs.
+func (msgs Messages) AdvancedEnabledBadge() string {
+	return Catalog.Format(msgs.locale, "advancedEnabledBadge", nil)
+}
+
+// AdvancedHTTPNote says "Allows pipelines to send text and results to external webhooks or HTTP endpoints."
+// in the language the app shows.
+func AdvancedHTTPNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHTTPNote() })
+}
+
+// AdvancedHTTPNote says "Allows pipelines to send text and results to external webhooks or HTTP endpoints."
+// in the language of msgs.
+func (msgs Messages) AdvancedHTTPNote() string {
+	return Catalog.Format(msgs.locale, "advancedHTTPNote", nil)
+}
+
+// AdvancedCmdTitle says "Allow Local Command Block"
+// in the language the app shows.
+func AdvancedCmdTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedCmdTitle() })
+}
+
+// AdvancedCmdTitle says "Allow Local Command Block"
+// in the language of msgs.
+func (msgs Messages) AdvancedCmdTitle() string {
+	return Catalog.Format(msgs.locale, "advancedCmdTitle", nil)
+}
+
+// AdvancedCmdBadge says "High Risk · Local Execution"
+// in the language the app shows.
+func AdvancedCmdBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedCmdBadge() })
+}
+
+// AdvancedCmdBadge says "High Risk · Local Execution"
+// in the language of msgs.
+func (msgs Messages) AdvancedCmdBadge() string {
+	return Catalog.Format(msgs.locale, "advancedCmdBadge", nil)
+}
+
+// AdvancedCmdNote says "Allows pipelines to execute local CLI binaries directly (stdin/stdout, no shell) with your user privileges."
+// in the language the app shows.
+func AdvancedCmdNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedCmdNote() })
+}
+
+// AdvancedCmdNote says "Allows pipelines to execute local CLI binaries directly (stdin/stdout, no shell) with your user privileges."
+// in the language of msgs.
+func (msgs Messages) AdvancedCmdNote() string {
+	return Catalog.Format(msgs.locale, "advancedCmdNote", nil)
+}
+
+// ProvidersTitle says "Providers & Models"
+// in the language the app shows.
+func ProvidersTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTitle() })
+}
+
+// ProvidersTitle says "Providers & Models"
+// in the language of msgs.
+func (msgs Messages) ProvidersTitle() string {
+	return Catalog.Format(msgs.locale, "providersTitle", nil)
+}
+
+// ProvidersAddBtn says "+ Add Provider"
+// in the language the app shows.
+func ProvidersAddBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersAddBtn() })
+}
+
+// ProvidersAddBtn says "+ Add Provider"
+// in the language of msgs.
+func (msgs Messages) ProvidersAddBtn() string {
+	return Catalog.Format(msgs.locale, "providersAddBtn", nil)
+}
+
+// ProvidersScenesTitle says "Default Scene Assignments"
+// in the language the app shows.
+func ProvidersScenesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersScenesTitle() })
+}
+
+// ProvidersScenesTitle says "Default Scene Assignments"
+// in the language of msgs.
+func (msgs Messages) ProvidersScenesTitle() string {
+	return Catalog.Format(msgs.locale, "providersScenesTitle", nil)
+}
+
+// ProvidersScenesHint says "Assign different models from the same provider per scene"
+// in the language the app shows.
+func ProvidersScenesHint() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersScenesHint() })
+}
+
+// ProvidersScenesHint says "Assign different models from the same provider per scene"
+// in the language of msgs.
+func (msgs Messages) ProvidersScenesHint() string {
+	return Catalog.Format(msgs.locale, "providersScenesHint", nil)
+}
+
+// ProvidersFollowDefaultModel says "Follow default ({model})"
+// in the language the app shows.
+func ProvidersFollowDefaultModel(model string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFollowDefaultModel(model) })
+}
+
+// ProvidersFollowDefaultModel says "Follow default ({model})"
+// in the language of msgs.
+func (msgs Messages) ProvidersFollowDefaultModel(model string) string {
+	return Catalog.Format(msgs.locale, "providersFollowDefaultModel", map[string]any{"model": model})
+}
+
+// ProvidersModelInputPlaceholder says "Enter or pick a model ID"
+// in the language the app shows.
+func ProvidersModelInputPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersModelInputPlaceholder() })
+}
+
+// ProvidersModelInputPlaceholder says "Enter or pick a model ID"
+// in the language of msgs.
+func (msgs Messages) ProvidersModelInputPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersModelInputPlaceholder", nil)
+}
+
+// ProvidersNoAvailableProvider says "No provider available"
+// in the language the app shows.
+func ProvidersNoAvailableProvider() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersNoAvailableProvider() })
+}
+
+// ProvidersNoAvailableProvider says "No provider available"
+// in the language of msgs.
+func (msgs Messages) ProvidersNoAvailableProvider() string {
+	return Catalog.Format(msgs.locale, "providersNoAvailableProvider", nil)
+}
+
+// ProvidersFollowProviderDefault says "Follow provider default"
+// in the language the app shows.
+func ProvidersFollowProviderDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFollowProviderDefault() })
+}
+
+// ProvidersFollowProviderDefault says "Follow provider default"
+// in the language of msgs.
+func (msgs Messages) ProvidersFollowProviderDefault() string {
+	return Catalog.Format(msgs.locale, "providersFollowProviderDefault", nil)
+}
+
+// ProvidersTagVision says "Vision"
+// in the language the app shows.
+func ProvidersTagVision() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTagVision() })
+}
+
+// ProvidersTagVision says "Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagVision() string {
+	return Catalog.Format(msgs.locale, "providersTagVision", nil)
+}
+
+// ProvidersTagFree says "Free"
+// in the language the app shows.
+func ProvidersTagFree() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTagFree() })
+}
+
+// ProvidersTagFree says "Free"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagFree() string {
+	return Catalog.Format(msgs.locale, "providersTagFree", nil)
+}
+
+// ProvidersFetchModelsMenu says "↻ Fetch Model List"
+// in the language the app shows.
+func ProvidersFetchModelsMenu() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFetchModelsMenu() })
+}
+
+// ProvidersFetchModelsMenu says "↻ Fetch Model List"
+// in the language of msgs.
+func (msgs Messages) ProvidersFetchModelsMenu() string {
+	return Catalog.Format(msgs.locale, "providersFetchModelsMenu", nil)
+}
+
+// ProvidersFetchingModels says "Fetching models…"
+// in the language the app shows.
+func ProvidersFetchingModels() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFetchingModels() })
+}
+
+// ProvidersFetchingModels says "Fetching models…"
+// in the language of msgs.
+func (msgs Messages) ProvidersFetchingModels() string {
+	return Catalog.Format(msgs.locale, "providersFetchingModels", nil)
+}
+
+// ProvidersSceneModelCustom says "Custom Model"
+// in the language the app shows.
+func ProvidersSceneModelCustom() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneModelCustom() })
+}
+
+// ProvidersSceneModelCustom says "Custom Model"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneModelCustom() string {
+	return Catalog.Format(msgs.locale, "providersSceneModelCustom", nil)
+}
+
+// ProvidersFollowDefault says "Follow Default"
+// in the language the app shows.
+func ProvidersFollowDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFollowDefault() })
+}
+
+// ProvidersFollowDefault says "Follow Default"
+// in the language of msgs.
+func (msgs Messages) ProvidersFollowDefault() string {
+	return Catalog.Format(msgs.locale, "providersFollowDefault", nil)
+}
+
+// ProvidersSceneModelLabel says "{scene} Model"
+// in the language the app shows.
+func ProvidersSceneModelLabel(scene string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneModelLabel(scene) })
+}
+
+// ProvidersSceneModelLabel says "{scene} Model"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneModelLabel(scene string) string {
+	return Catalog.Format(msgs.locale, "providersSceneModelLabel", map[string]any{"scene": scene})
+}
+
+// ProvidersPickBtn says "Pick"
+// in the language the app shows.
+func ProvidersPickBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersPickBtn() })
+}
+
+// ProvidersPickBtn says "Pick"
+// in the language of msgs.
+func (msgs Messages) ProvidersPickBtn() string {
+	return Catalog.Format(msgs.locale, "providersPickBtn", nil)
+}
+
+// ProvidersPickSceneModelLabel says "Pick {scene} model"
+// in the language the app shows.
+func ProvidersPickSceneModelLabel(scene string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersPickSceneModelLabel(scene) })
+}
+
+// ProvidersPickSceneModelLabel says "Pick {scene} model"
+// in the language of msgs.
+func (msgs Messages) ProvidersPickSceneModelLabel(scene string) string {
+	return Catalog.Format(msgs.locale, "providersPickSceneModelLabel", map[string]any{"scene": scene})
+}
+
+// ProvidersSceneText says "Text Translation & Rewrite"
+// in the language the app shows.
+func ProvidersSceneText() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneText() })
+}
+
+// ProvidersSceneText says "Text Translation & Rewrite"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneText() string {
+	return Catalog.Format(msgs.locale, "providersSceneText", nil)
+}
+
+// ProvidersSceneOCR says "Screenshot OCR"
+// in the language the app shows.
+func ProvidersSceneOCR() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneOCR() })
+}
+
+// ProvidersSceneOCR says "Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneOCR() string {
+	return Catalog.Format(msgs.locale, "providersSceneOCR", nil)
+}
+
+// ProvidersSceneOCRNote says "Requires an image-capable model when using AI Vision"
+// in the language the app shows.
+func ProvidersSceneOCRNote() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneOCRNote() })
+}
+
+// ProvidersSceneOCRNote says "Requires an image-capable model when using AI Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneOCRNote() string {
+	return Catalog.Format(msgs.locale, "providersSceneOCRNote", nil)
+}
+
+// ProvidersSceneTemplate says "AI Pipeline & Template Composer"
+// in the language the app shows.
+func ProvidersSceneTemplate() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneTemplate() })
+}
+
+// ProvidersSceneTemplate says "AI Pipeline & Template Composer"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneTemplate() string {
+	return Catalog.Format(msgs.locale, "providersSceneTemplate", nil)
+}
+
+// ProvidersConfiguredTitle says "Configured Providers"
+// in the language the app shows.
+func ProvidersConfiguredTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersConfiguredTitle() })
+}
+
+// ProvidersConfiguredTitle says "Configured Providers"
+// in the language of msgs.
+func (msgs Messages) ProvidersConfiguredTitle() string {
+	return Catalog.Format(msgs.locale, "providersConfiguredTitle", nil)
+}
+
+// ProvidersNewNamed says "New Provider · {name}"
+// in the language the app shows.
+func ProvidersNewNamed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersNewNamed(name) })
+}
+
+// ProvidersNewNamed says "New Provider · {name}"
+// in the language of msgs.
+func (msgs Messages) ProvidersNewNamed(name string) string {
+	return Catalog.Format(msgs.locale, "providersNewNamed", map[string]any{"name": name})
+}
+
+// ProvidersNew says "New Provider"
+// in the language the app shows.
+func ProvidersNew() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersNew() })
+}
+
+// ProvidersNew says "New Provider"
+// in the language of msgs.
+func (msgs Messages) ProvidersNew() string {
+	return Catalog.Format(msgs.locale, "providersNew", nil)
+}
+
+// ProvidersUnsavedBadge says "Unsaved"
+// in the language the app shows.
+func ProvidersUnsavedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersUnsavedBadge() })
+}
+
+// ProvidersUnsavedBadge says "Unsaved"
+// in the language of msgs.
+func (msgs Messages) ProvidersUnsavedBadge() string {
+	return Catalog.Format(msgs.locale, "providersUnsavedBadge", nil)
+}
+
+// ProvidersCancel says "Cancel"
+// in the language the app shows.
+func ProvidersCancel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersCancel() })
+}
+
+// ProvidersCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ProvidersCancel() string {
+	return Catalog.Format(msgs.locale, "providersCancel", nil)
+}
+
+// ProvidersCancelNewLabel says "Cancel new provider"
+// in the language the app shows.
+func ProvidersCancelNewLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersCancelNewLabel() })
+}
+
+// ProvidersCancelNewLabel says "Cancel new provider"
+// in the language of msgs.
+func (msgs Messages) ProvidersCancelNewLabel() string {
+	return Catalog.Format(msgs.locale, "providersCancelNewLabel", nil)
+}
+
+// ProvidersClose says "Close"
+// in the language the app shows.
+func ProvidersClose() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersClose() })
+}
+
+// ProvidersClose says "Close"
+// in the language of msgs.
+func (msgs Messages) ProvidersClose() string {
+	return Catalog.Format(msgs.locale, "providersClose", nil)
+}
+
+// ProvidersTagText says "Text"
+// in the language the app shows.
+func ProvidersTagText() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTagText() })
+}
+
+// ProvidersTagText says "Text"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagText() string {
+	return Catalog.Format(msgs.locale, "providersTagText", nil)
+}
+
+// ProvidersTagOCR says "OCR"
+// in the language the app shows.
+func ProvidersTagOCR() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTagOCR() })
+}
+
+// ProvidersTagOCR says "OCR"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagOCR() string {
+	return Catalog.Format(msgs.locale, "providersTagOCR", nil)
+}
+
+// ProvidersTagCompose says "Compose"
+// in the language the app shows.
+func ProvidersTagCompose() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTagCompose() })
+}
+
+// ProvidersTagCompose says "Compose"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagCompose() string {
+	return Catalog.Format(msgs.locale, "providersTagCompose", nil)
+}
+
+// ProvidersCollapse says "Collapse"
+// in the language the app shows.
+func ProvidersCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersCollapse() })
+}
+
+// ProvidersCollapse says "Collapse"
+// in the language of msgs.
+func (msgs Messages) ProvidersCollapse() string {
+	return Catalog.Format(msgs.locale, "providersCollapse", nil)
+}
+
+// ProvidersConfigure says "Configure"
+// in the language the app shows.
+func ProvidersConfigure() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersConfigure() })
+}
+
+// ProvidersConfigure says "Configure"
+// in the language of msgs.
+func (msgs Messages) ProvidersConfigure() string {
+	return Catalog.Format(msgs.locale, "providersConfigure", nil)
+}
+
+// ProvidersDefaultModelUnset says "Default model: Not set"
+// in the language the app shows.
+func ProvidersDefaultModelUnset() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDefaultModelUnset() })
+}
+
+// ProvidersDefaultModelUnset says "Default model: Not set"
+// in the language of msgs.
+func (msgs Messages) ProvidersDefaultModelUnset() string {
+	return Catalog.Format(msgs.locale, "providersDefaultModelUnset", nil)
+}
+
+// ProvidersDefaultModel says "Default model: {model}"
+// in the language the app shows.
+func ProvidersDefaultModel(model string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDefaultModel(model) })
+}
+
+// ProvidersDefaultModel says "Default model: {model}"
+// in the language of msgs.
+func (msgs Messages) ProvidersDefaultModel(model string) string {
+	return Catalog.Format(msgs.locale, "providersDefaultModel", map[string]any{"model": model})
+}
+
+// ProvidersSceneFetched says "Fetched {count} models — pick from the dropdown"
+// in the language the app shows.
+func ProvidersSceneFetched(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSceneFetched(count) })
+}
+
+// ProvidersSceneFetched says "Fetched {count} models — pick from the dropdown"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneFetched(count int) string {
+	return Catalog.Format(msgs.locale, "providersSceneFetched", map[string]any{"count": count})
+}
+
+// ProvidersFetchFailed says "Failed to fetch models: {msg}"
+// in the language the app shows.
+func ProvidersFetchFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFetchFailed(msg) })
+}
+
+// ProvidersFetchFailed says "Failed to fetch models: {msg}"
+// in the language of msgs.
+func (msgs Messages) ProvidersFetchFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "providersFetchFailed", map[string]any{"msg": msg})
+}
+
+// ProvidersModelsFound says "Found {count} models"
+// in the language the app shows.
+func ProvidersModelsFound(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersModelsFound(count) })
+}
+
+// ProvidersModelsFound says "Found {count} models"
+// in the language of msgs.
+func (msgs Messages) ProvidersModelsFound(count int) string {
+	return Catalog.Format(msgs.locale, "providersModelsFound", map[string]any{"count": count})
+}
+
+// ProvidersDirtyBanner says "You have unsaved changes"
+// in the language the app shows.
+func ProvidersDirtyBanner() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDirtyBanner() })
+}
+
+// ProvidersDirtyBanner says "You have unsaved changes"
+// in the language of msgs.
+func (msgs Messages) ProvidersDirtyBanner() string {
+	return Catalog.Format(msgs.locale, "providersDirtyBanner", nil)
+}
+
+// ProvidersRevert says "Revert"
+// in the language the app shows.
+func ProvidersRevert() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersRevert() })
+}
+
+// ProvidersRevert says "Revert"
+// in the language of msgs.
+func (msgs Messages) ProvidersRevert() string {
+	return Catalog.Format(msgs.locale, "providersRevert", nil)
+}
+
+// ProvidersDiscardPrompt says "Discard unsaved changes?"
+// in the language the app shows.
+func ProvidersDiscardPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDiscardPrompt() })
+}
+
+// ProvidersDiscardPrompt says "Discard unsaved changes?"
+// in the language of msgs.
+func (msgs Messages) ProvidersDiscardPrompt() string {
+	return Catalog.Format(msgs.locale, "providersDiscardPrompt", nil)
+}
+
+// ProvidersDiscardBtn says "Discard"
+// in the language the app shows.
+func ProvidersDiscardBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDiscardBtn() })
+}
+
+// ProvidersDiscardBtn says "Discard"
+// in the language of msgs.
+func (msgs Messages) ProvidersDiscardBtn() string {
+	return Catalog.Format(msgs.locale, "providersDiscardBtn", nil)
+}
+
+// ProvidersKeepEditing says "Keep Editing"
+// in the language the app shows.
+func ProvidersKeepEditing() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeepEditing() })
+}
+
+// ProvidersKeepEditing says "Keep Editing"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeepEditing() string {
+	return Catalog.Format(msgs.locale, "providersKeepEditing", nil)
+}
+
+// ProvidersType says "Type"
+// in the language the app shows.
+func ProvidersType() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersType() })
+}
+
+// ProvidersType says "Type"
+// in the language of msgs.
+func (msgs Messages) ProvidersType() string {
+	return Catalog.Format(msgs.locale, "providersType", nil)
+}
+
+// ProvidersName says "Name"
+// in the language the app shows.
+func ProvidersName() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersName() })
+}
+
+// ProvidersName says "Name"
+// in the language of msgs.
+func (msgs Messages) ProvidersName() string {
+	return Catalog.Format(msgs.locale, "providersName", nil)
+}
+
+// ProvidersBaseURL says "Base URL"
+// in the language the app shows.
+func ProvidersBaseURL() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBaseURL() })
+}
+
+// ProvidersBaseURL says "Base URL"
+// in the language of msgs.
+func (msgs Messages) ProvidersBaseURL() string {
+	return Catalog.Format(msgs.locale, "providersBaseURL", nil)
+}
+
+// ProvidersORAccount says "OpenRouter Account"
+// in the language the app shows.
+func ProvidersORAccount() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORAccount() })
+}
+
+// ProvidersORAccount says "OpenRouter Account"
+// in the language of msgs.
+func (msgs Messages) ProvidersORAccount() string {
+	return Catalog.Format(msgs.locale, "providersORAccount", nil)
+}
+
+// ProvidersORAccountNote says "Authorize in your browser to fill the API key automatically"
+// in the language the app shows.
+func ProvidersORAccountNote() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORAccountNote() })
+}
+
+// ProvidersORAccountNote says "Authorize in your browser to fill the API key automatically"
+// in the language of msgs.
+func (msgs Messages) ProvidersORAccountNote() string {
+	return Catalog.Format(msgs.locale, "providersORAccountNote", nil)
+}
+
+// ProvidersBrowserAuthWait says "Complete authorization in your browser…"
+// in the language the app shows.
+func ProvidersBrowserAuthWait() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBrowserAuthWait() })
+}
+
+// ProvidersBrowserAuthWait says "Complete authorization in your browser…"
+// in the language of msgs.
+func (msgs Messages) ProvidersBrowserAuthWait() string {
+	return Catalog.Format(msgs.locale, "providersBrowserAuthWait", nil)
+}
+
+// ProvidersCancelAuth says "Cancel"
+// in the language the app shows.
+func ProvidersCancelAuth() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersCancelAuth() })
+}
+
+// ProvidersCancelAuth says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ProvidersCancelAuth() string {
+	return Catalog.Format(msgs.locale, "providersCancelAuth", nil)
+}
+
+// ProvidersORConnect says "Connect OpenRouter"
+// in the language the app shows.
+func ProvidersORConnect() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORConnect() })
+}
+
+// ProvidersORConnect says "Connect OpenRouter"
+// in the language of msgs.
+func (msgs Messages) ProvidersORConnect() string {
+	return Catalog.Format(msgs.locale, "providersORConnect", nil)
+}
+
+// ProvidersORConnectRec says "Connect OpenRouter (Recommended)"
+// in the language the app shows.
+func ProvidersORConnectRec() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORConnectRec() })
+}
+
+// ProvidersORConnectRec says "Connect OpenRouter (Recommended)"
+// in the language of msgs.
+func (msgs Messages) ProvidersORConnectRec() string {
+	return Catalog.Format(msgs.locale, "providersORConnectRec", nil)
+}
+
+// ProvidersORConnectedNew says "Connected to OpenRouter — pick a default model and click Save"
+// in the language the app shows.
+func ProvidersORConnectedNew() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORConnectedNew() })
+}
+
+// ProvidersORConnectedNew says "Connected to OpenRouter — pick a default model and click Save"
+// in the language of msgs.
+func (msgs Messages) ProvidersORConnectedNew() string {
+	return Catalog.Format(msgs.locale, "providersORConnectedNew", nil)
+}
+
+// ProvidersORConnected says "Connected to OpenRouter"
+// in the language the app shows.
+func ProvidersORConnected() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersORConnected() })
+}
+
+// ProvidersORConnected says "Connected to OpenRouter"
+// in the language of msgs.
+func (msgs Messages) ProvidersORConnected() string {
+	return Catalog.Format(msgs.locale, "providersORConnected", nil)
+}
+
+// ProvidersConnectFailed says "Connection failed: {msg}"
+// in the language the app shows.
+func ProvidersConnectFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersConnectFailed(msg) })
+}
+
+// ProvidersConnectFailed says "Connection failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) ProvidersConnectFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "providersConnectFailed", map[string]any{"msg": msg})
+}
+
+// ProvidersWBAccount says "WorkBuddy Account"
+// in the language the app shows.
+func ProvidersWBAccount() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersWBAccount() })
+}
+
+// ProvidersWBAccount says "WorkBuddy Account"
+// in the language of msgs.
+func (msgs Messages) ProvidersWBAccount() string {
+	return Catalog.Format(msgs.locale, "providersWBAccount", nil)
+}
+
+// ProvidersSignedInAs says "Signed in · {name}"
+// in the language the app shows.
+func ProvidersSignedInAs(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignedInAs(name) })
+}
+
+// ProvidersSignedInAs says "Signed in · {name}"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignedInAs(name string) string {
+	return Catalog.Format(msgs.locale, "providersSignedInAs", map[string]any{"name": name})
+}
+
+// ProvidersSignedIn says "Signed in"
+// in the language the app shows.
+func ProvidersSignedIn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignedIn() })
+}
+
+// ProvidersSignedIn says "Signed in"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignedIn() string {
+	return Catalog.Format(msgs.locale, "providersSignedIn", nil)
+}
+
+// ProvidersWBUsingKey says "Not signed in, using API Key"
+// in the language the app shows.
+func ProvidersWBUsingKey() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersWBUsingKey() })
+}
+
+// ProvidersWBUsingKey says "Not signed in, using API Key"
+// in the language of msgs.
+func (msgs Messages) ProvidersWBUsingKey() string {
+	return Catalog.Format(msgs.locale, "providersWBUsingKey", nil)
+}
+
+// ProvidersWBNote says "Sign in to use your account's models, or paste an API Key"
+// in the language the app shows.
+func ProvidersWBNote() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersWBNote() })
+}
+
+// ProvidersWBNote says "Sign in to use your account's models, or paste an API Key"
+// in the language of msgs.
+func (msgs Messages) ProvidersWBNote() string {
+	return Catalog.Format(msgs.locale, "providersWBNote", nil)
+}
+
+// ProvidersSignOut says "Sign Out"
+// in the language the app shows.
+func ProvidersSignOut() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignOut() })
+}
+
+// ProvidersSignOut says "Sign Out"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignOut() string {
+	return Catalog.Format(msgs.locale, "providersSignOut", nil)
+}
+
+// ProvidersWaitBrowserLogin says "Waiting for browser sign-in…"
+// in the language the app shows.
+func ProvidersWaitBrowserLogin() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersWaitBrowserLogin() })
+}
+
+// ProvidersWaitBrowserLogin says "Waiting for browser sign-in…"
+// in the language of msgs.
+func (msgs Messages) ProvidersWaitBrowserLogin() string {
+	return Catalog.Format(msgs.locale, "providersWaitBrowserLogin", nil)
+}
+
+// ProvidersCancelLogin says "Cancel"
+// in the language the app shows.
+func ProvidersCancelLogin() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersCancelLogin() })
+}
+
+// ProvidersCancelLogin says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ProvidersCancelLogin() string {
+	return Catalog.Format(msgs.locale, "providersCancelLogin", nil)
+}
+
+// ProvidersSignIn says "Sign In"
+// in the language the app shows.
+func ProvidersSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignIn() })
+}
+
+// ProvidersSignIn says "Sign In"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignIn() string {
+	return Catalog.Format(msgs.locale, "providersSignIn", nil)
+}
+
+// ProvidersSignInWB says "Sign In to WorkBuddy"
+// in the language the app shows.
+func ProvidersSignInWB() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignInWB() })
+}
+
+// ProvidersSignInWB says "Sign In to WorkBuddy"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignInWB() string {
+	return Catalog.Format(msgs.locale, "providersSignInWB", nil)
+}
+
+// ProvidersSignInFailed says "Sign-in failed: {msg}"
+// in the language the app shows.
+func ProvidersSignInFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignInFailed(msg) })
+}
+
+// ProvidersSignInFailed says "Sign-in failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignInFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "providersSignInFailed", map[string]any{"msg": msg})
+}
+
+// ProvidersSignInOK says "Signed in"
+// in the language the app shows.
+func ProvidersSignInOK() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSignInOK() })
+}
+
+// ProvidersSignInOK says "Signed in"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignInOK() string {
+	return Catalog.Format(msgs.locale, "providersSignInOK", nil)
+}
+
+// ProvidersWBDefaultAccount says "WorkBuddy Account"
+// in the language the app shows.
+func ProvidersWBDefaultAccount() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersWBDefaultAccount() })
+}
+
+// ProvidersWBDefaultAccount says "WorkBuddy Account"
+// in the language of msgs.
+func (msgs Messages) ProvidersWBDefaultAccount() string {
+	return Catalog.Format(msgs.locale, "providersWBDefaultAccount", nil)
+}
+
+// ProvidersKeySavedLabel says "API Key · Saved {masked}"
+// in the language the app shows.
+func ProvidersKeySavedLabel(masked string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeySavedLabel(masked) })
+}
+
+// ProvidersKeySavedLabel says "API Key · Saved {masked}"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeySavedLabel(masked string) string {
+	return Catalog.Format(msgs.locale, "providersKeySavedLabel", map[string]any{"masked": masked})
+}
+
+// ProvidersKeyWBPlaceholder says "Optional alternative to sign-in; create at workbuddy.cn/profile/keys"
+// in the language the app shows.
+func ProvidersKeyWBPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeyWBPlaceholder() })
+}
+
+// ProvidersKeyWBPlaceholder says "Optional alternative to sign-in; create at workbuddy.cn/profile/keys"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeyWBPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersKeyWBPlaceholder", nil)
+}
+
+// ProvidersKeySavedPlaceholder says "Stored in system keychain; leave blank to keep unchanged"
+// in the language the app shows.
+func ProvidersKeySavedPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeySavedPlaceholder() })
+}
+
+// ProvidersKeySavedPlaceholder says "Stored in system keychain; leave blank to keep unchanged"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeySavedPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersKeySavedPlaceholder", nil)
+}
+
+// ProvidersKeyOptionalPlaceholder says "API Key (leave blank if not required)"
+// in the language the app shows.
+func ProvidersKeyOptionalPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeyOptionalPlaceholder() })
+}
+
+// ProvidersKeyOptionalPlaceholder says "API Key (leave blank if not required)"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeyOptionalPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersKeyOptionalPlaceholder", nil)
+}
+
+// ProvidersKeyLink says "Get or manage API Key →"
+// in the language the app shows.
+func ProvidersKeyLink() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeyLink() })
+}
+
+// ProvidersKeyLink says "Get or manage API Key →"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeyLink() string {
+	return Catalog.Format(msgs.locale, "providersKeyLink", nil)
+}
+
+// ProvidersKeyLinkLabel says "Get API Key"
+// in the language the app shows.
+func ProvidersKeyLinkLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeyLinkLabel() })
+}
+
+// ProvidersKeyLinkLabel says "Get API Key"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeyLinkLabel() string {
+	return Catalog.Format(msgs.locale, "providersKeyLinkLabel", nil)
+}
+
+// ProvidersDefaultModelCaption says "Default model (used when no scene-specific model is set)"
+// in the language the app shows.
+func ProvidersDefaultModelCaption() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDefaultModelCaption() })
+}
+
+// ProvidersDefaultModelCaption says "Default model (used when no scene-specific model is set)"
+// in the language of msgs.
+func (msgs Messages) ProvidersDefaultModelCaption() string {
+	return Catalog.Format(msgs.locale, "providersDefaultModelCaption", nil)
+}
+
+// ProvidersModelPlaceholder says "Model ID"
+// in the language the app shows.
+func ProvidersModelPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersModelPlaceholder() })
+}
+
+// ProvidersModelPlaceholder says "Model ID"
+// in the language of msgs.
+func (msgs Messages) ProvidersModelPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersModelPlaceholder", nil)
+}
+
+// ProvidersModelLabel says "Model"
+// in the language the app shows.
+func ProvidersModelLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersModelLabel() })
+}
+
+// ProvidersModelLabel says "Model"
+// in the language of msgs.
+func (msgs Messages) ProvidersModelLabel() string {
+	return Catalog.Format(msgs.locale, "providersModelLabel", nil)
+}
+
+// ProvidersFetchingBtn says "Fetching…"
+// in the language the app shows.
+func ProvidersFetchingBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFetchingBtn() })
+}
+
+// ProvidersFetchingBtn says "Fetching…"
+// in the language of msgs.
+func (msgs Messages) ProvidersFetchingBtn() string {
+	return Catalog.Format(msgs.locale, "providersFetchingBtn", nil)
+}
+
+// ProvidersFetchModelsBtn says "Fetch Models"
+// in the language the app shows.
+func ProvidersFetchModelsBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFetchModelsBtn() })
+}
+
+// ProvidersFetchModelsBtn says "Fetch Models"
+// in the language of msgs.
+func (msgs Messages) ProvidersFetchModelsBtn() string {
+	return Catalog.Format(msgs.locale, "providersFetchModelsBtn", nil)
+}
+
+// ProvidersFilterModelsPlaceholder says "Filter models…"
+// in the language the app shows.
+func ProvidersFilterModelsPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersFilterModelsPlaceholder() })
+}
+
+// ProvidersFilterModelsPlaceholder says "Filter models…"
+// in the language of msgs.
+func (msgs Messages) ProvidersFilterModelsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersFilterModelsPlaceholder", nil)
+}
+
+// ProvidersSelectModelLabel says "Select Model"
+// in the language the app shows.
+func ProvidersSelectModelLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSelectModelLabel() })
+}
+
+// ProvidersSelectModelLabel says "Select Model"
+// in the language of msgs.
+func (msgs Messages) ProvidersSelectModelLabel() string {
+	return Catalog.Format(msgs.locale, "providersSelectModelLabel", nil)
+}
+
+// ProvidersConfirmDeletePrompt says "Delete this provider?"
+// in the language the app shows.
+func ProvidersConfirmDeletePrompt() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersConfirmDeletePrompt() })
+}
+
+// ProvidersConfirmDeletePrompt says "Delete this provider?"
+// in the language of msgs.
+func (msgs Messages) ProvidersConfirmDeletePrompt() string {
+	return Catalog.Format(msgs.locale, "providersConfirmDeletePrompt", nil)
+}
+
+// ProvidersConfirmDeleteBtn says "Confirm Delete"
+// in the language the app shows.
+func ProvidersConfirmDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersConfirmDeleteBtn() })
+}
+
+// ProvidersConfirmDeleteBtn says "Confirm Delete"
+// in the language of msgs.
+func (msgs Messages) ProvidersConfirmDeleteBtn() string {
+	return Catalog.Format(msgs.locale, "providersConfirmDeleteBtn", nil)
+}
+
+// ProvidersKeepBtn says "Keep"
+// in the language the app shows.
+func ProvidersKeepBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersKeepBtn() })
+}
+
+// ProvidersKeepBtn says "Keep"
+// in the language of msgs.
+func (msgs Messages) ProvidersKeepBtn() string {
+	return Catalog.Format(msgs.locale, "providersKeepBtn", nil)
+}
+
+// ProvidersDeleteBtn says "Delete"
+// in the language the app shows.
+func ProvidersDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDeleteBtn() })
+}
+
+// ProvidersDeleteBtn says "Delete"
+// in the language of msgs.
+func (msgs Messages) ProvidersDeleteBtn() string {
+	return Catalog.Format(msgs.locale, "providersDeleteBtn", nil)
+}
+
+// ProvidersTestingBtn says "Testing…"
+// in the language the app shows.
+func ProvidersTestingBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTestingBtn() })
+}
+
+// ProvidersTestingBtn says "Testing…"
+// in the language of msgs.
+func (msgs Messages) ProvidersTestingBtn() string {
+	return Catalog.Format(msgs.locale, "providersTestingBtn", nil)
+}
+
+// ProvidersTestBtn says "Test Connection"
+// in the language the app shows.
+func ProvidersTestBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTestBtn() })
+}
+
+// ProvidersTestBtn says "Test Connection"
+// in the language of msgs.
+func (msgs Messages) ProvidersTestBtn() string {
+	return Catalog.Format(msgs.locale, "providersTestBtn", nil)
+}
+
+// ProvidersSaveBtn says "Save"
+// in the language the app shows.
+func ProvidersSaveBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSaveBtn() })
+}
+
+// ProvidersSaveBtn says "Save"
+// in the language of msgs.
+func (msgs Messages) ProvidersSaveBtn() string {
+	return Catalog.Format(msgs.locale, "providersSaveBtn", nil)
+}
+
+// ProvidersSaveFailed says "Save failed: {msg}"
+// in the language the app shows.
+func ProvidersSaveFailed(msg string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSaveFailed(msg) })
+}
+
+// ProvidersSaveFailed says "Save failed: {msg}"
+// in the language of msgs.
+func (msgs Messages) ProvidersSaveFailed(msg string) string {
+	return Catalog.Format(msgs.locale, "providersSaveFailed", map[string]any{"msg": msg})
+}
+
+// ProvidersSavedNotice says "Saved \"{name}\""
+// in the language the app shows.
+func ProvidersSavedNotice(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersSavedNotice(name) })
+}
+
+// ProvidersSavedNotice says "Saved \"{name}\""
+// in the language of msgs.
+func (msgs Messages) ProvidersSavedNotice(name string) string {
+	return Catalog.Format(msgs.locale, "providersSavedNotice", map[string]any{"name": name})
+}
+
+// ProvidersDeletedNotice says "Deleted \"{name}\""
+// in the language the app shows.
+func ProvidersDeletedNotice(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersDeletedNotice(name) })
+}
+
+// ProvidersDeletedNotice says "Deleted \"{name}\""
+// in the language of msgs.
+func (msgs Messages) ProvidersDeletedNotice(name string) string {
+	return Catalog.Format(msgs.locale, "providersDeletedNotice", map[string]any{"name": name})
+}
+
+// ProvidersTestingStatus says "Testing connection…"
+// in the language the app shows.
+func ProvidersTestingStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTestingStatus() })
+}
+
+// ProvidersTestingStatus says "Testing connection…"
+// in the language of msgs.
+func (msgs Messages) ProvidersTestingStatus() string {
+	return Catalog.Format(msgs.locale, "providersTestingStatus", nil)
+}
+
+// ProvidersTestOK says "Connected · {sec}s · Reply: {reply}"
+// in the language the app shows.
+func ProvidersTestOK(sec string, reply string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTestOK(sec, reply) })
+}
+
+// ProvidersTestOK says "Connected · {sec}s · Reply: {reply}"
+// in the language of msgs.
+func (msgs Messages) ProvidersTestOK(sec string, reply string) string {
+	return Catalog.Format(msgs.locale, "providersTestOK", map[string]any{"sec": sec, "reply": reply})
+}
+
+// ProvidersBadgeKeySaved says "Saved key {masked}"
+// in the language the app shows.
+func ProvidersBadgeKeySaved(masked string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBadgeKeySaved(masked) })
+}
+
+// ProvidersBadgeKeySaved says "Saved key {masked}"
+// in the language of msgs.
+func (msgs Messages) ProvidersBadgeKeySaved(masked string) string {
+	return Catalog.Format(msgs.locale, "providersBadgeKeySaved", map[string]any{"masked": masked})
+}
+
+// ProvidersBadgeNotSignedIn says "Not signed in"
+// in the language the app shows.
+func ProvidersBadgeNotSignedIn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBadgeNotSignedIn() })
+}
+
+// ProvidersBadgeNotSignedIn says "Not signed in"
+// in the language of msgs.
+func (msgs Messages) ProvidersBadgeNotSignedIn() string {
+	return Catalog.Format(msgs.locale, "providersBadgeNotSignedIn", nil)
+}
+
+// ProvidersBadgeKeyless says "No key needed"
+// in the language the app shows.
+func ProvidersBadgeKeyless() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBadgeKeyless() })
+}
+
+// ProvidersBadgeKeyless says "No key needed"
+// in the language of msgs.
+func (msgs Messages) ProvidersBadgeKeyless() string {
+	return Catalog.Format(msgs.locale, "providersBadgeKeyless", nil)
+}
+
+// ProvidersBadgeNoKey says "No API key"
+// in the language the app shows.
+func ProvidersBadgeNoKey() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBadgeNoKey() })
+}
+
+// ProvidersBadgeNoKey says "No API key"
+// in the language of msgs.
+func (msgs Messages) ProvidersBadgeNoKey() string {
+	return Catalog.Format(msgs.locale, "providersBadgeNoKey", nil)
+}
+
+// KindQwen says "Qwen"
+// in the language the app shows.
+func KindQwen() string {
+	return i18n.Say(func(l string) string { return In(l).KindQwen() })
+}
+
+// KindQwen says "Qwen"
+// in the language of msgs.
+func (msgs Messages) KindQwen() string {
+	return Catalog.Format(msgs.locale, "kindQwen", nil)
+}
+
+// KindCustom says "OpenAI-Compatible"
+// in the language the app shows.
+func KindCustom() string {
+	return i18n.Say(func(l string) string { return In(l).KindCustom() })
+}
+
+// KindCustom says "OpenAI-Compatible"
+// in the language of msgs.
+func (msgs Messages) KindCustom() string {
+	return Catalog.Format(msgs.locale, "kindCustom", nil)
+}
+
+// GroupCN says "Mainland China"
+// in the language the app shows.
+func GroupCN() string {
+	return i18n.Say(func(l string) string { return In(l).GroupCN() })
+}
+
+// GroupCN says "Mainland China"
+// in the language of msgs.
+func (msgs Messages) GroupCN() string {
+	return Catalog.Format(msgs.locale, "groupCN", nil)
+}
+
+// GroupGlobal says "Global"
+// in the language the app shows.
+func GroupGlobal() string {
+	return i18n.Say(func(l string) string { return In(l).GroupGlobal() })
+}
+
+// GroupGlobal says "Global"
+// in the language of msgs.
+func (msgs Messages) GroupGlobal() string {
+	return Catalog.Format(msgs.locale, "groupGlobal", nil)
+}
+
+// GroupCustom says "Custom"
+// in the language the app shows.
+func GroupCustom() string {
+	return i18n.Say(func(l string) string { return In(l).GroupCustom() })
+}
+
+// GroupCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) GroupCustom() string {
+	return Catalog.Format(msgs.locale, "groupCustom", nil)
+}
+
+// FlowsTitle says "Pipelines & Templates"
+// in the language the app shows.
+func FlowsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTitle() })
+}
+
+// FlowsTitle says "Pipelines & Templates"
+// in the language of msgs.
+func (msgs Messages) FlowsTitle() string {
+	return Catalog.Format(msgs.locale, "flowsTitle", nil)
+}
+
+// FlowsComposeAI says "✦ Compose Pipeline with AI"
+// in the language the app shows.
+func FlowsComposeAI() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposeAI() })
+}
+
+// FlowsComposeAI says "✦ Compose Pipeline with AI"
+// in the language of msgs.
+func (msgs Messages) FlowsComposeAI() string {
+	return Catalog.Format(msgs.locale, "flowsComposeAI", nil)
+}
+
+// FlowsComposeHint says "Describe the input and output you want; AI will assemble safe blocks into steps. You can refine, dry-run, and save af…"
+// in the language the app shows.
+func FlowsComposeHint() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposeHint() })
+}
+
+// FlowsComposeHint says "Describe the input and output you want; AI will assemble safe blocks into steps. You can refine, dry-run, and save af…"
+// in the language of msgs.
+func (msgs Messages) FlowsComposeHint() string {
+	return Catalog.Format(msgs.locale, "flowsComposeHint", nil)
+}
+
+// FlowsEditorAICompose says "Compose Pipeline with AI"
+// in the language the app shows.
+func FlowsEditorAICompose() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditorAICompose() })
+}
+
+// FlowsEditorAICompose says "Compose Pipeline with AI"
+// in the language of msgs.
+func (msgs Messages) FlowsEditorAICompose() string {
+	return Catalog.Format(msgs.locale, "flowsEditorAICompose", nil)
+}
+
+// FlowsSwitchToManual says "Edit Manually Instead"
+// in the language the app shows.
+func FlowsSwitchToManual() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSwitchToManual() })
+}
+
+// FlowsSwitchToManual says "Edit Manually Instead"
+// in the language of msgs.
+func (msgs Messages) FlowsSwitchToManual() string {
+	return Catalog.Format(msgs.locale, "flowsSwitchToManual", nil)
+}
+
+// FlowsComposePageTitle says "Describe the workflow you want"
+// in the language the app shows.
+func FlowsComposePageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposePageTitle() })
+}
+
+// FlowsComposePageTitle says "Describe the workflow you want"
+// in the language of msgs.
+func (msgs Messages) FlowsComposePageTitle() string {
+	return Catalog.Format(msgs.locale, "flowsComposePageTitle", nil)
+}
+
+// FlowsComposeExamplesLabel says "Try an example"
+// in the language the app shows.
+func FlowsComposeExamplesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposeExamplesLabel() })
+}
+
+// FlowsComposeExamplesLabel says "Try an example"
+// in the language of msgs.
+func (msgs Messages) FlowsComposeExamplesLabel() string {
+	return Catalog.Format(msgs.locale, "flowsComposeExamplesLabel", nil)
+}
+
+// FlowsExample1 says "Unwrap PDF line breaks, then output a translation and 3 key takeaways"
+// in the language the app shows.
+func FlowsExample1() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExample1() })
+}
+
+// FlowsExample1 says "Unwrap PDF line breaks, then output a translation and 3 key takeaways"
+// in the language of msgs.
+func (msgs Messages) FlowsExample1() string {
+	return Catalog.Format(msgs.locale, "flowsExample1", nil)
+}
+
+// FlowsExample2 says "Extract error messages from logs and suggest root-cause fixes"
+// in the language the app shows.
+func FlowsExample2() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExample2() })
+}
+
+// FlowsExample2 says "Extract error messages from logs and suggest root-cause fixes"
+// in the language of msgs.
+func (msgs Messages) FlowsExample2() string {
+	return Catalog.Format(msgs.locale, "flowsExample2", nil)
+}
+
+// FlowsExample3 says "Rewrite a draft into both a formal email and a concise chat message"
+// in the language the app shows.
+func FlowsExample3() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExample3() })
+}
+
+// FlowsExample3 says "Rewrite a draft into both a formal email and a concise chat message"
+// in the language of msgs.
+func (msgs Messages) FlowsExample3() string {
+	return Catalog.Format(msgs.locale, "flowsExample3", nil)
+}
+
+// FlowsAIToggleOpen says "✦ AI Assist"
+// in the language the app shows.
+func FlowsAIToggleOpen() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsAIToggleOpen() })
+}
+
+// FlowsAIToggleOpen says "✦ AI Assist"
+// in the language of msgs.
+func (msgs Messages) FlowsAIToggleOpen() string {
+	return Catalog.Format(msgs.locale, "flowsAIToggleOpen", nil)
+}
+
+// FlowsAIToggleClose says "Hide AI Assist"
+// in the language the app shows.
+func FlowsAIToggleClose() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsAIToggleClose() })
+}
+
+// FlowsAIToggleClose says "Hide AI Assist"
+// in the language of msgs.
+func (msgs Messages) FlowsAIToggleClose() string {
+	return Catalog.Format(msgs.locale, "flowsAIToggleClose", nil)
+}
+
+// FlowsNewBtn says "+ New"
+// in the language the app shows.
+func FlowsNewBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsNewBtn() })
+}
+
+// FlowsNewBtn says "+ New"
+// in the language of msgs.
+func (msgs Messages) FlowsNewBtn() string {
+	return Catalog.Format(msgs.locale, "flowsNewBtn", nil)
+}
+
+// FlowsFilterAll says "All"
+// in the language the app shows.
+func FlowsFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFilterAll() })
+}
+
+// FlowsFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) FlowsFilterAll() string {
+	return Catalog.Format(msgs.locale, "flowsFilterAll", nil)
+}
+
+// FlowsFilterBuiltin says "Built-in"
+// in the language the app shows.
+func FlowsFilterBuiltin() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFilterBuiltin() })
+}
+
+// FlowsFilterBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) FlowsFilterBuiltin() string {
+	return Catalog.Format(msgs.locale, "flowsFilterBuiltin", nil)
+}
+
+// FlowsFilterCustom says "Custom"
+// in the language the app shows.
+func FlowsFilterCustom() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFilterCustom() })
+}
+
+// FlowsFilterCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) FlowsFilterCustom() string {
+	return Catalog.Format(msgs.locale, "flowsFilterCustom", nil)
+}
+
+// FlowsFilterImage says "Image"
+// in the language the app shows.
+func FlowsFilterImage() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFilterImage() })
+}
+
+// FlowsFilterImage says "Image"
+// in the language of msgs.
+func (msgs Messages) FlowsFilterImage() string {
+	return Catalog.Format(msgs.locale, "flowsFilterImage", nil)
+}
+
+// FlowsFilterLabel says "Filter"
+// in the language the app shows.
+func FlowsFilterLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFilterLabel() })
+}
+
+// FlowsFilterLabel says "Filter"
+// in the language of msgs.
+func (msgs Messages) FlowsFilterLabel() string {
+	return Catalog.Format(msgs.locale, "flowsFilterLabel", nil)
+}
+
+// FlowsInputText says "Text"
+// in the language the app shows.
+func FlowsInputText() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsInputText() })
+}
+
+// FlowsInputText says "Text"
+// in the language of msgs.
+func (msgs Messages) FlowsInputText() string {
+	return Catalog.Format(msgs.locale, "flowsInputText", nil)
+}
+
+// FlowsInputImage says "Image"
+// in the language the app shows.
+func FlowsInputImage() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsInputImage() })
+}
+
+// FlowsInputImage says "Image"
+// in the language of msgs.
+func (msgs Messages) FlowsInputImage() string {
+	return Catalog.Format(msgs.locale, "flowsInputImage", nil)
+}
+
+// FlowsInputAny says "Any"
+// in the language the app shows.
+func FlowsInputAny() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsInputAny() })
+}
+
+// FlowsInputAny says "Any"
+// in the language of msgs.
+func (msgs Messages) FlowsInputAny() string {
+	return Catalog.Format(msgs.locale, "flowsInputAny", nil)
+}
+
+// FlowsDefaultOCRBadge says "Default OCR"
+// in the language the app shows.
+func FlowsDefaultOCRBadge() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDefaultOCRBadge() })
+}
+
+// FlowsDefaultOCRBadge says "Default OCR"
+// in the language of msgs.
+func (msgs Messages) FlowsDefaultOCRBadge() string {
+	return Catalog.Format(msgs.locale, "flowsDefaultOCRBadge", nil)
+}
+
+// FlowsCopyBtn says "Duplicate"
+// in the language the app shows.
+func FlowsCopyBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCopyBtn() })
+}
+
+// FlowsCopyBtn says "Duplicate"
+// in the language of msgs.
+func (msgs Messages) FlowsCopyBtn() string {
+	return Catalog.Format(msgs.locale, "flowsCopyBtn", nil)
+}
+
+// FlowsCopyLabel says "Duplicate {name}"
+// in the language the app shows.
+func FlowsCopyLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCopyLabel(name) })
+}
+
+// FlowsCopyLabel says "Duplicate {name}"
+// in the language of msgs.
+func (msgs Messages) FlowsCopyLabel(name string) string {
+	return Catalog.Format(msgs.locale, "flowsCopyLabel", map[string]any{"name": name})
+}
+
+// FlowsViewBtn says "View"
+// in the language the app shows.
+func FlowsViewBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsViewBtn() })
+}
+
+// FlowsViewBtn says "View"
+// in the language of msgs.
+func (msgs Messages) FlowsViewBtn() string {
+	return Catalog.Format(msgs.locale, "flowsViewBtn", nil)
+}
+
+// FlowsEditBtn says "Edit"
+// in the language the app shows.
+func FlowsEditBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditBtn() })
+}
+
+// FlowsEditBtn says "Edit"
+// in the language of msgs.
+func (msgs Messages) FlowsEditBtn() string {
+	return Catalog.Format(msgs.locale, "flowsEditBtn", nil)
+}
+
+// FlowsEditLabel says "Edit {name}"
+// in the language the app shows.
+func FlowsEditLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditLabel(name) })
+}
+
+// FlowsEditLabel says "Edit {name}"
+// in the language of msgs.
+func (msgs Messages) FlowsEditLabel(name string) string {
+	return Catalog.Format(msgs.locale, "flowsEditLabel", map[string]any{"name": name})
+}
+
+// FlowsBackToList says "← Back to List"
+// in the language the app shows.
+func FlowsBackToList() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsBackToList() })
+}
+
+// FlowsBackToList says "← Back to List"
+// in the language of msgs.
+func (msgs Messages) FlowsBackToList() string {
+	return Catalog.Format(msgs.locale, "flowsBackToList", nil)
+}
+
+// FlowsEditorNew says "New Pipeline"
+// in the language the app shows.
+func FlowsEditorNew() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditorNew() })
+}
+
+// FlowsEditorNew says "New Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsEditorNew() string {
+	return Catalog.Format(msgs.locale, "flowsEditorNew", nil)
+}
+
+// FlowsEditorBuiltin says "Built-in Pipeline · {name}"
+// in the language the app shows.
+func FlowsEditorBuiltin(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditorBuiltin(name) })
+}
+
+// FlowsEditorBuiltin says "Built-in Pipeline · {name}"
+// in the language of msgs.
+func (msgs Messages) FlowsEditorBuiltin(name string) string {
+	return Catalog.Format(msgs.locale, "flowsEditorBuiltin", map[string]any{"name": name})
+}
+
+// FlowsEditorEdit says "Edit Pipeline · {name}"
+// in the language the app shows.
+func FlowsEditorEdit(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsEditorEdit(name) })
+}
+
+// FlowsEditorEdit says "Edit Pipeline · {name}"
+// in the language of msgs.
+func (msgs Messages) FlowsEditorEdit(name string) string {
+	return Catalog.Format(msgs.locale, "flowsEditorEdit", map[string]any{"name": name})
+}
+
+// FlowsStepCount says "{count} steps"
+// in the language the app shows.
+func FlowsStepCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepCount(count) })
+}
+
+// FlowsStepCount says "{count} steps"
+// in the language of msgs.
+func (msgs Messages) FlowsStepCount(count int) string {
+	return Catalog.Format(msgs.locale, "flowsStepCount", map[string]any{"count": count})
+}
+
+// FlowsBuiltinReadonlyTitle says "Built-in pipelines are read-only"
+// in the language the app shows.
+func FlowsBuiltinReadonlyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsBuiltinReadonlyTitle() })
+}
+
+// FlowsBuiltinReadonlyTitle says "Built-in pipelines are read-only"
+// in the language of msgs.
+func (msgs Messages) FlowsBuiltinReadonlyTitle() string {
+	return Catalog.Format(msgs.locale, "flowsBuiltinReadonlyTitle", nil)
+}
+
+// FlowsBuiltinReadonlyNote says "Duplicate as custom to edit steps or refine with AI"
+// in the language the app shows.
+func FlowsBuiltinReadonlyNote() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsBuiltinReadonlyNote() })
+}
+
+// FlowsBuiltinReadonlyNote says "Duplicate as custom to edit steps or refine with AI"
+// in the language of msgs.
+func (msgs Messages) FlowsBuiltinReadonlyNote() string {
+	return Catalog.Format(msgs.locale, "flowsBuiltinReadonlyNote", nil)
+}
+
+// FlowsCopyAsCustom says "Duplicate as Custom"
+// in the language the app shows.
+func FlowsCopyAsCustom() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCopyAsCustom() })
+}
+
+// FlowsCopyAsCustom says "Duplicate as Custom"
+// in the language of msgs.
+func (msgs Messages) FlowsCopyAsCustom() string {
+	return Catalog.Format(msgs.locale, "flowsCopyAsCustom", nil)
+}
+
+// FlowsComposerTitle says "✦ Compose or Refine with AI"
+// in the language the app shows.
+func FlowsComposerTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerTitle() })
+}
+
+// FlowsComposerTitle says "✦ Compose or Refine with AI"
+// in the language of msgs.
+func (msgs Messages) FlowsComposerTitle() string {
+	return Catalog.Format(msgs.locale, "flowsComposerTitle", nil)
+}
+
+// FlowsComposerNote says "Describe your workflow in plain language; supports multi-turn refinement."
+// in the language the app shows.
+func FlowsComposerNote() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerNote() })
+}
+
+// FlowsComposerNote says "Describe your workflow in plain language; supports multi-turn refinement."
+// in the language of msgs.
+func (msgs Messages) FlowsComposerNote() string {
+	return Catalog.Format(msgs.locale, "flowsComposerNote", nil)
+}
+
+// FlowsComposerPlaceholder says "e.g. Unwrap PDF line breaks, then output translation and 3 key bullet points"
+// in the language the app shows.
+func FlowsComposerPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerPlaceholder() })
+}
+
+// FlowsComposerPlaceholder says "e.g. Unwrap PDF line breaks, then output translation and 3 key bullet points"
+// in the language of msgs.
+func (msgs Messages) FlowsComposerPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsComposerPlaceholder", nil)
+}
+
+// FlowsComposerInputLabel says "Describe your workflow"
+// in the language the app shows.
+func FlowsComposerInputLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerInputLabel() })
+}
+
+// FlowsComposerInputLabel says "Describe your workflow"
+// in the language of msgs.
+func (msgs Messages) FlowsComposerInputLabel() string {
+	return Catalog.Format(msgs.locale, "flowsComposerInputLabel", nil)
+}
+
+// FlowsComposerUpdate says "Update Pipeline"
+// in the language the app shows.
+func FlowsComposerUpdate() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerUpdate() })
+}
+
+// FlowsComposerUpdate says "Update Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsComposerUpdate() string {
+	return Catalog.Format(msgs.locale, "flowsComposerUpdate", nil)
+}
+
+// FlowsComposerGenerate says "Generate Pipeline"
+// in the language the app shows.
+func FlowsComposerGenerate() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsComposerGenerate() })
+}
+
+// FlowsComposerGenerate says "Generate Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsComposerGenerate() string {
+	return Catalog.Format(msgs.locale, "flowsComposerGenerate", nil)
+}
+
+// FlowsNameLabel says "Pipeline Name"
+// in the language the app shows.
+func FlowsNameLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsNameLabel() })
+}
+
+// FlowsNameLabel says "Pipeline Name"
+// in the language of msgs.
+func (msgs Messages) FlowsNameLabel() string {
+	return Catalog.Format(msgs.locale, "flowsNameLabel", nil)
+}
+
+// FlowsNamePlaceholder says "e.g. Academic Paper Screenshot Reader"
+// in the language the app shows.
+func FlowsNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsNamePlaceholder() })
+}
+
+// FlowsNamePlaceholder says "e.g. Academic Paper Screenshot Reader"
+// in the language of msgs.
+func (msgs Messages) FlowsNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsNamePlaceholder", nil)
+}
+
+// FlowsDescLabel says "Description"
+// in the language the app shows.
+func FlowsDescLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDescLabel() })
+}
+
+// FlowsDescLabel says "Description"
+// in the language of msgs.
+func (msgs Messages) FlowsDescLabel() string {
+	return Catalog.Format(msgs.locale, "flowsDescLabel", nil)
+}
+
+// FlowsDescPlaceholder says "One-sentence summary of what this pipeline does"
+// in the language the app shows.
+func FlowsDescPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDescPlaceholder() })
+}
+
+// FlowsDescPlaceholder says "One-sentence summary of what this pipeline does"
+// in the language of msgs.
+func (msgs Messages) FlowsDescPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsDescPlaceholder", nil)
+}
+
+// FlowsInputTypeLabel says "Input Type"
+// in the language the app shows.
+func FlowsInputTypeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsInputTypeLabel() })
+}
+
+// FlowsInputTypeLabel says "Input Type"
+// in the language of msgs.
+func (msgs Messages) FlowsInputTypeLabel() string {
+	return Catalog.Format(msgs.locale, "flowsInputTypeLabel", nil)
+}
+
+// FlowsInputTypeNote says "Image-input pipelines can be set as Default Screenshot Pipeline"
+// in the language the app shows.
+func FlowsInputTypeNote() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsInputTypeNote() })
+}
+
+// FlowsInputTypeNote says "Image-input pipelines can be set as Default Screenshot Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsInputTypeNote() string {
+	return Catalog.Format(msgs.locale, "flowsInputTypeNote", nil)
+}
+
+// FlowsStageTitle says "Step {num}"
+// in the language the app shows.
+func FlowsStageTitle(num int) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStageTitle(num) })
+}
+
+// FlowsStageTitle says "Step {num}"
+// in the language of msgs.
+func (msgs Messages) FlowsStageTitle(num int) string {
+	return Catalog.Format(msgs.locale, "flowsStageTitle", map[string]any{"num": num})
+}
+
+// FlowsAddBranch says "+ Add Branch"
+// in the language the app shows.
+func FlowsAddBranch() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsAddBranch() })
+}
+
+// FlowsAddBranch says "+ Add Branch"
+// in the language of msgs.
+func (msgs Messages) FlowsAddBranch() string {
+	return Catalog.Format(msgs.locale, "flowsAddBranch", nil)
+}
+
+// FlowsMoveStageUp says "Move Stage Up"
+// in the language the app shows.
+func FlowsMoveStageUp() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsMoveStageUp() })
+}
+
+// FlowsMoveStageUp says "Move Stage Up"
+// in the language of msgs.
+func (msgs Messages) FlowsMoveStageUp() string {
+	return Catalog.Format(msgs.locale, "flowsMoveStageUp", nil)
+}
+
+// FlowsMoveStageDown says "Move Stage Down"
+// in the language the app shows.
+func FlowsMoveStageDown() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsMoveStageDown() })
+}
+
+// FlowsMoveStageDown says "Move Stage Down"
+// in the language of msgs.
+func (msgs Messages) FlowsMoveStageDown() string {
+	return Catalog.Format(msgs.locale, "flowsMoveStageDown", nil)
+}
+
+// FlowsRemoveStage says "Remove Stage"
+// in the language the app shows.
+func FlowsRemoveStage() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRemoveStage() })
+}
+
+// FlowsRemoveStage says "Remove Stage"
+// in the language of msgs.
+func (msgs Messages) FlowsRemoveStage() string {
+	return Catalog.Format(msgs.locale, "flowsRemoveStage", nil)
+}
+
+// FlowsAddNextStage says "+ Add Next Step"
+// in the language the app shows.
+func FlowsAddNextStage() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsAddNextStage() })
+}
+
+// FlowsAddNextStage says "+ Add Next Step"
+// in the language of msgs.
+func (msgs Messages) FlowsAddNextStage() string {
+	return Catalog.Format(msgs.locale, "flowsAddNextStage", nil)
+}
+
+// FlowsTriggerOpen says "▾ App Trigger (Suggest by Frontmost App)"
+// in the language the app shows.
+func FlowsTriggerOpen() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerOpen() })
+}
+
+// FlowsTriggerOpen says "▾ App Trigger (Suggest by Frontmost App)"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerOpen() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerOpen", nil)
+}
+
+// FlowsTriggerClosed says "▸ App Trigger (Suggest by Frontmost App)"
+// in the language the app shows.
+func FlowsTriggerClosed() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerClosed() })
+}
+
+// FlowsTriggerClosed says "▸ App Trigger (Suggest by Frontmost App)"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerClosed() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerClosed", nil)
+}
+
+// FlowsTriggerHint says "Show quick suggestion chips at the top of the panel in matching apps"
+// in the language the app shows.
+func FlowsTriggerHint() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerHint() })
+}
+
+// FlowsTriggerHint says "Show quick suggestion chips at the top of the panel in matching apps"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerHint() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerHint", nil)
+}
+
+// FlowsTriggerAppIDsLabel says "Bundle IDs (comma-separated, trailing * supported)"
+// in the language the app shows.
+func FlowsTriggerAppIDsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppIDsLabel() })
+}
+
+// FlowsTriggerAppIDsLabel says "Bundle IDs (comma-separated, trailing * supported)"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppIDsLabel() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppIDsLabel", nil)
+}
+
+// FlowsTriggerAppIDsPlaceholder says "e.g. com.microsoft.VSCode, com.apple.Preview*"
+// in the language the app shows.
+func FlowsTriggerAppIDsPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppIDsPlaceholder() })
+}
+
+// FlowsTriggerAppIDsPlaceholder says "e.g. com.microsoft.VSCode, com.apple.Preview*"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppIDsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppIDsPlaceholder", nil)
+}
+
+// FlowsTriggerAppIDsAccessible says "Trigger App IDs"
+// in the language the app shows.
+func FlowsTriggerAppIDsAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppIDsAccessible() })
+}
+
+// FlowsTriggerAppIDsAccessible says "Trigger App IDs"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppIDsAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppIDsAccessible", nil)
+}
+
+// FlowsTriggerAppNamesLabel says "App Names (comma-separated)"
+// in the language the app shows.
+func FlowsTriggerAppNamesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppNamesLabel() })
+}
+
+// FlowsTriggerAppNamesLabel says "App Names (comma-separated)"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppNamesLabel() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppNamesLabel", nil)
+}
+
+// FlowsTriggerAppNamesPlaceholder says "e.g. Code, Preview, Safari"
+// in the language the app shows.
+func FlowsTriggerAppNamesPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppNamesPlaceholder() })
+}
+
+// FlowsTriggerAppNamesPlaceholder says "e.g. Code, Preview, Safari"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppNamesPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppNamesPlaceholder", nil)
+}
+
+// FlowsTriggerAppNamesAccessible says "Trigger App Names"
+// in the language the app shows.
+func FlowsTriggerAppNamesAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTriggerAppNamesAccessible() })
+}
+
+// FlowsTriggerAppNamesAccessible says "Trigger App Names"
+// in the language of msgs.
+func (msgs Messages) FlowsTriggerAppNamesAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsTriggerAppNamesAccessible", nil)
+}
+
+// FlowsDryRunTitle says "Step-by-Step Dry Run"
+// in the language the app shows.
+func FlowsDryRunTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunTitle() })
+}
+
+// FlowsDryRunTitle says "Step-by-Step Dry Run"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunTitle() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunTitle", nil)
+}
+
+// FlowsDryRunPlaceholder says "Enter test text (image pipelines auto-skip the leading OCR step when testing text)"
+// in the language the app shows.
+func FlowsDryRunPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunPlaceholder() })
+}
+
+// FlowsDryRunPlaceholder says "Enter test text (image pipelines auto-skip the leading OCR step when testing text)"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunPlaceholder", nil)
+}
+
+// FlowsDryRunInputLabel says "Test Input"
+// in the language the app shows.
+func FlowsDryRunInputLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunInputLabel() })
+}
+
+// FlowsDryRunInputLabel says "Test Input"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunInputLabel() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunInputLabel", nil)
+}
+
+// FlowsDryRunRunning says "Running…"
+// in the language the app shows.
+func FlowsDryRunRunning() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunRunning() })
+}
+
+// FlowsDryRunRunning says "Running…"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunRunning() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunRunning", nil)
+}
+
+// FlowsDryRunBtn says "Dry Run"
+// in the language the app shows.
+func FlowsDryRunBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunBtn() })
+}
+
+// FlowsDryRunBtn says "Dry Run"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunBtn() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunBtn", nil)
+}
+
+// FlowsDeleteBtn says "Delete Pipeline"
+// in the language the app shows.
+func FlowsDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDeleteBtn() })
+}
+
+// FlowsDeleteBtn says "Delete Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsDeleteBtn() string {
+	return Catalog.Format(msgs.locale, "flowsDeleteBtn", nil)
+}
+
+// FlowsSaveBtn says "✓ Save Pipeline"
+// in the language the app shows.
+func FlowsSaveBtn() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSaveBtn() })
+}
+
+// FlowsSaveBtn says "✓ Save Pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsSaveBtn() string {
+	return Catalog.Format(msgs.locale, "flowsSaveBtn", nil)
+}
+
+// FlowsStepNamePlaceholder says "Step name"
+// in the language the app shows.
+func FlowsStepNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepNamePlaceholder() })
+}
+
+// FlowsStepNamePlaceholder says "Step name"
+// in the language of msgs.
+func (msgs Messages) FlowsStepNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsStepNamePlaceholder", nil)
+}
+
+// FlowsStepBlockLabel says "Block"
+// in the language the app shows.
+func FlowsStepBlockLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepBlockLabel() })
+}
+
+// FlowsStepBlockLabel says "Block"
+// in the language of msgs.
+func (msgs Messages) FlowsStepBlockLabel() string {
+	return Catalog.Format(msgs.locale, "flowsStepBlockLabel", nil)
+}
+
+// FlowsRemoveBranchLabel says "Remove branch"
+// in the language the app shows.
+func FlowsRemoveBranchLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRemoveBranchLabel() })
+}
+
+// FlowsRemoveBranchLabel says "Remove branch"
+// in the language of msgs.
+func (msgs Messages) FlowsRemoveBranchLabel() string {
+	return Catalog.Format(msgs.locale, "flowsRemoveBranchLabel", nil)
+}
+
+// FlowsStepProvider says "Provider"
+// in the language the app shows.
+func FlowsStepProvider() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepProvider() })
+}
+
+// FlowsStepProvider says "Provider"
+// in the language of msgs.
+func (msgs Messages) FlowsStepProvider() string {
+	return Catalog.Format(msgs.locale, "flowsStepProvider", nil)
+}
+
+// FlowsStepProviderLabel says "Step Provider"
+// in the language the app shows.
+func FlowsStepProviderLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepProviderLabel() })
+}
+
+// FlowsStepProviderLabel says "Step Provider"
+// in the language of msgs.
+func (msgs Messages) FlowsStepProviderLabel() string {
+	return Catalog.Format(msgs.locale, "flowsStepProviderLabel", nil)
+}
+
+// FlowsOCREngineLabel says "OCR Engine"
+// in the language the app shows.
+func FlowsOCREngineLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsOCREngineLabel() })
+}
+
+// FlowsOCREngineLabel says "OCR Engine"
+// in the language of msgs.
+func (msgs Messages) FlowsOCREngineLabel() string {
+	return Catalog.Format(msgs.locale, "flowsOCREngineLabel", nil)
+}
+
+// FlowsOCRPromptLabel says "AI Vision Prompt (optional)"
+// in the language the app shows.
+func FlowsOCRPromptLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsOCRPromptLabel() })
+}
+
+// FlowsOCRPromptLabel says "AI Vision Prompt (optional)"
+// in the language of msgs.
+func (msgs Messages) FlowsOCRPromptLabel() string {
+	return Catalog.Format(msgs.locale, "flowsOCRPromptLabel", nil)
+}
+
+// FlowsOCRPromptPlaceholder says "Leave blank for default OCR prompt"
+// in the language the app shows.
+func FlowsOCRPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsOCRPromptPlaceholder() })
+}
+
+// FlowsOCRPromptPlaceholder says "Leave blank for default OCR prompt"
+// in the language of msgs.
+func (msgs Messages) FlowsOCRPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsOCRPromptPlaceholder", nil)
+}
+
+// FlowsOCRPromptAccessible says "OCR Prompt"
+// in the language the app shows.
+func FlowsOCRPromptAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsOCRPromptAccessible() })
+}
+
+// FlowsOCRPromptAccessible says "OCR Prompt"
+// in the language of msgs.
+func (msgs Messages) FlowsOCRPromptAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsOCRPromptAccessible", nil)
+}
+
+// FlowsStepTargetLabel says "Step Target Language"
+// in the language the app shows.
+func FlowsStepTargetLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsStepTargetLabel() })
+}
+
+// FlowsStepTargetLabel says "Step Target Language"
+// in the language of msgs.
+func (msgs Messages) FlowsStepTargetLabel() string {
+	return Catalog.Format(msgs.locale, "flowsStepTargetLabel", nil)
+}
+
+// FlowsFollowPanel says "Follow Panel"
+// in the language the app shows.
+func FlowsFollowPanel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsFollowPanel() })
+}
+
+// FlowsFollowPanel says "Follow Panel"
+// in the language of msgs.
+func (msgs Messages) FlowsFollowPanel() string {
+	return Catalog.Format(msgs.locale, "flowsFollowPanel", nil)
+}
+
+// FlowsGlossaryLabel says "Glossary Hint (optional, supports '{{steps.<id>}}')"
+// in the language the app shows.
+func FlowsGlossaryLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryLabel() })
+}
+
+// FlowsGlossaryLabel says "Glossary Hint (optional, supports '{{steps.<id>}}')"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryLabel() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryLabel", nil)
+}
+
+// FlowsGlossaryPlaceholder says "e.g. '{{steps.terms}}' or Attention => Attention Mechanism"
+// in the language the app shows.
+func FlowsGlossaryPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryPlaceholder() })
+}
+
+// FlowsGlossaryPlaceholder says "e.g. '{{steps.terms}}' or Attention => Attention Mechanism"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryPlaceholder", nil)
+}
+
+// FlowsGlossaryAccessible says "Glossary"
+// in the language the app shows.
+func FlowsGlossaryAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryAccessible() })
+}
+
+// FlowsGlossaryAccessible says "Glossary"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryAccessible", nil)
+}
+
+// FlowsRewriteStyleLabel says "Rewrite Style"
+// in the language the app shows.
+func FlowsRewriteStyleLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRewriteStyleLabel() })
+}
+
+// FlowsRewriteStyleLabel says "Rewrite Style"
+// in the language of msgs.
+func (msgs Messages) FlowsRewriteStyleLabel() string {
+	return Catalog.Format(msgs.locale, "flowsRewriteStyleLabel", nil)
+}
+
+// FlowsCustomStyle says "Custom Instruction"
+// in the language the app shows.
+func FlowsCustomStyle() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCustomStyle() })
+}
+
+// FlowsCustomStyle says "Custom Instruction"
+// in the language of msgs.
+func (msgs Messages) FlowsCustomStyle() string {
+	return Catalog.Format(msgs.locale, "flowsCustomStyle", nil)
+}
+
+// FlowsCustomRewriteLabel says "Custom Rewrite Instruction"
+// in the language the app shows.
+func FlowsCustomRewriteLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCustomRewriteLabel() })
+}
+
+// FlowsCustomRewriteLabel says "Custom Rewrite Instruction"
+// in the language of msgs.
+func (msgs Messages) FlowsCustomRewriteLabel() string {
+	return Catalog.Format(msgs.locale, "flowsCustomRewriteLabel", nil)
+}
+
+// FlowsCustomRewritePlaceholder says "e.g. Rewrite as concise bullet points"
+// in the language the app shows.
+func FlowsCustomRewritePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCustomRewritePlaceholder() })
+}
+
+// FlowsCustomRewritePlaceholder says "e.g. Rewrite as concise bullet points"
+// in the language of msgs.
+func (msgs Messages) FlowsCustomRewritePlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsCustomRewritePlaceholder", nil)
+}
+
+// FlowsCustomRewriteAccessible says "Rewrite Instruction"
+// in the language the app shows.
+func FlowsCustomRewriteAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCustomRewriteAccessible() })
+}
+
+// FlowsCustomRewriteAccessible says "Rewrite Instruction"
+// in the language of msgs.
+func (msgs Messages) FlowsCustomRewriteAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsCustomRewriteAccessible", nil)
+}
+
+// FlowsPromptTemplate says "Prompt Template"
+// in the language the app shows.
+func FlowsPromptTemplate() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsPromptTemplate() })
+}
+
+// FlowsPromptTemplate says "Prompt Template"
+// in the language of msgs.
+func (msgs Messages) FlowsPromptTemplate() string {
+	return Catalog.Format(msgs.locale, "flowsPromptTemplate", nil)
+}
+
+// FlowsPromptPlaceholder says "e.g. Translate the following into '{{target_lang}}':\n\n'{{prev}}'"
+// in the language the app shows.
+func FlowsPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsPromptPlaceholder() })
+}
+
+// FlowsPromptPlaceholder says "e.g. Translate the following into '{{target_lang}}':\n\n'{{prev}}'"
+// in the language of msgs.
+func (msgs Messages) FlowsPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsPromptPlaceholder", nil)
+}
+
+// FlowsPromptBodyLabel says "Prompt Body"
+// in the language the app shows.
+func FlowsPromptBodyLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsPromptBodyLabel() })
+}
+
+// FlowsPromptBodyLabel says "Prompt Body"
+// in the language of msgs.
+func (msgs Messages) FlowsPromptBodyLabel() string {
+	return Catalog.Format(msgs.locale, "flowsPromptBodyLabel", nil)
+}
+
+// FlowsSystemPromptLabel says "System Prompt (optional)"
+// in the language the app shows.
+func FlowsSystemPromptLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSystemPromptLabel() })
+}
+
+// FlowsSystemPromptLabel says "System Prompt (optional)"
+// in the language of msgs.
+func (msgs Messages) FlowsSystemPromptLabel() string {
+	return Catalog.Format(msgs.locale, "flowsSystemPromptLabel", nil)
+}
+
+// FlowsSystemPromptPlaceholder says "Optional system role instruction"
+// in the language the app shows.
+func FlowsSystemPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSystemPromptPlaceholder() })
+}
+
+// FlowsSystemPromptPlaceholder says "Optional system role instruction"
+// in the language of msgs.
+func (msgs Messages) FlowsSystemPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsSystemPromptPlaceholder", nil)
+}
+
+// FlowsSystemPromptAccessible says "System Prompt"
+// in the language the app shows.
+func FlowsSystemPromptAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSystemPromptAccessible() })
+}
+
+// FlowsSystemPromptAccessible says "System Prompt"
+// in the language of msgs.
+func (msgs Messages) FlowsSystemPromptAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsSystemPromptAccessible", nil)
+}
+
+// FlowsIncludeImage says "Attach Original Screenshot"
+// in the language the app shows.
+func FlowsIncludeImage() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsIncludeImage() })
+}
+
+// FlowsIncludeImage says "Attach Original Screenshot"
+// in the language of msgs.
+func (msgs Messages) FlowsIncludeImage() string {
+	return Catalog.Format(msgs.locale, "flowsIncludeImage", nil)
+}
+
+// FlowsIncludeImageNote says "Send the screenshot together with text to a multimodal model"
+// in the language the app shows.
+func FlowsIncludeImageNote() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsIncludeImageNote() })
+}
+
+// FlowsIncludeImageNote says "Send the screenshot together with text to a multimodal model"
+// in the language of msgs.
+func (msgs Messages) FlowsIncludeImageNote() string {
+	return Catalog.Format(msgs.locale, "flowsIncludeImageNote", nil)
+}
+
+// FlowsTransformOp says "Local Transform (0ms)"
+// in the language the app shows.
+func FlowsTransformOp() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTransformOp() })
+}
+
+// FlowsTransformOp says "Local Transform (0ms)"
+// in the language of msgs.
+func (msgs Messages) FlowsTransformOp() string {
+	return Catalog.Format(msgs.locale, "flowsTransformOp", nil)
+}
+
+// FlowsTransformOpLabel says "Local Operation"
+// in the language the app shows.
+func FlowsTransformOpLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTransformOpLabel() })
+}
+
+// FlowsTransformOpLabel says "Local Operation"
+// in the language of msgs.
+func (msgs Messages) FlowsTransformOpLabel() string {
+	return Catalog.Format(msgs.locale, "flowsTransformOpLabel", nil)
+}
+
+// FlowsRegexLabel says "Regular Expression (RE2)"
+// in the language the app shows.
+func FlowsRegexLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRegexLabel() })
+}
+
+// FlowsRegexLabel says "Regular Expression (RE2)"
+// in the language of msgs.
+func (msgs Messages) FlowsRegexLabel() string {
+	return Catalog.Format(msgs.locale, "flowsRegexLabel", nil)
+}
+
+// FlowsRegexPlaceholder says "e.g. \\b\\w+@example\\.com\\b"
+// in the language the app shows.
+func FlowsRegexPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRegexPlaceholder() })
+}
+
+// FlowsRegexPlaceholder says "e.g. \\b\\w+@example\\.com\\b"
+// in the language of msgs.
+func (msgs Messages) FlowsRegexPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsRegexPlaceholder", nil)
+}
+
+// FlowsRegexAccessible says "Regex"
+// in the language the app shows.
+func FlowsRegexAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsRegexAccessible() })
+}
+
+// FlowsRegexAccessible says "Regex"
+// in the language of msgs.
+func (msgs Messages) FlowsRegexAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsRegexAccessible", nil)
+}
+
+// FlowsReplaceWithLabel says "Replace With"
+// in the language the app shows.
+func FlowsReplaceWithLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsReplaceWithLabel() })
+}
+
+// FlowsReplaceWithLabel says "Replace With"
+// in the language of msgs.
+func (msgs Messages) FlowsReplaceWithLabel() string {
+	return Catalog.Format(msgs.locale, "flowsReplaceWithLabel", nil)
+}
+
+// FlowsReplaceWithPlaceholder says "Replacement text"
+// in the language the app shows.
+func FlowsReplaceWithPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsReplaceWithPlaceholder() })
+}
+
+// FlowsReplaceWithPlaceholder says "Replacement text"
+// in the language of msgs.
+func (msgs Messages) FlowsReplaceWithPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsReplaceWithPlaceholder", nil)
+}
+
+// FlowsJoinTplLabel says "Join Template"
+// in the language the app shows.
+func FlowsJoinTplLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsJoinTplLabel() })
+}
+
+// FlowsJoinTplLabel says "Join Template"
+// in the language of msgs.
+func (msgs Messages) FlowsJoinTplLabel() string {
+	return Catalog.Format(msgs.locale, "flowsJoinTplLabel", nil)
+}
+
+// FlowsJoinTplPlaceholder says "e.g. ## Translation\\n'{{steps.zh}}'\\n\\n## Points\\n'{{steps.points}}'"
+// in the language the app shows.
+func FlowsJoinTplPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsJoinTplPlaceholder() })
+}
+
+// FlowsJoinTplPlaceholder says "e.g. ## Translation\\n'{{steps.zh}}'\\n\\n## Points\\n'{{steps.points}}'"
+// in the language of msgs.
+func (msgs Messages) FlowsJoinTplPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsJoinTplPlaceholder", nil)
+}
+
+// FlowsGlossaryTableLabel says "Glossary (one per line: source => target)"
+// in the language the app shows.
+func FlowsGlossaryTableLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryTableLabel() })
+}
+
+// FlowsGlossaryTableLabel says "Glossary (one per line: source => target)"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryTableLabel() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryTableLabel", nil)
+}
+
+// FlowsGlossaryTablePlaceholder says "Attention => Attention Mechanism"
+// in the language the app shows.
+func FlowsGlossaryTablePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryTablePlaceholder() })
+}
+
+// FlowsGlossaryTablePlaceholder says "Attention => Attention Mechanism"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryTablePlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryTablePlaceholder", nil)
+}
+
+// FlowsGlossaryTableAccessible says "Glossary Table"
+// in the language the app shows.
+func FlowsGlossaryTableAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsGlossaryTableAccessible() })
+}
+
+// FlowsGlossaryTableAccessible says "Glossary Table"
+// in the language of msgs.
+func (msgs Messages) FlowsGlossaryTableAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsGlossaryTableAccessible", nil)
+}
+
+// FlowsHTTPMethod says "HTTP Method"
+// in the language the app shows.
+func FlowsHTTPMethod() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsHTTPMethod() })
+}
+
+// FlowsHTTPMethod says "HTTP Method"
+// in the language of msgs.
+func (msgs Messages) FlowsHTTPMethod() string {
+	return Catalog.Format(msgs.locale, "flowsHTTPMethod", nil)
+}
+
+// FlowsHTTPURLLabel says "Target URL (http/https only)"
+// in the language the app shows.
+func FlowsHTTPURLLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsHTTPURLLabel() })
+}
+
+// FlowsHTTPURLLabel says "Target URL (http/https only)"
+// in the language of msgs.
+func (msgs Messages) FlowsHTTPURLLabel() string {
+	return Catalog.Format(msgs.locale, "flowsHTTPURLLabel", nil)
+}
+
+// FlowsHTTPBodyLabel says "Request Body Template (blank sends previous text)"
+// in the language the app shows.
+func FlowsHTTPBodyLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsHTTPBodyLabel() })
+}
+
+// FlowsHTTPBodyLabel says "Request Body Template (blank sends previous text)"
+// in the language of msgs.
+func (msgs Messages) FlowsHTTPBodyLabel() string {
+	return Catalog.Format(msgs.locale, "flowsHTTPBodyLabel", nil)
+}
+
+// FlowsHTTPBodyAccessible says "HTTP Body"
+// in the language the app shows.
+func FlowsHTTPBodyAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsHTTPBodyAccessible() })
+}
+
+// FlowsHTTPBodyAccessible says "HTTP Body"
+// in the language of msgs.
+func (msgs Messages) FlowsHTTPBodyAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsHTTPBodyAccessible", nil)
+}
+
+// FlowsTimeoutLabel says "Timeout Seconds (1–60, default 15)"
+// in the language the app shows.
+func FlowsTimeoutLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsTimeoutLabel() })
+}
+
+// FlowsTimeoutLabel says "Timeout Seconds (1–60, default 15)"
+// in the language of msgs.
+func (msgs Messages) FlowsTimeoutLabel() string {
+	return Catalog.Format(msgs.locale, "flowsTimeoutLabel", nil)
+}
+
+// FlowsHTTPTimeoutAccessible says "HTTP Timeout"
+// in the language the app shows.
+func FlowsHTTPTimeoutAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsHTTPTimeoutAccessible() })
+}
+
+// FlowsHTTPTimeoutAccessible says "HTTP Timeout"
+// in the language of msgs.
+func (msgs Messages) FlowsHTTPTimeoutAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsHTTPTimeoutAccessible", nil)
+}
+
+// FlowsCmdProgramLabel says "Executable (no shell, stdin in / stdout out)"
+// in the language the app shows.
+func FlowsCmdProgramLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdProgramLabel() })
+}
+
+// FlowsCmdProgramLabel says "Executable (no shell, stdin in / stdout out)"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdProgramLabel() string {
+	return Catalog.Format(msgs.locale, "flowsCmdProgramLabel", nil)
+}
+
+// FlowsCmdProgramPlaceholder says "e.g. /usr/bin/tr or jq"
+// in the language the app shows.
+func FlowsCmdProgramPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdProgramPlaceholder() })
+}
+
+// FlowsCmdProgramPlaceholder says "e.g. /usr/bin/tr or jq"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdProgramPlaceholder() string {
+	return Catalog.Format(msgs.locale, "flowsCmdProgramPlaceholder", nil)
+}
+
+// FlowsCmdProgramAccessible says "Command Program"
+// in the language the app shows.
+func FlowsCmdProgramAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdProgramAccessible() })
+}
+
+// FlowsCmdProgramAccessible says "Command Program"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdProgramAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsCmdProgramAccessible", nil)
+}
+
+// FlowsCmdArgsLabel says "Arguments (one per line)"
+// in the language the app shows.
+func FlowsCmdArgsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdArgsLabel() })
+}
+
+// FlowsCmdArgsLabel says "Arguments (one per line)"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdArgsLabel() string {
+	return Catalog.Format(msgs.locale, "flowsCmdArgsLabel", nil)
+}
+
+// FlowsCmdArgsAccessible says "Command Args"
+// in the language the app shows.
+func FlowsCmdArgsAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdArgsAccessible() })
+}
+
+// FlowsCmdArgsAccessible says "Command Args"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdArgsAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsCmdArgsAccessible", nil)
+}
+
+// FlowsCmdTimeoutAccessible says "Command Timeout"
+// in the language the app shows.
+func FlowsCmdTimeoutAccessible() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCmdTimeoutAccessible() })
+}
+
+// FlowsCmdTimeoutAccessible says "Command Timeout"
+// in the language of msgs.
+func (msgs Messages) FlowsCmdTimeoutAccessible() string {
+	return Catalog.Format(msgs.locale, "flowsCmdTimeoutAccessible", nil)
+}
+
+// FlowsWhenHide says "▾ Hide Condition Gate"
+// in the language the app shows.
+func FlowsWhenHide() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenHide() })
+}
+
+// FlowsWhenHide says "▾ Hide Condition Gate"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenHide() string {
+	return Catalog.Format(msgs.locale, "flowsWhenHide", nil)
+}
+
+// FlowsWhenShow says "▸ Condition Gate (Optional)"
+// in the language the app shows.
+func FlowsWhenShow() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenShow() })
+}
+
+// FlowsWhenShow says "▸ Condition Gate (Optional)"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenShow() string {
+	return Catalog.Format(msgs.locale, "flowsWhenShow", nil)
+}
+
+// FlowsWhenAppID says "Frontmost App ID"
+// in the language the app shows.
+func FlowsWhenAppID() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenAppID() })
+}
+
+// FlowsWhenAppID says "Frontmost App ID"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenAppID() string {
+	return Catalog.Format(msgs.locale, "flowsWhenAppID", nil)
+}
+
+// FlowsWhenMinLen says "Min Length"
+// in the language the app shows.
+func FlowsWhenMinLen() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenMinLen() })
+}
+
+// FlowsWhenMinLen says "Min Length"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenMinLen() string {
+	return Catalog.Format(msgs.locale, "flowsWhenMinLen", nil)
+}
+
+// FlowsWhenMaxLen says "Max Length"
+// in the language the app shows.
+func FlowsWhenMaxLen() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenMaxLen() })
+}
+
+// FlowsWhenMaxLen says "Max Length"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenMaxLen() string {
+	return Catalog.Format(msgs.locale, "flowsWhenMaxLen", nil)
+}
+
+// FlowsWhenMatches says "Match Regex"
+// in the language the app shows.
+func FlowsWhenMatches() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsWhenMatches() })
+}
+
+// FlowsWhenMatches says "Match Regex"
+// in the language of msgs.
+func (msgs Messages) FlowsWhenMatches() string {
+	return Catalog.Format(msgs.locale, "flowsWhenMatches", nil)
+}
+
+// FlowsDefaultStepName says "Process"
+// in the language the app shows.
+func FlowsDefaultStepName() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDefaultStepName() })
+}
+
+// FlowsDefaultStepName says "Process"
+// in the language of msgs.
+func (msgs Messages) FlowsDefaultStepName() string {
+	return Catalog.Format(msgs.locale, "flowsDefaultStepName", nil)
+}
+
+// FlowsNewStepName says "New Step"
+// in the language the app shows.
+func FlowsNewStepName() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsNewStepName() })
+}
+
+// FlowsNewStepName says "New Step"
+// in the language of msgs.
+func (msgs Messages) FlowsNewStepName() string {
+	return Catalog.Format(msgs.locale, "flowsNewStepName", nil)
+}
+
+// FlowsBranchDefaultName says "Branch {num}"
+// in the language the app shows.
+func FlowsBranchDefaultName(num int) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsBranchDefaultName(num) })
+}
+
+// FlowsBranchDefaultName says "Branch {num}"
+// in the language of msgs.
+func (msgs Messages) FlowsBranchDefaultName(num int) string {
+	return Catalog.Format(msgs.locale, "flowsBranchDefaultName", map[string]any{"num": num})
+}
+
+// FlowsSavedNotice says "Saved — press ⌘4 in the panel to use"
+// in the language the app shows.
+func FlowsSavedNotice() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSavedNotice() })
+}
+
+// FlowsSavedNotice says "Saved — press ⌘4 in the panel to use"
+// in the language of msgs.
+func (msgs Messages) FlowsSavedNotice() string {
+	return Catalog.Format(msgs.locale, "flowsSavedNotice", nil)
+}
+
+// FlowsCopySuffix says "{name} (Copy)"
+// in the language the app shows.
+func FlowsCopySuffix(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCopySuffix(name) })
+}
+
+// FlowsCopySuffix says "{name} (Copy)"
+// in the language of msgs.
+func (msgs Messages) FlowsCopySuffix(name string) string {
+	return Catalog.Format(msgs.locale, "flowsCopySuffix", map[string]any{"name": name})
+}
+
+// FlowsCopyNotice says "Edit and save as your own pipeline"
+// in the language the app shows.
+func FlowsCopyNotice() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsCopyNotice() })
+}
+
+// FlowsCopyNotice says "Edit and save as your own pipeline"
+// in the language of msgs.
+func (msgs Messages) FlowsCopyNotice() string {
+	return Catalog.Format(msgs.locale, "flowsCopyNotice", nil)
+}
+
+// FlowsAskEmpty says "Describe what the pipeline should do first"
+// in the language the app shows.
+func FlowsAskEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsAskEmpty() })
+}
+
+// FlowsAskEmpty says "Describe what the pipeline should do first"
+// in the language of msgs.
+func (msgs Messages) FlowsAskEmpty() string {
+	return Catalog.Format(msgs.locale, "flowsAskEmpty", nil)
+}
+
+// FlowsDraftingStatus says "AI is composing your pipeline…"
+// in the language the app shows.
+func FlowsDraftingStatus() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDraftingStatus() })
+}
+
+// FlowsDraftingStatus says "AI is composing your pipeline…"
+// in the language of msgs.
+func (msgs Messages) FlowsDraftingStatus() string {
+	return Catalog.Format(msgs.locale, "flowsDraftingStatus", nil)
+}
+
+// FlowsDraftReady says "Draft populated — dry-run, refine or save"
+// in the language the app shows.
+func FlowsDraftReady() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDraftReady() })
+}
+
+// FlowsDraftReady says "Draft populated — dry-run, refine or save"
+// in the language of msgs.
+func (msgs Messages) FlowsDraftReady() string {
+	return Catalog.Format(msgs.locale, "flowsDraftReady", nil)
+}
+
+// FlowsDryRunDraftName says "Dry-run Draft"
+// in the language the app shows.
+func FlowsDryRunDraftName() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunDraftName() })
+}
+
+// FlowsDryRunDraftName says "Dry-run Draft"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunDraftName() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunDraftName", nil)
+}
+
+// FlowsDryRunNeedInput says "Enter test input first"
+// in the language the app shows.
+func FlowsDryRunNeedInput() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunNeedInput() })
+}
+
+// FlowsDryRunNeedInput says "Enter test input first"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunNeedInput() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunNeedInput", nil)
+}
+
+// FlowsDryRunImageOnly says "OCR-only pipelines need a real screenshot; save and test via the screenshot shortcut"
+// in the language the app shows.
+func FlowsDryRunImageOnly() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunImageOnly() })
+}
+
+// FlowsDryRunImageOnly says "OCR-only pipelines need a real screenshot; save and test via the screenshot shortcut"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunImageOnly() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunImageOnly", nil)
+}
+
+// FlowsDryRunDone says "Dry run complete"
+// in the language the app shows.
+func FlowsDryRunDone() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsDryRunDone() })
+}
+
+// FlowsDryRunDone says "Dry run complete"
+// in the language of msgs.
+func (msgs Messages) FlowsDryRunDone() string {
+	return Catalog.Format(msgs.locale, "flowsDryRunDone", nil)
+}
+
+// FlowsErrHTTPTimeout says "Step \"{name}\" HTTP timeout must be an integer"
+// in the language the app shows.
+func FlowsErrHTTPTimeout(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsErrHTTPTimeout(name) })
+}
+
+// FlowsErrHTTPTimeout says "Step \"{name}\" HTTP timeout must be an integer"
+// in the language of msgs.
+func (msgs Messages) FlowsErrHTTPTimeout(name string) string {
+	return Catalog.Format(msgs.locale, "flowsErrHTTPTimeout", map[string]any{"name": name})
+}
+
+// FlowsErrCmdTimeout says "Step \"{name}\" command timeout must be an integer"
+// in the language the app shows.
+func FlowsErrCmdTimeout(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsErrCmdTimeout(name) })
+}
+
+// FlowsErrCmdTimeout says "Step \"{name}\" command timeout must be an integer"
+// in the language of msgs.
+func (msgs Messages) FlowsErrCmdTimeout(name string) string {
+	return Catalog.Format(msgs.locale, "flowsErrCmdTimeout", map[string]any{"name": name})
+}
+
+// FlowsErrMinLen says "Step \"{name}\" min length must be a non-negative integer"
+// in the language the app shows.
+func FlowsErrMinLen(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsErrMinLen(name) })
+}
+
+// FlowsErrMinLen says "Step \"{name}\" min length must be a non-negative integer"
+// in the language of msgs.
+func (msgs Messages) FlowsErrMinLen(name string) string {
+	return Catalog.Format(msgs.locale, "flowsErrMinLen", map[string]any{"name": name})
+}
+
+// FlowsErrMaxLen says "Step \"{name}\" max length must be a non-negative integer"
+// in the language the app shows.
+func FlowsErrMaxLen(name string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsErrMaxLen(name) })
+}
+
+// FlowsErrMaxLen says "Step \"{name}\" max length must be a non-negative integer"
+// in the language of msgs.
+func (msgs Messages) FlowsErrMaxLen(name string) string {
+	return Catalog.Format(msgs.locale, "flowsErrMaxLen", map[string]any{"name": name})
+}
+
+// BlockOptOCR says "Vision OCR (ocr)"
+// in the language the app shows.
+func BlockOptOCR() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptOCR() })
+}
+
+// BlockOptOCR says "Vision OCR (ocr)"
+// in the language of msgs.
+func (msgs Messages) BlockOptOCR() string {
+	return Catalog.Format(msgs.locale, "blockOptOCR", nil)
+}
+
+// BlockOptTranslate says "Translate (translate)"
+// in the language the app shows.
+func BlockOptTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptTranslate() })
+}
+
+// BlockOptTranslate says "Translate (translate)"
+// in the language of msgs.
+func (msgs Messages) BlockOptTranslate() string {
+	return Catalog.Format(msgs.locale, "blockOptTranslate", nil)
+}
+
+// BlockOptRewrite says "Rewrite (rewrite)"
+// in the language the app shows.
+func BlockOptRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptRewrite() })
+}
+
+// BlockOptRewrite says "Rewrite (rewrite)"
+// in the language of msgs.
+func (msgs Messages) BlockOptRewrite() string {
+	return Catalog.Format(msgs.locale, "blockOptRewrite", nil)
+}
+
+// BlockOptPrompt says "Prompt (prompt)"
+// in the language the app shows.
+func BlockOptPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptPrompt() })
+}
+
+// BlockOptPrompt says "Prompt (prompt)"
+// in the language of msgs.
+func (msgs Messages) BlockOptPrompt() string {
+	return Catalog.Format(msgs.locale, "blockOptPrompt", nil)
+}
+
+// BlockOptTransform says "Local Transform (transform)"
+// in the language the app shows.
+func BlockOptTransform() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptTransform() })
+}
+
+// BlockOptTransform says "Local Transform (transform)"
+// in the language of msgs.
+func (msgs Messages) BlockOptTransform() string {
+	return Catalog.Format(msgs.locale, "blockOptTransform", nil)
+}
+
+// BlockOptHTTP says "External HTTP (http)"
+// in the language the app shows.
+func BlockOptHTTP() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptHTTP() })
+}
+
+// BlockOptHTTP says "External HTTP (http)"
+// in the language of msgs.
+func (msgs Messages) BlockOptHTTP() string {
+	return Catalog.Format(msgs.locale, "blockOptHTTP", nil)
+}
+
+// BlockOptCommand says "Local Command (command)"
+// in the language the app shows.
+func BlockOptCommand() string {
+	return i18n.Say(func(l string) string { return In(l).BlockOptCommand() })
+}
+
+// BlockOptCommand says "Local Command (command)"
+// in the language of msgs.
+func (msgs Messages) BlockOptCommand() string {
+	return Catalog.Format(msgs.locale, "blockOptCommand", nil)
+}
+
+// BlockShortOCR says "OCR"
+// in the language the app shows.
+func BlockShortOCR() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortOCR() })
+}
+
+// BlockShortOCR says "OCR"
+// in the language of msgs.
+func (msgs Messages) BlockShortOCR() string {
+	return Catalog.Format(msgs.locale, "blockShortOCR", nil)
+}
+
+// BlockShortTranslate says "Translate"
+// in the language the app shows.
+func BlockShortTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortTranslate() })
+}
+
+// BlockShortTranslate says "Translate"
+// in the language of msgs.
+func (msgs Messages) BlockShortTranslate() string {
+	return Catalog.Format(msgs.locale, "blockShortTranslate", nil)
+}
+
+// BlockShortRewrite says "Rewrite"
+// in the language the app shows.
+func BlockShortRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortRewrite() })
+}
+
+// BlockShortRewrite says "Rewrite"
+// in the language of msgs.
+func (msgs Messages) BlockShortRewrite() string {
+	return Catalog.Format(msgs.locale, "blockShortRewrite", nil)
+}
+
+// BlockShortPrompt says "Prompt"
+// in the language the app shows.
+func BlockShortPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortPrompt() })
+}
+
+// BlockShortPrompt says "Prompt"
+// in the language of msgs.
+func (msgs Messages) BlockShortPrompt() string {
+	return Catalog.Format(msgs.locale, "blockShortPrompt", nil)
+}
+
+// BlockShortTransform says "Transform"
+// in the language the app shows.
+func BlockShortTransform() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortTransform() })
+}
+
+// BlockShortTransform says "Transform"
+// in the language of msgs.
+func (msgs Messages) BlockShortTransform() string {
+	return Catalog.Format(msgs.locale, "blockShortTransform", nil)
+}
+
+// BlockShortHTTP says "HTTP"
+// in the language the app shows.
+func BlockShortHTTP() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortHTTP() })
+}
+
+// BlockShortHTTP says "HTTP"
+// in the language of msgs.
+func (msgs Messages) BlockShortHTTP() string {
+	return Catalog.Format(msgs.locale, "blockShortHTTP", nil)
+}
+
+// BlockShortCommand says "Command"
+// in the language the app shows.
+func BlockShortCommand() string {
+	return i18n.Say(func(l string) string { return In(l).BlockShortCommand() })
+}
+
+// BlockShortCommand says "Command"
+// in the language of msgs.
+func (msgs Messages) BlockShortCommand() string {
+	return Catalog.Format(msgs.locale, "blockShortCommand", nil)
+}
+
+// RewriteFormal says "More Formal"
+// in the language the app shows.
+func RewriteFormal() string {
+	return i18n.Say(func(l string) string { return In(l).RewriteFormal() })
+}
+
+// RewriteFormal says "More Formal"
+// in the language of msgs.
+func (msgs Messages) RewriteFormal() string {
+	return Catalog.Format(msgs.locale, "rewriteFormal", nil)
+}
+
+// RewriteConcise says "More Concise"
+// in the language the app shows.
+func RewriteConcise() string {
+	return i18n.Say(func(l string) string { return In(l).RewriteConcise() })
+}
+
+// RewriteConcise says "More Concise"
+// in the language of msgs.
+func (msgs Messages) RewriteConcise() string {
+	return Catalog.Format(msgs.locale, "rewriteConcise", nil)
+}
+
+// RewriteFriendly says "Friendlier"
+// in the language the app shows.
+func RewriteFriendly() string {
+	return i18n.Say(func(l string) string { return In(l).RewriteFriendly() })
+}
+
+// RewriteFriendly says "Friendlier"
+// in the language of msgs.
+func (msgs Messages) RewriteFriendly() string {
+	return Catalog.Format(msgs.locale, "rewriteFriendly", nil)
+}
+
+// RewriteEmail says "As Email"
+// in the language the app shows.
+func RewriteEmail() string {
+	return i18n.Say(func(l string) string { return In(l).RewriteEmail() })
+}
+
+// RewriteEmail says "As Email"
+// in the language of msgs.
+func (msgs Messages) RewriteEmail() string {
+	return Catalog.Format(msgs.locale, "rewriteEmail", nil)
+}
+
+// RewriteBullets says "Bullet Points"
+// in the language the app shows.
+func RewriteBullets() string {
+	return i18n.Say(func(l string) string { return In(l).RewriteBullets() })
+}
+
+// RewriteBullets says "Bullet Points"
+// in the language of msgs.
+func (msgs Messages) RewriteBullets() string {
+	return Catalog.Format(msgs.locale, "rewriteBullets", nil)
+}
+
+// BuiltinFlowOCRTranslateName says "Screenshot OCR & Translate"
+// in the language the app shows.
+func BuiltinFlowOCRTranslateName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowOCRTranslateName() })
+}
+
+// BuiltinFlowOCRTranslateName says "Screenshot OCR & Translate"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowOCRTranslateName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowOCRTranslateName", nil)
+}
+
+// BuiltinFlowOCRTranslateDesc says "Recognize text in a screenshot, then translate to target language"
+// in the language the app shows.
+func BuiltinFlowOCRTranslateDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowOCRTranslateDesc() })
+}
+
+// BuiltinFlowOCRTranslateDesc says "Recognize text in a screenshot, then translate to target language"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowOCRTranslateDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowOCRTranslateDesc", nil)
+}
+
+// BuiltinFlowOCRAcademicName says "Academic Paper Reader"
+// in the language the app shows.
+func BuiltinFlowOCRAcademicName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowOCRAcademicName() })
+}
+
+// BuiltinFlowOCRAcademicName says "Academic Paper Reader"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowOCRAcademicName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowOCRAcademicName", nil)
+}
+
+// BuiltinFlowOCRAcademicDesc says "OCR paper screenshot, unwrap hard line breaks, then output academic translation and key points"
+// in the language the app shows.
+func BuiltinFlowOCRAcademicDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowOCRAcademicDesc() })
+}
+
+// BuiltinFlowOCRAcademicDesc says "OCR paper screenshot, unwrap hard line breaks, then output academic translation and key points"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowOCRAcademicDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowOCRAcademicDesc", nil)
+}
+
+// BuiltinFlowParallelSummaryName says "Speed Read (Translate ∥ Key Points)"
+// in the language the app shows.
+func BuiltinFlowParallelSummaryName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowParallelSummaryName() })
+}
+
+// BuiltinFlowParallelSummaryName says "Speed Read (Translate ∥ Key Points)"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowParallelSummaryName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowParallelSummaryName", nil)
+}
+
+// BuiltinFlowParallelSummaryDesc says "Translate long text and extract key bullet points simultaneously"
+// in the language the app shows.
+func BuiltinFlowParallelSummaryDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowParallelSummaryDesc() })
+}
+
+// BuiltinFlowParallelSummaryDesc says "Translate long text and extract key bullet points simultaneously"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowParallelSummaryDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowParallelSummaryDesc", nil)
+}
+
+// BuiltinFlowDualRewriteName says "Dual Tone Rewrite (Formal ∥ Concise)"
+// in the language the app shows.
+func BuiltinFlowDualRewriteName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowDualRewriteName() })
+}
+
+// BuiltinFlowDualRewriteName says "Dual Tone Rewrite (Formal ∥ Concise)"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowDualRewriteName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowDualRewriteName", nil)
+}
+
+// BuiltinFlowDualRewriteDesc says "Generate formal and concise rewrites side by side"
+// in the language the app shows.
+func BuiltinFlowDualRewriteDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowDualRewriteDesc() })
+}
+
+// BuiltinFlowDualRewriteDesc says "Generate formal and concise rewrites side by side"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowDualRewriteDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowDualRewriteDesc", nil)
+}
+
+// BuiltinFlowTranslateName says "Quick Translate"
+// in the language the app shows.
+func BuiltinFlowTranslateName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowTranslateName() })
+}
+
+// BuiltinFlowTranslateName says "Quick Translate"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowTranslateName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowTranslateName", nil)
+}
+
+// BuiltinFlowTranslateDesc says "Translate input text into the active target language"
+// in the language the app shows.
+func BuiltinFlowTranslateDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowTranslateDesc() })
+}
+
+// BuiltinFlowTranslateDesc says "Translate input text into the active target language"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowTranslateDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowTranslateDesc", nil)
+}
+
+// BuiltinFlowRewriteName says "Style Rewrite"
+// in the language the app shows.
+func BuiltinFlowRewriteName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowRewriteName() })
+}
+
+// BuiltinFlowRewriteName says "Style Rewrite"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowRewriteName() string {
+	return Catalog.Format(msgs.locale, "builtinFlowRewriteName", nil)
+}
+
+// BuiltinFlowRewriteDesc says "Rewrite text using the selected style or custom instruction"
+// in the language the app shows.
+func BuiltinFlowRewriteDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinFlowRewriteDesc() })
+}
+
+// BuiltinFlowRewriteDesc says "Rewrite text using the selected style or custom instruction"
+// in the language of msgs.
+func (msgs Messages) BuiltinFlowRewriteDesc() string {
+	return Catalog.Format(msgs.locale, "builtinFlowRewriteDesc", nil)
+}
+
+// SlotsTitle says "Panel Functional Tabs"
+// in the language the app shows.
+func SlotsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTitle() })
+}
+
+// SlotsTitle says "Panel Functional Tabs"
+// in the language of msgs.
+func (msgs Messages) SlotsTitle() string {
+	return Catalog.Format(msgs.locale, "slotsTitle", nil)
+}
+
+// SlotsPreviewHint says "Panel top-bar preview · click a tab to edit"
+// in the language the app shows.
+func SlotsPreviewHint() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsPreviewHint() })
+}
+
+// SlotsPreviewHint says "Panel top-bar preview · click a tab to edit"
+// in the language of msgs.
+func (msgs Messages) SlotsPreviewHint() string {
+	return Catalog.Format(msgs.locale, "slotsPreviewHint", nil)
+}
+
+// SlotsNote says "Customize the top-bar tabs, order, pipelines and input sources (min 1, up to 9; top bar scrolls horizontally when cro…"
+// in the language the app shows.
+func SlotsNote() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsNote() })
+}
+
+// SlotsNote says "Customize the top-bar tabs, order, pipelines and input sources (min 1, up to 9; top bar scrolls horizontally when cro…"
+// in the language of msgs.
+func (msgs Messages) SlotsNote() string {
+	return Catalog.Format(msgs.locale, "slotsNote", nil)
+}
+
+// SlotsAddBtn says "+ Add Tab"
+// in the language the app shows.
+func SlotsAddBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsAddBtn() })
+}
+
+// SlotsAddBtn says "+ Add Tab"
+// in the language of msgs.
+func (msgs Messages) SlotsAddBtn() string {
+	return Catalog.Format(msgs.locale, "slotsAddBtn", nil)
+}
+
+// SlotsResetBtn says "Reset Defaults"
+// in the language the app shows.
+func SlotsResetBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsResetBtn() })
+}
+
+// SlotsResetBtn says "Reset Defaults"
+// in the language of msgs.
+func (msgs Messages) SlotsResetBtn() string {
+	return Catalog.Format(msgs.locale, "slotsResetBtn", nil)
+}
+
+// SlotsPinBtn says "Pin to Top Bar"
+// in the language the app shows.
+func SlotsPinBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsPinBtn() })
+}
+
+// SlotsPinBtn says "Pin to Top Bar"
+// in the language of msgs.
+func (msgs Messages) SlotsPinBtn() string {
+	return Catalog.Format(msgs.locale, "slotsPinBtn", nil)
+}
+
+// SlotsPinnedBadge says "Pinned"
+// in the language the app shows.
+func SlotsPinnedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsPinnedBadge() })
+}
+
+// SlotsPinnedBadge says "Pinned"
+// in the language of msgs.
+func (msgs Messages) SlotsPinnedBadge() string {
+	return Catalog.Format(msgs.locale, "slotsPinnedBadge", nil)
+}
+
+// SlotsPinAtCap says "Top bar reached its max tab cap ({max})"
+// in the language the app shows.
+func SlotsPinAtCap(max int) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsPinAtCap(max) })
+}
+
+// SlotsPinAtCap says "Top bar reached its max tab cap ({max})"
+// in the language of msgs.
+func (msgs Messages) SlotsPinAtCap(max int) string {
+	return Catalog.Format(msgs.locale, "slotsPinAtCap", map[string]any{"max": max})
+}
+
+// SlotsKindFlow says "Pinned Pipeline"
+// in the language the app shows.
+func SlotsKindFlow() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsKindFlow() })
+}
+
+// SlotsKindFlow says "Pinned Pipeline"
+// in the language of msgs.
+func (msgs Messages) SlotsKindFlow() string {
+	return Catalog.Format(msgs.locale, "slotsKindFlow", nil)
+}
+
+// SlotsKindLibrary says "Pipeline Library"
+// in the language the app shows.
+func SlotsKindLibrary() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsKindLibrary() })
+}
+
+// SlotsKindLibrary says "Pipeline Library"
+// in the language of msgs.
+func (msgs Messages) SlotsKindLibrary() string {
+	return Catalog.Format(msgs.locale, "slotsKindLibrary", nil)
+}
+
+// SlotsNameLabel says "Display Name"
+// in the language the app shows.
+func SlotsNameLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsNameLabel() })
+}
+
+// SlotsNameLabel says "Display Name"
+// in the language of msgs.
+func (msgs Messages) SlotsNameLabel() string {
+	return Catalog.Format(msgs.locale, "slotsNameLabel", nil)
+}
+
+// SlotsNamePlaceholder says "Leave blank to use default or pipeline name"
+// in the language the app shows.
+func SlotsNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsNamePlaceholder() })
+}
+
+// SlotsNamePlaceholder says "Leave blank to use default or pipeline name"
+// in the language of msgs.
+func (msgs Messages) SlotsNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "slotsNamePlaceholder", nil)
+}
+
+// SlotsKindLabel says "Tab Type"
+// in the language the app shows.
+func SlotsKindLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsKindLabel() })
+}
+
+// SlotsKindLabel says "Tab Type"
+// in the language of msgs.
+func (msgs Messages) SlotsKindLabel() string {
+	return Catalog.Format(msgs.locale, "slotsKindLabel", nil)
+}
+
+// SlotsFlowLabel says "Pipeline"
+// in the language the app shows.
+func SlotsFlowLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsFlowLabel() })
+}
+
+// SlotsFlowLabel says "Pipeline"
+// in the language of msgs.
+func (msgs Messages) SlotsFlowLabel() string {
+	return Catalog.Format(msgs.locale, "slotsFlowLabel", nil)
+}
+
+// SlotsFlowNote says "Runs this flow directly when you switch to this tab"
+// in the language the app shows.
+func SlotsFlowNote() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsFlowNote() })
+}
+
+// SlotsFlowNote says "Runs this flow directly when you switch to this tab"
+// in the language of msgs.
+func (msgs Messages) SlotsFlowNote() string {
+	return Catalog.Format(msgs.locale, "slotsFlowNote", nil)
+}
+
+// SlotsInputSourceLabel says "Input Source"
+// in the language the app shows.
+func SlotsInputSourceLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsInputSourceLabel() })
+}
+
+// SlotsInputSourceLabel says "Input Source"
+// in the language of msgs.
+func (msgs Messages) SlotsInputSourceLabel() string {
+	return Catalog.Format(msgs.locale, "slotsInputSourceLabel", nil)
+}
+
+// SlotsInputGroupCommon says "Common"
+// in the language the app shows.
+func SlotsInputGroupCommon() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsInputGroupCommon() })
+}
+
+// SlotsInputGroupCommon says "Common"
+// in the language of msgs.
+func (msgs Messages) SlotsInputGroupCommon() string {
+	return Catalog.Format(msgs.locale, "slotsInputGroupCommon", nil)
+}
+
+// SlotsInputGroupChain says "Chaining"
+// in the language the app shows.
+func SlotsInputGroupChain() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsInputGroupChain() })
+}
+
+// SlotsInputGroupChain says "Chaining"
+// in the language of msgs.
+func (msgs Messages) SlotsInputGroupChain() string {
+	return Catalog.Format(msgs.locale, "slotsInputGroupChain", nil)
+}
+
+// SlotsFromSlotLabel says "Source Tab"
+// in the language the app shows.
+func SlotsFromSlotLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsFromSlotLabel() })
+}
+
+// SlotsFromSlotLabel says "Source Tab"
+// in the language of msgs.
+func (msgs Messages) SlotsFromSlotLabel() string {
+	return Catalog.Format(msgs.locale, "slotsFromSlotLabel", nil)
+}
+
+// SlotsChainOutputDesc says "Automatically receives the latest output of \"{slot}\" without affecting other tabs"
+// in the language the app shows.
+func SlotsChainOutputDesc(slot string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsChainOutputDesc(slot) })
+}
+
+// SlotsChainOutputDesc says "Automatically receives the latest output of \"{slot}\" without affecting other tabs"
+// in the language of msgs.
+func (msgs Messages) SlotsChainOutputDesc(slot string) string {
+	return Catalog.Format(msgs.locale, "slotsChainOutputDesc", map[string]any{"slot": slot})
+}
+
+// SlotsChainInputDesc says "Automatically follows the source text of \"{slot}\" without affecting other tabs"
+// in the language the app shows.
+func SlotsChainInputDesc(slot string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsChainInputDesc(slot) })
+}
+
+// SlotsChainInputDesc says "Automatically follows the source text of \"{slot}\" without affecting other tabs"
+// in the language of msgs.
+func (msgs Messages) SlotsChainInputDesc(slot string) string {
+	return Catalog.Format(msgs.locale, "slotsChainInputDesc", map[string]any{"slot": slot})
+}
+
+// SlotsFooterHint says "Changes apply immediately · up to {max} tabs ({keys})"
+// in the language the app shows.
+func SlotsFooterHint(max int, keys string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsFooterHint(max, keys) })
+}
+
+// SlotsFooterHint says "Changes apply immediately · up to {max} tabs ({keys})"
+// in the language of msgs.
+func (msgs Messages) SlotsFooterHint(max int, keys string) string {
+	return Catalog.Format(msgs.locale, "slotsFooterHint", map[string]any{"max": max, "keys": keys})
+}
+
+// SlotsAllowOCRSwap says "Allow switching image pipeline inline"
+// in the language the app shows.
+func SlotsAllowOCRSwap() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsAllowOCRSwap() })
+}
+
+// SlotsAllowOCRSwap says "Allow switching image pipeline inline"
+// in the language of msgs.
+func (msgs Messages) SlotsAllowOCRSwap() string {
+	return Catalog.Format(msgs.locale, "slotsAllowOCRSwap", nil)
+}
+
+// SlotsAllowOCRSwapNote says "Show the image pipeline picker bar in this tab"
+// in the language the app shows.
+func SlotsAllowOCRSwapNote() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsAllowOCRSwapNote() })
+}
+
+// SlotsAllowOCRSwapNote says "Show the image pipeline picker bar in this tab"
+// in the language of msgs.
+func (msgs Messages) SlotsAllowOCRSwapNote() string {
+	return Catalog.Format(msgs.locale, "slotsAllowOCRSwapNote", nil)
+}
+
+// SlotsMoveLeft says "Move left"
+// in the language the app shows.
+func SlotsMoveLeft() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsMoveLeft() })
+}
+
+// SlotsMoveLeft says "Move left"
+// in the language of msgs.
+func (msgs Messages) SlotsMoveLeft() string {
+	return Catalog.Format(msgs.locale, "slotsMoveLeft", nil)
+}
+
+// SlotsMoveRight says "Move right"
+// in the language the app shows.
+func SlotsMoveRight() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsMoveRight() })
+}
+
+// SlotsMoveRight says "Move right"
+// in the language of msgs.
+func (msgs Messages) SlotsMoveRight() string {
+	return Catalog.Format(msgs.locale, "slotsMoveRight", nil)
+}
+
+// SlotsDeleteBtn says "Delete"
+// in the language the app shows.
+func SlotsDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsDeleteBtn() })
+}
+
+// SlotsDeleteBtn says "Delete"
+// in the language of msgs.
+func (msgs Messages) SlotsDeleteBtn() string {
+	return Catalog.Format(msgs.locale, "slotsDeleteBtn", nil)
+}
+
+// SlotsDeleteLabel says "Delete tab {name}"
+// in the language the app shows.
+func SlotsDeleteLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsDeleteLabel(name) })
+}
+
+// SlotsDeleteLabel says "Delete tab {name}"
+// in the language of msgs.
+func (msgs Messages) SlotsDeleteLabel(name string) string {
+	return Catalog.Format(msgs.locale, "slotsDeleteLabel", map[string]any{"name": name})
+}
+
+// SlotsEditLabel says "Configure tab {name}"
+// in the language the app shows.
+func SlotsEditLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsEditLabel(name) })
+}
+
+// SlotsEditLabel says "Configure tab {name}"
+// in the language of msgs.
+func (msgs Messages) SlotsEditLabel(name string) string {
+	return Catalog.Format(msgs.locale, "slotsEditLabel", map[string]any{"name": name})
+}
+
+// SlotsTagShared says "Shared"
+// in the language the app shows.
+func SlotsTagShared() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagShared() })
+}
+
+// SlotsTagShared says "Shared"
+// in the language of msgs.
+func (msgs Messages) SlotsTagShared() string {
+	return Catalog.Format(msgs.locale, "slotsTagShared", nil)
+}
+
+// SlotsTagIsolated says "Manual"
+// in the language the app shows.
+func SlotsTagIsolated() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagIsolated() })
+}
+
+// SlotsTagIsolated says "Manual"
+// in the language of msgs.
+func (msgs Messages) SlotsTagIsolated() string {
+	return Catalog.Format(msgs.locale, "slotsTagIsolated", nil)
+}
+
+// SlotsTagScreenshot says "Capture"
+// in the language the app shows.
+func SlotsTagScreenshot() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagScreenshot() })
+}
+
+// SlotsTagScreenshot says "Capture"
+// in the language of msgs.
+func (msgs Messages) SlotsTagScreenshot() string {
+	return Catalog.Format(msgs.locale, "slotsTagScreenshot", nil)
+}
+
+// SlotsTagClipboard says "Clipboard"
+// in the language the app shows.
+func SlotsTagClipboard() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagClipboard() })
+}
+
+// SlotsTagClipboard says "Clipboard"
+// in the language of msgs.
+func (msgs Messages) SlotsTagClipboard() string {
+	return Catalog.Format(msgs.locale, "slotsTagClipboard", nil)
+}
+
+// SlotsTagSelection says "Selection"
+// in the language the app shows.
+func SlotsTagSelection() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagSelection() })
+}
+
+// SlotsTagSelection says "Selection"
+// in the language of msgs.
+func (msgs Messages) SlotsTagSelection() string {
+	return Catalog.Format(msgs.locale, "slotsTagSelection", nil)
+}
+
+// SlotsTagLibrary says "List"
+// in the language the app shows.
+func SlotsTagLibrary() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagLibrary() })
+}
+
+// SlotsTagLibrary says "List"
+// in the language of msgs.
+func (msgs Messages) SlotsTagLibrary() string {
+	return Catalog.Format(msgs.locale, "slotsTagLibrary", nil)
+}
+
+// SlotsTagChain says "↳ {slot}"
+// in the language the app shows.
+func SlotsTagChain(slot string) string {
+	return i18n.Say(func(l string) string { return In(l).SlotsTagChain(slot) })
+}
+
+// SlotsTagChain says "↳ {slot}"
+// in the language of msgs.
+func (msgs Messages) SlotsTagChain(slot string) string {
+	return Catalog.Format(msgs.locale, "slotsTagChain", map[string]any{"slot": slot})
+}
+
+// InputSrcShared says "Shared Pool"
+// in the language the app shows.
+func InputSrcShared() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcShared() })
+}
+
+// InputSrcShared says "Shared Pool"
+// in the language of msgs.
+func (msgs Messages) InputSrcShared() string {
+	return Catalog.Format(msgs.locale, "inputSrcShared", nil)
+}
+
+// InputSrcSharedNote says "Shares text and selection across all Shared tabs (e.g. Translate ↔ Rewrite)."
+// in the language the app shows.
+func InputSrcSharedNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSharedNote() })
+}
+
+// InputSrcSharedNote says "Shares text and selection across all Shared tabs (e.g. Translate ↔ Rewrite)."
+// in the language of msgs.
+func (msgs Messages) InputSrcSharedNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcSharedNote", nil)
+}
+
+// InputSrcIsolated says "Manual"
+// in the language the app shows.
+func InputSrcIsolated() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcIsolated() })
+}
+
+// InputSrcIsolated says "Manual"
+// in the language of msgs.
+func (msgs Messages) InputSrcIsolated() string {
+	return Catalog.Format(msgs.locale, "inputSrcIsolated", nil)
+}
+
+// InputSrcIsolatedNote says "Private text buffer for this tab only; never affected by selection or other tabs."
+// in the language the app shows.
+func InputSrcIsolatedNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcIsolatedNote() })
+}
+
+// InputSrcIsolatedNote says "Private text buffer for this tab only; never affected by selection or other tabs."
+// in the language of msgs.
+func (msgs Messages) InputSrcIsolatedNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcIsolatedNote", nil)
+}
+
+// InputSrcSelection says "Selection"
+// in the language the app shows.
+func InputSrcSelection() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSelection() })
+}
+
+// InputSrcSelection says "Selection"
+// in the language of msgs.
+func (msgs Messages) InputSrcSelection() string {
+	return Catalog.Format(msgs.locale, "inputSrcSelection", nil)
+}
+
+// InputSrcSelectionNote says "Receives system text selection into this tab's own buffer without affecting others."
+// in the language the app shows.
+func InputSrcSelectionNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSelectionNote() })
+}
+
+// InputSrcSelectionNote says "Receives system text selection into this tab's own buffer without affecting others."
+// in the language of msgs.
+func (msgs Messages) InputSrcSelectionNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcSelectionNote", nil)
+}
+
+// InputSrcClipboard says "Clipboard"
+// in the language the app shows.
+func InputSrcClipboard() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcClipboard() })
+}
+
+// InputSrcClipboard says "Clipboard"
+// in the language of msgs.
+func (msgs Messages) InputSrcClipboard() string {
+	return Catalog.Format(msgs.locale, "inputSrcClipboard", nil)
+}
+
+// InputSrcClipboardNote says "Reads current clipboard text when switching to this tab."
+// in the language the app shows.
+func InputSrcClipboardNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcClipboardNote() })
+}
+
+// InputSrcClipboardNote says "Reads current clipboard text when switching to this tab."
+// in the language of msgs.
+func (msgs Messages) InputSrcClipboardNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcClipboardNote", nil)
+}
+
+// InputSrcScreenshot says "Screenshot"
+// in the language the app shows.
+func InputSrcScreenshot() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcScreenshot() })
+}
+
+// InputSrcScreenshot says "Screenshot"
+// in the language of msgs.
+func (msgs Messages) InputSrcScreenshot() string {
+	return Catalog.Format(msgs.locale, "inputSrcScreenshot", nil)
+}
+
+// InputSrcScreenshotNote says "Keeps its own screenshot and OCR result; auto-captures when empty and preserves on switch-back."
+// in the language the app shows.
+func InputSrcScreenshotNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcScreenshotNote() })
+}
+
+// InputSrcScreenshotNote says "Keeps its own screenshot and OCR result; auto-captures when empty and preserves on switch-back."
+// in the language of msgs.
+func (msgs Messages) InputSrcScreenshotNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcScreenshotNote", nil)
+}
+
+// InputSrcSlotOutput says "Another Tab's Output"
+// in the language the app shows.
+func InputSrcSlotOutput() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSlotOutput() })
+}
+
+// InputSrcSlotOutput says "Another Tab's Output"
+// in the language of msgs.
+func (msgs Messages) InputSrcSlotOutput() string {
+	return Catalog.Format(msgs.locale, "inputSrcSlotOutput", nil)
+}
+
+// InputSrcSlotOutputNote says "Uses the latest generated output from the chosen tab as this tab's input."
+// in the language the app shows.
+func InputSrcSlotOutputNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSlotOutputNote() })
+}
+
+// InputSrcSlotOutputNote says "Uses the latest generated output from the chosen tab as this tab's input."
+// in the language of msgs.
+func (msgs Messages) InputSrcSlotOutputNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcSlotOutputNote", nil)
+}
+
+// InputSrcSlotInput says "Another Tab's Source"
+// in the language the app shows.
+func InputSrcSlotInput() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSlotInput() })
+}
+
+// InputSrcSlotInput says "Another Tab's Source"
+// in the language of msgs.
+func (msgs Messages) InputSrcSlotInput() string {
+	return Catalog.Format(msgs.locale, "inputSrcSlotInput", nil)
+}
+
+// InputSrcSlotInputNote says "Follows the source/OCR text from the chosen tab without sharing with other tabs."
+// in the language the app shows.
+func InputSrcSlotInputNote() string {
+	return i18n.Say(func(l string) string { return In(l).InputSrcSlotInputNote() })
+}
+
+// InputSrcSlotInputNote says "Follows the source/OCR text from the chosen tab without sharing with other tabs."
+// in the language of msgs.
+func (msgs Messages) InputSrcSlotInputNote() string {
+	return Catalog.Format(msgs.locale, "inputSrcSlotInputNote", nil)
+}
+
+// BuiltinTplAcademicName says "Academic Polish & Translate"
+// in the language the app shows.
+func BuiltinTplAcademicName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplAcademicName() })
+}
+
+// BuiltinTplAcademicName says "Academic Polish & Translate"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplAcademicName() string {
+	return Catalog.Format(msgs.locale, "builtinTplAcademicName", nil)
+}
+
+// BuiltinTplAcademicDesc says "Keep terminology accurate with polished academic phrasing"
+// in the language the app shows.
+func BuiltinTplAcademicDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplAcademicDesc() })
+}
+
+// BuiltinTplAcademicDesc says "Keep terminology accurate with polished academic phrasing"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplAcademicDesc() string {
+	return Catalog.Format(msgs.locale, "builtinTplAcademicDesc", nil)
+}
+
+// BuiltinTplEmailName says "Business Email Rewrite"
+// in the language the app shows.
+func BuiltinTplEmailName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplEmailName() })
+}
+
+// BuiltinTplEmailName says "Business Email Rewrite"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplEmailName() string {
+	return Catalog.Format(msgs.locale, "builtinTplEmailName", nil)
+}
+
+// BuiltinTplEmailDesc says "Turn rough drafts into polite, clear business emails"
+// in the language the app shows.
+func BuiltinTplEmailDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplEmailDesc() })
+}
+
+// BuiltinTplEmailDesc says "Turn rough drafts into polite, clear business emails"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplEmailDesc() string {
+	return Catalog.Format(msgs.locale, "builtinTplEmailDesc", nil)
+}
+
+// BuiltinTplPointsName says "Key Bullet Points"
+// in the language the app shows.
+func BuiltinTplPointsName() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplPointsName() })
+}
+
+// BuiltinTplPointsName says "Key Bullet Points"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplPointsName() string {
+	return Catalog.Format(msgs.locale, "builtinTplPointsName", nil)
+}
+
+// BuiltinTplPointsDesc says "Extract 3–5 structured summary bullet points"
+// in the language the app shows.
+func BuiltinTplPointsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinTplPointsDesc() })
+}
+
+// BuiltinTplPointsDesc says "Extract 3–5 structured summary bullet points"
+// in the language of msgs.
+func (msgs Messages) BuiltinTplPointsDesc() string {
+	return Catalog.Format(msgs.locale, "builtinTplPointsDesc", nil)
+}
+
+// BuiltinStepOCR says "Recognize Text"
+// in the language the app shows.
+func BuiltinStepOCR() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepOCR() })
+}
+
+// BuiltinStepOCR says "Recognize Text"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepOCR() string {
+	return Catalog.Format(msgs.locale, "builtinStepOCR", nil)
+}
+
+// BuiltinStepTranslate says "Translate Text"
+// in the language the app shows.
+func BuiltinStepTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepTranslate() })
+}
+
+// BuiltinStepTranslate says "Translate Text"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepTranslate() string {
+	return Catalog.Format(msgs.locale, "builtinStepTranslate", nil)
+}
+
+// BuiltinStepUnwrap says "Unwrap Line Breaks"
+// in the language the app shows.
+func BuiltinStepUnwrap() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepUnwrap() })
+}
+
+// BuiltinStepUnwrap says "Unwrap Line Breaks"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepUnwrap() string {
+	return Catalog.Format(msgs.locale, "builtinStepUnwrap", nil)
+}
+
+// BuiltinStepAcademicTrans says "Academic Translation"
+// in the language the app shows.
+func BuiltinStepAcademicTrans() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepAcademicTrans() })
+}
+
+// BuiltinStepAcademicTrans says "Academic Translation"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepAcademicTrans() string {
+	return Catalog.Format(msgs.locale, "builtinStepAcademicTrans", nil)
+}
+
+// BuiltinStepPointsTerms says "Key Points & Glossary"
+// in the language the app shows.
+func BuiltinStepPointsTerms() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepPointsTerms() })
+}
+
+// BuiltinStepPointsTerms says "Key Points & Glossary"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepPointsTerms() string {
+	return Catalog.Format(msgs.locale, "builtinStepPointsTerms", nil)
+}
+
+// BuiltinStepTransShort says "Translation"
+// in the language the app shows.
+func BuiltinStepTransShort() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepTransShort() })
+}
+
+// BuiltinStepTransShort says "Translation"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepTransShort() string {
+	return Catalog.Format(msgs.locale, "builtinStepTransShort", nil)
+}
+
+// BuiltinStepPointsShort says "Key Points"
+// in the language the app shows.
+func BuiltinStepPointsShort() string {
+	return i18n.Say(func(l string) string { return In(l).BuiltinStepPointsShort() })
+}
+
+// BuiltinStepPointsShort says "Key Points"
+// in the language of msgs.
+func (msgs Messages) BuiltinStepPointsShort() string {
+	return Catalog.Format(msgs.locale, "builtinStepPointsShort", nil)
+}
+
+// OnboardWindowTitle says "Welcome to {app}"
+// in the language the app shows.
+func OnboardWindowTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardWindowTitle(app) })
+}
+
+// OnboardWindowTitle says "Welcome to {app}"
+// in the language of msgs.
+func (msgs Messages) OnboardWindowTitle(app string) string {
+	return Catalog.Format(msgs.locale, "onboardWindowTitle", map[string]any{"app": app})
+}
+
+// OnboardStepPermissions says "Permissions"
+// in the language the app shows.
+func OnboardStepPermissions() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStepPermissions() })
+}
+
+// OnboardStepPermissions says "Permissions"
+// in the language of msgs.
+func (msgs Messages) OnboardStepPermissions() string {
+	return Catalog.Format(msgs.locale, "onboardStepPermissions", nil)
+}
+
+// OnboardStepModel says "Configure Model"
+// in the language the app shows.
+func OnboardStepModel() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStepModel() })
+}
+
+// OnboardStepModel says "Configure Model"
+// in the language of msgs.
+func (msgs Messages) OnboardStepModel() string {
+	return Catalog.Format(msgs.locale, "onboardStepModel", nil)
+}
+
+// OnboardStepShortcuts says "Shortcuts"
+// in the language the app shows.
+func OnboardStepShortcuts() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStepShortcuts() })
+}
+
+// OnboardStepShortcuts says "Shortcuts"
+// in the language of msgs.
+func (msgs Messages) OnboardStepShortcuts() string {
+	return Catalog.Format(msgs.locale, "onboardStepShortcuts", nil)
+}
+
+// OnboardStepDone says "Done"
+// in the language the app shows.
+func OnboardStepDone() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStepDone() })
+}
+
+// OnboardStepDone says "Done"
+// in the language of msgs.
+func (msgs Messages) OnboardStepDone() string {
+	return Catalog.Format(msgs.locale, "onboardStepDone", nil)
+}
+
+// OnboardPermTitle says "Grant Required System Permissions"
+// in the language the app shows.
+func OnboardPermTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermTitle() })
+}
+
+// OnboardPermTitle says "Grant Required System Permissions"
+// in the language of msgs.
+func (msgs Messages) OnboardPermTitle() string {
+	return Catalog.Format(msgs.locale, "onboardPermTitle", nil)
+}
+
+// OnboardPermDesc says "{app} reads selected text and captured regions locally and never uploads your history."
+// in the language the app shows.
+func OnboardPermDesc(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermDesc(app) })
+}
+
+// OnboardPermDesc says "{app} reads selected text and captured regions locally and never uploads your history."
+// in the language of msgs.
+func (msgs Messages) OnboardPermDesc(app string) string {
+	return Catalog.Format(msgs.locale, "onboardPermDesc", map[string]any{"app": app})
+}
+
+// OnboardPermBtn says "Open System Settings"
+// in the language the app shows.
+func OnboardPermBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermBtn() })
+}
+
+// OnboardPermBtn says "Open System Settings"
+// in the language of msgs.
+func (msgs Messages) OnboardPermBtn() string {
+	return Catalog.Format(msgs.locale, "onboardPermBtn", nil)
+}
+
+// OnboardPermScrRestart says "After granting Screen Recording permission, quit and reopen {app}."
+// in the language the app shows.
+func OnboardPermScrRestart(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermScrRestart(app) })
+}
+
+// OnboardPermScrRestart says "After granting Screen Recording permission, quit and reopen {app}."
+// in the language of msgs.
+func (msgs Messages) OnboardPermScrRestart(app string) string {
+	return Catalog.Format(msgs.locale, "onboardPermScrRestart", map[string]any{"app": app})
+}
+
+// OnboardLater says "Later"
+// in the language the app shows.
+func OnboardLater() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLater() })
+}
+
+// OnboardLater says "Later"
+// in the language of msgs.
+func (msgs Messages) OnboardLater() string {
+	return Catalog.Format(msgs.locale, "onboardLater", nil)
+}
+
+// OnboardContinue says "Continue"
+// in the language the app shows.
+func OnboardContinue() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardContinue() })
+}
+
+// OnboardContinue says "Continue"
+// in the language of msgs.
+func (msgs Messages) OnboardContinue() string {
+	return Catalog.Format(msgs.locale, "onboardContinue", nil)
+}
+
+// OnboardPrev says "Back"
+// in the language the app shows.
+func OnboardPrev() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPrev() })
+}
+
+// OnboardPrev says "Back"
+// in the language of msgs.
+func (msgs Messages) OnboardPrev() string {
+	return Catalog.Format(msgs.locale, "onboardPrev", nil)
+}
+
+// OnboardSkip says "Skip"
+// in the language the app shows.
+func OnboardSkip() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSkip() })
+}
+
+// OnboardSkip says "Skip"
+// in the language of msgs.
+func (msgs Messages) OnboardSkip() string {
+	return Catalog.Format(msgs.locale, "onboardSkip", nil)
+}
+
+// OnboardModelDesc says "{app} uses your own AI service. Keys are stored only in the system keychain."
+// in the language the app shows.
+func OnboardModelDesc(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardModelDesc(app) })
+}
+
+// OnboardModelDesc says "{app} uses your own AI service. Keys are stored only in the system keychain."
+// in the language of msgs.
+func (msgs Messages) OnboardModelDesc(app string) string {
+	return Catalog.Format(msgs.locale, "onboardModelDesc", map[string]any{"app": app})
+}
+
+// OnboardRegion says "Region"
+// in the language the app shows.
+func OnboardRegion() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardRegion() })
+}
+
+// OnboardRegion says "Region"
+// in the language of msgs.
+func (msgs Messages) OnboardRegion() string {
+	return Catalog.Format(msgs.locale, "onboardRegion", nil)
+}
+
+// OnboardOrPasteKey says "or paste Key:"
+// in the language the app shows.
+func OnboardOrPasteKey() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardOrPasteKey() })
+}
+
+// OnboardOrPasteKey says "or paste Key:"
+// in the language of msgs.
+func (msgs Messages) OnboardOrPasteKey() string {
+	return Catalog.Format(msgs.locale, "onboardOrPasteKey", nil)
+}
+
+// OnboardWBKeyLink says "Or paste an API Key (create at workbuddy.cn/profile/keys) →"
+// in the language the app shows.
+func OnboardWBKeyLink() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardWBKeyLink() })
+}
+
+// OnboardWBKeyLink says "Or paste an API Key (create at workbuddy.cn/profile/keys) →"
+// in the language of msgs.
+func (msgs Messages) OnboardWBKeyLink() string {
+	return Catalog.Format(msgs.locale, "onboardWBKeyLink", nil)
+}
+
+// OnboardWBKeyLinkLabel says "Create API Key at workbuddy.cn"
+// in the language the app shows.
+func OnboardWBKeyLinkLabel() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardWBKeyLinkLabel() })
+}
+
+// OnboardWBKeyLinkLabel says "Create API Key at workbuddy.cn"
+// in the language of msgs.
+func (msgs Messages) OnboardWBKeyLinkLabel() string {
+	return Catalog.Format(msgs.locale, "onboardWBKeyLinkLabel", nil)
+}
+
+// OnboardWBKeyPlaceholder says "API Key (optional, instead of sign-in)"
+// in the language the app shows.
+func OnboardWBKeyPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardWBKeyPlaceholder() })
+}
+
+// OnboardWBKeyPlaceholder says "API Key (optional, instead of sign-in)"
+// in the language of msgs.
+func (msgs Messages) OnboardWBKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "onboardWBKeyPlaceholder", nil)
+}
+
+// OnboardORConnected says "Connected to OpenRouter — pick a model to continue"
+// in the language the app shows.
+func OnboardORConnected() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardORConnected() })
+}
+
+// OnboardORConnected says "Connected to OpenRouter — pick a model to continue"
+// in the language of msgs.
+func (msgs Messages) OnboardORConnected() string {
+	return Catalog.Format(msgs.locale, "onboardORConnected", nil)
+}
+
+// OnboardBlurbWorkbuddy says "Sign in to Tencent WorkBuddy to use built-in DeepSeek, Kimi, GLM models"
+// in the language the app shows.
+func OnboardBlurbWorkbuddy() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbWorkbuddy() })
+}
+
+// OnboardBlurbWorkbuddy says "Sign in to Tencent WorkBuddy to use built-in DeepSeek, Kimi, GLM models"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbWorkbuddy() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbWorkbuddy", nil)
+}
+
+// OnboardBlurbDeepseek says "Get an API Key at platform.deepseek.com"
+// in the language the app shows.
+func OnboardBlurbDeepseek() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbDeepseek() })
+}
+
+// OnboardBlurbDeepseek says "Get an API Key at platform.deepseek.com"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbDeepseek() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbDeepseek", nil)
+}
+
+// OnboardBlurbQwen says "Get an API Key at Alibaba Cloud Bailian"
+// in the language the app shows.
+func OnboardBlurbQwen() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbQwen() })
+}
+
+// OnboardBlurbQwen says "Get an API Key at Alibaba Cloud Bailian"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbQwen() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbQwen", nil)
+}
+
+// OnboardBlurbOpenRouter says "One key for many providers, including ready-to-use free models"
+// in the language the app shows.
+func OnboardBlurbOpenRouter() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbOpenRouter() })
+}
+
+// OnboardBlurbOpenRouter says "One key for many providers, including ready-to-use free models"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbOpenRouter() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbOpenRouter", nil)
+}
+
+// OnboardBlurbOpenAI says "Get an API Key at platform.openai.com"
+// in the language the app shows.
+func OnboardBlurbOpenAI() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbOpenAI() })
+}
+
+// OnboardBlurbOpenAI says "Get an API Key at platform.openai.com"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbOpenAI() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbOpenAI", nil)
+}
+
+// OnboardBlurbAnthropic says "Get an API Key at console.anthropic.com"
+// in the language the app shows.
+func OnboardBlurbAnthropic() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbAnthropic() })
+}
+
+// OnboardBlurbAnthropic says "Get an API Key at console.anthropic.com"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbAnthropic() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbAnthropic", nil)
+}
+
+// OnboardBlurbGemini says "Get an API Key at aistudio.google.com"
+// in the language the app shows.
+func OnboardBlurbGemini() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbGemini() })
+}
+
+// OnboardBlurbGemini says "Get an API Key at aistudio.google.com"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbGemini() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbGemini", nil)
+}
+
+// OnboardBlurbCustom says "Enter an OpenAI-compatible API endpoint"
+// in the language the app shows.
+func OnboardBlurbCustom() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbCustom() })
+}
+
+// OnboardBlurbCustom says "Enter an OpenAI-compatible API endpoint"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbCustom() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbCustom", nil)
+}
+
+// OnboardKeysTitle says "Keyboard Shortcuts"
+// in the language the app shows.
+func OnboardKeysTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeysTitle() })
+}
+
+// OnboardKeysTitle says "Keyboard Shortcuts"
+// in the language of msgs.
+func (msgs Messages) OnboardKeysTitle() string {
+	return Catalog.Format(msgs.locale, "onboardKeysTitle", nil)
+}
+
+// OnboardKeySummon says "Summon panel and auto-translate selected text"
+// in the language the app shows.
+func OnboardKeySummon() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeySummon() })
+}
+
+// OnboardKeySummon says "Summon panel and auto-translate selected text"
+// in the language of msgs.
+func (msgs Messages) OnboardKeySummon() string {
+	return Catalog.Format(msgs.locale, "onboardKeySummon", nil)
+}
+
+// OnboardKeySwitch says "Switch Translate / Rewrite / Screenshot / Pipelines"
+// in the language the app shows.
+func OnboardKeySwitch() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeySwitch() })
+}
+
+// OnboardKeySwitch says "Switch Translate / Rewrite / Screenshot / Pipelines"
+// in the language of msgs.
+func (msgs Messages) OnboardKeySwitch() string {
+	return Catalog.Format(msgs.locale, "onboardKeySwitch", nil)
+}
+
+// OnboardKeyRunNewline says "Run · New line"
+// in the language the app shows.
+func OnboardKeyRunNewline() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeyRunNewline() })
+}
+
+// OnboardKeyRunNewline says "Run · New line"
+// in the language of msgs.
+func (msgs Messages) OnboardKeyRunNewline() string {
+	return Catalog.Format(msgs.locale, "onboardKeyRunNewline", nil)
+}
+
+// OnboardKeyReplace says "Replace selected text with result"
+// in the language the app shows.
+func OnboardKeyReplace() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeyReplace() })
+}
+
+// OnboardKeyReplace says "Replace selected text with result"
+// in the language of msgs.
+func (msgs Messages) OnboardKeyReplace() string {
+	return Catalog.Format(msgs.locale, "onboardKeyReplace", nil)
+}
+
+// OnboardKeyClose says "Close panel"
+// in the language the app shows.
+func OnboardKeyClose() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeyClose() })
+}
+
+// OnboardKeyClose says "Close panel"
+// in the language of msgs.
+func (msgs Messages) OnboardKeyClose() string {
+	return Catalog.Format(msgs.locale, "onboardKeyClose", nil)
+}
+
+// OnboardKeysHint says "Shortcuts can be customized in Settings › Shortcuts."
+// in the language the app shows.
+func OnboardKeysHint() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardKeysHint() })
+}
+
+// OnboardKeysHint says "Shortcuts can be customized in Settings › Shortcuts."
+// in the language of msgs.
+func (msgs Messages) OnboardKeysHint() string {
+	return Catalog.Format(msgs.locale, "onboardKeysHint", nil)
+}
+
+// OnboardTryIt says "Try It"
+// in the language the app shows.
+func OnboardTryIt() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTryIt() })
+}
+
+// OnboardTryIt says "Try It"
+// in the language of msgs.
+func (msgs Messages) OnboardTryIt() string {
+	return Catalog.Format(msgs.locale, "onboardTryIt", nil)
+}
+
+// OnboardDoneTitle says "All Set"
+// in the language the app shows.
+func OnboardDoneTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardDoneTitle() })
+}
+
+// OnboardDoneTitle says "All Set"
+// in the language of msgs.
+func (msgs Messages) OnboardDoneTitle() string {
+	return Catalog.Format(msgs.locale, "onboardDoneTitle", nil)
+}
+
+// OnboardDoneDesc says "{app} stays in your menu bar. Select text and press {keys} to translate."
+// in the language the app shows.
+func OnboardDoneDesc(app string, keys string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardDoneDesc(app, keys) })
+}
+
+// OnboardDoneDesc says "{app} stays in your menu bar. Select text and press {keys} to translate."
+// in the language of msgs.
+func (msgs Messages) OnboardDoneDesc(app string, keys string) string {
+	return Catalog.Format(msgs.locale, "onboardDoneDesc", map[string]any{"app": app, "keys": keys})
+}
+
+// OnboardStartUsing says "Start Using"
+// in the language the app shows.
+func OnboardStartUsing() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStartUsing() })
+}
+
+// OnboardStartUsing says "Start Using"
+// in the language of msgs.
+func (msgs Messages) OnboardStartUsing() string {
+	return Catalog.Format(msgs.locale, "onboardStartUsing", nil)
+}
+
+// ErrNoAPIKey says "Add an API Key in Settings › Providers & Models first"
+// in the language the app shows.
+func ErrNoAPIKey() string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoAPIKey() })
+}
+
+// ErrNoAPIKey says "Add an API Key in Settings › Providers & Models first"
+// in the language of msgs.
+func (msgs Messages) ErrNoAPIKey() string {
+	return Catalog.Format(msgs.locale, "errNoAPIKey", nil)
+}
+
+// ErrNoModel says "No model selected — choose one in Settings › Providers & Models"
+// in the language the app shows.
+func ErrNoModel() string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoModel() })
+}
+
+// ErrNoModel says "No model selected — choose one in Settings › Providers & Models"
+// in the language of msgs.
+func (msgs Messages) ErrNoModel() string {
+	return Catalog.Format(msgs.locale, "errNoModel", nil)
+}
+
+// ErrNoProvider says "Configure an AI provider in Settings first"
+// in the language the app shows.
+func ErrNoProvider() string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoProvider() })
+}
+
+// ErrNoProvider says "Configure an AI provider in Settings first"
+// in the language of msgs.
+func (msgs Messages) ErrNoProvider() string {
+	return Catalog.Format(msgs.locale, "errNoProvider", nil)
+}
+
+// ErrEmptyOCR says "No text found in screenshot"
+// in the language the app shows.
+func ErrEmptyOCR() string {
+	return i18n.Say(func(l string) string { return In(l).ErrEmptyOCR() })
+}
+
+// ErrEmptyOCR says "No text found in screenshot"
+// in the language of msgs.
+func (msgs Messages) ErrEmptyOCR() string {
+	return Catalog.Format(msgs.locale, "errEmptyOCR", nil)
+}
+
+// ErrTemplateDraft says "AI did not return a usable template; try phrasing it differently"
+// in the language the app shows.
+func ErrTemplateDraft() string {
+	return i18n.Say(func(l string) string { return In(l).ErrTemplateDraft() })
+}
+
+// ErrTemplateDraft says "AI did not return a usable template; try phrasing it differently"
+// in the language of msgs.
+func (msgs Messages) ErrTemplateDraft() string {
+	return Catalog.Format(msgs.locale, "errTemplateDraft", nil)
+}
+
+// ErrInvalidTargetLang says "Target language is not in the supported list"
+// in the language the app shows.
+func ErrInvalidTargetLang() string {
+	return i18n.Say(func(l string) string { return In(l).ErrInvalidTargetLang() })
+}
+
+// ErrInvalidTargetLang says "Target language is not in the supported list"
+// in the language of msgs.
+func (msgs Messages) ErrInvalidTargetLang() string {
+	return Catalog.Format(msgs.locale, "errInvalidTargetLang", nil)
+}
+
+// ErrInvalidCustomTargetLang says "Invalid language name: use 1–40 characters without line breaks or special symbols"
+// in the language the app shows.
+func ErrInvalidCustomTargetLang() string {
+	return i18n.Say(func(l string) string { return In(l).ErrInvalidCustomTargetLang() })
+}
+
+// ErrInvalidCustomTargetLang says "Invalid language name: use 1–40 characters without line breaks or special symbols"
+// in the language of msgs.
+func (msgs Messages) ErrInvalidCustomTargetLang() string {
+	return Catalog.Format(msgs.locale, "errInvalidCustomTargetLang", nil)
+}

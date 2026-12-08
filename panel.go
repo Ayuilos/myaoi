@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -34,10 +37,13 @@ var mascot = sync.OnceValue(func() *ui.Bitmap {
 
 var (
 	page            = s.Of(s.Width(s.Fill), s.Height(s.Fill))
-	header          = s.Of(s.Direction(s.Horizontal), s.Padding(12, 14, 8, 14), s.Gap(6), s.Align(s.Center))
-	capsule         = s.Of(s.Padding(5, 12), s.Radius(999), s.FontSize(13), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
-	capsuleOn       = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)))
+	header          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(12, 14, 8, 14), s.Gap(6), s.Align(s.Center))
+	capsule          = s.Of(s.Padding(5, 12), s.Gap(4), s.Radius(999), s.FontSize(13), s.NoShrink(true), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
+	capsuleOn        = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)))
+	capsuleCompact   = s.Of(capsule, s.Padding(5, 8))
+	capsuleOnCompact = s.Of(capsuleOn, s.Padding(5, 8))
 	chipRow         = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
+	ocrBar          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 14, 8, 14), s.Gap(8), s.Align(s.Center))
 	chip            = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
 	chipOn          = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent))
 	sourceBox       = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(8, 16))
@@ -78,6 +84,7 @@ var (
 	branchTitleBtn  = s.Of(s.Padding(0, 2), s.FontSize(12), s.FontWeight(s.Bold), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text), s.MinHeight(0))
 	branchTitleOn   = s.Of(branchTitleBtn, s.TextColor(s.Palette.Accent))
 	branchErrNotice = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger))
+	axBanner        = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Warning.Alpha(0.10)), s.BorderColor(s.Palette.Warning.Alpha(0.36)), s.BorderWidth(1))
 )
 
 var circledDigits = []string{"①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
@@ -121,11 +128,33 @@ func cloneOutput(o output) output {
 	return o
 }
 
+// slotSession holds one top-bar functional slot's isolated runtime state so
+// switching between slots preserves inputs, screenshots, OCR text and outputs
+// without leaking across tabs.
+type slotSession struct {
+	input           string
+	fromSelection   bool
+	sourceOpen      bool
+	source          core.SourceContext
+	lastImage       []byte
+	lastOCRText     string
+	style           int
+	custom          string
+	template        string
+	ocrFlowID       string
+	activeBranch    int
+	inspectStep     string
+	lastOutputText  string
+	lastSyncedInput string
+}
+
 // panel is the state of the central panel.
 type panel struct {
-	input *ui.Signal[string]
+	slots        *ui.Signal[[]core.PanelSlot]
+	activeSlotID *ui.Signal[string]
+	input        *ui.Signal[string]
 	// outputs is every answer the panel generated, keyed as key() is:
-	// looking at another mode's output and coming back shows it again,
+	// looking at another slot's output and coming back shows it again,
 	// never generating anew. result and resultLabel derive from it.
 	outputs     *ui.Signal[map[string]output]
 	result      *ui.Memo[string]
@@ -134,8 +163,10 @@ type panel struct {
 	branchIDs   *ui.Memo[[]string]
 	err, status *ui.Signal[string]
 	copied      *ui.Signal[bool]
+	// mode mirrors the active slot's 0-based index in slots.
 	mode        *ui.Signal[int]
 	target      *ui.Signal[string]
+	targetLangs *ui.Signal[[]string]
 	// style is the rewrite chosen, an index of rewriteStyles, or
 	// len(rewriteStyles) for the user's own instruction in custom.
 	style  *ui.Signal[int]
@@ -145,7 +176,8 @@ type panel struct {
 	// the result can replace.
 	fromSelection *ui.Signal[bool]
 	sourceOpen    *ui.Signal[bool]
-	// template is the ID of the flow/template run in modeTemplates; "" shows
+	axMissing     *ui.Signal[bool]
+	// template is the ID of the flow/template run in a library slot; "" shows
 	// the list, filtered by query, with chosen highlighted.
 	template, query, chosen *ui.Signal[string]
 	templates               *ui.Signal[[]template]
@@ -162,6 +194,12 @@ type panel struct {
 	fontSize       *ui.Signal[int]
 	keys, ocrKeys  *ui.Signal[string]
 
+	// sharedInput is the common text buffer shared across all InputShared slots.
+	sharedInput         string
+	sharedFromSelection bool
+	sharedSource        core.SourceContext
+	sessions            map[string]*slotSession
+
 	gen         int
 	cancel      context.CancelFunc
 	field       *ui.TextAreaElement
@@ -170,23 +208,39 @@ type panel struct {
 	shown       *ui.Memo[[]core.Flow]
 	post        func(func())
 	clip        ui.Clipboard
+	readClip    func() string
 	source      core.SourceContext
 	lastImage   []byte
 	lastOCRText string
 }
 
 func newPanel(cfg config) *panel {
-	fs := core.AllFlows(cfg.Flows, cfg.Templates)
+	fs := localizeFlows(core.AllFlows(cfg.Flows, cfg.Templates))
+	slots := cfg.PanelSlots
+	if len(slots) == 0 {
+		slots = core.DefaultPanelSlots()
+	} else {
+		slots = append([]core.PanelSlot(nil), slots...)
+	}
 	ocrID := cfg.OCRFlowID
 	if ocrID == "" {
 		ocrID = core.DefaultConfig().OCRFlowID
 	}
+	for _, sl := range slots {
+		if sl.Kind == core.SlotKindFlow && sl.InputSource.Kind == core.InputScreenshot && sl.AllowOCRSwap && sl.FlowID != "" {
+			ocrID = sl.FlowID
+			break
+		}
+	}
 	p := &panel{
-		input: ui.NewSignal(""), outputs: ui.NewSignalFunc(map[string]output{}, nil),
+		slots:        ui.NewSignalFunc(slots, slices.Equal),
+		activeSlotID: ui.NewSignal(slots[0].ID),
+		input:        ui.NewSignal(""), outputs: ui.NewSignalFunc(map[string]output{}, nil),
 		copied: ui.NewSignal(false), err: ui.NewSignal(""), status: ui.NewSignal(""),
-		mode: ui.NewSignal(modeTranslate), target: ui.NewSignal(cfg.TargetLang),
+		mode: ui.NewSignal(0), target: ui.NewSignal(cfg.TargetLang),
+		targetLangs: ui.NewSignalFunc(cfg.AllTargetLanguages(), slices.Equal),
 		style: ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
-		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false),
+		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false), axMissing: ui.NewSignal(false),
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
 		templates:      ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
 		flows:          ui.NewSignalFunc(fs, nil),
@@ -199,6 +253,7 @@ func newPanel(cfg config) *panel {
 		inspectStep:    ui.NewSignal(""),
 		providerLabel:  ui.NewSignal(""),
 		fontSize:       ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
+		sessions: map[string]*slotSession{},
 	}
 	p.post = func(fn func()) { fn() }
 	return p
@@ -208,13 +263,19 @@ func newPanel(cfg config) *panel {
 func (p *panel) sync(a *app, snap core.Snapshot) {
 	cfg := snap.Config
 	p.templates.Set(core.AllTemplates(cfg.Templates))
-	flows := append([]core.Flow(nil), snap.Flows...)
+	flows := localizeFlows(snap.Flows)
 	p.flows.Set(flows)
+	slots := cfg.PanelSlots
+	if len(slots) == 0 {
+		slots = core.DefaultPanelSlots()
+	}
+	p.slots.Set(append([]core.PanelSlot(nil), slots...))
 	if pr, ok := cfg.SceneProvider("text"); ok {
 		p.providerLabel.Set(pr.Label())
 	} else {
-		p.providerLabel.Set("未配置服务商")
+		p.providerLabel.Set(locales.PanelNoProvider())
 	}
+	p.targetLangs.Set(cfg.AllTargetLanguages())
 	p.target.Set(cfg.TargetLang)
 	p.fontSize.Set(cfg.FontSize)
 	p.keys.Set(keysText(cfg.PanelShortcut))
@@ -222,6 +283,23 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	ocrID := cfg.OCRFlowID
 	if ocrID == "" {
 		ocrID = core.DefaultConfig().OCRFlowID
+	}
+	// Keep active slot valid if its slot was removed or reordered.
+	activeID := p.activeSlotID.Peek()
+	idx := slices.IndexFunc(slots, func(sl core.PanelSlot) bool { return sl.ID == activeID })
+	if idx < 0 {
+		p.saveActiveSession()
+		idx = 0
+		activeID = slots[0].ID
+		p.activeSlotID.Set(activeID)
+		p.mode.Set(0)
+		p.loadSessionIntoActive(slots[0], false)
+	} else {
+		p.mode.Set(idx)
+		sl := slots[idx]
+		if sl.Kind == core.SlotKindFlow && sl.InputSource.Kind == core.InputScreenshot && sl.AllowOCRSwap && sl.FlowID != "" {
+			ocrID = sl.FlowID
+		}
 	}
 	p.ocrFlowID.Set(ocrID)
 	if name := flowNameByID(flows, ocrID); name != "" {
@@ -237,37 +315,281 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 
 func isUnsupported(err error) bool { return errors.Is(err, errors.ErrUnsupported) }
 
-// listShown reports whether the panel shows the flow/template list.
-func (p *panel) listShown() bool { return p.mode.Get() == modeTemplates && p.template.Get() == "" }
-
-// key identifies the answer of the panel's current function: its mode,
-// the parameters the answer depends on and the input. Every combination
-// keeps its own output, so looking at one and then another never
-// regenerates.
-func (p *panel) key() string {
-	input := strings.TrimSpace(p.input.Get())
-	switch p.mode.Get() {
-	case modeRewrite:
-		return fmt.Sprintf("R\x00%d\x00%s\x00%s", p.style.Get(), p.custom.Get(), input)
-	case modeTemplates:
-		return "M\x00" + p.template.Get() + "\x00" + p.target.Get() + "\x00" + input
-	case modeOCR:
-		return "O\x00" + p.ocrFlowID.Get() + "\x00" + p.target.Get() + "\x00" + input
+func (p *panel) slotByIDPeek(id string) (core.PanelSlot, int, bool) {
+	sls := p.slots.Peek()
+	for i, sl := range sls {
+		if sl.ID == id {
+			return sl, i, true
+		}
 	}
-	return "T\x00" + p.target.Get() + "\x00" + input
+	return core.PanelSlot{}, -1, false
+}
+
+func (p *panel) activeSlot() (core.PanelSlot, bool) {
+	sls := p.slots.Get()
+	id := p.activeSlotID.Get()
+	for _, sl := range sls {
+		if sl.ID == id {
+			return sl, true
+		}
+	}
+	if len(sls) > 0 {
+		return sls[0], true
+	}
+	return core.PanelSlot{}, false
+}
+
+func (p *panel) activeSlotPeek() (core.PanelSlot, bool) {
+	sls := p.slots.Peek()
+	id := p.activeSlotID.Peek()
+	for _, sl := range sls {
+		if sl.ID == id {
+			return sl, true
+		}
+	}
+	if len(sls) > 0 {
+		return sls[0], true
+	}
+	return core.PanelSlot{}, false
+}
+
+func (p *panel) effectiveFlowID(sl core.PanelSlot, reactive bool) string {
+	if sl.Kind == core.SlotKindLibrary {
+		if reactive {
+			return p.template.Get()
+		}
+		return p.template.Peek()
+	}
+	if sl.AllowOCRSwap {
+		var oid string
+		if reactive {
+			oid = p.ocrFlowID.Get()
+		} else {
+			oid = p.ocrFlowID.Peek()
+		}
+		if oid != "" {
+			return oid
+		}
+	}
+	return sl.FlowID
+}
+
+func (p *panel) activeFlow() (core.Flow, bool) {
+	sl, ok := p.activeSlot()
+	if !ok {
+		return core.Flow{}, false
+	}
+	fid := p.effectiveFlowID(sl, true)
+	if fid == "" {
+		return core.Flow{}, false
+	}
+	return flowByID(p.flows.Get(), fid)
+}
+
+func (p *panel) activeFlowPeek() (core.Flow, bool) {
+	sl, ok := p.activeSlotPeek()
+	if !ok {
+		return core.Flow{}, false
+	}
+	fid := p.effectiveFlowID(sl, false)
+	if fid == "" {
+		return core.Flow{}, false
+	}
+	return flowByID(p.flows.Peek(), fid)
+}
+
+func (p *panel) sessionFor(sl core.PanelSlot) *slotSession {
+	if p.sessions == nil {
+		p.sessions = map[string]*slotSession{}
+	}
+	if s, ok := p.sessions[sl.ID]; ok {
+		return s
+	}
+	s := &slotSession{ocrFlowID: sl.FlowID}
+	p.sessions[sl.ID] = s
+	return s
+}
+
+func (p *panel) saveActiveSession() {
+	sl, ok := p.activeSlotPeek()
+	if !ok {
+		return
+	}
+	sess := p.sessionFor(sl)
+	sess.input = p.input.Peek()
+	sess.fromSelection = p.fromSelection.Peek()
+	sess.sourceOpen = p.sourceOpen.Peek()
+	sess.source = p.source
+	sess.lastImage = p.lastImage
+	sess.lastOCRText = p.lastOCRText
+	sess.style = p.style.Peek()
+	sess.custom = p.custom.Peek()
+	sess.template = p.template.Peek()
+	if sl.AllowOCRSwap {
+		sess.ocrFlowID = p.ocrFlowID.Peek()
+	}
+	sess.activeBranch = p.activeBranch.Peek()
+	sess.inspectStep = p.inspectStep.Peek()
+	if sl.InputSource.Kind == core.InputShared {
+		p.sharedInput = sess.input
+		p.sharedFromSelection = sess.fromSelection
+		p.sharedSource = sess.source
+	}
+}
+
+func (p *panel) currentInputOfSlot(slotID string) string {
+	if slotID == p.activeSlotID.Peek() {
+		return p.input.Peek()
+	}
+	if sl, _, ok := p.slotByIDPeek(slotID); ok && sl.InputSource.Kind == core.InputShared {
+		return p.sharedInput
+	}
+	if sess := p.sessions[slotID]; sess != nil {
+		return sess.input
+	}
+	return ""
+}
+
+func (p *panel) latestOutputOfSlot(slotID string) string {
+	if sess := p.sessions[slotID]; sess != nil && sess.lastOutputText != "" {
+		return sess.lastOutputText
+	}
+	return ""
+}
+
+// loadSessionIntoActive projects sl's saved session and configured input source
+// onto the panel's active UI signals. forceRefresh re-reads clipboard/upstream
+// sources even if the same value was synced before.
+func (p *panel) loadSessionIntoActive(sl core.PanelSlot, forceRefresh bool) {
+	sess := p.sessionFor(sl)
+	p.style.Set(sess.style)
+	p.custom.Set(sess.custom)
+	p.template.Set(sess.template)
+	p.activeBranch.Set(sess.activeBranch)
+	p.inspectStep.Set(sess.inspectStep)
+	if sl.AllowOCRSwap {
+		oid := sess.ocrFlowID
+		if oid == "" {
+			oid = sl.FlowID
+		}
+		p.ocrFlowID.Set(oid)
+		if name := flowNameByID(p.flows.Peek(), oid); name != "" {
+			p.ocrFlowName.Set(name)
+		}
+	}
+	switch sl.InputSource.Kind {
+	case core.InputShared:
+		p.input.Set(p.sharedInput)
+		p.fromSelection.Set(p.sharedFromSelection)
+		p.source = p.sharedSource
+		p.lastImage = sess.lastImage
+		p.lastOCRText = sess.lastOCRText
+		p.sourceOpen.Set(sess.sourceOpen)
+	case core.InputClipboard:
+		if p.readClip != nil {
+			clipText := strings.TrimSpace(p.readClip())
+			if clipText != "" && (forceRefresh || clipText != sess.lastSyncedInput) {
+				sess.lastSyncedInput = clipText
+				sess.input = clipText
+				sess.fromSelection = false
+				sess.source = core.SourceContext{Origin: core.OriginManual}
+				sess.sourceOpen = false
+			}
+		}
+		p.input.Set(sess.input)
+		p.fromSelection.Set(false)
+		p.source = sess.source
+		p.lastImage = nil
+		p.lastOCRText = ""
+		p.sourceOpen.Set(sess.sourceOpen)
+	case core.InputSlotOutput:
+		up := strings.TrimSpace(p.latestOutputOfSlot(sl.InputSource.FromSlotID))
+		if up != "" && (forceRefresh || up != sess.lastSyncedInput) {
+			sess.lastSyncedInput = up
+			sess.input = up
+			sess.fromSelection = false
+			sess.source = core.SourceContext{Origin: core.OriginManual}
+			sess.sourceOpen = false
+		}
+		p.input.Set(sess.input)
+		p.fromSelection.Set(false)
+		p.source = sess.source
+		p.lastImage = nil
+		p.lastOCRText = ""
+		p.sourceOpen.Set(sess.sourceOpen)
+	case core.InputSlotInput:
+		up := strings.TrimSpace(p.currentInputOfSlot(sl.InputSource.FromSlotID))
+		if up != "" && (forceRefresh || up != sess.lastSyncedInput) {
+			sess.lastSyncedInput = up
+			sess.input = up
+			sess.fromSelection = false
+			sess.source = core.SourceContext{Origin: core.OriginManual}
+			sess.sourceOpen = false
+		}
+		p.input.Set(sess.input)
+		p.fromSelection.Set(false)
+		p.source = sess.source
+		p.lastImage = nil
+		p.lastOCRText = ""
+		p.sourceOpen.Set(sess.sourceOpen)
+	case core.InputScreenshot:
+		p.input.Set(sess.input)
+		p.fromSelection.Set(false)
+		p.source = sess.source
+		p.lastImage = sess.lastImage
+		p.lastOCRText = sess.lastOCRText
+		p.sourceOpen.Set(sess.sourceOpen)
+	default: // InputIsolated, InputSelection
+		p.input.Set(sess.input)
+		p.fromSelection.Set(sess.fromSelection)
+		p.source = sess.source
+		p.lastImage = sess.lastImage
+		p.lastOCRText = sess.lastOCRText
+		p.sourceOpen.Set(sess.sourceOpen)
+	}
+}
+
+// listShown reports whether the panel shows the flow/template list.
+func (p *panel) listShown() bool {
+	sl, ok := p.activeSlot()
+	return ok && sl.Kind == core.SlotKindLibrary && p.template.Get() == ""
+}
+
+func (p *panel) listShownPeek() bool {
+	sl, ok := p.activeSlotPeek()
+	return ok && sl.Kind == core.SlotKindLibrary && p.template.Peek() == ""
+}
+
+func (p *panel) keyFor(slotID, flowID, target string, style int, custom, input string, usesRewrite bool) string {
+	in := strings.TrimSpace(input)
+	if !usesRewrite {
+		style = 0
+		custom = ""
+	}
+	return slotID + "\x00" + flowID + "\x00" + target + "\x00" + strconv.Itoa(style) + "\x00" + custom + "\x00" + in
+}
+
+// key identifies the answer of the panel's current function: its slot, flow,
+// parameters and input. Every combination keeps its own output, so switching
+// tabs never regenerates.
+func (p *panel) key() string {
+	sl, ok := p.activeSlot()
+	if !ok {
+		return ""
+	}
+	fid := p.effectiveFlowID(sl, true)
+	f, _ := flowByID(p.flows.Get(), fid)
+	return p.keyFor(sl.ID, fid, p.target.Get(), p.style.Get(), p.custom.Get(), p.input.Get(), core.FlowUsesRuntimeRewriteStyle(f))
 }
 
 func (p *panel) keyPeek() string {
-	input := strings.TrimSpace(p.input.Peek())
-	switch p.mode.Peek() {
-	case modeRewrite:
-		return fmt.Sprintf("R\x00%d\x00%s\x00%s", p.style.Peek(), p.custom.Peek(), input)
-	case modeTemplates:
-		return "M\x00" + p.template.Peek() + "\x00" + p.target.Peek() + "\x00" + input
-	case modeOCR:
-		return "O\x00" + p.ocrFlowID.Peek() + "\x00" + p.target.Peek() + "\x00" + input
+	sl, ok := p.activeSlotPeek()
+	if !ok {
+		return ""
 	}
-	return "T\x00" + p.target.Peek() + "\x00" + input
+	fid := p.effectiveFlowID(sl, false)
+	f, _ := flowByID(p.flows.Peek(), fid)
+	return p.keyFor(sl.ID, fid, p.target.Peek(), p.style.Peek(), p.custom.Peek(), p.input.Peek(), core.FlowUsesRuntimeRewriteStyle(f))
 }
 
 // updateOutput rewrites the answer of key, copying the map and inner slices
@@ -306,7 +628,7 @@ func (p *panel) outputHere() (output, bool) {
 }
 
 func (p *panel) focus() {
-	if p.mode.Peek() == modeTemplates && p.template.Peek() == "" {
+	if p.listShownPeek() {
 		if p.search != nil {
 			p.search.Focus()
 		}
@@ -315,34 +637,137 @@ func (p *panel) focus() {
 	}
 }
 
-// setMode shows mode, keeping the input. Outputs are kept by their
-// key: switching views never drops one.
-func (p *panel) setMode(m int) {
-	if m == modeTemplates {
-		p.template.Set("")
+func (p *panel) findSlotForSelection() (core.PanelSlot, int, bool) {
+	sls := p.slots.Peek()
+	for i, sl := range sls {
+		if sl.Kind == core.SlotKindFlow && (sl.InputSource.Kind == core.InputShared || sl.InputSource.Kind == core.InputSelection) {
+			return sl, i, true
+		}
+	}
+	for i, sl := range sls {
+		if sl.InputSource.Kind == core.InputShared || sl.InputSource.Kind == core.InputSelection {
+			return sl, i, true
+		}
+	}
+	return core.PanelSlot{}, -1, false
+}
+
+func (p *panel) findScreenshotSlot() (core.PanelSlot, int, bool) {
+	sls := p.slots.Peek()
+	fs := p.flows.Peek()
+	if cur, ok := p.activeSlotPeek(); ok {
+		if cur.InputSource.Kind == core.InputScreenshot || (cur.Kind == core.SlotKindFlow && flowIsImage(fs, cur.FlowID)) {
+			_, idx, _ := p.slotByIDPeek(cur.ID)
+			return cur, idx, true
+		}
+	}
+	for i, sl := range sls {
+		if sl.InputSource.Kind == core.InputScreenshot {
+			return sl, i, true
+		}
+	}
+	for i, sl := range sls {
+		if sl.Kind == core.SlotKindFlow && flowIsImage(fs, sl.FlowID) {
+			return sl, i, true
+		}
+	}
+	return core.PanelSlot{}, -1, false
+}
+
+func flowIsImage(fs []core.Flow, id string) bool {
+	f, ok := flowByID(fs, id)
+	return ok && core.FlowIsImageInput(f)
+}
+
+func (p *panel) isSlotEmptyScreenshot(sl core.PanelSlot) bool {
+	if sl.InputSource.Kind != core.InputScreenshot {
+		return false
+	}
+	if sl.ID == p.activeSlotID.Peek() {
+		return len(p.lastImage) == 0 && strings.TrimSpace(p.input.Peek()) == ""
+	}
+	sess := p.sessions[sl.ID]
+	if sess == nil {
+		return true
+	}
+	return len(sess.lastImage) == 0 && strings.TrimSpace(sess.input) == ""
+}
+
+// activateSlotState switches the panel's active slot to slotID, saving the
+// outgoing slot's session and projecting the incoming slot's session & input.
+func (p *panel) activateSlotState(slotID string, forceRefresh bool) (core.PanelSlot, bool) {
+	sl, idx, ok := p.slotByIDPeek(slotID)
+	if !ok {
+		return core.PanelSlot{}, false
+	}
+	curID := p.activeSlotID.Peek()
+	if curID == sl.ID {
+		if sl.Kind == core.SlotKindLibrary && p.template.Peek() != "" {
+			p.template.Set("")
+			p.query.Set("")
+			if fs := p.flows.Peek(); len(fs) > 0 {
+				p.chosen.Set(fs[0].ID)
+			}
+			p.saveActiveSession()
+		} else if forceRefresh {
+			p.loadSessionIntoActive(sl, true)
+		}
+		p.copied.Set(false)
+		p.err.Set("")
+		p.status.Set("")
+		p.focus()
+		return sl, true
+	}
+	p.saveActiveSession()
+	p.activeSlotID.Set(sl.ID)
+	p.mode.Set(idx)
+	p.loadSessionIntoActive(sl, forceRefresh)
+	if sl.Kind == core.SlotKindLibrary && p.template.Peek() == "" {
 		p.query.Set("")
-		if fs := p.flows.Peek(); len(fs) > 0 {
+		if fs := p.flows.Peek(); len(fs) > 0 && p.chosen.Peek() == "" {
 			p.chosen.Set(fs[0].ID)
 		}
 	}
-	p.mode.Set(m)
-	p.activeBranch.Set(0)
-	p.inspectStep.Set("")
 	p.copied.Set(false)
 	p.err.Set("")
 	p.status.Set("")
 	p.focus()
+	return sl, true
 }
 
-// loadSelection puts text in the input, as the text to work on.
+// setMode switches to slot index m without triggering auto-capture or LLM runs.
+func (p *panel) setMode(m int) {
+	sls := p.slots.Peek()
+	if m < 0 || m >= len(sls) {
+		return
+	}
+	p.activateSlotState(sls[m].ID, false)
+}
+
+// loadSelection puts text in the appropriate selection-accepting slot(s)
+// without disturbing isolated or screenshot slots.
 func (p *panel) loadSelection(text string, fromSelection bool) {
 	if fromSelection {
-		switch p.mode.Peek() {
-		case modeOCR:
-			p.setMode(modeTranslate)
-		case modeTemplates:
-			if p.template.Peek() == "" {
-				p.setMode(modeTranslate)
+		p.axMissing.Set(false)
+		p.sharedInput = text
+		p.sharedFromSelection = true
+		p.sharedSource = p.source
+		for _, sl := range p.slots.Peek() {
+			if sl.InputSource.Kind == core.InputSelection {
+				sess := p.sessionFor(sl)
+				sess.input = text
+				sess.fromSelection = true
+				sess.source = p.source
+				sess.sourceOpen = false
+			}
+		}
+		cur, ok := p.activeSlotPeek()
+		needsSwitch := !ok ||
+			(cur.InputSource.Kind != core.InputShared && cur.InputSource.Kind != core.InputSelection) ||
+			(cur.Kind == core.SlotKindLibrary && p.template.Peek() == "")
+		if needsSwitch {
+			if target, _, found := p.findSlotForSelection(); found && target.ID != cur.ID {
+				p.activateSlotState(target.ID, false)
 			}
 		}
 	}
@@ -350,31 +775,75 @@ func (p *panel) loadSelection(text string, fromSelection bool) {
 	p.fromSelection.Set(fromSelection)
 	p.err.Set("")
 	p.sourceOpen.Set(false)
+	p.saveActiveSession()
 }
 
-// startOCR shows the panel recognizing a screenshot.
-func (p *panel) startOCR() {
-	p.setMode(modeOCR)
+// startOCR shows the panel recognizing a screenshot inside slotID.
+func (p *panel) startOCRForSlot(slotID string) {
+	if slotID != "" {
+		p.activateSlotState(slotID, false)
+	}
 	p.input.Set("")
 	p.fromSelection.Set(false)
 	p.busy.Set(true)
-	p.status.Set("识别中…")
+	p.status.Set(locales.PanelStatusRecognizing())
+	p.saveActiveSession()
 }
 
-// selectMode switches to mode m as its capsule does.
-func (a *app) selectMode(m int) {
+// selectSlot switches to slotID as its top-bar capsule or Cmd+N shortcut does.
+func (a *app) selectSlot(slotID string) {
+	a.activateSlot(slotID, true)
+}
+
+func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
 	p := a.panel
-	if m == modeOCR {
-		a.startCapture()
+	sl, _, ok := p.slotByIDPeek(slotID)
+	if !ok {
 		return
 	}
-	if m == p.mode.Peek() && m != modeTemplates {
+	if sl.ID == p.activeSlotID.Peek() {
+		if sl.Kind == core.SlotKindLibrary && p.template.Peek() != "" {
+			p.activateSlotState(sl.ID, false)
+			return
+		}
+		if sl.InputSource.Kind == core.InputScreenshot && p.isSlotEmptyScreenshot(sl) && triggerCaptureIfEmpty {
+			a.startCaptureForSlot(sl.ID, "")
+		}
 		return
 	}
-	p.setMode(m)
-	if m != modeTemplates {
+	if sl.InputSource.Kind == core.InputScreenshot && p.isSlotEmptyScreenshot(sl) && triggerCaptureIfEmpty {
+		a.startCaptureForSlot(sl.ID, "")
+		return
+	}
+	sl, ok = p.activateSlotState(sl.ID, false)
+	if !ok {
+		return
+	}
+	if sl.Kind == core.SlotKindFlow && sl.InputSource.Kind != core.InputScreenshot {
 		a.runIfInput()
 	}
+}
+
+func (a *app) refreshActiveSlotSource() {
+	p := a.panel
+	sl, ok := p.activeSlotPeek()
+	if !ok {
+		return
+	}
+	p.loadSessionIntoActive(sl, true)
+	p.err.Set("")
+	if sl.Kind == core.SlotKindFlow {
+		a.runIfInput()
+	}
+}
+
+// selectMode switches to slot index m as its capsule does.
+func (a *app) selectMode(m int) {
+	sls := a.panel.slots.Peek()
+	if m < 0 || m >= len(sls) {
+		return
+	}
+	a.selectSlot(sls[m].ID)
 }
 
 // runIfInput generates on looking at a function whose answer for the
@@ -393,11 +862,24 @@ func (a *app) runIfInput() {
 }
 
 func (a *app) cycleMode(by int) {
-	m := (a.panel.mode.Peek() + by + len(modeLabels)) % len(modeLabels)
-	if m == modeOCR {
-		m = (m + by + len(modeLabels)) % len(modeLabels)
+	p := a.panel
+	sls := p.slots.Peek()
+	n := len(sls)
+	if n <= 1 {
+		return
 	}
-	a.selectMode(m)
+	cur := p.mode.Peek()
+	for step := 1; step <= n; step++ {
+		next := (cur + by*step%n + n) % n
+		sl := sls[next]
+		// Tab never surprises the user by launching screencapture on an empty
+		// screenshot slot, but smoothly lands on one that already has results.
+		if p.isSlotEmptyScreenshot(sl) {
+			continue
+		}
+		a.activateSlot(sl.ID, false)
+		return
+	}
 }
 
 func (a *app) chooseStyle(i int) {
@@ -408,28 +890,51 @@ func (a *app) chooseStyle(i int) {
 }
 
 // useTemplate shows flow/template id's answer for the input, generating it
-// when the input never flowed through it. Image-input flows capture when no
-// screenshot is held yet.
+// when the input never flowed through it. Image-input flows capture when the
+// target screenshot slot holds no screenshot yet.
 func (a *app) useTemplate(id string) {
 	p := a.panel
-	if f, ok := flowByID(p.flows.Peek(), id); ok && f.Input == core.MediaImage {
-		if len(p.lastImage) == 0 {
-			a.startCaptureWithFlow(id)
+	fs := p.flows.Peek()
+	if f, ok := flowByID(fs, id); ok && f.Input == core.MediaImage {
+		targetID := ""
+		if sl, _, found := p.findScreenshotSlot(); found {
+			targetID = sl.ID
+		} else if cur, ok := p.activeSlotPeek(); ok {
+			targetID = cur.ID
+		}
+		var heldImg []byte
+		if targetID == p.activeSlotID.Peek() {
+			heldImg = p.lastImage
+		} else if sess := p.sessions[targetID]; sess != nil {
+			heldImg = sess.lastImage
+		}
+		if len(heldImg) == 0 {
+			a.startCaptureForSlot(targetID, id)
 			return
 		}
+		p.activateSlotState(targetID, false)
 		p.ocrFlowID.Set(id)
 		if f.Name != "" {
 			p.ocrFlowName.Set(f.Name)
 		}
-		p.setMode(modeOCR)
-		a.runCaptureFlow(p.lastImage)
+		p.saveActiveSession()
+		a.runCaptureFlowForSlot(targetID, id, heldImg)
 		return
 	}
-	p.mode.Set(modeTemplates)
+	// Prefer a library slot when one exists; otherwise open the flow in the active slot.
+	if cur, ok := p.activeSlotPeek(); !ok || cur.Kind != core.SlotKindLibrary {
+		for _, sl := range p.slots.Peek() {
+			if sl.Kind == core.SlotKindLibrary {
+				p.activateSlotState(sl.ID, false)
+				break
+			}
+		}
+	}
 	p.template.Set(id)
 	p.activeBranch.Set(0)
 	p.inspectStep.Set("")
 	p.err.Set("")
+	p.saveActiveSession()
 	p.focus()
 	a.runIfInput()
 }
@@ -447,13 +952,13 @@ func (a *app) stepBranch(delta int) {
 
 func (a *app) stepBranchIfNoEditor(delta int) {
 	p := a.panel
-	if p.mode.Peek() == modeTemplates && p.template.Peek() == "" {
+	if p.listShownPeek() {
 		return
 	}
 	if p.sourceOpen.Peek() {
 		return
 	}
-	if p.mode.Peek() == modeRewrite && p.style.Peek() == len(rewriteStyles) {
+	if f, ok := p.activeFlowPeek(); ok && core.FlowUsesRuntimeRewriteStyle(f) && p.style.Peek() == len(rewriteStyles) {
 		return
 	}
 	a.stepBranch(delta)
@@ -463,6 +968,15 @@ func (a *app) panelView() {
 	p := a.panel
 	c := ui.Current()
 	p.post, p.clip = c.Post, c.Clipboard()
+	p.readClip = func() string {
+		if t := p.clip.Text(); t != "" {
+			return t
+		}
+		if a.clip != nil {
+			return a.clip.ReadText()
+		}
+		return ""
+	}
 	applyTheme(a.config().Theme)
 	vibrant := c.Vibrancy()
 	c.Root().Style(s.Dynamic(func() s.Attr {
@@ -550,10 +1064,16 @@ func (a *app) panelView() {
 	ui.Shortcut(ui.Alt, ui.KeyRight, func() { a.stepBranch(1) })
 	ui.Shortcut(0, ui.KeyLeft, func() { a.stepBranchIfNoEditor(-1) })
 	ui.Shortcut(0, ui.KeyRight, func() { a.stepBranchIfNoEditor(1) })
-	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4} {
-		ui.Shortcut(ui.Cmd, k, func() { a.selectMode(i) })
+	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
+		i := i
+		ui.Shortcut(ui.Cmd, k, func() {
+			if sls := p.slots.Peek(); i < len(sls) {
+				a.selectSlot(sls[i].ID)
+			}
+		})
 	}
 	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
+		i := i
 		ui.Shortcut(ui.Alt, k, func() {
 			if fs := p.flows.Peek(); i < len(fs) {
 				a.useTemplate(fs[i].ID)
@@ -563,7 +1083,27 @@ func (a *app) panelView() {
 
 	ui.Column().Style(page).Children(func() {
 		a.headerView()
-		ui.Show(func() bool { return p.mode.Get() == modeRewrite }, a.stylesView)
+		ui.Show(func() bool {
+			if p.listShown() {
+				return false
+			}
+			f, ok := p.activeFlow()
+			return ok && core.FlowUsesRuntimeRewriteStyle(f)
+		}, a.stylesView)
+		ui.Show(func() bool {
+			if p.listShown() {
+				return false
+			}
+			sl, ok := p.activeSlot()
+			if !ok {
+				return false
+			}
+			if sl.InputSource.Kind == core.InputScreenshot {
+				return true
+			}
+			f, ok := p.activeFlow()
+			return ok && core.FlowIsImageInput(f)
+		}, a.ocrControlsView)
 		ui.Show(p.listShown, a.templateListView, a.workView)
 		ui.Divider()
 		a.footerView()
@@ -572,32 +1112,86 @@ func (a *app) panelView() {
 
 func (a *app) headerView() {
 	p := a.panel
-	ocrFlowNames := func() []string {
-		var ns []string
-		for _, f := range imageFlows(p.flows.Get()) {
-			ns = append(ns, f.Name)
+	c := ui.Current()
+	slotByKey := func(id string) (core.PanelSlot, int, bool) {
+		for i, sl := range p.slots.Get() {
+			if sl.ID == id {
+				return sl, i, true
+			}
 		}
-		return ns
+		return core.PanelSlot{}, -1, false
 	}
 	ui.Row().Style(header).Children(func() {
 		ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
-		for i, label := range modeLabels {
-			ui.Button(label).Style(s.Dynamic(func() s.Attr {
-				if p.mode.Get() == i {
-					return capsuleOn
+		// Horizontally scrollable functional slot strip so 1..9 slots never
+		// push right-hand controls (target language & Settings) off-screen.
+		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+			ui.For(p.slots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
+				slotID := sl.ID
+				labelFn := func() string {
+					cur, _, ok := slotByKey(slotID)
+					if !ok {
+						return slotDisplayName(sl, p.flows.Get())
+					}
+					return slotDisplayName(cur, p.flows.Get())
 				}
-				return capsule
-			})).OnClick(func() { a.selectMode(i) })
-		}
-		ui.Spacer()
-		ui.Show(func() bool { return p.mode.Get() == modeOCR }, func() {
-			ui.Select(p.ocrFlowName, ocrFlowNames).Label("截图流水线").Style(s.MinWidth(120), s.FontSize(12))
-			ui.Button("重新框选").Style(s.FontSize(12)).OnClick(a.startCapture)
+				ui.Button("").Label(labelFn).Style(s.Dynamic(func() s.Attr {
+					held := cmdHeld(c)
+					active := p.activeSlotID.Get() == slotID
+					if active {
+						if held {
+							return capsuleOnCompact
+						}
+						return capsuleOn
+					}
+					if held {
+						return capsuleCompact
+					}
+					return capsule
+				})).Children(func() {
+					ui.Text(labelFn).Style(s.NoWrap(true), s.MaxLines(1))
+					ui.Show(func() bool {
+						if !cmdHeld(c) {
+							return false
+						}
+						_, idx, ok := slotByKey(slotID)
+						return ok && idx >= 0 && idx < 9
+					}, func() {
+						ui.Text(func() string {
+							_, idx, ok := slotByKey(slotID)
+							if !ok || idx < 0 || idx >= 9 {
+								return ""
+							}
+							return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
+						}).Style(s.Dynamic(func() s.Attr {
+							if p.activeSlotID.Get() == slotID {
+								return kbdBadgeOnAccent
+							}
+							return kbdBadge
+						}))
+					})
+				}).OnClick(func() { a.selectSlot(slotID) })
+			})
 		})
-		ui.Show(func() bool { m := p.mode.Get(); return m == modeTranslate || m == modeOCR || m == modeTemplates }, func() {
-			ui.Select(p.target, targetLanguages).Label("目标语言").Style(s.MinWidth(104), s.FontSize(12))
+		ui.Show(func() bool {
+			sl, ok := p.activeSlot()
+			if !ok {
+				return false
+			}
+			if sl.Kind == core.SlotKindLibrary {
+				return true
+			}
+			f, ok := p.activeFlow()
+			return ok && core.FlowUsesRuntimeTargetLang(f)
+		}, func() {
+			ui.Select(p.target, p.targetLangs.Get).Label(locales.PanelTargetLang).Style(s.MinWidth(88), s.MaxWidth(150), s.FontSize(12), s.NoShrink(true))
 		})
-		ui.Button("设置").Style(s.FontSize(12)).OnClick(func() { a.openSettings(tabGeneral, "") })
+		ui.Button("").Label(locales.PanelSettings).Style(s.FontSize(12), s.NoShrink(true), s.Gap(4)).Children(func() {
+			ui.Text(locales.PanelSettings).Style(s.NoWrap(true), s.MaxLines(1))
+			ui.Show(func() bool { return cmdHeld(c) }, func() {
+				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyComma)).Style(kbdBadge)
+			})
+		}).OnClick(func() { a.openSettings(tabGeneral, "") })
 	})
 	ui.Watch(p.target.Get, func(t, prev string) {
 		if t != a.config().TargetLang {
@@ -616,6 +1210,9 @@ func (a *app) headerView() {
 					return
 				}
 				p.ocrFlowID.Set(f.ID)
+				if sl, ok := p.activeSlotPeek(); ok && sl.AllowOCRSwap {
+					p.sessionFor(sl).ocrFlowID = f.ID
+				}
 				_ = a.kernel.SetOCRFlow(f.ID)
 				return
 			}
@@ -626,8 +1223,9 @@ func (a *app) headerView() {
 func (a *app) stylesView() {
 	p := a.panel
 	ui.Row().Style(chipRow).Children(func() {
-		for i, st := range rewriteStyles {
-			ui.Button(st.Name).Style(s.Dynamic(func() s.Attr {
+		for i := range rewriteStyles {
+			i := i
+			ui.Button(func() string { return localizedRewriteStyleName(i) }).Style(s.Dynamic(func() s.Attr {
 				if p.style.Get() == i {
 					return chipOn
 				}
@@ -636,16 +1234,52 @@ func (a *app) stylesView() {
 		}
 		custom := len(rewriteStyles)
 		ui.Show(func() bool { return p.style.Get() == custom }, func() {
-			ui.TextInput(p.custom).Placeholder("例如：改成适合发推的语气").OnSubmit(a.run).
-				Label("自定义指令").Style(s.Grow(1), s.FontSize(12), s.MinWidth(180))
+			ui.TextInput(p.custom).Placeholder(locales.PanelCustomInstructionPlaceholder).OnSubmit(a.run).
+				Label(locales.PanelCustomInstructionLabel).Style(s.Grow(1), s.FontSize(12), s.MinWidth(180))
 		}, func() {
-			ui.Button("+ 自定义指令").Style(chip).OnClick(func() { a.chooseStyle(custom) })
+			ui.Button(locales.PanelCustomInstruction).Style(chip).OnClick(func() { a.chooseStyle(custom) })
+		})
+	})
+}
+
+func (a *app) ocrControlsView() {
+	p := a.panel
+	ocrFlowNames := func() []string {
+		var ns []string
+		for _, f := range imageFlows(p.flows.Get()) {
+			ns = append(ns, f.Name)
+		}
+		return ns
+	}
+	ui.Row().Style(ocrBar).Children(func() {
+		ui.Show(func() bool {
+			sl, ok := p.activeSlot()
+			return ok && sl.AllowOCRSwap
+		}, func() {
+			ui.Text(locales.PanelOCRFlowLabel).Style(hint, s.NoShrink(true))
+			ui.Select(p.ocrFlowName, ocrFlowNames).Label(locales.PanelOCRFlowAccessible).Style(s.MinWidth(140), s.MaxWidth(320), s.FontSize(12))
+		}, func() {
+			ui.Text(func() string {
+				if f, ok := p.activeFlow(); ok {
+					return locales.PanelFlowLabel(localizeFlow(f).Name)
+				}
+				return ""
+			}).Style(hint, s.NoShrink(true))
+		})
+		ui.Spacer()
+		ui.Button(locales.PanelRecapture).Style(s.FontSize(12), s.NoShrink(true)).OnClick(func() {
+			if sl, ok := p.activeSlotPeek(); ok {
+				a.startCaptureForSlot(sl.ID, "")
+			} else {
+				a.startCapture()
+			}
 		})
 	})
 }
 
 func (a *app) workView() {
 	p := a.panel
+	c := ui.Current()
 	working := func() bool {
 		if p.result.Get() != "" || p.busy.Get() {
 			return true
@@ -653,24 +1287,86 @@ func (a *app) workView() {
 		o := p.outputs.Get()[p.key()]
 		return len(o.steps) > 0 || len(o.branches) > 0
 	}
+	isScreenshotActive := func() bool {
+		sl, ok := p.activeSlot()
+		if !ok {
+			return false
+		}
+		if sl.InputSource.Kind == core.InputScreenshot {
+			return true
+		}
+		f, ok := p.activeFlow()
+		return ok && core.FlowIsImageInput(f)
+	}
 	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Show(func() bool { return len(p.suggestedFlows.Get()) > 0 && p.mode.Get() != modeTemplates }, func() {
-			ui.Row().Style(chipRow).Children(func() {
-				ui.Text(func() string {
-					if appName := p.sourceAppName.Get(); appName != "" {
-						return "匹配 " + appName + "："
-					}
-					return "推荐流水线："
-				}).Style(hint)
-				ui.For(p.suggestedFlows, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
-					ui.Button("✦ " + f.Name).Style(chip).OnClick(func() { a.useTemplate(f.ID) })
+		ui.Show(p.axMissing, func() {
+			ui.Row().Style(axBanner).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+					ui.Text(locales.PanelAxMissingTitle).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Text(locales.PanelAxMissingHint).Style(hint)
+				})
+				ui.Button(locales.PanelAxRecheck).Style(s.FontSize(12)).OnClick(func() {
+					p.axMissing.Set(!a.desk.trusted())
+				})
+				ui.PrimaryButton(locales.PanelAuthorize).Style(s.FontSize(12)).OnClick(func() {
+					a.guidePermission(permissionflow.Accessibility)
 				})
 			})
 		})
-		ui.Show(func() bool { return p.mode.Get() == modeTemplates }, func() {
+		ui.Show(func() bool {
+			sl, ok := p.activeSlot()
+			return len(p.suggestedFlows.Get()) > 0 && (!ok || sl.Kind != core.SlotKindLibrary)
+		}, func() {
+			ui.Row().Style(chipRow).Children(func() {
+				ui.Text(func() string {
+					if appName := p.sourceAppName.Get(); appName != "" {
+						return locales.PanelMatchedApp(appName)
+					}
+					return locales.PanelSuggestedFlows()
+				}).Style(hint)
+				ui.For(p.suggestedFlows, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
+					ui.Button(func() string { return "✦ " + localizeFlow(f).Name }).Style(chip).OnClick(func() { a.useTemplate(f.ID) })
+				})
+			})
+		})
+		ui.Show(func() bool {
+			sl, ok := p.activeSlot()
+			return ok && sl.Kind == core.SlotKindLibrary && p.template.Get() != ""
+		}, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 14, 4, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Button("← 流水线列表").Style(linkButton).OnClick(func() { a.selectMode(modeTemplates) })
-				ui.Text(func() string { return "流水线 · " + a.templateName(p.template.Get()) }).Style(hint)
+				ui.Button(locales.PanelBackToFlowList).Style(linkButton).OnClick(func() {
+					if sl, ok := p.activeSlotPeek(); ok {
+						a.selectSlot(sl.ID)
+					}
+				})
+				ui.Text(func() string { return locales.PanelFlowLabel(a.templateName(p.template.Get())) }).Style(hint)
+			})
+		})
+		ui.Show(func() bool {
+			sl, ok := p.activeSlot()
+			if !ok {
+				return false
+			}
+			return inputSourceShortBadge(sl, p.slots.Get(), p.flows.Get()) != ""
+		}, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 14, 4, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string {
+					sl, ok := p.activeSlot()
+					if !ok {
+						return ""
+					}
+					return inputSourceShortBadge(sl, p.slots.Get(), p.flows.Get())
+				}).Style(badgeAccent)
+				ui.Show(func() bool {
+					sl, ok := p.activeSlot()
+					if !ok {
+						return false
+					}
+					k := sl.InputSource.Kind
+					return k == core.InputClipboard || k == core.InputSlotOutput || k == core.InputSlotInput
+				}, func() {
+					ui.Button(locales.PanelRefreshSource).Style(linkButton).OnClick(a.refreshActiveSlotSource)
+				})
 			})
 		})
 		// The input, a card above the result once there is one.
@@ -678,7 +1374,12 @@ func (a *app) workView() {
 			ui.Column().Style(sourceCard).Children(func() {
 				ui.Row().Style(cardHead).Children(func() {
 					ui.Text(a.sourceTitle).Style(cardTitle)
-					ui.Button("编辑").Style(linkButton).OnClick(func() {
+					ui.Show(func() bool { return cmdHeld(c) && strings.TrimSpace(p.input.Get()) != "" }, func() {
+						ui.Text(func() string {
+							return locales.PanelKeyCopySource(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC))
+						}).Style(kbdBadge)
+					})
+					ui.Button(locales.PanelEdit).Style(linkButton).OnClick(func() {
 						p.sourceOpen.Set(true)
 						p.focus()
 					})
@@ -689,28 +1390,39 @@ func (a *app) workView() {
 			ui.Show(working, func() {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16), s.Align(s.Center)).Children(func() {
 					ui.Text(a.sourceTitle).Style(cardTitle)
-					ui.Button("收起").Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
+					ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
 				})
 			})
 			p.field = ui.TextArea(p.input).Lines(2, 8).
 				Placeholder(func() string {
-					if p.mode.Get() == modeOCR {
-						return "识别出的文字会出现在这里，可以修改后按 ↵ 重跑流水线"
+					if isScreenshotActive() {
+						return locales.PanelPlaceholderOCR()
 					}
-					return "输入或粘贴文字，按 ↵ 执行，⇧↵ 换行"
+					return locales.PanelPlaceholderText()
 				}).
 				OnTextKey(func(k ui.TextKey) bool { return a.inputKey(k) }).
 				OnSubmit(a.replaceSource)
-			p.field.Label("原文").Style(sourceBox).AutoFocus()
+			p.field.Label(locales.PanelSourceLabel).Style(sourceBox).AutoFocus()
 		})
 		ui.Show(working, a.resultView, func() {
 			ui.Show(func() bool { return strings.TrimSpace(p.input.Get()) == "" }, func() {
 				ui.Column().Style(emptyBox).Children(func() {
 					ui.Image(mascot()).Style(emptyLogo)
-					ui.Text("喵译就绪").Style(emptyTitle)
-					ui.Text(func() string {
-						return "选中文字后按 " + p.keys.Get() + " 自动填入并执行 · " + p.ocrKeys.Get() + " 截图识别"
-					}).Style(hint)
+					ui.Text(func() string { return locales.PanelReadyTitle(appName()) }).Style(emptyTitle)
+					ui.Show(isScreenshotActive, func() {
+						ui.Text(locales.PanelScreenshotEmptyHint).Style(hint)
+						ui.PrimaryButton(locales.PanelStartCapture).Style(smallButton).OnClick(func() {
+							if sl, ok := p.activeSlotPeek(); ok {
+								a.startCaptureForSlot(sl.ID, "")
+							} else {
+								a.startCapture()
+							}
+						})
+					}, func() {
+						ui.Text(func() string {
+							return locales.PanelReadyHint(p.keys.Get(), p.ocrKeys.Get())
+						}).Style(hint)
+					})
 				})
 			}, func() { ui.Spacer() })
 		})
@@ -719,13 +1431,14 @@ func (a *app) workView() {
 
 func (a *app) sourceTitle() string {
 	p := a.panel
+	sl, ok := p.activeSlot()
 	switch {
-	case p.mode.Get() == modeOCR:
-		return "识别文本（可编辑）"
+	case ok && (sl.InputSource.Kind == core.InputScreenshot || func() bool { f, ok := p.activeFlow(); return ok && core.FlowIsImageInput(f) }()):
+		return locales.PanelSourceOCR()
 	case p.fromSelection.Get():
-		return "原文 · 来自选区"
+		return locales.PanelSourceSelection()
 	}
-	return "原文"
+	return locales.PanelSourceLabel()
 }
 
 func (a *app) templateName(id string) string {
@@ -775,7 +1488,7 @@ func stepStatusMark(status string) string {
 	case "running":
 		return " …"
 	case "skipped":
-		return " 跳过"
+		return locales.PanelStepMarkSkipped()
 	case "error":
 		return " ✕"
 	default:
@@ -790,7 +1503,7 @@ func (a *app) resultView() {
 		ui.Text(p.status).Style(hint, s.Grow(1))
 		ui.Show(p.busy, func() {
 			ui.Image(mascot()).Style(smallLogo)
-			ui.Button("停止").Style(linkButton).OnClick(a.stop)
+			ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
 		})
 	})
 	ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
@@ -863,11 +1576,11 @@ func (a *app) stepProgressView() {
 						return ""
 					}
 					if st.elapsed > 0 {
-						return fmt.Sprintf("步骤输出 · %s · %dms", st.name, st.elapsed.Milliseconds())
+						return locales.PanelStepOutputTimed(st.name, int(st.elapsed.Milliseconds()))
 					}
-					return "步骤输出 · " + st.name
+					return locales.PanelStepOutput(st.name)
 				}).Style(cardTitle)
-				ui.Button("复制步骤").Style(linkButton).OnClick(func() {
+				ui.Button(locales.PanelCopyStep).Style(linkButton).OnClick(func() {
 					o := p.outputs.Peek()[p.keyPeek()]
 					id := p.inspectStep.Peek()
 					for _, st := range o.steps {
@@ -878,7 +1591,7 @@ func (a *app) stepProgressView() {
 						}
 					}
 				})
-				ui.Button("收起").Style(linkButton).OnClick(func() { p.inspectStep.Set("") })
+				ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.inspectStep.Set("") })
 			})
 			ui.Text(func() string {
 				st, _, ok := p.stepAt(p.inspectStep.Get())
@@ -886,13 +1599,13 @@ func (a *app) stepProgressView() {
 					return ""
 				}
 				if st.errText != "" {
-					return "错误：" + st.errText
+					return locales.PanelErrorPrefix(st.errText)
 				}
 				if st.text != "" {
 					return st.text
 				}
 				if st.status == "skipped" {
-					return "（条件未满足，已跳过）"
+					return locales.PanelStepSkippedDetail()
 				}
 				return "…"
 			}).Selectable().Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -916,6 +1629,7 @@ func (a *app) singleResultView() {
 
 func (a *app) parallelResultView() {
 	p := a.panel
+	c := ui.Current()
 	ui.Row().Style(branchBar).Children(func() {
 		ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
 			ui.Button(func() string {
@@ -943,13 +1657,16 @@ func (a *app) parallelResultView() {
 			})
 		})
 		ui.Spacer()
-		ui.Text(func() string { return fmt.Sprintf("%d 个分支", len(p.branchIDs.Get())) }).Style(badge)
+		ui.Show(func() bool { return altHeld(c) }, func() {
+			ui.Text(ui.ShortcutText(ui.Alt, ui.KeyLeft) + " / " + ui.ShortcutText(ui.Alt, ui.KeyRight)).Style(kbdBadge)
+		})
+		ui.Text(func() string { return locales.PanelBranchesCount(len(p.branchIDs.Get())) }).Style(badge)
 		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
 			ui.Button(func() string {
 				if p.parallelLayout.Get() == 0 {
-					return "标签视图"
+					return locales.PanelTabsView()
 				}
-				return "并排对比"
+				return locales.PanelSplitView()
 			}).Style(linkButton).OnClick(func() {
 				p.parallelLayout.Set(1 - p.parallelLayout.Peek())
 			})
@@ -992,7 +1709,12 @@ func (a *app) parallelSplitView() {
 						}
 					})
 					ui.Spacer()
-					ui.Button("复制").Label("复制 " + initialName).Style(linkButton).OnClick(func() {
+					ui.Button(locales.PanelCopyBranch).Label(func() string {
+						if b, _, ok := p.branchAt(stepID); ok && b.name != "" {
+							return locales.PanelCopyBranchAccessible(b.name)
+						}
+						return locales.PanelCopyBranchAccessible(initialName)
+					}).Style(linkButton).OnClick(func() {
 						if b, i, ok := p.branchAtPeek(stepID); ok {
 							p.activeBranch.Set(i)
 							if b.text != "" {
@@ -1009,13 +1731,13 @@ func (a *app) parallelSplitView() {
 							return "…"
 						}
 						if b.errText != "" {
-							return "错误：" + b.errText
+							return locales.PanelErrorPrefix(b.errText)
 						}
 						if b.text != "" {
 							return b.text
 						}
 						if b.status == "skipped" {
-							return "（已跳过）"
+							return locales.PanelStepSkippedShort()
 						}
 						return "…"
 					}).Selectable().Style(s.Dynamic(func() s.Attr {
@@ -1043,13 +1765,13 @@ func (a *app) parallelTabsView() {
 			idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
 			b := o.branches[idx]
 			if b.errText != "" {
-				return "错误：" + b.errText
+				return locales.PanelErrorPrefix(b.errText)
 			}
 			if b.text != "" {
 				return b.text
 			}
 			if b.status == "skipped" {
-				return "（已跳过）"
+				return locales.PanelStepSkippedShort()
 			}
 			return "…"
 		}).Selectable().Style(s.Dynamic(func() s.Attr {
@@ -1068,36 +1790,37 @@ func (a *app) parallelTabsView() {
 
 func (a *app) templateListView() {
 	p := a.panel
+	c := ui.Current()
 	ui.Column().Style(s.Grow(1), s.Height(0)).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16, 6, 16), s.Gap(8), s.Align(s.Center)).Children(func() {
-			p.search = ui.TextInput(p.query).Placeholder("搜索流水线或模板").Search().
+			p.search = ui.TextInput(p.query).Placeholder(locales.PanelSearchFlows).Search().
 				OnTextKey(func(k ui.TextKey) bool { return a.listKey(k) })
-			p.search.Label("搜索流水线或模板").Style(searchBox).AutoFocus()
-			ui.Button("+ 用 AI 组合").Style(s.FontSize(12)).OnClick(a.newTemplate)
+			p.search.Label(locales.PanelSearchFlows).Style(searchBox).AutoFocus()
+			ui.Button("").Label(locales.PanelNewWithAI).Style(s.FontSize(12), s.Gap(4)).Children(func() {
+				ui.Text(locales.PanelNewWithAI).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Show(func() bool { return cmdHeld(c) }, func() {
+					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyN)).Style(kbdBadge)
+				})
+			}).OnClick(a.newTemplate)
 		})
 		ui.Divider()
 		p.list = ui.List(p.shown, func(f core.Flow) string { return f.ID }, a.flowRow).
-			Select(p.chosen).RowLabel(func(f core.Flow) string { return f.Name }).
+			Select(p.chosen).RowLabel(func(f core.Flow) string { return localizeFlow(f).Name }).
 			RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
 			OnActivate(func(f core.Flow) { a.useTemplate(f.ID) }).
 			Style(listStyle)
 		ui.Show(func() bool { return len(p.shown.Get()) == 0 }, func() {
-			ui.Text("没有找到流水线或模板").Style(hint, s.Padding(16))
+			ui.Text(locales.PanelNoFlowsFound).Style(hint, s.Padding(16))
 		})
 	})
 }
 
 func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 	p := a.panel
+	c := ui.Current()
 	fs := p.flows.Peek()
 	i := slices.IndexFunc(fs, func(x core.Flow) bool { return x.ID == f.ID })
-	topo := flowTopologyBadge(f)
-	subtitle := f.Description
-	if topo != "单步" {
-		if summary := flowStepsSummary(f); summary != "" {
-			subtitle = summary
-		}
-	}
+	isMultiStep := len(f.Stages) > 1 || (len(f.Stages) == 1 && len(f.Stages[0].Steps) > 1)
 	ui.Row().Style(s.Dynamic(func() s.Attr {
 		if r.Selected() {
 			return tplRowOn
@@ -1105,64 +1828,140 @@ func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 		return tplRow
 	})).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-			ui.Text(f.Name).Style(tplName)
-			ui.Text(subtitle).Style(tplDesc)
+			ui.Text(func() string { return localizeFlow(f).Name }).Style(tplName)
+			ui.Text(func() string {
+				lf := localizeFlow(f)
+				if isMultiStep {
+					if summary := flowStepsSummary(lf); summary != "" {
+						return summary
+					}
+				}
+				return lf.Description
+			}).Style(tplDesc)
 		})
 		if slices.ContainsFunc(p.suggestedFlows.Peek(), func(x core.Flow) bool { return x.ID == f.ID }) {
-			ui.Text("当前应用").Style(badgeAccent)
+			ui.Text(locales.PanelBadgeCurrentApp).Style(badgeAccent)
 		}
 		if f.Input == core.MediaImage {
-			ui.Text("截图").Style(badge)
+			ui.Text(locales.PanelBadgeImage).Style(badge)
 		} else {
-			ui.Text("文本").Style(badge)
+			ui.Text(locales.PanelBadgeText).Style(badge)
 		}
-		kind := "自定义"
 		if f.Builtin {
-			kind = "内置"
+			ui.Text(locales.PanelBadgeBuiltin).Style(badge)
+		} else {
+			ui.Text(locales.PanelBadgeCustom).Style(badge)
 		}
-		ui.Text(kind).Style(badge)
+		ui.Show(func() bool { return r.Selected() && cmdHeld(c) }, func() {
+			ui.Text(func() string {
+				return locales.PanelKeyEdit(ui.ShortcutText(ui.Cmd, ui.KeyE))
+			}).Style(kbdBadge)
+		})
 		if i >= 0 && i < 9 {
-			ui.Text(ui.ShortcutText(ui.Alt, ui.Key1+ui.Key(i))).Style(hint, s.MinWidth(28), s.TextAlign(s.End))
+			ui.Text(ui.ShortcutText(ui.Alt, ui.Key1+ui.Key(i))).Style(s.Dynamic(func() s.Attr {
+				if altHeld(c) {
+					return kbdBadge
+				}
+				return s.Of(hint, s.MinWidth(28), s.TextAlign(s.End))
+			}))
 		}
 	})
 }
 
 func (a *app) footerView() {
 	p := a.panel
+	c := ui.Current()
 	ui.Row().Style(footer).Children(func() {
 		ui.Show(func() bool { return p.err.Get() != "" }, func() {
 			ui.Text(p.err).Style(errorText)
 		}, func() {
 			ui.Text(func() string {
+				if cmdHeld(c) {
+					modesText := cmdModeRangeText(len(p.slots.Get()))
+					if p.listShown() {
+						return locales.PanelCmdHintList(
+							modesText,
+							ui.ShortcutText(ui.Cmd, ui.KeyE),
+							ui.ShortcutText(ui.Cmd, ui.KeyN),
+							ui.ShortcutText(ui.Cmd, ui.KeyComma),
+							ui.ShortcutText(ui.Cmd, ui.KeyQ),
+						)
+					}
+					return locales.PanelCmdHintWork(
+						modesText,
+						ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC),
+						ui.ShortcutText(ui.Cmd, ui.KeyComma),
+						ui.ShortcutText(ui.Cmd, ui.KeyQ),
+					)
+				}
+				if altHeld(c) {
+					var parts []string
+					if len(p.branchIDs.Get()) > 1 {
+						parts = append(parts, locales.PanelAltHintBranches(
+							ui.ShortcutText(ui.Alt, ui.KeyLeft),
+							ui.ShortcutText(ui.Alt, ui.KeyRight),
+						))
+					}
+					fs := p.flows.Get()
+					limit := min(len(fs), 3)
+					for i := range limit {
+						parts = append(parts, ui.ShortcutText(ui.Alt, ui.Key1+ui.Key(i))+" "+localizeFlow(fs[i]).Name)
+					}
+					if len(parts) > 0 {
+						out := strings.Join(parts, " · ")
+						if len(fs) > limit {
+							out += " …"
+						}
+						return out
+					}
+				}
 				switch {
 				case p.listShown():
-					return "↑↓ 选择   ↵ 运行   ⌘E 编辑   ⌘N 用 AI 组合   esc 返回"
+					return locales.PanelFooterList()
 				case p.busy.Get():
-					return p.providerLabel.Get() + " · esc 停止"
+					return locales.PanelFooterBusy(p.providerLabel.Get())
 				case len(p.branchIDs.Get()) > 1:
-					return p.providerLabel.Get() + " · ←/→ 切换分支"
+					return locales.PanelFooterBranches(p.providerLabel.Get())
 				case p.result.Get() != "":
 					return p.providerLabel.Get()
 				}
-				return p.providerLabel.Get() + " · Tab 切换模式   ↵ 执行   esc 关闭"
-			}).Style(hint, s.Grow(1), s.SingleLine(true))
+				return locales.PanelFooterIdle(p.providerLabel.Get())
+			}).Style(s.Dynamic(func() s.Attr {
+				if cmdHeld(c) || altHeld(c) {
+					return kbdFooterHint
+				}
+				return s.Of(hint, s.Grow(1), s.SingleLine(true))
+			}))
 		})
 		ui.Show(func() bool { return p.result.Get() != "" && !p.listShown() }, func() {
 			ui.Button(func() string {
 				if p.copied.Get() {
-					return "已复制 ✓"
+					return locales.PanelCopied()
 				}
-				return "复制 ⌘C"
+				return locales.PanelCopyShortcut()
 			}).Style(s.Dynamic(func() s.Attr {
 				if p.copied.Get() {
 					return copiedStyle
 				}
+				if cmdHeld(c) {
+					return kbdBtnLit
+				}
 				return s.FontSize(12)
 			})).OnClick(a.copyResult)
 			ui.Show(p.fromSelection, func() {
-				ui.Button("替换原文 ⌘↵").Style(s.FontSize(12)).OnClick(a.replaceSource)
+				ui.Button(locales.PanelReplaceShortcut).Style(s.Dynamic(func() s.Attr {
+					if cmdHeld(c) {
+						return kbdBtnLit
+					}
+					return s.FontSize(12)
+				})).OnClick(a.replaceSource)
 			})
-			ui.Button("重新生成 ⌘R").Style(s.FontSize(12)).OnClick(a.regenerate)
+			ui.Button(locales.PanelRegenerateShortcut).Style(s.Dynamic(func() s.Attr {
+				if cmdHeld(c) {
+					return kbdBtnLit
+				}
+				return s.FontSize(12)
+			})).OnClick(a.regenerate)
 		})
 	})
 }
@@ -1246,26 +2045,6 @@ func firstLine(s string) string {
 	return s
 }
 
-// runLabel is the label the result will carry, shown before the first delta.
-func (a *app) runLabel() string {
-	p := a.panel
-	switch p.mode.Peek() {
-	case modeRewrite:
-		if i := p.style.Peek(); i < len(rewriteStyles) {
-			return "重排结果 · " + rewriteStyles[i].Name
-		}
-		return "重排结果 · 自定义"
-	case modeTemplates:
-		return a.templateName(p.template.Peek())
-	case modeOCR:
-		if name := a.templateName(p.ocrFlowID.Peek()); name != "" {
-			return name
-		}
-		return "译文 · " + p.target.Peek()
-	}
-	return "译文 · " + p.target.Peek()
-}
-
 func initialFlowSteps(f core.Flow) ([]stepView, []stepView) {
 	var steps []stepView
 	var firstStage []stepView
@@ -1305,7 +2084,7 @@ func stepViewsFromResults(res []core.StepResult) []stepView {
 			status = "skipped"
 		case r.Err != nil:
 			status = "error"
-			errText = r.Err.Error()
+			errText = localizeCoreError(r.Err)
 		}
 		name := r.StepName
 		if name == "" {
@@ -1319,34 +2098,69 @@ func stepViewsFromResults(res []core.StepResult) []stepView {
 	return out
 }
 
-// runCaptureFlow runs the configured image OCR flow on img in modeOCR.
-func (a *app) runCaptureFlow(img []byte) {
+// runLabelForFlow returns the human result heading for f with current runtime dials.
+func (a *app) runLabelForFlow(f core.Flow, input core.FlowInput) string {
+	switch f.ID {
+	case "builtin.translate":
+		return locales.PanelResultTranslate(input.TargetLang)
+	case "builtin.rewrite":
+		if input.RewriteStyle != nil && *input.RewriteStyle >= 0 && *input.RewriteStyle < len(rewriteStyles) {
+			return locales.PanelResultRewrite(localizedRewriteStyleName(*input.RewriteStyle))
+		}
+		return locales.PanelResultRewriteCustom()
+	}
+	if name := localizeFlow(f).Name; name != "" {
+		return name
+	}
+	return locales.PanelResultTranslate(input.TargetLang)
+}
+
+// runCaptureFlowForSlot runs the slot's configured image OCR flow on img.
+func (a *app) runCaptureFlowForSlot(slotID, flowID string, img []byte) {
 	p := a.panel
-	flowID := p.ocrFlowID.Peek()
+	sl, _, ok := p.slotByIDPeek(slotID)
+	if !ok {
+		sl, _ = p.activeSlotPeek()
+		slotID = sl.ID
+	}
+	if flowID == "" {
+		flowID = p.effectiveFlowID(sl, false)
+	}
 	f, ok := flowByID(p.flows.Peek(), flowID)
 	if !ok {
 		f, _ = flowByID(p.flows.Peek(), core.DefaultConfig().OCRFlowID)
 	}
-	p.source = core.SourceContext{Origin: core.OriginCapture}
-	a.runFlowInPanel(f, core.FlowInput{
+	src := core.SourceContext{Origin: core.OriginCapture}
+	p.source = src
+	sess := p.sessionFor(sl)
+	sess.source = src
+	sess.lastImage = append([]byte(nil), img...)
+	a.runFlowInPanel(slotID, f, core.FlowInput{
 		Image:      append([]byte(nil), img...),
 		TargetLang: p.target.Peek(),
-		Source:     p.source,
+		Source:     src,
 	}, true)
 }
 
 // runFlowInPanel executes f through Workspace.RunFlow, streaming step progress
-// and parallel branch outputs cleanly into the panel's signals.
-func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) {
+// and parallel branch outputs cleanly into slotID's isolated session & outputs.
+func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, isCapture bool) {
 	p := a.panel
 	if p.cancel != nil {
 		p.cancel()
 	}
-	label := f.Name
-	if label == "" {
-		label = a.runLabel()
+	sl, _, ok := p.slotByIDPeek(slotID)
+	if !ok {
+		sl, _ = p.activeSlotPeek()
+		slotID = sl.ID
 	}
-	activeKey := p.keyPeek()
+	label := a.runLabelForFlow(f, input)
+	usesRewrite := core.FlowUsesRuntimeRewriteStyle(f)
+	styleVal := len(rewriteStyles)
+	if input.RewriteStyle != nil {
+		styleVal = *input.RewriteStyle
+	}
+	activeKey := p.keyFor(slotID, f.ID, input.TargetLang, styleVal, input.RewriteInstruction, input.Text, usesRewrite)
 	p.gen++
 	gen := p.gen
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1359,9 +2173,9 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 	p.inspectStep.Set("")
 	p.err.Set("")
 	if isCapture {
-		p.status.Set("识别中…")
+		p.status.Set(locales.PanelStatusRecognizing())
 	} else {
-		p.status.Set("生成中…")
+		p.status.Set(locales.PanelStatusGenerating())
 	}
 	p.busy.Set(true)
 	p.sourceOpen.Set(false)
@@ -1390,7 +2204,7 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 					})
 				case core.EventStepStart:
 					if isCapture && ev.Block == "ocr" {
-						p.status.Set("识别中…")
+						p.status.Set(locales.PanelStatusRecognizing())
 					} else if ev.StepName != "" && isMulti {
 						p.status.Set(ev.StepName + "…")
 					}
@@ -1433,9 +2247,15 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 					})
 				case core.EventStepDone:
 					if isCapture && ev.Block == "ocr" {
-						p.input.Set(ev.Output)
-						p.lastOCRText = ev.Output
-						newKey := p.keyPeek()
+						// Store OCR text ONLY in this screenshot slot's session; never overwrite sharedInput!
+						sess := p.sessionFor(sl)
+						sess.input = ev.Output
+						sess.lastOCRText = ev.Output
+						if p.activeSlotID.Peek() == slotID {
+							p.input.Set(ev.Output)
+							p.lastOCRText = ev.Output
+						}
+						newKey := p.keyFor(slotID, f.ID, input.TargetLang, styleVal, input.RewriteInstruction, ev.Output, usesRewrite)
 						if newKey != activeKey {
 							p.moveOutputKey(activeKey, newKey)
 							activeKey = newKey
@@ -1480,7 +2300,7 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 				case core.EventStepError:
 					errMsg := ""
 					if ev.Err != nil {
-						errMsg = ev.Err.Error()
+						errMsg = localizeCoreError(ev.Err)
 					}
 					p.updateOutput(activeKey, func(o output) output {
 						for i := range o.steps {
@@ -1514,20 +2334,30 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 			p.cancel = nil
 			switch {
 			case errors.Is(err, context.Canceled):
-				p.status.Set("已停止")
+				p.status.Set(locales.PanelStatusStopped())
 			case err != nil:
 				p.status.Set("")
 				if errors.Is(err, core.ErrEmptyOCR) {
-					p.err.Set(core.ErrEmptyOCR.Error())
+					p.err.Set(localizeCoreError(core.ErrEmptyOCR))
 				} else if isCapture && strings.TrimSpace(p.input.Peek()) == "" {
-					p.err.Set("识别失败：" + err.Error())
+					p.err.Set(locales.PanelErrOCRFailed(localizeCoreError(err)))
 				} else {
-					p.err.Set(err.Error())
+					p.err.Set(localizeCoreError(err))
 				}
 				if p.result.Peek() == "" {
 					p.sourceOpen.Set(true)
 				}
 			default:
+				finalOut := res.FinalText
+				if finalOut == "" {
+					for _, b := range res.Branches {
+						if b.Output != "" {
+							finalOut = b.Output
+							break
+						}
+					}
+				}
+				p.sessionFor(sl).lastOutputText = finalOut
 				p.updateOutput(activeKey, func(o output) output {
 					o.text = res.FinalText
 					if len(res.Steps) > 0 {
@@ -1545,135 +2375,97 @@ func (a *app) runFlowInPanel(f core.Flow, input core.FlowInput, isCapture bool) 
 							doneCount++
 						}
 					}
-					p.status.Set(fmt.Sprintf("%d 步完成 · %.1fs", doneCount, elapsed.Seconds()))
+					p.status.Set(locales.PanelStatusStepsDone(doneCount, fmt.Sprintf("%.1f", elapsed.Seconds())))
 				} else {
-					p.status.Set(fmt.Sprintf("生成完成 · %.1fs", elapsed.Seconds()))
+					p.status.Set(locales.PanelStatusDone(fmt.Sprintf("%.1f", elapsed.Seconds())))
 				}
 			}
 		})
 	}()
 }
 
-// run sends the input to the core, streaming the reply into the result.
+// run executes the active slot's flow on its current input, streaming the
+// reply into the slot's output map.
 func (a *app) run() {
 	p := a.panel
-	text := strings.TrimSpace(p.input.Peek())
-	if p.listShown() {
+	if p.listShownPeek() {
 		return
 	}
-	mode := p.mode.Peek()
+	sl, ok := p.activeSlotPeek()
+	if !ok {
+		return
+	}
+	p.saveActiveSession()
+	text := strings.TrimSpace(p.input.Peek())
 	source := p.source
 	if source.Origin == "" {
 		source.Origin = core.OriginManual
 	}
 	target := p.target.Peek()
 
-	if mode == modeOCR {
-		ocrFlow, ok := flowByID(p.flows.Peek(), p.ocrFlowID.Peek())
-		if !ok {
-			ocrFlow, _ = flowByID(p.flows.Peek(), core.DefaultConfig().OCRFlowID)
+	f, hasFlow := p.activeFlowPeek()
+	if !hasFlow {
+		if sl.Kind == core.SlotKindLibrary {
+			p.err.Set(locales.PanelErrFlowNotFound())
+			return
 		}
+		f, hasFlow = flowByID(p.flows.Peek(), "builtin.translate")
+		if !hasFlow {
+			p.err.Set(locales.PanelErrFlowNotFound())
+			return
+		}
+	}
+
+	if sl.InputSource.Kind == core.InputScreenshot || core.FlowIsImageInput(f) {
 		if text != "" && (len(p.lastImage) == 0 || text != p.lastOCRText) {
-			if cont, ok := flowAfterLeadingOCR(ocrFlow); ok {
-				a.runFlowInPanel(cont, core.FlowInput{Text: text, Image: p.lastImage, TargetLang: target, Source: source}, false)
+			if cont, ok := flowAfterLeadingOCR(f); ok {
+				a.runFlowInPanel(sl.ID, cont, core.FlowInput{
+					Text:       text,
+					Image:      p.lastImage,
+					TargetLang: target,
+					Source:     source,
+				}, false)
 				return
 			}
-			// OCR-only flow with edited text: fall through to atomic Translate below.
-		} else if len(p.lastImage) > 0 {
-			a.runCaptureFlow(p.lastImage)
-			return
-		} else if text == "" {
+			// OCR-only flow with edited text: fall back to builtin.translate.
+			if tr, ok := flowByID(p.flows.Peek(), "builtin.translate"); ok {
+				a.runFlowInPanel(sl.ID, tr, core.FlowInput{
+					Text:       text,
+					TargetLang: target,
+					Source:     source,
+				}, false)
+			}
 			return
 		}
+		if len(p.lastImage) > 0 {
+			a.runCaptureFlowForSlot(sl.ID, f.ID, p.lastImage)
+			return
+		}
+		return
 	}
 
 	if text == "" {
 		return
 	}
-	if mode == modeTemplates {
-		f, ok := flowByID(p.flows.Peek(), p.template.Peek())
-		if !ok {
-			p.err.Set("流水线不存在")
-			return
-		}
-		a.runFlowInPanel(f, core.FlowInput{Text: text, Image: p.lastImage, TargetLang: target, Source: source}, false)
-		return
+	in := core.FlowInput{
+		Text:       text,
+		Image:      p.lastImage,
+		TargetLang: target,
+		Source:     source,
 	}
-
-	if p.cancel != nil {
-		p.cancel()
+	if core.FlowUsesRuntimeRewriteStyle(f) {
+		styleIdx := p.style.Peek()
+		if styleIdx < len(rewriteStyles) {
+			in.RewriteStyle = &styleIdx
+		} else {
+			in.RewriteInstruction = p.custom.Peek()
+		}
 	}
-	label := a.runLabel()
-	key := p.keyPeek()
-	p.gen++
-	gen := p.gen
-	ctx, cancel := context.WithCancel(context.Background())
-	p.cancel = cancel
-	p.updateOutput(key, func(output) output { return output{label: label} })
-	p.activeBranch.Set(0)
-	p.inspectStep.Set("")
-	p.err.Set("")
-	p.status.Set("生成中…")
-	p.busy.Set(true)
-	p.sourceOpen.Set(false)
-	post := p.post
-	start := time.Now()
-	// Signals belong to the UI thread. Snapshot every request input here;
-	// the worker below must not touch the panel's signals.
-	style := p.style.Peek()
-	custom := p.custom.Peek()
-	go func() {
-		defer cancel()
-		onDelta := func(delta string) {
-			post(func() {
-				if p.gen == gen {
-					p.updateOutput(key, func(o output) output {
-						o.text += delta
-						return o
-					})
-				}
-			})
-		}
-		var result core.RunResult
-		var err error
-		switch mode {
-		case modeRewrite:
-			result, err = a.workspace().Rewrite(ctx, core.RewriteRequest{
-				Text: text, StyleIndex: style, CustomInstruction: custom, Source: source,
-			}, onDelta)
-		default:
-			result, err = a.workspace().Translate(ctx, core.TranslateRequest{
-				Text: text, TargetLang: target, Source: source,
-			}, onDelta)
-		}
-		elapsed := result.Elapsed
-		if elapsed == 0 {
-			elapsed = time.Since(start)
-		}
-		post(func() {
-			if p.gen != gen {
-				return
-			}
-			p.busy.Set(false)
-			p.cancel = nil
-			switch {
-			case errors.Is(err, context.Canceled):
-				p.status.Set("已停止")
-			case err != nil:
-				p.status.Set("")
-				p.err.Set(err.Error())
-				if p.result.Peek() == "" {
-					p.sourceOpen.Set(true)
-				}
-			default:
-				p.status.Set(fmt.Sprintf("生成完成 · %.1fs", elapsed.Seconds()))
-			}
-		})
-	}()
+	a.runFlowInPanel(sl.ID, f, in, false)
 }
 
 func (a *app) regenerate() {
-	if !a.panel.listShown() {
+	if !a.panel.listShownPeek() {
 		a.run()
 	}
 }
@@ -1688,13 +2480,20 @@ func (a *app) stop() {
 // or hides the panel.
 func (a *app) escape() {
 	p := a.panel
+	sl, ok := p.activeSlotPeek()
 	switch {
 	case p.busy.Peek() && p.cancel != nil:
 		p.cancel()
-	case p.mode.Peek() == modeTemplates && p.template.Peek() != "":
-		a.selectMode(modeTemplates)
-	case p.listShown():
-		p.setMode(modeTranslate)
+	case ok && sl.Kind == core.SlotKindLibrary && p.template.Peek() != "":
+		a.selectSlot(sl.ID)
+	case p.listShownPeek():
+		for _, cand := range p.slots.Peek() {
+			if cand.Kind != core.SlotKindLibrary {
+				p.activateSlotState(cand.ID, false)
+				return
+			}
+		}
+		a.hide()
 	default:
 		a.hide()
 	}
@@ -1720,7 +2519,7 @@ func (a *app) flashCopied() {
 func (a *app) copySource() {
 	if t := a.panel.input.Peek(); t != "" {
 		a.panel.clip.SetText(t)
-		a.panel.status.Set("已复制原文")
+		a.panel.status.Set(locales.PanelStatusSourceCopied())
 	}
 }
 
@@ -1738,7 +2537,7 @@ func (a *app) replaceSource() {
 		time.Sleep(120 * time.Millisecond)
 		if err := pasteText(a.desk, a.clip, r); err != nil {
 			a.onPanel(func() {
-				p.err.Set("替换失败：" + err.Error())
+				p.err.Set(locales.PanelErrReplaceFailed(err.Error()))
 				a.show()
 			})
 		}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 )
 
 // Shell-side aliases for core value types. They exist only so the desktop
@@ -126,19 +127,19 @@ func flowTopologyBadge(f core.Flow) string {
 func blockShortTitle(kind string) string {
 	switch kind {
 	case "ocr":
-		return "识图"
+		return locales.BlockShortOCR()
 	case "translate":
-		return "翻译"
+		return locales.BlockShortTranslate()
 	case "rewrite":
-		return "重排"
+		return locales.BlockShortRewrite()
 	case "prompt":
-		return "Prompt"
+		return locales.BlockShortPrompt()
 	case "transform":
-		return "处理"
+		return locales.BlockShortTransform()
 	case "http":
-		return "HTTP"
+		return locales.BlockShortHTTP()
 	case "command":
-		return "命令"
+		return locales.BlockShortCommand()
 	default:
 		return kind
 	}

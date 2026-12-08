@@ -47,6 +47,10 @@ func TestOnboardingWorkbuddySignIn(t *testing.T) {
 	a := h.a
 	o := newOnboarding(a)
 	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
 	o.step.Set(1)
 	tt.Frame()
 	if err := tt.Click("中国大陆"); err != nil {

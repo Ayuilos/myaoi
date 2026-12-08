@@ -28,6 +28,7 @@ type ProviderSummary struct {
 type StatusResponse struct {
 	Rev                uint64            `json:"rev"`
 	TargetLang         string            `json:"targetLang"`
+	TargetLanguages    []string          `json:"targetLanguages,omitempty"`
 	OCRFlowID          string            `json:"ocrFlowID"`
 	ExternalAPIEnabled bool              `json:"externalAPIEnabled"`
 	Providers          []ProviderSummary `json:"providers"`

@@ -247,6 +247,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, StatusResponse{
 		Rev:                snap.Rev,
 		TargetLang:         snap.Config.TargetLang,
+		TargetLanguages:    snap.Config.AllTargetLanguages(),
 		OCRFlowID:          snap.Config.OCRFlowID,
 		ExternalAPIEnabled: snap.Config.ExternalAPIEnabled,
 		Providers:          provs,

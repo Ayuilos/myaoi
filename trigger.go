@@ -5,6 +5,7 @@ import (
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -56,7 +57,7 @@ func (t *trigger) showAt(text string, at mygo.Point) {
 	t.text = text
 	if t.win == nil {
 		t.win = mygo.NewWindow(mygo.WindowOptions{
-			Title:        "喵译",
+			Title:        appName(),
 			Panel:        true,
 			Hidden:       true,
 			Frameless:    true,
@@ -108,7 +109,7 @@ func (t *trigger) view() {
 	ui.Current().Root().Style(s.Background(s.Transparent))
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(triggerSize/2), s.Background(s.Palette.Background),
 		s.BorderColor(terracotta.Alpha(0.5)), s.BorderWidth(1), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
-		Label("用喵译打开").OnClick(t.open).Children(func() {
+		Label(locales.TriggerOpen(appName())).OnClick(t.open).Children(func() {
 		ui.Image(mascot()).Style(s.Width(20), s.Height(20))
 	})
 }

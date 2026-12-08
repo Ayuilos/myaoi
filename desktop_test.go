@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"github.com/egoist/mygo/transfer"
 )
 
 func TestCopySelectionRestoresClipboard(t *testing.T) {
@@ -41,5 +44,44 @@ func TestPasteTextRestoresClipboard(t *testing.T) {
 func TestOwnApp(t *testing.T) {
 	if !ownApp(appInfo{ID: "me.ayuilos.myaoi.dev"}) || !ownApp(appInfo{Name: "Myaoi"}) || ownApp(appInfo{ID: "com.apple.Safari"}) {
 		t.Error("ownApp")
+	}
+}
+
+func TestCopySelectionWhenClipboardReadFails(t *testing.T) {
+	// Unreadable non-text clipboard (e.g. concealed item or promise): copy still works,
+	// and when nothing is selected the unreadable clipboard is left untouched (0 writes).
+	clip := &fakeClipboard{readErr: transfer.ErrFormat, readTextErr: transfer.ErrFormat}
+	d := &fakeDesktop{clip: clip, copied: "selected"}
+	got, err := copySelection(context.Background(), d, clip)
+	if err != nil || got != "selected" {
+		t.Fatalf("got %q, err %v; want %q", got, err, "selected")
+	}
+
+	clipEmpty := &fakeClipboard{readErr: transfer.ErrFormat, readTextErr: transfer.ErrFormat}
+	dEmpty := &fakeDesktop{clip: clipEmpty, copied: ""}
+	if got, err := copySelection(context.Background(), dEmpty, clipEmpty); err != nil || got != "" {
+		t.Fatalf("empty selection got %q, err %v", got, err)
+	}
+	if clipEmpty.writes != 0 {
+		t.Errorf("expected 0 clipboard writes for unreadable clipboard with no selection, got %d", clipEmpty.writes)
+	}
+
+	// Full Read fails (e.g. >64 MiB item) while text fallback succeeds: selection copied and text restored.
+	clipText := &fakeClipboard{text: "kept", readErr: errors.New("clipboard representation exceeds 64 MiB")}
+	dText := &fakeDesktop{clip: clipText, copied: "selected"}
+	got, err = copySelection(context.Background(), dText, clipText)
+	if err != nil || got != "selected" || clipText.ReadText() != "kept" {
+		t.Errorf("text fallback got %q, err %v, clipboard %q", got, err, clipText.ReadText())
+	}
+}
+
+func TestPasteTextWhenClipboardReadFails(t *testing.T) {
+	clip := &fakeClipboard{readErr: transfer.ErrFormat, readTextErr: transfer.ErrFormat}
+	d := &fakeDesktop{clip: clip}
+	if err := pasteText(d, clip, "result"); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.pasted) != 1 || d.pasted[0] != "result" {
+		t.Errorf("pasted %q", d.pasted)
 	}
 }

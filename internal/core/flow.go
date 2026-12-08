@@ -77,10 +77,12 @@ type Flow struct {
 
 // FlowInput is the runtime input of one flow execution.
 type FlowInput struct {
-	Text       string
-	Image      []byte
-	TargetLang string
-	Source     SourceContext
+	Text               string
+	Image              []byte
+	TargetLang         string
+	RewriteStyle       *int
+	RewriteInstruction string
+	Source             SourceContext
 }
 
 // FlowRequest selects a saved/builtin flow or carries an unsaved inline draft.
@@ -269,6 +271,10 @@ func validateStepReferences(f Flow) error {
 // false every block must be TrustSafe; Workspace-facing authoring always
 // passes false.
 func ValidateFlow(reg *BlockRegistry, f Flow, allowElevated bool) error {
+	return validateFlowWithTargets(reg, f, allowElevated, ValidTargetLang)
+}
+
+func validateFlowWithTargets(reg *BlockRegistry, f Flow, allowElevated bool, validTarget func(string) bool) error {
 	if reg == nil {
 		reg = DefaultBlockRegistry()
 	}
@@ -310,7 +316,11 @@ func ValidateFlow(reg *BlockRegistry, f Flow, allowElevated bool) error {
 			if spec.Input == MediaImage && f.Input != MediaImage && f.Input != MediaAny {
 				return fmt.Errorf("模块 %q 需要图像输入，不能用于纯文本流水线", step.Block)
 			}
-			if err := reg.ValidateConfig(step.Block, step.Config); err != nil {
+			if step.Block == "translate" && validTarget != nil {
+				if target := stringParam(step.Config, "target_lang"); target != "" && !validTarget(target) {
+					return fmt.Errorf("步骤 %q 参数无效：%w", step.ID, errInvalidTargetLang)
+				}
+			} else if err := reg.ValidateConfig(step.Block, step.Config); err != nil {
 				return fmt.Errorf("步骤 %q 参数无效：%w", step.ID, err)
 			}
 		}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 — 设置</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-low": "#f4f3f1",
+            "surface": "#faf9f7",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#55423c",
+            "surface-tint": "#9b4425",
+            "on-secondary-fixed": "#321207",
+            "error-container": "#ffdad6",
+            "tertiary-fixed": "#89f4f3",
+            "on-primary-fixed": "#390c00",
+            "surface-dim": "#dbdad8",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "tertiary": "#006767",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "on-primary-container": "#fffbff",
+            "secondary-fixed-dim": "#f5b9a5",
+            "secondary-fixed": "#ffdbd0",
+            "secondary": "#815343",
+            "primary": "#984223",
+            "secondary-container": "#fec1ad",
+            "primary-fixed-dim": "#ffb59c",
+            "on-surface": "#1a1c1b",
+            "on-tertiary-fixed": "#002020",
+            "on-error-container": "#93000a",
+            "inverse-surface": "#2f3130",
+            "outline-variant": "#dcc1b9",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "inverse-on-surface": "#f1f1ef",
+            "on-background": "#1a1c1b",
+            "surface-container": "#efeeec",
+            "surface-bright": "#faf9f7",
+            "background": "#faf9f7",
+            "surface-variant": "#e3e2e0",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#008282",
+            "primary-container": "#b75a39",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container-highest": "#e3e2e0",
+            "outline": "#89726b",
+            "inverse-primary": "#ffb59c",
+            "primary-fixed": "#ffdbd0",
+            "on-primary-fixed-variant": "#7c2e10"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Noto Sans", sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+    }
+    .macos-wallpaper {
+      background:
+        radial-gradient(circle at 18% 22%, rgba(255, 219, 208, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(220, 193, 185, 0.45) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(250, 249, 247, 0.9) 0%, rgba(233, 232, 230, 0.95) 100%);
+    }
+    .window-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.08),
+        0 0 0 1px rgba(26, 28, 27, 0.06);
+    }
+    .keycap-shadow {
+      box-shadow: 0 1px 0 rgba(26, 28, 27, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+  </style>
+</head>
+<body class="macos-wallpaper min-h-screen w-full flex items-center justify-center p-6 antialiased text-on-surface select-none">
+<!-- Centered macOS Settings Window (760px x 540px) -->
+<main class="w-[760px] h-[540px] rounded-[16px] bg-surface-container-lowest/80 backdrop-blur-2xl window-shadow flex overflow-hidden border border-outline-variant/40">
+<!-- 1. Left Sidebar Navigation (~200px wide) -->
+<aside class="shrink-0 bg-surface-container-low/75 backdrop-blur-xl border-r border-outline-variant/35 flex flex-col justify-between w-[190px]">
+<div>
+<!-- Top-left macOS traffic light window controls -->
+<div class="px-4 pt-4 pb-3 flex items-center gap-2">
+<span class="w-3 h-3 rounded-full inline-block border border-on-surface/10" style="background-color: #FF5F57;" title="关闭"></span>
+<span class="w-3 h-3 rounded-full inline-block border border-on-surface/10" style="background-color: #FEBC2E;" title="最小化"></span>
+<span class="w-3 h-3 rounded-full inline-block border border-on-surface/10" style="background-color: #28C840;" title="缩放"></span>
+</div>
+<!-- Compact header with minimalist flat book-cat icon + "喵译" -->
+<div class="px-4 pt-1 pb-4 flex items-center gap-2.5">
+<div class="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0"><svg aria-hidden="true" fill="none" height="18" viewbox="0 0 24 24" width="18"><path d="M5.5 7.5C5.5 5 7.2 3.8 8.8 5.2L10.2 6.8H13.8L15.2 5.2C16.8 3.8 18.5 5 18.5 7.5V8.5H5.5V7.5Z" fill="#C76644"></path><rect fill="#C76644" height="12" rx="2.5" width="18" x="3" y="7"></rect><path d="M4.5 8.5C4.5 8 4.9 7.6 5.4 7.6H10.5C11.3 7.6 12 8.3 12 9.1V17.2C12 16.7 11.3 16.3 10.5 16.3H5.4C4.9 16.3 4.5 15.9 4.5 15.4V8.5Z" fill="#F6DE9C"></path><path d="M19.5 8.5C19.5 8 19.1 7.6 18.6 7.6H13.5C12.7 7.6 12 8.3 12 9.1V17.2C12 16.7 12.7 16.3 13.5 16.3H18.6C19.1 16.3 19.5 15.9 19.5 15.4V8.5Z" fill="#F6DE9C"></path><rect fill="#C76644" height="2.6" rx="0.7" width="1.4" x="7.2" y="10.8"></rect><rect fill="#C76644" height="2.6" rx="0.7" width="1.4" x="15.4" y="10.8"></rect></svg></div>
+<span class="text-[15px] font-semibold tracking-tight text-on-surface">喵译</span>
+</div>
+<!-- 5 Navigation Items -->
+<nav aria-label="设置导航" class="px-2.5 space-y-0.5"><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium bg-[#C76644]/12 text-[#C76644] transition-colors" data-nav="general" type="button"><span class="material-symbols-outlined text-[18px]">tune</span><span>通用</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="providers" type="button"><span class="material-symbols-outlined text-[18px]">hub</span><span>服务商与模型</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="templates" type="button"><span class="material-symbols-outlined text-[18px]">description</span><span>流水线与模板</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="appearance" type="button"><span class="material-symbols-outlined text-[18px]">palette</span><span>外观与语言</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="shortcuts" type="button"><span class="material-symbols-outlined text-[18px]">keyboard</span><span>快捷键</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="advanced" type="button"><span class="material-symbols-outlined text-[18px]">settings</span><span>高级</span></button><button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-normal text-on-surface-variant hover:bg-surface-container-high/70 transition-colors" data-nav="about" type="button"><span class="material-symbols-outlined text-[18px]">info</span><span>关于喵译</span></button></nav>
+</div>
+<!-- Footer: "v0.1.0" on left, "macOS" on right -->
+<div class="px-4 py-3 border-t border-outline-variant/25 flex items-center justify-between text-[11px] text-on-surface-variant/75 font-mono"><span>v0.2.0 · macOS</span></div>
+</aside>
+<!-- 2. Right Content Pane ("通用" General Settings) -->
+<section class="flex-1 flex flex-col bg-surface/60 overflow-y-auto">
+<!-- Header -->
+<header class="px-7 pt-6 pb-4 border-b border-outline-variant/25">
+<h1 class="text-[17px] font-semibold text-on-surface tracking-tight">通用</h1>
+</header>
+<!-- Settings Sections -->
+<div class="px-7 py-5 space-y-6"><div><h2 class="text-[11px] font-semibold text-on-surface-variant/80 tracking-wider mb-2 px-1">面板功能区</h2><div class="rounded-xl bg-[#FFFFFF]/95 border border-outline-variant/35 p-4 space-y-3"><div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="text-[13px] font-semibold text-on-surface">面板顶栏功能区</span><span class="px-2 py-0.5 rounded-full bg-surface-container-low text-[11px] font-mono text-on-surface-variant/80">4 / 9</span></div><button class="px-2.5 py-1 rounded-lg border border-[#C76644]/40 text-[12px] font-medium text-[#C76644] hover:bg-[#C76644]/8 transition-colors" type="button">自定义功能区 →</button></div><div class="rounded-lg bg-[#FAF8F5] border border-outline-variant/30 px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto"><div class="w-5 h-5 rounded-md bg-[#C76644]/10 flex items-center justify-center shrink-0"><svg aria-hidden="true" fill="none" height="13" viewbox="0 0 24 24" width="13"><path d="M5.5 7.5C5.5 5 7.2 3.8 8.8 5.2L10.2 6.8H13.8L15.2 5.2C16.8 3.8 18.5 5 18.5 7.5V8.5H5.5V7.5Z" fill="#C76644"></path><rect fill="#C76644" height="12" rx="2.5" width="18" x="3" y="7"></rect><path d="M4.5 8.5C4.5 8 4.9 7.6 5.4 7.6H10.5C11.3 7.6 12 8.3 12 9.1V17.2C12 16.7 11.3 16.3 10.5 16.3H5.4C4.9 16.3 4.5 15.9 4.5 15.4V8.5Z" fill="#F6DE9C"></path><path d="M19.5 8.5C19.5 8 19.1 7.6 18.6 7.6H13.5C12.7 7.6 12 8.3 12 9.1V17.2C12 16.7 12.7 16.3 13.5 16.3H18.6C19.1 16.3 19.5 15.9 19.5 15.4V8.5Z" fill="#F6DE9C"></path></svg></div><span class="px-2 py-0.5 rounded-md bg-white border border-outline-variant/30 text-[11.5px] font-medium text-on-surface shadow-sm shrink-0">翻译 <span class="text-[10.5px] text-on-surface-variant/70 font-mono ml-0.5">⌘1</span></span><span class="px-2 py-0.5 rounded-md bg-white border border-outline-variant/30 text-[11.5px] font-medium text-on-surface shadow-sm shrink-0">重排 <span class="text-[10.5px] text-on-surface-variant/70 font-mono ml-0.5">⌘2</span></span><span class="px-2 py-0.5 rounded-md bg-white border border-outline-variant/30 text-[11.5px] font-medium text-on-surface shadow-sm shrink-0">截图识别 <span class="text-[10.5px] text-on-surface-variant/70 font-mono ml-0.5">⌘3</span></span><span class="px-2 py-0.5 rounded-md bg-white border border-outline-variant/30 text-[11.5px] font-medium text-on-surface shadow-sm shrink-0">流水线 <span class="text-[10.5px] text-on-surface-variant/70 font-mono ml-0.5">⌘4</span></span></div><p class="text-[11.5px] text-on-surface-variant/75">自定义顶栏数量（最多 9 个）、顺序、绑定流水线与独立 / 跨区联动输入来源</p></div></div><div><h2 class="text-[11px] font-semibold text-on-surface-variant/80 tracking-wider mb-2 px-1">划词</h2><div class="rounded-xl bg-[#FFFFFF]/95 border border-outline-variant/35 divide-y divide-outline-variant/25"><div class="px-4 py-3 flex items-center justify-between gap-4"><div class="space-y-0.5"><div class="text-[13px] font-medium text-on-surface">选中文字时显示悬浮小图标</div><p class="text-[11.5px] text-on-surface-variant/80">在光标旁显示书猫小图标，点击后打开中央面板</p></div><button aria-checked="false" class="toggle-switch relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button"><span class="toggle-thumb pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-surface-container-lowest shadow-sm transition duration-200 ease-in-out translate-x-0"></span></button></div><div class="px-4 py-3 flex items-center justify-between gap-4"><div class="space-y-0.5"><div class="text-[13px] font-medium text-on-surface">读不到选区时用复制读取</div><p class="text-[11.5px] text-on-surface-variant/80">短暂借用剪贴板并在读取后自动恢复</p></div><button aria-checked="true" class="toggle-switch relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-[#C76644] transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button"><span class="toggle-thumb pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-surface-container-lowest shadow-sm transition duration-200 ease-in-out translate-x-4"></span></button></div></div></div><div><div class="rounded-xl bg-[#FFFFFF]/95 border border-outline-variant/35 px-4 py-3 space-y-2.5"><div class="flex items-center justify-between"><span class="text-[13px] font-medium text-on-surface">翻译目标语言</span><button class="text-[12px] font-medium text-[#C76644] hover:text-[#b75a39] transition-colors px-2 py-0.5 rounded-md hover:bg-[#C76644]/8" type="button">+ 添加语言</button></div><div class="flex flex-wrap items-center gap-1.5"><span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-outline-variant/35 text-[12px] text-on-surface">中文 · 内置</span><span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-outline-variant/35 text-[12px] text-on-surface">English · 内置</span><span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-outline-variant/35 text-[12px] text-on-surface">日本語 · 内置</span><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-outline-variant/35 text-[12px] text-on-surface"><span>文言文</span><button aria-label="移除 文言文" class="text-on-surface-variant/60 hover:text-on-surface transition-colors leading-none ml-0.5" type="button">×</button></span><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-outline-variant/35 text-[12px] text-on-surface"><span>粤语</span><button aria-label="移除 粤语" class="text-on-surface-variant/60 hover:text-on-surface transition-colors leading-none ml-0.5" type="button">×</button></span></div></div></div><div><h2 class="text-[11px] font-semibold text-on-surface-variant/80 tracking-wider mb-2 px-1">截图识别</h2><div class="rounded-xl bg-[#FFFFFF]/95 border border-outline-variant/35 divide-y divide-outline-variant/25"><div class="px-4 py-3 flex items-center justify-between gap-4"><span class="text-[13px] font-medium text-on-surface">识别引擎</span><div class="inline-flex rounded-lg bg-surface-container-low p-0.5 border border-outline-variant/30"><button class="px-2.5 py-1 rounded-md bg-white text-[12px] font-medium text-on-surface shadow-sm" type="button">系统识别</button><button class="px-2.5 py-1 rounded-md text-[12px] font-normal text-on-surface-variant hover:text-on-surface transition-colors" type="button">AI 识图</button></div></div><div class="px-4 py-3 flex items-center justify-between gap-4"><span class="text-[13px] font-medium text-on-surface">默认截图流水线</span><button class="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-outline-variant/40 text-[12px] font-medium text-on-surface hover:border-[#C76644]/50 transition-colors" type="button">论文截图精读 ▾</button></div></div></div></div>
+</section>
+</main>
+<script>
+    // Toggle switches
+    document.querySelectorAll('.toggle-switch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const thumb = btn.querySelector('.toggle-thumb');
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-primary');
+          thumb.classList.remove('translate-x-0');
+          thumb.classList.add('translate-x-4');
+        } else {
+          btn.classList.remove('bg-primary');
+          btn.classList.add('bg-surface-container-highest');
+          thumb.classList.remove('translate-x-4');
+          thumb.classList.add('translate-x-0');
+        }
+      });
+    });
+
+    // Shortcut pills recording state
+    document.querySelectorAll('.shortcut-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const original = pill.dataset.default;
+        if (pill.textContent === '按下快捷键...') {
+          pill.textContent = original;
+          pill.classList.remove('border-primary', 'text-primary', 'bg-primary/8');
+          return;
+        }
+        pill.textContent = '按下快捷键...';
+        pill.classList.add('border-primary', 'text-primary', 'bg-primary/8');
+        setTimeout(() => {
+          if (pill.textContent === '按下快捷键...') {
+            pill.textContent = original;
+            pill.classList.remove('border-primary', 'text-primary', 'bg-primary/8');
+          }
+        }, 2200);
+      });
+    });
+
+    // Removable app tags
+    document.getElementById('blacklist-tags').addEventListener('click', (e) => {
+      if (e.target.classList.contains('remove-tag')) {
+        const tag = e.target.closest('.app-tag');
+        if (tag) tag.remove();
+      }
+    });
+
+    // Add sample app
+    const sampleApps = ['iTerm2', 'Warp', 'Cursor', 'Obsidian'];
+    let appIdx = 0;
+    document.getElementById('add-app-btn').addEventListener('click', () => {
+      const container = document.getElementById('blacklist-tags');
+      const name = sampleApps[appIdx % sampleApps.length];
+      appIdx++;
+      const span = document.createElement('span');
+      span.className = 'app-tag inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/35 text-[12px] text-on-surface';
+      span.innerHTML = `<span>${name}</span><button type="button" class="remove-tag text-on-surface-variant/60 hover:text-on-surface transition-colors leading-none ml-0.5" aria-label="移除 ${name}">×</button>`;
+      container.appendChild(span);
+    });
+  </script>
+</body></html>

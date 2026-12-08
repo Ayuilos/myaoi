@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 · 面板功能区</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#643d2f",
+            "on-primary": "#5b1b01",
+            "surface-bright": "#39393d",
+            "error-container": "#93000a",
+            "surface-variant": "#353439",
+            "tertiary-fixed": "#80f6e7",
+            "on-tertiary-fixed-variant": "#005049",
+            "on-secondary": "#4a271a",
+            "surface-container-high": "#2a2a2e",
+            "surface-container-highest": "#353439",
+            "primary-fixed": "#ffdbcf",
+            "error": "#ffb4ab",
+            "secondary-container": "#673f31",
+            "secondary-fixed-dim": "#f2baa6",
+            "inverse-on-surface": "#303034",
+            "surface-tint": "#ffb59b",
+            "on-tertiary-container": "#00332e",
+            "on-surface-variant": "#A39C93",
+            "tertiary": "#62d9cb",
+            "on-secondary-container": "#e3ac99",
+            "on-secondary-fixed": "#311307",
+            "tertiary-fixed-dim": "#62d9cb",
+            "surface-container": "#1f1f23",
+            "inverse-surface": "#e4e1e7",
+            "surface-dim": "#131317",
+            "outline-variant": "#3A3631",
+            "on-error": "#690005",
+            "background": "#1C1B19",
+            "surface-container-lowest": "#0e0e12",
+            "surface-container-low": "#24221F",
+            "on-primary-fixed-variant": "#793013",
+            "inverse-primary": "#974728",
+            "secondary-fixed": "#ffdbcf",
+            "primary-fixed-dim": "#ffb59b",
+            "on-tertiary": "#003732",
+            "on-primary-fixed": "#380d00",
+            "primary-container": "#d97a57",
+            "surface": "#1C1B19",
+            "primary": "#D97A57",
+            "tertiary-container": "#1aa598",
+            "on-error-container": "#ffdad6",
+            "on-primary-container": "#551700",
+            "on-background": "#F2EDE6",
+            "on-surface": "#F2EDE6",
+            "on-tertiary-fixed": "#00201d",
+            "secondary": "#f2baa6",
+            "outline": "#A39C93"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-[#121110] text-[#F2EDE6] min-h-screen flex items-center justify-center p-6 select-none">
+<!-- macOS Settings Window (760x540) -->
+<div class="w-[760px] h-[540px] rounded-xl bg-[#1C1B19] border border-[#3A3631] shadow-[0_28px_70px_-15px_rgba(0,0,0,0.75),0_8px_24px_-4px_rgba(0,0,0,0.5)] flex overflow-hidden">
+<!-- Left Sidebar (190px) -->
+<aside class="w-[190px] shrink-0 bg-[#24221F] border-r border-[#3A3631] flex flex-col justify-between py-4 px-3">
+<div>
+<!-- macOS Traffic Lights -->
+<div class="flex items-center gap-2 px-1.5 mb-4">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E]/40 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]/40 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]/40 inline-block"></span>
+</div>
+<!-- Brand Block: Book-Cat Mascot + 喵译 -->
+<div class="flex items-center gap-2.5 px-2 mb-4">
+<svg class="shrink-0" fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M5.5 8.5L7 3.5L10.2 6.5H5.5V8.5Z" fill="#D97A57" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M18.5 8.5L17 3.5L13.8 6.5H18.5V8.5Z" fill="#D97A57" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M3 17.5C3 17.5 7.5 19 12 19C16.5 19 21 17.5 21 17.5V19C21 19 16.5 20.5 12 20.5C7.5 20.5 3 19 3 19V17.5Z" fill="#D97A57"></path>
+<path d="M3.5 7.5C6.5 6.5 10 7.2 12 8.8C14 7.2 17.5 6.5 20.5 7.5V17.2C17.5 16.2 14 16.8 12 18.2C10 16.8 6.5 16.2 3.5 17.2V7.5Z" fill="#F6DE9C" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.1"></path>
+<path d="M12 8.8V18.2" stroke="#D97A57" stroke-linecap="round" stroke-width="1"></path>
+<rect fill="#1C1B19" height="2.6" rx="0.7" width="1.4" x="8.2" y="11"></rect>
+<rect fill="#1C1B19" height="2.6" rx="0.7" width="1.4" x="14.4" y="11"></rect>
+<circle cx="12" cy="14.2" fill="#1C1B19" r="0.85"></circle>
+</svg>
+<span class="text-[15px] font-bold tracking-tight text-[#F2EDE6]">喵译</span>
+</div>
+<!-- Navigation Items (8 items) -->
+<nav class="space-y-0.5">
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+<span>通用</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium bg-[#D97A57] text-[#FFFFFF] shadow-sm transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">view_carousel</span>
+<span>面板功能区</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">dns</span>
+<span>服务商与模型</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">description</span>
+<span>流水线与模板</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">palette</span>
+<span>外观与语言</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">keyboard</span>
+<span>快捷键</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">manufacturing</span>
+<span>高级</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#2A2724] transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">info</span>
+<span>关于喵译</span>
+</a>
+</nav>
+</div>
+<!-- Footer -->
+<div class="px-2.5 pt-2.5 border-t border-[#3A3631]">
+<span class="text-[11px] font-medium text-[#A39C93]/75 tracking-wide">v0.2.0 · macOS</span>
+</div>
+</aside>
+<!-- Right Main Content Area -->
+<main class="flex-1 bg-[#1C1B19] flex flex-col min-w-0">
+<!-- Header Row -->
+<header class="px-6 pt-4 pb-3 flex items-center justify-between border-b border-[#3A3631] shrink-0">
+<h1 class="text-[16px] font-semibold text-[#F2EDE6] tracking-tight">面板功能区</h1>
+<div class="flex items-center gap-3">
+<span class="text-[12px] font-medium text-[#A39C93] tabular-nums">5 / 9</span>
+<button class="text-[12px] font-medium text-[#A39C93] hover:text-[#F2EDE6] transition-colors px-1.5 py-0.5 rounded hover:bg-[#2A2724]" type="button">恢复默认</button>
+</div>
+</header>
+<!-- Scrollable Content Body -->
+<div class="flex-1 px-6 py-3.5 overflow-y-auto flex flex-col gap-3.5">
+<!-- Top Section: Live WYSIWYG Panel Top-Bar Preview -->
+<section class="flex flex-col gap-1.5">
+<span class="text-[11px] font-medium text-[#A39C93]">面板顶栏预览 · 点击切换要编辑的功能区</span>
+<!-- Frosted-glass Pill Bar -->
+<div class="rounded-2xl bg-[#24221F]/85 backdrop-blur-md border border-[#3A3631] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.45)] px-2.5 py-2 flex items-center justify-between gap-2">
+<!-- Tiny Book-Cat Icon -->
+<div class="pl-1 pr-0.5 shrink-0 flex items-center">
+<svg fill="none" height="18" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M5.5 8.5L7 3.5L10.2 6.5H5.5V8.5Z" fill="#D97A57" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M18.5 8.5L17 3.5L13.8 6.5H18.5V8.5Z" fill="#D97A57" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M3 17.5C3 17.5 7.5 19 12 19C16.5 19 21 17.5 21 17.5V19C21 19 16.5 20.5 12 20.5C7.5 20.5 3 19 3 19V17.5Z" fill="#D97A57"></path>
+<path d="M3.5 7.5C6.5 6.5 10 7.2 12 8.8C14 7.2 17.5 6.5 20.5 7.5V17.2C17.5 16.2 14 16.8 12 18.2C10 16.8 6.5 16.2 3.5 17.2V7.5Z" fill="#F6DE9C" stroke="#D97A57" stroke-linejoin="round" stroke-width="1.1"></path>
+<path d="M12 8.8V18.2" stroke="#D97A57" stroke-linecap="round" stroke-width="1"></path>
+<rect fill="#1C1B19" height="2.6" rx="0.7" width="1.4" x="8.2" y="11"></rect>
+<rect fill="#1C1B19" height="2.6" rx="0.7" width="1.4" x="14.4" y="11"></rect>
+<circle cx="12" cy="14.2" fill="#1C1B19" r="0.85"></circle>
+</svg>
+</div>
+<!-- 5 Horizontal Tab Pills -->
+<div class="flex items-center gap-1.5 flex-1 min-w-0">
+<!-- Tab 1 -->
+<button class="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#2A2724] hover:bg-[#322E2A] border border-[#3A3631] flex flex-col items-start transition-all" type="button">
+<div class="flex items-center justify-between w-full gap-1">
+<span class="text-[11.5px] font-medium text-[#F2EDE6] truncate">翻译</span>
+<kbd class="text-[9.5px] font-medium text-[#A39C93] bg-[#1C1B19] px-1 py-0.2 rounded">⌘1</kbd>
+</div>
+<span class="text-[9.5px] text-[#A39C93]/80 leading-tight mt-0.5">共享</span>
+</button>
+<!-- Tab 2 -->
+<button class="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#2A2724] hover:bg-[#322E2A] border border-[#3A3631] flex flex-col items-start transition-all" type="button">
+<div class="flex items-center justify-between w-full gap-1">
+<span class="text-[11.5px] font-medium text-[#F2EDE6] truncate">重排</span>
+<kbd class="text-[9.5px] font-medium text-[#A39C93] bg-[#1C1B19] px-1 py-0.2 rounded">⌘2</kbd>
+</div>
+<span class="text-[9.5px] text-[#A39C93]/80 leading-tight mt-0.5">共享</span>
+</button>
+<!-- Tab 3 -->
+<button class="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#2A2724] hover:bg-[#322E2A] border border-[#3A3631] flex flex-col items-start transition-all" type="button">
+<div class="flex items-center justify-between w-full gap-1">
+<span class="text-[11.5px] font-medium text-[#F2EDE6] truncate">截图识别</span>
+<kbd class="text-[9.5px] font-medium text-[#A39C93] bg-[#1C1B19] px-1 py-0.2 rounded">⌘3</kbd>
+</div>
+<span class="text-[9.5px] text-[#A39C93]/80 leading-tight mt-0.5">截图</span>
+</button>
+<!-- Tab 4 -->
+<button class="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#2A2724] hover:bg-[#322E2A] border border-[#3A3631] flex flex-col items-start transition-all" type="button">
+<div class="flex items-center justify-between w-full gap-1">
+<span class="text-[11.5px] font-medium text-[#F2EDE6] truncate">流水线</span>
+<kbd class="text-[9.5px] font-medium text-[#A39C93] bg-[#1C1B19] px-1 py-0.2 rounded">⌘4</kbd>
+</div>
+<span class="text-[9.5px] text-[#A39C93]/80 leading-tight mt-0.5">列表</span>
+</button>
+<!-- Tab 5 (SELECTED) -->
+<button class="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#D97A57]/15 border border-[#D97A57] shadow-sm flex flex-col items-start transition-all" type="button">
+<div class="flex items-center justify-between w-full gap-1">
+<span class="text-[11.5px] font-semibold text-[#F2EDE6] truncate">精修译文</span>
+<kbd class="text-[9.5px] font-semibold text-[#D97A57] bg-[#D97A57]/20 px-1 py-0.2 rounded">⌘5</kbd>
+</div>
+<span class="text-[9.5px] font-medium text-[#D97A57] leading-tight mt-0.5">↳ 翻译</span>
+</button>
+</div>
+<!-- Circular Add Button -->
+<button class="w-6 h-6 shrink-0 rounded-full bg-[#2A2724] hover:bg-[#322E2A] border border-[#3A3631] flex items-center justify-center text-[#A39C93] hover:text-[#F2EDE6] transition-colors" title="添加功能区" type="button">
+<span class="material-symbols-outlined text-[15px]">add</span>
+</button>
+</div>
+</section>
+<!-- Bottom Section: Focused Inspector Card -->
+<section class="rounded-xl border border-[#3A3631] bg-[#2A2724] p-3.5 flex flex-col gap-3">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-[#D97A57] text-[#FFFFFF] text-[11px] font-semibold tracking-tight">⌘5</span>
+<h2 class="text-[14px] font-semibold text-[#F2EDE6]">精修译文</h2>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="w-6 h-6 rounded-md bg-[#24221F] border border-[#3A3631] flex items-center justify-center text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#322E2A] transition-colors text-[12px]" title="左移" type="button">←</button>
+<button class="w-6 h-6 rounded-md bg-[#24221F] border border-[#3A3631] flex items-center justify-center text-[#A39C93] hover:text-[#F2EDE6] hover:bg-[#322E2A] transition-colors text-[12px]" title="右移" type="button">→</button>
+<button class="ml-1 px-2 py-0.5 rounded-md text-[12px] font-medium text-[#ffb4ab]/85 hover:text-[#ffb4ab] hover:bg-[#93000a]/40 transition-colors" type="button">删除</button>
+</div>
+</div>
+<!-- Row 1: 2-column Grid -->
+<div class="grid grid-cols-2 gap-3.5">
+<!-- Left Column: 显示名称 -->
+<div class="flex flex-col gap-1">
+<label class="text-[11px] font-medium text-[#A39C93]">显示名称</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-[#1C1B19] border border-[#3A3631] text-[12.5px] text-[#F2EDE6] focus:outline-none focus:ring-2 focus:ring-[#D97A57]/30 focus:border-[#D97A57] transition-all" type="text" value="精修译文"/>
+</div>
+<!-- Right Column: 功能类型 -->
+<div class="flex flex-col gap-1">
+<label class="text-[11px] font-medium text-[#A39C93]">功能类型</label>
+<div class="inline-flex p-0.5 rounded-lg bg-[#1C1B19] border border-[#3A3631] w-full">
+<button class="flex-1 py-1 rounded-md text-[12px] font-medium bg-[#2A2724] text-[#F2EDE6] shadow-sm transition-all" type="button">固定流水线</button>
+<button class="flex-1 py-1 rounded-md text-[12px] font-medium text-[#A39C93] hover:text-[#F2EDE6] transition-all" type="button">流水线列表</button>
+</div>
+</div>
+</div>
+<!-- Row 2: 绑定流水线 -->
+<div class="flex flex-col gap-1">
+<label class="text-[11px] font-medium text-[#A39C93]">绑定流水线</label>
+<button class="w-full px-2.5 py-1.5 rounded-lg bg-[#1C1B19] border border-[#3A3631] text-[12.5px] text-[#F2EDE6] flex items-center justify-between hover:border-[#A39C93]/50 transition-colors text-left" type="button">
+<span>文本重排与改写</span>
+<span class="text-[#A39C93] text-[11px]">▾</span>
+</button>
+<span class="text-[11px] text-[#A39C93]/85">选中此功能区时直接运行该流水线</span>
+</div>
+<!-- Subtle Horizontal Hairline Divider -->
+<div class="h-px bg-[#3A3631]"></div>
+<!-- 输入来源 Section -->
+<div class="flex flex-col gap-2">
+<span class="text-[11px] font-medium text-[#A39C93]">输入来源</span>
+<!-- Row 1: 常用来源 -->
+<div class="flex items-center gap-2 flex-wrap">
+<span class="text-[11px] text-[#A39C93]/85 w-12 shrink-0">常用来源</span>
+<div class="flex items-center gap-1.5 flex-wrap">
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">共享文本池</button>
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">独立手动</button>
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">截图独立</button>
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">剪贴板</button>
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">独立划词</button>
+</div>
+</div>
+<!-- Row 2: 跨区联动 -->
+<div class="flex items-center gap-2 flex-wrap">
+<span class="text-[11px] text-[#A39C93]/85 w-12 shrink-0">跨区联动</span>
+<div class="flex items-center gap-1.5 flex-wrap">
+<button class="px-2.5 py-1 rounded-full bg-[#D97A57] text-[#FFFFFF] text-[11.5px] font-medium shadow-sm transition-colors" type="button">引用其他区输出</button>
+<button class="px-2.5 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-[11.5px] font-medium text-[#A39C93] hover:text-[#F2EDE6] hover:border-[#A39C93]/50 transition-colors" type="button">引用其他区原文</button>
+</div>
+</div>
+<!-- Warm Subtle Inset Box -->
+<div class="rounded-lg bg-[#D97A57]/[0.08] border border-[#D97A57]/25 px-3 py-2 flex flex-col gap-1.5">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="text-[11px] font-medium text-[#A39C93] shrink-0">来源功能区</span>
+<div class="flex items-center gap-1.5 flex-wrap">
+<button class="px-2 py-0.5 rounded-md bg-[#D97A57]/15 border border-[#D97A57] text-[#F2EDE6] text-[11px] font-semibold flex items-center gap-1" type="button">
+<span>翻译 ⌘1</span>
+<span class="text-[#D97A57]">✓</span>
+</button>
+<button class="px-2 py-0.5 rounded-md bg-[#24221F] border border-[#3A3631] text-[#A39C93] hover:text-[#F2EDE6] text-[11px] font-medium transition-colors" type="button">重排 ⌘2</button>
+<button class="px-2 py-0.5 rounded-md bg-[#24221F] border border-[#3A3631] text-[#A39C93] hover:text-[#F2EDE6] text-[11px] font-medium transition-colors" type="button">截图识别 ⌘3</button>
+<button class="px-2 py-0.5 rounded-md bg-[#24221F] border border-[#3A3631] text-[#A39C93] hover:text-[#F2EDE6] text-[11px] font-medium transition-colors" type="button">流水线 ⌘4</button>
+</div>
+</div>
+<span class="text-[11px] text-[#A39C93]/90">自动承接「翻译」的最新输出作为本区输入，互不污染其他区</span>
+</div>
+</div>
+</section>
+<!-- Footer Caption -->
+<p class="text-[11px] text-[#A39C93]/75 text-center">修改即时生效 · 最多可配置 9 个功能区（对应快捷键 ⌘1–⌘9）</p>
+</div>
+</main>
+</div>
+</body></html>

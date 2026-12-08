@@ -9,17 +9,12 @@ import (
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	followPanel      = "跟随面板"
-	customStyleLabel = "自定义指令"
-)
-
 var (
-	flowInputLabels  = []string{"文本", "截图", "通用"}
 	ocrEngineOptions = []string{"auto", "system", "ai"}
 	transformOpOpts  = []string{"trim", "unwrap_lines", "regex_replace", "regex_extract", "join", "glossary_lookup"}
 	httpMethodOpts   = []string{"POST", "GET", "PUT", "PATCH"}
@@ -109,19 +104,19 @@ func indexToFlowInput(i int) core.MediaKind {
 func blockOptionLabel(kind string) string {
 	switch kind {
 	case "ocr":
-		return "视觉 OCR (ocr)"
+		return locales.BlockOptOCR()
 	case "translate":
-		return "翻译 (translate)"
+		return locales.BlockOptTranslate()
 	case "rewrite":
-		return "重排 (rewrite)"
+		return locales.BlockOptRewrite()
 	case "prompt":
-		return "通用 Prompt (prompt)"
+		return locales.BlockOptPrompt()
 	case "transform":
-		return "本机文本加工 (transform)"
+		return locales.BlockOptTransform()
 	case "http":
-		return "外部 HTTP (http)"
+		return locales.BlockOptHTTP()
 	case "command":
-		return "本机命令 (command)"
+		return locales.BlockOptCommand()
 	default:
 		return kind
 	}
@@ -216,7 +211,7 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 	if block == "" {
 		block = "prompt"
 	}
-	provName := followDefault
+	provName := locales.ProvidersFollowDefault()
 	if step.Provider != "" {
 		if p, ok := a.config().ProviderExact(step.Provider); ok {
 			provName = p.Name
@@ -228,11 +223,13 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 	}
 	target := configString(step.Config, "target_lang")
 	if target == "" {
-		target = followPanel
+		target = locales.FlowsFollowPanel()
 	}
-	styleChoice := customStyleLabel
+	styleChoice := locales.FlowsFollowPanel()
 	if idx, ok := configInt(step.Config, "style_index"); ok && idx >= 0 && idx < len(rewriteStyles) {
-		styleChoice = rewriteStyles[idx].Name
+		styleChoice = localizedRewriteStyleName(idx)
+	} else if strings.TrimSpace(configString(step.Config, "instruction")) != "" {
+		styleChoice = locales.FlowsCustomStyle()
 	}
 	op := configString(step.Config, "op")
 	if op == "" {
@@ -320,7 +317,7 @@ func (st *settingsState) loadFlowIntoDraft(a *app, f core.Flow) {
 		st.fTriggerAppNames.Set("")
 	}
 	if len(f.Stages) == 0 {
-		f.Stages = []core.FlowStage{{ID: "stage_1", Steps: []core.FlowStep{{ID: "step_1", Name: "处理", Block: "prompt", Config: map[string]any{"prompt": ""}}}}}
+		f.Stages = []core.FlowStage{{ID: "stage_1", Steps: []core.FlowStep{{ID: "step_1", Name: locales.FlowsDefaultStepName(), Block: "prompt", Config: map[string]any{"prompt": ""}}}}}
 	}
 	singlePrompt := len(f.Stages) == 1 && len(f.Stages[0].Steps) == 1 && f.Stages[0].Steps[0].Block == "prompt"
 	stages := make([]*stageDraft, len(f.Stages))
@@ -350,23 +347,38 @@ func (st *settingsState) loadFlowIntoDraft(a *app, f core.Flow) {
 }
 
 func (a *app) templatesTab(st *settingsState) {
+	c := ui.Current()
 	ui.Row().Style(settingRow).Children(func() {
-		ui.Text("流水线与模板").Style(pageTitle, s.Grow(1))
+		ui.Text(locales.FlowsTitle).Style(pageTitle, s.Grow(1))
 		ui.Show(func() bool { return st.tplEditing.Get() == "" }, func() {
-			ui.PrimaryButton("✦ 用 AI 组合流水线").Style(smallButton).OnClick(func() {
-				st.editTemplate(a, newTemplateID)
-				st.tStatus.Set("描述你想要的处理流程，AI 会自动挑选安全模块并编排处理步骤")
-			})
-			ui.Button("+ 新建").Style(smallButton).OnClick(func() { st.editTemplate(a, newTemplateID) })
+			ui.PrimaryButton(locales.FlowsComposeAI).Style(smallButton).OnClick(func() { st.startAICompose(a) })
+			ui.Button("").Label(locales.FlowsNewBtn).Style(smallButton, s.Gap(4)).Children(func() {
+				ui.Text(locales.FlowsNewBtn).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Show(func() bool { return cmdHeld(c) }, func() {
+					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyN)).Style(kbdBadge)
+				})
+			}).OnClick(func() { st.editTemplate(a, newTemplateID) })
 		})
 	})
-	ui.Show(func() bool { return st.tplEditing.Get() != "" }, func() { a.templateEditor(st) }, func() { a.templateList(st) })
+	ui.Show(func() bool { return st.tplEditing.Get() != "" }, func() {
+		ui.Show(st.aiComposeMode, func() {
+			a.aiComposeView(st)
+		}, func() {
+			a.templateEditor(st)
+		})
+	}, func() {
+		a.templateList(st)
+	})
 }
 
 func (a *app) templateList(st *settingsState) {
+	c := ui.Current()
 	ui.Row().Style(settingRow).Children(func() {
-		ui.TextInput(st.tplQuery).Placeholder("搜索流水线或模板").Search().Label("搜索流水线或模板").Style(s.Grow(1))
-		ui.Segmented(st.tplFilter, "全部", "内置", "自定义", "截图").Label("筛选")
+		ui.TextInput(st.tplQuery).Placeholder(locales.PanelSearchFlows).Search().Label(locales.PanelSearchFlows).Style(s.Grow(1))
+		ui.Dynamic(func() {
+			_ = c.Locale()
+			ui.Segmented(st.tplFilter, locales.FlowsFilterAll(), locales.FlowsFilterBuiltin(), locales.FlowsFilterCustom(), locales.FlowsFilterImage()).Label(locales.FlowsFilterLabel)
+		})
 	})
 	shown := ui.NewMemoFunc(func() []core.Flow {
 		fs := filterFlows(st.flows.Get(), st.tplQuery.Get())
@@ -389,41 +401,54 @@ func (a *app) templateList(st *settingsState) {
 			ui.Row().Style(settingRow).Children(func() {
 				ui.Column().Style(rowLabel).Children(func() {
 					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-						ui.Text(f.Name).Style(s.FontWeight(s.Bold))
-						kind := "自定义"
+						ui.Text(func() string { return localizeFlow(f).Name }).Style(s.FontWeight(s.Bold))
 						if f.Builtin {
-							kind = "内置"
+							ui.Text(locales.PanelBadgeBuiltin).Style(badge)
+						} else {
+							ui.Text(locales.PanelBadgeCustom).Style(badge)
 						}
-						ui.Text(kind).Style(badge)
 						if f.Input == core.MediaImage {
-							ui.Text("截图").Style(badge)
+							ui.Text(locales.PanelBadgeImage).Style(badge)
 						} else if f.Input == core.MediaAny {
-							ui.Text("通用").Style(badge)
+							ui.Text(locales.FlowsInputAny).Style(badge)
 						}
 						ui.Show(func() bool { return st.ocrFlowID.Get() == f.ID }, func() {
-							ui.Text("默认截图流").Style(badgeAccent)
+							ui.Text(locales.FlowsDefaultOCRBadge).Style(badgeAccent)
 						})
 					})
 					if f.Description != "" {
-						ui.Text(f.Description).Style(caption, s.SingleLine(true))
+						ui.Text(func() string { return localizeFlow(f).Description }).Style(caption, s.SingleLine(true))
 					}
 					if totalSteps > 1 {
 						flowMiniPreview(f)
 					}
 				})
+				ui.Show(func() bool {
+					return slices.ContainsFunc(st.panelSlots.Get(), func(sl core.PanelSlot) bool {
+						return sl.Kind == core.SlotKindFlow && sl.FlowID == f.ID
+					})
+				}, func() {
+					ui.Text(locales.SlotsPinnedBadge).Style(badgeAccent)
+				}, func() {
+					ui.Button(locales.SlotsPinBtn).Label(func() string {
+						return locales.SlotsPinBtn() + " " + localizeFlow(f).Name
+					}).Style(smallButton).Disabled(func() bool {
+						return len(st.panelSlots.Get()) >= core.MaxPanelSlotsCap
+					}).OnClick(func() { a.pinFlowToPanel(st, f) })
+				})
 				if f.Builtin {
-					ui.Button("复制").Label("复制 " + f.Name).Style(smallButton).OnClick(func() {
+					ui.Button(locales.FlowsCopyBtn).Label(func() string { return locales.FlowsCopyLabel(localizeFlow(f).Name) }).Style(smallButton).OnClick(func() {
 						st.editTemplate(a, f.ID)
 						a.copyTemplate(st)
 					})
-					ui.Button("查看").Label("编辑 " + f.Name).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
+					ui.Button(locales.FlowsViewBtn).Label(func() string { return locales.FlowsEditLabel(localizeFlow(f).Name) }).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
 				} else {
-					ui.Button("编辑").Label("编辑 " + f.Name).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
+					ui.Button(locales.FlowsEditBtn).Label(func() string { return locales.FlowsEditLabel(localizeFlow(f).Name) }).Style(smallButton).OnClick(func() { st.editTemplate(a, f.ID) })
 				}
 			})
 		})
 	})
-	ui.Show(func() bool { return len(shown.Get()) == 0 }, func() { ui.Text("没有找到流水线或模板").Style(caption) })
+	ui.Show(func() bool { return len(shown.Get()) == 0 }, func() { ui.Text(locales.PanelNoFlowsFound).Style(caption) })
 }
 
 // templatesSig is the user's legacy templates as a signal of the window, kept
@@ -432,19 +457,49 @@ func (a *app) templatesSig(st *settingsState) *ui.Signal[[]template] {
 	return st.custom
 }
 
+func (st *settingsState) closeTemplateEditor() {
+	if st.draftCancel != nil {
+		st.draftCancel()
+		st.draftCancel = nil
+	}
+	st.draftGen++
+	st.aiBusy.Set(false)
+	st.aiStatus.Set("")
+	st.aiStatusErr.Set(false)
+	st.aiComposeMode.Set(false)
+	st.aiPanelOpen.Set(false)
+	st.tplEditing.Set("")
+}
+
+func (st *settingsState) startAICompose(a *app) {
+	st.editTemplate(a, newTemplateID)
+	st.aiComposeMode.Set(true)
+	st.aiPanelOpen.Set(true)
+}
+
 // editTemplate opens the unified flow composer/editor on id, or a new blank draft.
 func (st *settingsState) editTemplate(a *app, id string) {
+	if st.draftCancel != nil {
+		st.draftCancel()
+		st.draftCancel = nil
+	}
+	st.draftGen++
 	st.tab.Set(tabTemplates)
 	st.tStatus.Set("")
 	st.tryOutput.Set("")
 	st.trySteps.Set(nil)
 	st.aiAsk.Set("")
+	st.aiBusy.Set(false)
+	st.aiStatus.Set("")
+	st.aiStatusErr.Set(false)
+	st.aiComposeMode.Set(false)
+	st.aiPanelOpen.Set(false)
 	st.draftID = ""
 	var f core.Flow
 	if id != newTemplateID {
 		fs := a.kernel.Snapshot().Flows
 		if found, ok := flowByID(fs, id); ok {
-			f = found
+			f = localizeFlow(found)
 		} else {
 			id = newTemplateID
 		}
@@ -454,7 +509,7 @@ func (st *settingsState) editTemplate(a *app, id string) {
 			Input:   core.MediaText,
 			Enabled: true,
 			Stages: []core.FlowStage{{ID: "stage_1", Steps: []core.FlowStep{{
-				ID: "step_1", Name: "处理", Block: "prompt", Config: map[string]any{"prompt": ""},
+				ID: "step_1", Name: locales.FlowsDefaultStepName(), Block: "prompt", Config: map[string]any{"prompt": ""},
 			}}}},
 		}
 	}
@@ -463,9 +518,58 @@ func (st *settingsState) editTemplate(a *app, id string) {
 	st.loadFlowIntoDraft(a, f)
 }
 
+func (a *app) aiComposeView(st *settingsState) {
+	ui.Row().Style(settingRow).Children(func() {
+		ui.Button(locales.FlowsBackToList).Style(linkButton).OnClick(func() { st.closeTemplateEditor() })
+		ui.Text(locales.FlowsEditorAICompose).Style(caption, s.Grow(1))
+		ui.Button(locales.FlowsSwitchToManual).Style(linkButton).OnClick(func() {
+			st.aiComposeMode.Set(false)
+			st.aiPanelOpen.Set(false)
+		})
+	})
+
+	ui.Column().Style(s.Of(composerBox, s.Padding(16, 18), s.Gap(10))).Children(func() {
+		ui.Text(locales.FlowsComposePageTitle).Style(s.FontSize(15), s.FontWeight(s.Bold))
+		ui.Text(locales.FlowsComposeHint).Style(caption)
+		ui.Row().Style(settingRow).Children(func() {
+			ui.TextInput(st.aiAsk).Placeholder(locales.FlowsComposerPlaceholder).
+				OnSubmit(func() { a.draftFlow(st) }).Label(locales.FlowsComposerInputLabel).AutoFocus().Style(s.Grow(1))
+			ui.PrimaryButton(func() string {
+				if st.aiBusy.Get() {
+					return locales.PanelStatusGenerating()
+				}
+				return locales.FlowsComposerGenerate()
+			}).Style(smallButton).Disabled(st.aiBusy).OnClick(func() { a.draftFlow(st) })
+		})
+		ui.Show(func() bool { return st.aiStatus.Get() != "" }, func() {
+			ui.Text(st.aiStatus).Style(s.Dynamic(func() s.Attr {
+				if st.aiStatusErr.Get() {
+					return s.Of(statusText, s.TextColor(s.Palette.Danger))
+				}
+				return statusText
+			}))
+		})
+	})
+
+	ui.Column().Style(group).Children(func() {
+		ui.Text(locales.FlowsComposeExamplesLabel).Style(sectionTitle)
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+			for _, ex := range []func() string{locales.FlowsExample1, locales.FlowsExample2, locales.FlowsExample3} {
+				ex := ex
+				ui.Button(ex).Style(smallButton).Disabled(st.aiBusy).OnClick(func() {
+					st.aiAsk.Set(ex())
+					st.aiStatus.Set("")
+					st.aiStatusErr.Set(false)
+				})
+			}
+		})
+	})
+}
+
 func (a *app) templateEditor(st *settingsState) {
+	c := ui.Current()
 	provNames := func() []string {
-		ns := []string{followDefault}
+		ns := []string{locales.ProvidersFollowDefault()}
 		for _, ps := range st.providers.Get() {
 			ns = append(ns, ps.Provider.Name)
 		}
@@ -476,11 +580,16 @@ func (a *app) templateEditor(st *settingsState) {
 			return editorBlockOptions(st.blocks.Get(), st.allowExternal.Get(), st.allowSystem.Get(), sd.block.Get())
 		}
 	}
-	targetOpts := append([]string{followPanel}, targetLanguages...)
-	styleOpts := make([]string, 0, len(rewriteStyles)+1)
-	styleOpts = append(styleOpts, customStyleLabel)
-	for _, rw := range rewriteStyles {
-		styleOpts = append(styleOpts, rw.Name)
+	targetOpts := func() []string {
+		return append([]string{locales.FlowsFollowPanel()}, st.allTargetLangs()...)
+	}
+	styleOpts := func() []string {
+		out := make([]string, 0, len(rewriteStyles)+2)
+		out = append(out, locales.FlowsFollowPanel(), locales.FlowsCustomStyle())
+		for i := range rewriteStyles {
+			out = append(out, localizedRewriteStyleName(i))
+		}
+		return out
 	}
 	st.tryStepIDs = ui.NewMemoFunc(func() []string {
 		steps := st.trySteps.Get()
@@ -492,15 +601,15 @@ func (a *app) templateEditor(st *settingsState) {
 	}, slices.Equal)
 
 	ui.Row().Style(settingRow).Children(func() {
-		ui.Button("← 返回列表").Style(linkButton).OnClick(func() { st.tplEditing.Set("") })
+		ui.Button(locales.FlowsBackToList).Style(linkButton).OnClick(func() { st.closeTemplateEditor() })
 		ui.Text(func() string {
 			switch {
 			case st.tplEditing.Get() == newTemplateID:
-				return "新建流水线"
+				return locales.FlowsEditorNew()
 			case st.tBuiltin.Get():
-				return "内置流水线 · " + st.tName.Get()
+				return locales.FlowsEditorBuiltin(st.tName.Get())
 			}
-			return "编辑流水线 · " + st.tName.Get()
+			return locales.FlowsEditorEdit(st.tName.Get())
 		}).Style(caption, s.Grow(1))
 		ui.Text(func() string {
 			sgs := st.fStages.Get()
@@ -508,8 +617,18 @@ func (a *app) templateEditor(st *settingsState) {
 			for _, sg := range sgs {
 				stepCount += len(sg.steps.Get())
 			}
-			return fmt.Sprintf("共 %d 个步骤", stepCount)
+			return locales.FlowsStepCount(stepCount)
 		}).Style(badge)
+		ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
+			ui.Button(func() string {
+				if st.aiPanelOpen.Get() {
+					return locales.FlowsAIToggleClose()
+				}
+				return locales.FlowsAIToggleOpen()
+			}).Style(smallButton).OnClick(func() {
+				st.aiPanelOpen.Set(!st.aiPanelOpen.Peek())
+			})
+		})
 	})
 
 	// Prominent top banner for read-only built-in flows so "复制为自定义" is
@@ -517,42 +636,55 @@ func (a *app) templateEditor(st *settingsState) {
 	ui.Show(st.tBuiltin, func() {
 		ui.Row().Style(builtinBanner).Children(func() {
 			ui.Column().Style(rowLabel).Children(func() {
-				ui.Text("内置流水线为只读").Style(s.FontSize(13), s.FontWeight(s.Bold))
-				ui.Text("复制为自定义后即可自由修改步骤，或直接在下方用 AI 微调").Style(caption)
+				ui.Text(locales.FlowsBuiltinReadonlyTitle).Style(s.FontSize(13), s.FontWeight(s.Bold))
+				ui.Text(locales.FlowsBuiltinReadonlyNote).Style(caption)
 			})
-			ui.PrimaryButton("复制为自定义").Style(smallButton).OnClick(func() { a.copyTemplate(st) })
+			ui.PrimaryButton(locales.FlowsCopyAsCustom).Style(smallButton).OnClick(func() { a.copyTemplate(st) })
 		})
 	})
 
-	// AI Flow Composer bar
-	ui.Column().Style(composerBox).Children(func() {
-		ui.Text("✦ 用 AI 组合或微调流水线").Style(sectionTitle)
-		ui.Text("用自然语言描述需求，AI 会自动编排处理步骤，支持多轮继续微调。").Style(caption)
-		ui.Row().Style(settingRow).Children(func() {
-			ui.TextInput(st.aiAsk).Placeholder("例如：先去掉 PDF 断行，再同时输出中文译文和 3 条核心要点").
-				OnSubmit(func() { a.draftFlow(st) }).Label("描述你的需求").Style(s.Grow(1))
-			ui.PrimaryButton(func() string {
-				if st.aiBusy.Get() {
-					return "生成中…"
-				}
-				if a.hasNonBlankDraft(st) {
-					return "更新流水线"
-				}
-				return "生成流水线"
-			}).Style(smallButton).Disabled(st.aiBusy).OnClick(func() { a.draftFlow(st) })
+	// Collapsible AI Flow Composer bar (custom/new flows only; never shown on read-only built-in flows)
+	ui.Show(func() bool { return !st.tBuiltin.Get() && st.aiPanelOpen.Get() }, func() {
+		ui.Column().Style(composerBox).Children(func() {
+			ui.Text(locales.FlowsComposerTitle).Style(sectionTitle)
+			ui.Text(locales.FlowsComposerNote).Style(caption)
+			ui.Row().Style(settingRow).Children(func() {
+				ui.TextInput(st.aiAsk).Placeholder(locales.FlowsComposerPlaceholder).
+					OnSubmit(func() { a.draftFlow(st) }).Label(locales.FlowsComposerInputLabel).Style(s.Grow(1))
+				ui.PrimaryButton(func() string {
+					if st.aiBusy.Get() {
+						return locales.PanelStatusGenerating()
+					}
+					if a.hasNonBlankDraft(st) {
+						return locales.FlowsComposerUpdate()
+					}
+					return locales.FlowsComposerGenerate()
+				}).Style(smallButton).Disabled(st.aiBusy).OnClick(func() { a.draftFlow(st) })
+			})
+			ui.Show(func() bool { return st.aiStatus.Get() != "" }, func() {
+				ui.Text(st.aiStatus).Style(s.Dynamic(func() s.Attr {
+					if st.aiStatusErr.Get() {
+						return s.Of(statusText, s.TextColor(s.Palette.Danger))
+					}
+					return statusText
+				}))
+			})
 		})
 	})
 
 	// Basic metadata
 	ui.Column().Style(group).Children(func() {
-		labeled("流水线名称", func() {
-			ui.TextInput(st.tName).Placeholder("例如：论文截图精读").Label("流水线名称").ReadOnly(st.tBuiltin).Style(fieldStyle)
+		labeled(locales.FlowsNameLabel, func() {
+			ui.TextInput(st.tName).Placeholder(locales.FlowsNamePlaceholder).Label(locales.FlowsNameLabel).ReadOnly(st.tBuiltin).Style(fieldStyle)
 		})
-		labeled("说明", func() {
-			ui.TextInput(st.tDesc).Placeholder("一句话说明这条流水线的用途").Label("说明").ReadOnly(st.tBuiltin).Style(fieldStyle)
+		labeled(locales.FlowsDescLabel, func() {
+			ui.TextInput(st.tDesc).Placeholder(locales.FlowsDescPlaceholder).Label(locales.FlowsDescLabel).ReadOnly(st.tBuiltin).Style(fieldStyle)
 		})
-		settingRowView("输入类型", "截图入口的流水线可设为「默认截图流水线」", func() {
-			ui.Segmented(st.fInput, flowInputLabels...).Label("输入类型").Disabled(st.tBuiltin)
+		settingRowView(locales.FlowsInputTypeLabel, locales.FlowsInputTypeNote, func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.fInput, localizedFlowInputLabels()...).Label(locales.FlowsInputTypeLabel).Disabled(st.tBuiltin)
+			})
 		})
 	})
 
@@ -577,14 +709,14 @@ func (a *app) templateEditor(st *settingsState) {
 						ui.Text(func() string {
 							sgs := st.fStages.Get()
 							idx := slices.Index(sgs, sg)
-							return fmt.Sprintf("第 %d 步", idx+1)
+							return locales.FlowsStageTitle(idx + 1)
 						}).Style(s.FontWeight(s.Bold), s.Grow(1))
 						ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
-							ui.Button("+ 添加分支").Style(linkButton).OnClick(func() { a.addBranchToStage(st, sg) })
-							ui.Button("↑").Label("上移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, -1) })
-							ui.Button("↓").Label("下移阶段").Style(linkButton).OnClick(func() { a.moveStage(st, sg, 1) })
+							ui.Button(locales.FlowsAddBranch).Style(linkButton).OnClick(func() { a.addBranchToStage(st, sg) })
+							ui.Button("↑").Label(locales.FlowsMoveStageUp).Style(linkButton).OnClick(func() { a.moveStage(st, sg, -1) })
+							ui.Button("↓").Label(locales.FlowsMoveStageDown).Style(linkButton).OnClick(func() { a.moveStage(st, sg, 1) })
 							ui.Show(func() bool { return len(st.fStages.Get()) > 1 }, func() {
-								ui.Button("删除阶段").Style(linkButton).OnClick(func() { a.removeStage(st, sg) })
+								ui.Button(locales.FlowsRemoveStage).Style(linkButton).OnClick(func() { a.removeStage(st, sg) })
 							})
 						})
 					})
@@ -604,7 +736,7 @@ func (a *app) templateEditor(st *settingsState) {
 	})
 	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
-			ui.Button("+ 添加下一步").Style(smallButton).OnClick(func() { a.addStage(st) })
+			ui.Button(locales.FlowsAddNextStage).Style(smallButton).OnClick(func() { a.addStage(st) })
 		})
 	})
 
@@ -613,34 +745,34 @@ func (a *app) templateEditor(st *settingsState) {
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Button(func() string {
 				if st.fTriggerOpen.Get() {
-					return "▾ 触发条件（按前台应用推荐）"
+					return locales.FlowsTriggerOpen()
 				}
-				return "▸ 触发条件（按前台应用推荐）"
+				return locales.FlowsTriggerClosed()
 			}).Style(linkButton).OnClick(func() { st.fTriggerOpen.Set(!st.fTriggerOpen.Peek()) })
 			ui.Spacer()
-			ui.Text("唤出面板时在匹配应用顶部展示推荐快捷芯片").Style(caption)
+			ui.Text(locales.FlowsTriggerHint).Style(caption)
 		})
 		ui.Show(st.fTriggerOpen, func() {
-			labeled("前台应用 Bundle ID（逗号分隔，支持尾部 * 前缀）", func() {
-				ui.TextInput(st.fTriggerAppIDs).Placeholder("例如：com.microsoft.VSCode, com.apple.Preview*").Label("触发 App ID").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsTriggerAppIDsLabel, func() {
+				ui.TextInput(st.fTriggerAppIDs).Placeholder(locales.FlowsTriggerAppIDsPlaceholder).Label(locales.FlowsTriggerAppIDsAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
-			labeled("前台应用名称（逗号分隔）", func() {
-				ui.TextInput(st.fTriggerAppNames).Placeholder("例如：Code, Preview, Safari").Label("触发应用名").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsTriggerAppNamesLabel, func() {
+				ui.TextInput(st.fTriggerAppNames).Placeholder(locales.FlowsTriggerAppNamesPlaceholder).Label(locales.FlowsTriggerAppNamesAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
 		})
 	})
 
 	// Step-by-step dry run preview
 	ui.Column().Style(group).Children(func() {
-		ui.Text("逐步骤试运行").Style(sectionTitle)
-		ui.TextArea(st.tryInput).Lines(2, 5).Placeholder("输入测试文本（图像流水线填写文本时会自动跳过首步识图并试跑后续阶段）").Label("测试输入").Style(fieldStyle)
+		ui.Text(locales.FlowsDryRunTitle).Style(sectionTitle)
+		ui.TextArea(st.tryInput).Lines(2, 5).Placeholder(locales.FlowsDryRunPlaceholder).Label(locales.FlowsDryRunInputLabel).Style(fieldStyle)
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Text(st.tStatus).Style(statusText, s.Grow(1))
 			ui.Button(func() string {
 				if st.tryBusy.Get() {
-					return "运行中…"
+					return locales.FlowsDryRunRunning()
 				}
-				return "试运行"
+				return locales.FlowsDryRunBtn()
 			}).Style(smallButton).Disabled(st.tryBusy).OnClick(func() { a.tryFlow(st) })
 		})
 		ui.Show(func() bool { return len(st.tryStepIDs.Get()) > 0 }, func() {
@@ -670,10 +802,15 @@ func (a *app) templateEditor(st *settingsState) {
 	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Show(func() bool { return st.tplEditing.Get() != newTemplateID }, func() {
-				ui.Button("删除流水线").Style(dangerBtnText).OnClick(func() { a.deleteFlow(st) })
+				ui.Button(locales.FlowsDeleteBtn).Style(dangerBtnText).OnClick(func() { a.deleteFlow(st) })
 			})
 			ui.Spacer()
-			ui.PrimaryButton("✓ 保存流水线").OnClick(func() { a.saveFlow(st) })
+			ui.PrimaryButton("").Label(locales.FlowsSaveBtn).Style(s.Gap(4)).Children(func() {
+				ui.Text(locales.FlowsSaveBtn).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Show(func() bool { return cmdHeld(c) }, func() {
+					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyS)).Style(kbdBadgeOnAccent)
+				})
+			}).OnClick(func() { a.saveFlow(st) })
 		})
 	})
 }
@@ -682,32 +819,37 @@ func (a *app) templateEditor(st *settingsState) {
 // sequential stages connect with → arrows, while simultaneous steps share a
 // grouped horizontal pill cluster.
 func flowMiniPreview(f core.Flow) {
-	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.Wrap(true), s.Margin(2, 0, 0, 0)).Children(func() {
-		for si, sg := range f.Stages {
-			if si > 0 {
-				ui.Text("→").Style(caption)
-			}
-			if len(sg.Steps) == 1 {
-				name := strings.TrimSpace(sg.Steps[0].Name)
-				if name == "" {
-					name = blockShortTitle(sg.Steps[0].Block)
+	c := ui.Current()
+	ui.Dynamic(func() {
+		_ = c.Locale()
+		lf := localizeFlow(f)
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.Wrap(true), s.Margin(2, 0, 0, 0)).Children(func() {
+			for si, sg := range lf.Stages {
+				if si > 0 {
+					ui.Text("→").Style(caption)
 				}
-				ui.Text(name).Style(stepMiniPill)
-				continue
-			}
-			ui.Row().Style(stepMiniGroup).Children(func() {
-				for pi, step := range sg.Steps {
-					if pi > 0 {
-						ui.Box().Style(stepMiniSep)
-					}
-					name := strings.TrimSpace(step.Name)
+				if len(sg.Steps) == 1 {
+					name := strings.TrimSpace(sg.Steps[0].Name)
 					if name == "" {
-						name = blockShortTitle(step.Block)
+						name = blockShortTitle(sg.Steps[0].Block)
 					}
-					ui.Text(name).Style(stepMiniBranch)
+					ui.Text(name).Style(stepMiniPill)
+					continue
 				}
-			})
-		}
+				ui.Row().Style(stepMiniGroup).Children(func() {
+					for pi, step := range sg.Steps {
+						if pi > 0 {
+							ui.Box().Style(stepMiniSep)
+						}
+						name := strings.TrimSpace(step.Name)
+						if name == "" {
+							name = blockShortTitle(step.Block)
+						}
+						ui.Text(name).Style(stepMiniBranch)
+					}
+				})
+			}
+		})
 	})
 }
 
@@ -771,7 +913,7 @@ func stageConnectorView(st *settingsState, sg *stageDraft) {
 	})
 }
 
-func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blockOpts, provNames func() []string, targetOpts, styleOpts []string) {
+func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blockOpts, provNames, targetOpts, styleOpts func() []string) {
 	ui.Column().Style(s.Dynamic(func() s.Attr {
 		n := len(sg.steps.Get())
 		switch {
@@ -784,116 +926,116 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 		}
 	})).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
-			ui.TextInput(sd.name).Placeholder("步骤名").Label("步骤名").ReadOnly(st.tBuiltin).Style(s.Grow(1), s.FontSize(12))
-			ui.Select(sd.block, blockOpts).Label("模块").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			ui.TextInput(sd.name).Placeholder(locales.FlowsStepNamePlaceholder).Label(locales.FlowsStepNamePlaceholder).ReadOnly(st.tBuiltin).Style(s.Grow(1), s.FontSize(12))
+			ui.Select(sd.block, blockOpts).Label(locales.FlowsStepBlockLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			ui.Show(func() bool { return !st.tBuiltin.Get() && len(sg.steps.Get()) > 1 }, func() {
-				ui.Button("×").Label("删除分支").Style(linkButton).OnClick(func() { a.removeBranchFromStage(sg, sd) })
+				ui.Button("×").Label(locales.FlowsRemoveBranchLabel).Style(linkButton).OnClick(func() { a.removeBranchFromStage(sg, sd) })
 			})
 		})
 		ui.Show(func() bool {
 			k := blockKindFromOption(sd.block.Get())
 			return k != "transform" && k != "http" && k != "command"
 		}, func() {
-			settingRowView("服务商", "", func() {
-				ui.Select(sd.provider, provNames).Label("步骤服务商").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.FlowsStepProvider, "", func() {
+				ui.Select(sd.provider, provNames).Label(locales.FlowsStepProviderLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
 		})
 
 		// Block-specific parameter editor
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "ocr" }, func() {
-			settingRowView("识别引擎", "", func() {
-				ui.Select(sd.ocrEngine, ocrEngineOptions).Label("OCR 引擎").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.GeneralOCREngine, "", func() {
+				ui.Select(sd.ocrEngine, ocrEngineOptions).Label(locales.FlowsOCREngineLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
-			labeled("AI 识图指令（可选）", func() {
-				ui.TextInput(sd.ocrPrompt).Placeholder("留空使用默认识图提示词").Label("OCR 指令").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsOCRPromptLabel, func() {
+				ui.TextInput(sd.ocrPrompt).Placeholder(locales.FlowsOCRPromptPlaceholder).Label(locales.FlowsOCRPromptAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "translate" }, func() {
-			settingRowView("目标语言", "", func() {
-				ui.Select(sd.targetLang, targetOpts).Label("步骤目标语言").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.PanelTargetLang, "", func() {
+				ui.Select(sd.targetLang, targetOpts).Label(locales.FlowsStepTargetLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
-			labeled("术语表提示（可选，支持 {{steps.<id>}}）", func() {
-				ui.TextInput(sd.glossary).Placeholder("例如：{{steps.terms}} 或 Attention => 注意力机制").Label("翻译术语表").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsGlossaryLabel, func() {
+				ui.TextInput(sd.glossary).Placeholder(locales.FlowsGlossaryPlaceholder).Label(locales.FlowsGlossaryAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "rewrite" }, func() {
-			settingRowView("改写风格", "", func() {
-				ui.Select(sd.styleChoice, styleOpts).Label("改写风格").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.FlowsRewriteStyleLabel, "", func() {
+				ui.Select(sd.styleChoice, styleOpts).Label(locales.FlowsRewriteStyleLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
-			ui.Show(func() bool { return sd.styleChoice.Get() == customStyleLabel }, func() {
-				labeled("自定义改写指令", func() {
-					ui.TextInput(sd.instruction).Placeholder("例如：改写为简洁的条目摘要").Label("改写指令").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			ui.Show(func() bool { return sd.styleChoice.Get() == locales.FlowsCustomStyle() }, func() {
+				labeled(locales.FlowsCustomRewriteLabel, func() {
+					ui.TextInput(sd.instruction).Placeholder(locales.FlowsCustomRewritePlaceholder).Label(locales.FlowsCustomRewriteAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "prompt" }, func() {
 			ui.Row().Style(settingRow).Children(func() {
-				ui.Text("提示词模板").Style(caption, s.Grow(1))
+				ui.Text(locales.FlowsPromptTemplate).Style(caption, s.Grow(1))
 				for _, v := range []string{"{{prev}}", "{{input}}", "{{target_lang}}"} {
 					v := v
 					ui.Button("+ " + v).Style(linkButton).Disabled(st.tBuiltin).OnClick(func() { insertIntoStepPrompt(sd, v) })
 				}
 			})
 			sd.promptEl = ui.TextArea(sd.prompt).Lines(3, 8).ReadOnly(st.tBuiltin).
-				Placeholder("例如：请将以下内容翻译为 {{target_lang}}：\n\n{{prev}}")
-			sd.promptEl.Label("提示词正文").Style(fieldStyle, s.FontSize(12))
-			labeled("系统提示词（可选）", func() {
-				ui.TextInput(sd.system).Placeholder("可选 system 角色指令").Label("系统提示词").ReadOnly(st.tBuiltin).Style(fieldStyle)
+				Placeholder(locales.FlowsPromptPlaceholder)
+			sd.promptEl.Label(locales.FlowsPromptBodyLabel).Style(fieldStyle, s.FontSize(12))
+			labeled(locales.FlowsSystemPromptLabel, func() {
+				ui.TextInput(sd.system).Placeholder(locales.FlowsSystemPromptPlaceholder).Label(locales.FlowsSystemPromptAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
 			ui.Show(func() bool { return st.fInput.Get() != 0 }, func() {
-				settingRowView("附带原始截图", "将截图与文本一起发送给多模态模型", func() {
-					ui.Switch(sd.includeImg, "").Label("附带原始截图").Disabled(st.tBuiltin)
+				settingRowView(locales.FlowsIncludeImage, locales.FlowsIncludeImageNote, func() {
+					ui.Switch(sd.includeImg, "").Label(locales.FlowsIncludeImage).Disabled(st.tBuiltin)
 				})
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "transform" }, func() {
-			settingRowView("本机操作（0ms）", "", func() {
-				ui.Select(sd.transformOp, transformOpOpts).Label("本机操作").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.FlowsTransformOp, "", func() {
+				ui.Select(sd.transformOp, transformOpOpts).Label(locales.FlowsTransformOpLabel).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
 			ui.Show(func() bool { op := sd.transformOp.Get(); return op == "regex_replace" || op == "regex_extract" }, func() {
-				labeled("正则表达式（RE2）", func() {
-					ui.TextInput(sd.pattern).Placeholder("例如：\\b\\w+@example\\.com\\b").Label("正则表达式").ReadOnly(st.tBuiltin).Style(fieldStyle)
+				labeled(locales.FlowsRegexLabel, func() {
+					ui.TextInput(sd.pattern).Placeholder(locales.FlowsRegexPlaceholder).Label(locales.FlowsRegexAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
 			})
 			ui.Show(func() bool { return sd.transformOp.Get() == "regex_replace" }, func() {
-				labeled("替换为", func() {
-					ui.TextInput(sd.replacement).Placeholder("替换文本").Label("替换文本").ReadOnly(st.tBuiltin).Style(fieldStyle)
+				labeled(locales.FlowsReplaceWithLabel, func() {
+					ui.TextInput(sd.replacement).Placeholder(locales.FlowsReplaceWithPlaceholder).Label(locales.FlowsReplaceWithPlaceholder).ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
 			})
 			ui.Show(func() bool { return sd.transformOp.Get() == "join" }, func() {
-				labeled("拼接模板", func() {
-					ui.TextArea(sd.joinTpl).Lines(2, 5).Placeholder("例如：## 译文\\n{{steps.zh}}\\n\\n## 要点\\n{{steps.points}}").Label("拼接模板").ReadOnly(st.tBuiltin).Style(fieldStyle)
+				labeled(locales.FlowsJoinTplLabel, func() {
+					ui.TextArea(sd.joinTpl).Lines(2, 5).Placeholder(locales.FlowsJoinTplPlaceholder).Label(locales.FlowsJoinTplLabel).ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
 			})
 			ui.Show(func() bool { return sd.transformOp.Get() == "glossary_lookup" }, func() {
-				labeled("词表（每行一条：原词 => 译词）", func() {
-					ui.TextArea(sd.glossary).Lines(2, 5).Placeholder("Attention => 注意力机制").Label("词表").ReadOnly(st.tBuiltin).Style(fieldStyle)
+				labeled(locales.FlowsGlossaryTableLabel, func() {
+					ui.TextArea(sd.glossary).Lines(2, 5).Placeholder(locales.FlowsGlossaryTablePlaceholder).Label(locales.FlowsGlossaryTableAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 				})
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "http" }, func() {
-			settingRowView("请求方法", "", func() {
-				ui.Select(sd.httpMethod, httpMethodOpts).Label("HTTP 方法").Disabled(st.tBuiltin).Style(s.FontSize(12))
+			settingRowView(locales.FlowsHTTPMethod, "", func() {
+				ui.Select(sd.httpMethod, httpMethodOpts).Label(locales.FlowsHTTPMethod).Disabled(st.tBuiltin).Style(s.FontSize(12))
 			})
-			labeled("目标 URL（仅支持 http/https）", func() {
+			labeled(locales.FlowsHTTPURLLabel, func() {
 				ui.TextInput(sd.httpURL).Placeholder("https://example.com/webhook").Label("HTTP URL").ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
-			labeled("请求正文模板（留空发送上一步文本）", func() {
-				ui.TextArea(sd.httpBody).Lines(2, 4).Placeholder(`{"text":"{{prev}}"}`).Label("HTTP 正文").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsHTTPBodyLabel, func() {
+				ui.TextArea(sd.httpBody).Lines(2, 4).Placeholder(`{"text":"{{prev}}"}`).Label(locales.FlowsHTTPBodyAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
-			labeled("超时秒数（1–60，留空默认 15）", func() {
-				ui.TextInput(sd.httpTimeout).Placeholder("15").Label("HTTP 超时").ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
+			labeled(locales.FlowsTimeoutLabel, func() {
+				ui.TextInput(sd.httpTimeout).Placeholder("15").Label(locales.FlowsHTTPTimeoutAccessible).ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
 			})
 		})
 		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "command" }, func() {
-			labeled("可执行程序（不经 shell，stdin 进、stdout 出）", func() {
-				ui.TextInput(sd.cmdProgram).Placeholder("例如：/usr/bin/tr 或 jq").Label("命令程序").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsCmdProgramLabel, func() {
+				ui.TextInput(sd.cmdProgram).Placeholder(locales.FlowsCmdProgramPlaceholder).Label(locales.FlowsCmdProgramAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
-			labeled("参数列表（每行一个参数）", func() {
-				ui.TextArea(sd.cmdArgs).Lines(2, 4).Placeholder("-r\n.text").Label("命令参数").ReadOnly(st.tBuiltin).Style(fieldStyle)
+			labeled(locales.FlowsCmdArgsLabel, func() {
+				ui.TextArea(sd.cmdArgs).Lines(2, 4).Placeholder("-r\n.text").Label(locales.FlowsCmdArgsAccessible).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
-			labeled("超时秒数（1–60，留空默认 15）", func() {
-				ui.TextInput(sd.cmdTimeout).Placeholder("15").Label("命令超时").ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
+			labeled(locales.FlowsTimeoutLabel, func() {
+				ui.TextInput(sd.cmdTimeout).Placeholder("15").Label(locales.FlowsCmdTimeoutAccessible).ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
 			})
 		})
 
@@ -901,17 +1043,17 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 		ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center)).Children(func() {
 			ui.Button(func() string {
 				if sd.whenOpen.Get() {
-					return "▾ 隐藏条件门控"
+					return locales.FlowsWhenHide()
 				}
-				return "▸ 条件门控（可选）"
+				return locales.FlowsWhenShow()
 			}).Style(linkButton).OnClick(func() { sd.whenOpen.Set(!sd.whenOpen.Peek()) })
 		})
 		ui.Show(sd.whenOpen, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
-				ui.TextInput(sd.whenAppID).Placeholder("前台 App ID").Label("App ID").ReadOnly(st.tBuiltin).Style(s.MinWidth(120), s.Grow(1), s.FontSize(12))
-				ui.TextInput(sd.whenMinLen).Placeholder("最小字数").Label("最小字数").ReadOnly(st.tBuiltin).Style(s.Width(80), s.FontSize(12))
-				ui.TextInput(sd.whenMaxLen).Placeholder("最大字数").Label("最大字数").ReadOnly(st.tBuiltin).Style(s.Width(80), s.FontSize(12))
-				ui.TextInput(sd.whenMatches).Placeholder("匹配正则").Label("匹配正则").ReadOnly(st.tBuiltin).Style(s.MinWidth(120), s.Grow(1), s.FontSize(12))
+				ui.TextInput(sd.whenAppID).Placeholder(locales.FlowsWhenAppID).Label("App ID").ReadOnly(st.tBuiltin).Style(s.MinWidth(120), s.Grow(1), s.FontSize(12))
+				ui.TextInput(sd.whenMinLen).Placeholder(locales.FlowsWhenMinLen).Label(locales.FlowsWhenMinLen).ReadOnly(st.tBuiltin).Style(s.Width(80), s.FontSize(12))
+				ui.TextInput(sd.whenMaxLen).Placeholder(locales.FlowsWhenMaxLen).Label(locales.FlowsWhenMaxLen).ReadOnly(st.tBuiltin).Style(s.Width(80), s.FontSize(12))
+				ui.TextInput(sd.whenMatches).Placeholder(locales.FlowsWhenMatches).Label(locales.FlowsWhenMatches).ReadOnly(st.tBuiltin).Style(s.MinWidth(120), s.Grow(1), s.FontSize(12))
 			})
 		})
 	})
@@ -930,7 +1072,7 @@ func (a *app) addStage(st *settingsState) {
 	sgs := append([]*stageDraft(nil), st.fStages.Peek()...)
 	idx := len(sgs) + 1
 	step := st.newStepDraft(a, core.FlowStep{
-		ID: fmt.Sprintf("step_%d_1", idx), Name: "新步骤", Block: "prompt", Config: map[string]any{"prompt": "{{prev}}"},
+		ID: fmt.Sprintf("step_%d_1", idx), Name: locales.FlowsNewStepName(), Block: "prompt", Config: map[string]any{"prompt": "{{prev}}"},
 	}, nil)
 	sgs = append(sgs, &stageDraft{
 		key:   st.nextDraftKey("sg"),
@@ -969,7 +1111,7 @@ func (a *app) addBranchToStage(st *settingsState, sg *stageDraft) {
 	steps := append([]*stepDraft(nil), sg.steps.Peek()...)
 	n := len(steps) + 1
 	sd := st.newStepDraft(a, core.FlowStep{
-		ID: st.nextDraftKey("branch"), Name: fmt.Sprintf("分支 %d", n), Block: "prompt", Config: map[string]any{"prompt": "{{prev}}"},
+		ID: st.nextDraftKey("branch"), Name: locales.FlowsBranchDefaultName(n), Block: "prompt", Config: map[string]any{"prompt": "{{prev}}"},
 	}, nil)
 	steps = append(steps, sd)
 	sg.steps.Set(steps)
@@ -1084,7 +1226,8 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 	sgs := st.fStages.Peek()
 	f.Stages = make([]core.FlowStage, len(sgs))
 	usedIDs := map[string]bool{}
-	provs := a.config().Providers
+	cfg := a.config()
+	provs := cfg.Providers
 	for si, sg := range sgs {
 		steps := sg.steps.Peek()
 		outSteps := make([]core.FlowStep, len(steps))
@@ -1092,73 +1235,75 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 			kind := blockKindFromOption(sd.block.Peek())
 			stepID := sanitizeEditorStepID(sd.id.Peek(), fmt.Sprintf("step_%d_%d", si+1, pi+1), usedIDs)
 			provID := ""
-			if pname := sd.provider.Peek(); pname != "" && pname != followDefault {
+			if pname := sd.provider.Peek(); pname != "" {
 				if idx := slices.IndexFunc(provs, func(p provider) bool { return p.Name == pname }); idx >= 0 {
 					provID = provs[idx].ID
 				}
 			}
-			cfg := map[string]any{}
+			stepCfg := map[string]any{}
 			switch kind {
 			case "ocr":
 				if eng := strings.TrimSpace(sd.ocrEngine.Peek()); eng != "" {
-					cfg["engine"] = eng
+					stepCfg["engine"] = eng
 				}
 				if pr := strings.TrimSpace(sd.ocrPrompt.Peek()); pr != "" {
-					cfg["prompt"] = pr
+					stepCfg["prompt"] = pr
 				}
 			case "translate":
-				if tl := strings.TrimSpace(sd.targetLang.Peek()); tl != "" && tl != followPanel {
-					cfg["target_lang"] = tl
+				if tl := strings.TrimSpace(sd.targetLang.Peek()); tl != "" && cfg.ValidTargetLang(tl) {
+					stepCfg["target_lang"] = tl
 				}
 				if gl := strings.TrimSpace(sd.glossary.Peek()); gl != "" {
-					cfg["glossary"] = gl
+					stepCfg["glossary"] = gl
 				}
 			case "rewrite":
 				choice := sd.styleChoice.Peek()
-				if idx := slices.IndexFunc(rewriteStyles, func(rw core.RewriteStyle) bool { return rw.Name == choice }); idx >= 0 {
-					cfg["style_index"] = idx
-				} else if ins := strings.TrimSpace(sd.instruction.Peek()); ins != "" {
-					cfg["instruction"] = ins
+				if idx := rewriteStyleIndexFromLabel(choice); idx >= 0 {
+					stepCfg["style_index"] = idx
+				} else if choice == locales.FlowsCustomStyle() {
+					if ins := strings.TrimSpace(sd.instruction.Peek()); ins != "" {
+						stepCfg["instruction"] = ins
+					}
 				}
 			case "prompt":
-				cfg["prompt"] = strings.TrimSpace(sd.prompt.Peek())
+				stepCfg["prompt"] = strings.TrimSpace(sd.prompt.Peek())
 				if sys := strings.TrimSpace(sd.system.Peek()); sys != "" {
-					cfg["system"] = sys
+					stepCfg["system"] = sys
 				}
 				if sd.includeImg.Peek() {
-					cfg["include_image"] = true
+					stepCfg["include_image"] = true
 				}
 			case "transform":
 				op := strings.TrimSpace(sd.transformOp.Peek())
-				cfg["op"] = op
+				stepCfg["op"] = op
 				switch op {
 				case "regex_replace":
-					cfg["pattern"] = sd.pattern.Peek()
-					cfg["replacement"] = sd.replacement.Peek()
+					stepCfg["pattern"] = sd.pattern.Peek()
+					stepCfg["replacement"] = sd.replacement.Peek()
 				case "regex_extract":
-					cfg["pattern"] = sd.pattern.Peek()
+					stepCfg["pattern"] = sd.pattern.Peek()
 				case "join":
-					cfg["template"] = sd.joinTpl.Peek()
+					stepCfg["template"] = sd.joinTpl.Peek()
 				case "glossary_lookup":
-					cfg["glossary"] = sd.glossary.Peek()
+					stepCfg["glossary"] = sd.glossary.Peek()
 				}
 			case "http":
-				cfg["url"] = strings.TrimSpace(sd.httpURL.Peek())
+				stepCfg["url"] = strings.TrimSpace(sd.httpURL.Peek())
 				if m := strings.TrimSpace(sd.httpMethod.Peek()); m != "" {
-					cfg["method"] = m
+					stepCfg["method"] = m
 				}
 				if b := sd.httpBody.Peek(); strings.TrimSpace(b) != "" {
-					cfg["body"] = b
+					stepCfg["body"] = b
 				}
 				if ts := strings.TrimSpace(sd.httpTimeout.Peek()); ts != "" {
 					n, err := strconv.Atoi(ts)
 					if err != nil {
-						return core.Flow{}, fmt.Errorf("步骤 %q 的 HTTP 超时必须是整数", sd.name.Peek())
+						return core.Flow{}, fmt.Errorf("%s", locales.FlowsErrHTTPTimeout(sd.name.Peek()))
 					}
-					cfg["timeout_sec"] = n
+					stepCfg["timeout_sec"] = n
 				}
 			case "command":
-				cfg["program"] = strings.TrimSpace(sd.cmdProgram.Peek())
+				stepCfg["program"] = strings.TrimSpace(sd.cmdProgram.Peek())
 				var args []string
 				for _, line := range strings.Split(sd.cmdArgs.Peek(), "\n") {
 					if line = strings.TrimSpace(line); line != "" {
@@ -1166,14 +1311,14 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 					}
 				}
 				if len(args) > 0 {
-					cfg["args"] = args
+					stepCfg["args"] = args
 				}
 				if ts := strings.TrimSpace(sd.cmdTimeout.Peek()); ts != "" {
 					n, err := strconv.Atoi(ts)
 					if err != nil {
-						return core.Flow{}, fmt.Errorf("步骤 %q 的命令超时必须是整数", sd.name.Peek())
+						return core.Flow{}, fmt.Errorf("%s", locales.FlowsErrCmdTimeout(sd.name.Peek()))
 					}
-					cfg["timeout_sec"] = n
+					stepCfg["timeout_sec"] = n
 				}
 			}
 			var when *core.Condition
@@ -1186,14 +1331,14 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 				if minStr != "" {
 					n, err := strconv.Atoi(minStr)
 					if err != nil || n < 0 {
-						return core.Flow{}, fmt.Errorf("步骤 %q 的最小字数必须是非负整数", sd.name.Peek())
+						return core.Flow{}, fmt.Errorf("%s", locales.FlowsErrMinLen(sd.name.Peek()))
 					}
 					c.MinLen = n
 				}
 				if maxStr != "" {
 					n, err := strconv.Atoi(maxStr)
 					if err != nil || n < 0 {
-						return core.Flow{}, fmt.Errorf("步骤 %q 的最大字数必须是非负整数", sd.name.Peek())
+						return core.Flow{}, fmt.Errorf("%s", locales.FlowsErrMaxLen(sd.name.Peek()))
 					}
 					c.MaxLen = n
 				}
@@ -1205,7 +1350,7 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 				Block:    kind,
 				Provider: provID,
 				When:     when,
-				Config:   cfg,
+				Config:   stepCfg,
 			}
 		}
 		f.Stages[si] = core.FlowStage{ID: strings.TrimSpace(sg.id.Peek()), Steps: outSteps}
@@ -1216,18 +1361,18 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 func (a *app) saveFlow(st *settingsState) {
 	f, err := a.formFlow(st)
 	if err != nil {
-		st.tStatus.Set(err.Error())
+		st.tStatus.Set(localizeCoreError(err))
 		return
 	}
 	f.Builtin = false
 	elevated := flowHasElevated(f)
 	if elevated {
 		if err := a.kernel.ValidateFlowAdmin(f); err != nil {
-			st.tStatus.Set(err.Error())
+			st.tStatus.Set(localizeCoreError(err))
 			return
 		}
 	} else if err := a.workspace().ValidateFlow(f); err != nil {
-		st.tStatus.Set(err.Error())
+		st.tStatus.Set(localizeCoreError(err))
 		return
 	}
 	oldID := st.tplEditing.Peek()
@@ -1238,7 +1383,7 @@ func (a *app) saveFlow(st *settingsState) {
 		saved, err = a.workspace().SaveFlow(f)
 	}
 	if err != nil {
-		st.tStatus.Set(err.Error())
+		st.tStatus.Set(localizeCoreError(err))
 		return
 	}
 	// If this promoted an existing legacy custom template, remove the legacy duplicate.
@@ -1250,18 +1395,18 @@ func (a *app) saveFlow(st *settingsState) {
 	st.draftID = ""
 	st.tplEditing.Set(saved.ID)
 	st.tBuiltin.Set(false)
-	st.tStatus.Set("已保存，面板里按 ⌘4 使用")
+	st.tStatus.Set(locales.FlowsSavedNotice())
 }
 
 func (a *app) deleteFlow(st *settingsState) {
 	id := st.tplEditing.Peek()
 	if err := a.workspace().DeleteFlow(id); err != nil {
 		if err2 := a.workspace().DeleteTemplate(id); err2 != nil {
-			st.tStatus.Set(err.Error())
+			st.tStatus.Set(localizeCoreError(err))
 			return
 		}
 	}
-	st.tplEditing.Set("")
+	st.closeTemplateEditor()
 }
 
 func (a *app) copyTemplate(st *settingsState) {
@@ -1269,16 +1414,24 @@ func (a *app) copyTemplate(st *settingsState) {
 	st.draftID = ""
 	st.tplEditing.Set(newTemplateID)
 	st.tBuiltin.Set(false)
-	st.tName.Set(name + "（副本）")
-	st.tStatus.Set("修改后保存为你的流水线")
+	st.aiComposeMode.Set(false)
+	st.aiPanelOpen.Set(false)
+	st.aiStatus.Set("")
+	st.aiStatusErr.Set(false)
+	st.tName.Set(locales.FlowsCopySuffix(name))
+	st.tStatus.Set(locales.FlowsCopyNotice())
 }
 
 // draftFlow asks the AI flow composer to create or incrementally refine the
-// flow currently shown in the editor.
+// custom flow currently shown in the editor.
 func (a *app) draftFlow(st *settingsState) {
+	if st.tBuiltin.Peek() || st.aiBusy.Peek() {
+		return
+	}
 	ask := strings.TrimSpace(st.aiAsk.Peek())
-	if ask == "" || st.aiBusy.Peek() {
-		st.tStatus.Set("先描述一下流水线要做什么")
+	if ask == "" {
+		st.aiStatus.Set(locales.FlowsAskEmpty())
+		st.aiStatusErr.Set(true)
 		return
 	}
 	var current *core.Flow
@@ -1290,29 +1443,36 @@ func (a *app) draftFlow(st *settingsState) {
 	if st.draftCancel != nil {
 		st.draftCancel()
 	}
+	st.draftGen++
+	gen := st.draftGen
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	st.draftCancel = cancel
 	st.aiBusy.Set(true)
-	st.tStatus.Set("AI 正在编排流水线…")
+	st.aiStatus.Set(locales.FlowsDraftingStatus())
+	st.aiStatusErr.Set(false)
 	post := st.post
 	go func() {
 		defer cancel()
 		draft, err := a.workspace().DraftFlow(ctx, ask, current)
 		post(func() {
-			st.aiBusy.Set(false)
-			if err != nil {
-				st.tStatus.Set(err.Error())
+			if st.draftGen != gen || st.tplEditing.Peek() == "" || st.tBuiltin.Peek() {
 				return
 			}
-			if st.tBuiltin.Peek() {
-				st.tplEditing.Set(newTemplateID)
-				st.tBuiltin.Set(false)
+			st.aiBusy.Set(false)
+			if err != nil {
+				st.aiStatus.Set(localizeCoreError(err))
+				st.aiStatusErr.Set(true)
+				return
 			}
 			if st.tplEditing.Peek() == newTemplateID {
 				st.draftID = draft.ID
 			}
 			st.loadFlowIntoDraft(a, draft)
-			st.tStatus.Set("草稿已填入，可以先试运行、继续微调或保存")
+			st.aiAsk.Set("")
+			st.aiComposeMode.Set(false)
+			st.aiPanelOpen.Set(true)
+			st.aiStatus.Set(locales.FlowsDraftReady())
+			st.aiStatusErr.Set(false)
 		})
 	}()
 }
@@ -1322,33 +1482,33 @@ func (a *app) draftFlow(st *settingsState) {
 func (a *app) tryFlow(st *settingsState) {
 	f, err := a.formFlow(st)
 	if err != nil {
-		st.tStatus.Set(err.Error())
+		st.tStatus.Set(localizeCoreError(err))
 		return
 	}
 	f.Builtin = false
 	if f.Name == "" {
-		f.Name = "试运行草稿"
+		f.Name = locales.FlowsDryRunDraftName()
 	}
 	elevated := flowHasElevated(f)
 	if elevated {
 		if err := a.kernel.ValidateFlowAdmin(f); err != nil {
-			st.tStatus.Set(err.Error())
+			st.tStatus.Set(localizeCoreError(err))
 			return
 		}
 	} else if err := a.workspace().ValidateFlow(f); err != nil {
-		st.tStatus.Set(err.Error())
+		st.tStatus.Set(localizeCoreError(err))
 		return
 	}
 	in := strings.TrimSpace(st.tryInput.Peek())
 	if in == "" {
-		st.tStatus.Set("请填写测试输入")
+		st.tStatus.Set(locales.FlowsDryRunNeedInput())
 		return
 	}
 	runFlow := f
 	if f.Input == core.MediaImage {
 		cont, ok := flowAfterLeadingOCR(f)
 		if !ok {
-			st.tStatus.Set("纯识图流水线需要真实截图，保存后可在面板中按截图快捷键测试")
+			st.tStatus.Set(locales.FlowsDryRunImageOnly())
 			return
 		}
 		runFlow = cont
@@ -1362,7 +1522,7 @@ func (a *app) tryFlow(st *settingsState) {
 	st.trySteps.Set(initSteps)
 	st.tryBusy.Set(true)
 	st.tryOutput.Set("")
-	st.tStatus.Set("运行中…")
+	st.tStatus.Set(locales.FlowsDryRunRunning())
 	post := st.post
 	go func() {
 		defer cancel()
@@ -1392,7 +1552,7 @@ func (a *app) tryFlow(st *settingsState) {
 						case core.EventStepError:
 							next[i].status = "error"
 							if ev.Err != nil {
-								next[i].errText = ev.Err.Error()
+								next[i].errText = localizeCoreError(ev.Err)
 							}
 							next[i].elapsed = ev.Elapsed
 						}
@@ -1407,7 +1567,7 @@ func (a *app) tryFlow(st *settingsState) {
 		post(func() {
 			st.tryBusy.Set(false)
 			if err != nil {
-				st.tStatus.Set(err.Error())
+				st.tStatus.Set(localizeCoreError(err))
 				return
 			}
 			st.trySteps.Set(stepViewsFromResults(res.Steps))
@@ -1416,9 +1576,9 @@ func (a *app) tryFlow(st *settingsState) {
 				for _, b := range res.Branches {
 					body := b.Output
 					if b.Err != nil {
-						body = "错误：" + b.Err.Error()
+						body = locales.PanelErrorPrefix(localizeCoreError(b.Err))
 					} else if b.Skipped {
-						body = "（已跳过）"
+						body = locales.PanelStepSkippedShort()
 					}
 					parts = append(parts, fmt.Sprintf("【%s】\n%s", b.StepName, body))
 				}
@@ -1426,7 +1586,7 @@ func (a *app) tryFlow(st *settingsState) {
 			} else {
 				st.tryOutput.Set(res.FinalText)
 			}
-			st.tStatus.Set("试运行完成")
+			st.tStatus.Set(locales.FlowsDryRunDone())
 		})
 	}()
 }

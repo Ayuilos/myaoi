@@ -143,8 +143,9 @@ type Config struct {
 	OCRModel         string `json:"ocrModel,omitempty"`
 	TemplateModel    string `json:"templateModel,omitempty"`
 
-	TargetLang          string     `json:"targetLang"`
-	PanelShortcut       string     `json:"panelShortcut"`
+	TargetLang            string     `json:"targetLang"`
+	CustomTargetLanguages []string   `json:"customTargetLanguages,omitempty"`
+	PanelShortcut         string     `json:"panelShortcut"`
 	OCRShortcut         string     `json:"ocrShortcut"`
 	SelectionTrigger    bool       `json:"selectionTrigger"`
 	ClipboardFallback   bool       `json:"clipboardFallback"`
@@ -152,10 +153,11 @@ type Config struct {
 	OCREngine           string     `json:"ocrEngine"`
 	Theme               int        `json:"theme"`
 	FontSize            int        `json:"fontSize"`
-	Templates           []Template `json:"templates"`
-	Flows               []Flow     `json:"flows,omitempty"`
-	OCRFlowID           string     `json:"ocrFlowID,omitempty"`
-	AllowExternalBlocks bool       `json:"allowExternalBlocks,omitempty"`
+	Templates           []Template  `json:"templates"`
+	Flows               []Flow      `json:"flows,omitempty"`
+	OCRFlowID           string      `json:"ocrFlowID,omitempty"`
+	PanelSlots          []PanelSlot `json:"panelSlots,omitempty"`
+	AllowExternalBlocks bool        `json:"allowExternalBlocks,omitempty"`
 	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
 	ExternalAPIEnabled  bool       `json:"externalAPIEnabled,omitempty"`
 	ExternalProviders   []string   `json:"externalProviders,omitempty"`
@@ -190,6 +192,7 @@ func DefaultConfig() Config {
 		Templates:         []Template{},
 		Flows:             []Flow{},
 		OCRFlowID:         "builtin.ocr_translate",
+		PanelSlots:        DefaultPanelSlots(),
 	}
 }
 
@@ -232,6 +235,21 @@ func (c Config) SceneProvider(scene string) (Provider, bool) {
 		p.Model = m
 	}
 	return p, true
+}
+
+// AllTargetLanguages returns the built-in target languages followed by any
+// configured custom target languages.
+func (c Config) AllTargetLanguages() []string {
+	return AllTargetLanguages(c.CustomTargetLanguages)
+}
+
+// ValidTargetLang reports whether lang is in built-in TargetLanguages or
+// configured CustomTargetLanguages.
+func (c Config) ValidTargetLang(lang string) bool {
+	if ValidTargetLang(lang) {
+		return true
+	}
+	return slices.Contains(c.CustomTargetLanguages, lang)
 }
 
 // ProviderExact returns only the provider whose ID is id.
@@ -302,7 +320,27 @@ func LoadConfig(path string) (c Config, migrated bool, err error) {
 // whose keys are known but whose contents are not.
 func (c *Config) sanitize() {
 	defaults := DefaultConfig()
-	if !ValidTargetLang(c.TargetLang) {
+	if len(c.CustomTargetLanguages) > 0 {
+		seen := make(map[string]bool, len(TargetLanguages)+len(c.CustomTargetLanguages))
+		for _, x := range TargetLanguages {
+			seen[strings.ToLower(x)] = true
+		}
+		clean := make([]string, 0, len(c.CustomTargetLanguages))
+		for _, raw := range c.CustomTargetLanguages {
+			lang, err := ValidateCustomTargetLang(raw)
+			if err != nil {
+				continue
+			}
+			key := strings.ToLower(lang)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			clean = append(clean, lang)
+		}
+		c.CustomTargetLanguages = clean
+	}
+	if !c.ValidTargetLang(c.TargetLang) {
 		c.TargetLang = defaults.TargetLang
 	}
 	if c.Theme < 0 || c.Theme >= len(ThemeLabels) {
@@ -327,6 +365,7 @@ func (c *Config) sanitize() {
 	if i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == c.OCRFlowID }); i < 0 || (flows[i].Input != MediaImage && flows[i].Input != MediaAny) {
 		c.OCRFlowID = defaults.OCRFlowID
 	}
+	c.PanelSlots = sanitizePanelSlots(c.PanelSlots, c.OCRFlowID, flows)
 	if len(c.ExternalProviders) > 0 {
 		seen := map[string]bool{}
 		clean := make([]string, 0, len(c.ExternalProviders))
@@ -394,9 +433,11 @@ type SecretStore interface {
 
 func copyConfig(c Config) Config {
 	c.Providers = append([]Provider(nil), c.Providers...)
+	c.CustomTargetLanguages = append([]string(nil), c.CustomTargetLanguages...)
 	c.Blocklist = append([]string(nil), c.Blocklist...)
 	c.Templates = append([]Template(nil), c.Templates...)
 	c.Flows = copyFlows(c.Flows)
+	c.PanelSlots = copyPanelSlots(c.PanelSlots)
 	c.ExternalProviders = append([]string(nil), c.ExternalProviders...)
 	return c
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ayuilos/myaoi/internal/cli"
@@ -25,7 +26,7 @@ import (
 	"github.com/ayuilos/myaoi/internal/mcp"
 
 	// The app's language catalogs, which register themselves.
-	_ "github.com/ayuilos/myaoi/locales"
+	"github.com/ayuilos/myaoi/locales"
 )
 
 const version = "0.2.0"
@@ -57,22 +58,34 @@ type app struct {
 	quitting           bool
 	stopMouse          func()
 	captureCancel      context.CancelFunc
-	dataDir            string
-	ipcMu              sync.Mutex
-	ipcServer          *ipc.Server
+	dataDir              string
+	ipcMu                sync.Mutex
+	ipcServer            *ipc.Server
+	localeMu             sync.Mutex
+	pendingLocaleRestart map[string]bool
 
 	// Seams, which tests replace.
-	hide         func()
-	show         func()
-	visible      func() bool
-	openSettings func(tab int, template string)
-	registerKeys func() []string
-	loginState   func() bool
-	setLogin     func(bool) error
+	hide            func()
+	show            func()
+	visible         func() bool
+	openSettings    func(tab int, template string)
+	registerKeys    func() []string
+	loginState      func() bool
+	setLogin        func(bool) error
+	screenAllowed   func() bool
+	guidePermission func(permissionflow.Permission)
+	localeState     func() string
+	chosenLocale    func() string
+	setLocale       func(string)
 }
 
 func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
-	a := &app{kernel: kernel, desk: d, clip: cb}
+	a := &app{
+		kernel:               kernel,
+		desk:                 d,
+		clip:                 cb,
+		pendingLocaleRestart: make(map[string]bool),
+	}
 	snap := kernel.Snapshot()
 	a.panel = newPanel(snap.Config)
 	a.panel.sync(a, snap)
@@ -88,9 +101,84 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	a.registerKeys = a.registerShortcuts
 	a.loginState = mygo.App.OpenAtLogin
 	a.setLogin = mygo.App.SetOpenAtLogin
+	a.screenAllowed = func() bool {
+		if runtime.GOOS != "darwin" {
+			return true
+		}
+		return permissionflow.Allowed(permissionflow.ScreenRecording)
+	}
+	a.guidePermission = func(p permissionflow.Permission) {
+		go permissionflow.Guide(context.Background(), p, permissionflow.GuideOptions{Name: "Myaoi"})
+	}
+	a.localeState = mygo.App.Locale
+	a.chosenLocale = mygo.App.ChosenLocale
+	a.setLocale = mygo.App.SetLocale
 	a.copyItem = a.newCopyItem()
 	a.unsubscribe = kernel.Subscribe(a.coreChanged)
 	return a
+}
+
+func (a *app) markLocalePendingRestart(tag string) {
+	a.localeMu.Lock()
+	if a.pendingLocaleRestart == nil {
+		a.pendingLocaleRestart = make(map[string]bool)
+	}
+	a.pendingLocaleRestart[tag] = true
+	a.localeMu.Unlock()
+}
+
+func (a *app) clearLocalePendingRestart(tag string) {
+	a.localeMu.Lock()
+	delete(a.pendingLocaleRestart, tag)
+	a.localeMu.Unlock()
+}
+
+func (a *app) snapshotPendingLocaleRestart() map[string]bool {
+	a.localeMu.Lock()
+	defer a.localeMu.Unlock()
+	if len(a.pendingLocaleRestart) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(a.pendingLocaleRestart))
+	for k, v := range a.pendingLocaleRestart {
+		out[k] = v
+	}
+	return out
+}
+
+// refreshLocaleChrome updates non-reactive native chrome (window titles, menus,
+// tray) and re-syncs localized flow display copies after a locale change.
+func (a *app) refreshLocaleChrome() {
+	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
+		a.panelWin.SetTitle(appName())
+	}
+	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
+		a.settingsWin.SetTitle(locales.SettingsWindowTitle(appName()))
+	}
+	if a.onboardWin != nil && !a.onboardWin.IsDestroyed() {
+		a.onboardWin.SetTitle(locales.OnboardWindowTitle(appName()))
+	}
+	if a.panelWin != nil {
+		a.copyItem = a.newCopyItem()
+		if a.panel != nil && a.panel.result != nil {
+			a.copyItem.SetEnabled(a.panel.result.Peek() != "")
+		}
+		a.setUpAppMenu()
+	}
+	a.updateTray()
+	snap := a.kernel.Snapshot()
+	if a.panel != nil {
+		a.onPanel(func() { a.panel.sync(a, snap) })
+	}
+	if a.settings != nil {
+		if a.settingsWin != nil {
+			a.settingsWin.Update(func() { a.settings.sync(a, snap) })
+		} else if a.settings.post != nil {
+			a.settings.post(func() { a.settings.sync(a, snap) })
+		} else {
+			a.settings.sync(a, snap)
+		}
+	}
 }
 
 // config is the current deeply copied core configuration.
@@ -250,12 +338,26 @@ func (a *app) summon() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 		defer cancel()
-		text := readSelection(ctx, a.desk, a.clip, useClipboard)
+		trusted := a.desk.trusted()
+		var text string
+		if trusted {
+			text = readSelection(ctx, a.desk, a.clip, useClipboard)
+		}
 		a.onPanel(func() {
+			a.panel.axMissing.Set(!trusted)
 			if strings.TrimSpace(text) != "" {
-				if text != a.panel.input.Peek() {
-					a.panel.loadSelection(text, true)
+				// Compare against the selection-accepting slot (not an isolated screenshot tab).
+				cur, ok := a.panel.activeSlotPeek()
+				acceptsSel := ok && (cur.InputSource.Kind == core.InputShared || cur.InputSource.Kind == core.InputSelection)
+				var existing string
+				if acceptsSel {
+					existing = a.panel.input.Peek()
+				} else if target, _, found := a.panel.findSlotForSelection(); found {
+					existing = a.panel.currentInputOfSlot(target.ID)
+				}
+				if text != existing || !acceptsSel {
 					a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
+					a.panel.loadSelection(text, true)
 					a.panel.sourceAppName.Set(app.Name)
 					a.panel.suggestedFlows.Set(a.workspace().SuggestedFlows(a.panel.source, core.MediaText))
 				}
@@ -281,10 +383,12 @@ func (a *app) onPanel(fn func()) {
 }
 
 // startCapture lets the user select an area of the screen and runs the active
-// screenshot OCR flow in the panel.
-func (a *app) startCapture() { a.startCaptureWithFlow("") }
+// screenshot OCR flow in the target screenshot slot.
+func (a *app) startCapture() { a.startCaptureForSlot("", "") }
 
-func (a *app) startCaptureWithFlow(flowID string) {
+func (a *app) startCaptureWithFlow(flowID string) { a.startCaptureForSlot("", flowID) }
+
+func (a *app) startCaptureForSlot(slotID, flowID string) {
 	if a.captureCancel != nil {
 		a.captureCancel()
 	}
@@ -296,11 +400,28 @@ func (a *app) startCaptureWithFlow(flowID string) {
 		// Let the panel go before the screen is captured.
 		time.Sleep(150 * time.Millisecond)
 		img, err := a.desk.captureRegion(ctx)
+		resolveSlot := func() string {
+			if slotID != "" {
+				if _, _, ok := a.panel.slotByIDPeek(slotID); ok {
+					return slotID
+				}
+			}
+			if sl, _, ok := a.panel.findScreenshotSlot(); ok {
+				return sl.ID
+			}
+			if cur, ok := a.panel.activeSlotPeek(); ok {
+				return cur.ID
+			}
+			return ""
+		}
 		if err != nil {
 			a.onPanel(func() {
 				if err != errCaptureCanceled {
-					a.panel.setMode(modeOCR)
-					a.panel.err.Set("截图失败：" + err.Error())
+					targetID := resolveSlot()
+					if targetID != "" {
+						a.panel.activateSlotState(targetID, false)
+					}
+					a.panel.err.Set(locales.PanelErrCaptureFailed(err.Error()))
 					a.show()
 				} else if wasVisible {
 					a.show()
@@ -310,13 +431,18 @@ func (a *app) startCaptureWithFlow(flowID string) {
 		}
 		if len(img) == 0 {
 			a.onPanel(func() {
-				a.panel.setMode(modeOCR)
-				a.panel.err.Set(core.ErrEmptyOCR.Error())
+				targetID := resolveSlot()
+				if targetID != "" {
+					a.panel.activateSlotState(targetID, false)
+				}
+				a.panel.err.Set(localizeCoreError(core.ErrEmptyOCR))
 				a.show()
 			})
 			return
 		}
 		a.onPanel(func() {
+			targetID := resolveSlot()
+			a.panel.startOCRForSlot(targetID)
 			a.panel.lastImage = append([]byte(nil), img...)
 			a.panel.lastOCRText = ""
 			if flowID != "" {
@@ -325,9 +451,9 @@ func (a *app) startCaptureWithFlow(flowID string) {
 					a.panel.ocrFlowName.Set(name)
 				}
 			}
-			a.panel.startOCR()
+			a.panel.saveActiveSession()
 			a.show()
-			a.runCaptureFlow(img)
+			a.runCaptureFlowForSlot(targetID, flowID, img)
 		})
 	}()
 }
@@ -395,6 +521,7 @@ func (a *app) ready() {
 	a.setUpMouse()
 	a.setUpTray()
 	a.syncIPCServer()
+	mygo.App.OnLocaleChanged(func(string) { a.refreshLocaleChrome() })
 	if !a.config().Onboarded || !a.hasUsableProvider() {
 		a.showOnboarding()
 	} else if !mygo.App.WasOpenedAtLogin() {
@@ -440,7 +567,7 @@ func (a *app) setUpAppMenu() {
 	if a.copyItem == nil {
 		a.copyItem = a.newCopyItem()
 	}
-	edit := &mygo.MenuItem{Label: "编辑", Submenu: []*mygo.MenuItem{
+	edit := &mygo.MenuItem{Label: locales.MenuEdit(), Submenu: []*mygo.MenuItem{
 		{Role: mygo.RoleUndo}, {Role: mygo.RoleRedo}, mygo.Separator(),
 		{Role: mygo.RoleCut}, a.copyItem, {Role: mygo.RolePaste}, {Role: mygo.RoleSelectAll},
 	}}
@@ -453,7 +580,7 @@ func (a *app) setUpAppMenu() {
 
 // newCopyItem makes the menu's copy item, which starts disabled.
 func (a *app) newCopyItem() *mygo.MenuItem {
-	return &mygo.MenuItem{Label: "复制", Accelerator: "CmdOrCtrl+C", Disabled: true, Click: func(*mygo.MenuItem, *mygo.Window) {
+	return &mygo.MenuItem{Label: locales.MenuCopy(), Accelerator: "CmdOrCtrl+C", Disabled: true, Click: func(*mygo.MenuItem, *mygo.Window) {
 		a.smartCopy()
 	}}
 }
@@ -476,25 +603,26 @@ func (a *app) smartCopy() {
 }
 
 func (a *app) trayMenu() *mygo.Menu {
-	label := "未配置模型"
+	label := locales.TrayNoModel()
 	if p, ok := a.config().SceneProvider("text"); ok {
 		label = p.Label()
 	}
+	name := appName()
 	return mygo.NewMenu([]*mygo.MenuItem{
-		{Label: appName() + " · 就绪", Disabled: true},
+		{Label: locales.TrayReady(name), Disabled: true},
 		mygo.Separator(),
-		{Label: "打开翻译面板", Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
-		{Label: "截图识别并翻译", Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.startCapture() }},
-		{Label: "划词悬浮小图标", Type: mygo.MenuItemCheckbox, Checked: a.config().SelectionTrigger,
+		{Label: locales.TrayOpenPanel(), Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
+		{Label: locales.TrayScreenshotOCR(), Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.startCapture() }},
+		{Label: locales.TraySelectionTrigger(), Type: mygo.MenuItemCheckbox, Checked: a.config().SelectionTrigger,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 				_ = a.kernel.SetSelectionBehavior(it.Checked, a.config().ClipboardFallback)
 			}},
 		mygo.Separator(),
-		{Label: "当前模型：" + label, Disabled: true},
-		{Label: "偏好设置…", Accelerator: "CmdOrCtrl+Comma", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabGeneral) }},
-		{Label: "关于" + appName(), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabAbout) }},
+		{Label: locales.TrayCurrentModel(label), Disabled: true},
+		{Label: locales.TrayPreferences(), Accelerator: "CmdOrCtrl+Comma", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabGeneral) }},
+		{Label: locales.TrayAboutApp(name), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabAbout) }},
 		mygo.Separator(),
-		{Label: "退出" + appName(), Accelerator: "CmdOrCtrl+Q", Role: mygo.RoleQuit},
+		{Label: locales.TrayQuitApp(name), Accelerator: "CmdOrCtrl+Q", Role: mygo.RoleQuit},
 	})
 }
 
@@ -558,6 +686,7 @@ func main() {
 		}
 	} else {
 		dataDir = dir
+		loadUserLocales(dataDir)
 		// Sign-in diagnostics land next to the config, so a stuck login
 		// has something to show.
 		if f, err := os.OpenFile(filepath.Join(dir, "auth-debug.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {

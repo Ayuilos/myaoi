@@ -9,6 +9,7 @@ import (
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
@@ -20,7 +21,9 @@ const (
 	onboardHeight = 560
 )
 
-var onboardSteps = []string{"系统权限", "配置模型", "快捷键说明", "完成"}
+func onboardSteps() []string {
+	return []string{locales.OnboardStepPermissions(), locales.OnboardStepModel(), locales.OnboardStepShortcuts(), locales.OnboardStepDone()}
+}
 
 // onboarding is the state of the first-run guide.
 type onboarding struct {
@@ -122,7 +125,7 @@ func (a *app) showOnboarding() {
 	}
 	o := newOnboarding(a)
 	a.onboardWin = mygo.NewWindow(mygo.WindowOptions{
-		Title:           "欢迎使用" + appName(),
+		Title:           locales.OnboardWindowTitle(appName()),
 		Width:           onboardWidth,
 		Height:          onboardHeight,
 		DisableResize:   true,
@@ -170,7 +173,7 @@ func (a *app) onboardingView(o *onboarding) {
 	refresh := func() {
 		if runtime.GOOS == "darwin" {
 			o.axGranted.Set(a.desk.trusted())
-			o.scrGranted.Set(permissionflow.Allowed(permissionflow.ScreenRecording))
+			o.scrGranted.Set(a.screenAllowed())
 		}
 	}
 	c.Post(refresh)
@@ -190,8 +193,9 @@ func (a *app) onboardingView(o *onboarding) {
 
 	ui.Column().Style(obPage).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
-			for i, label := range onboardSteps {
-				ui.Text(label).Style(s.Dynamic(func() s.Attr {
+			for i := range len(onboardSteps()) {
+				i := i
+				ui.Text(func() string { return onboardSteps()[i] }).Style(s.Dynamic(func() s.Attr {
 					if o.step.Get() == i {
 						return stepOn
 					}
@@ -212,31 +216,31 @@ func (a *app) permissionsStep(o *onboarding) {
 			ui.Image(mascot()).Style(s.Width(48), s.Height(48))
 		})
 		ui.Column().Style(s.Gap(4), s.Grow(1)).Children(func() {
-			ui.Text("授予必要的系统权限").Style(obTitle)
-			ui.Text("喵译仅在本地读取你的选区文字与框选截图，不会上传或记录你的历史内容。").Style(caption)
+			ui.Text(locales.OnboardPermTitle).Style(obTitle)
+			ui.Text(func() string { return locales.OnboardPermDesc(appName()) }).Style(caption)
 		})
 	})
-	perm := func(title, note string, granted *ui.Signal[bool], p permissionflow.Permission) {
+	perm := func(title, note func() string, granted *ui.Signal[bool], p permissionflow.Permission) {
 		ui.Row().Style(permCard).Children(func() {
 			ui.Column().Style(rowLabel).Children(func() {
 				ui.Text(title).Style(s.FontWeight(s.Bold))
 				ui.Text(note).Style(caption)
 			})
-			ui.Show(granted, func() { ui.Text("已授权").Style(badge) }, func() {
-				ui.Button("去系统设置授权").Style(smallButton).OnClick(func() {
-					go permissionflow.Guide(context.Background(), p, permissionflow.GuideOptions{Name: "Myaoi"})
+			ui.Show(granted, func() { ui.Text(locales.GeneralPermGranted).Style(badge) }, func() {
+				ui.Button(locales.OnboardPermBtn).Style(smallButton).OnClick(func() {
+					a.guidePermission(p)
 				})
 			})
 		})
 	}
-	perm("辅助功能权限", "用于读取你选中的文字，并把结果替换回原文", o.axGranted, permissionflow.Accessibility)
-	perm("屏幕录制权限", "用于截图识别文字", o.scrGranted, permissionflow.ScreenRecording)
-	ui.Text("屏幕录制权限授权后，需要退出并重新打开喵译才会生效。").Style(caption)
+	perm(locales.GeneralPermAxTitle, locales.GeneralPermAxNote, o.axGranted, permissionflow.Accessibility)
+	perm(locales.GeneralPermScrTitle, locales.GeneralPermScrNote, o.scrGranted, permissionflow.ScreenRecording)
+	ui.Text(func() string { return locales.OnboardPermScrRestart(appName()) }).Style(caption)
 	ui.Spacer()
 	ui.Row().Style(obButtons).Children(func() {
 		ui.Spacer()
-		ui.Button("稍后配置").OnClick(func() { o.step.Set(1) })
-		ui.PrimaryButton("继续").OnClick(func() { o.step.Set(1) })
+		ui.Button(locales.OnboardLater).OnClick(func() { o.step.Set(1) })
+		ui.PrimaryButton(locales.OnboardContinue).OnClick(func() { o.step.Set(1) })
 	})
 }
 
@@ -265,29 +269,33 @@ func providerKeyURL(kind string) string {
 func providerBlurb(kind string) string {
 	switch kind {
 	case kindWorkbuddy:
-		return "登录腾讯 WorkBuddy 账号，使用其内置的 DeepSeek、Kimi、GLM 等模型"
+		return locales.OnboardBlurbWorkbuddy()
 	case kindDeepseek:
-		return "在 platform.deepseek.com 申请 API Key"
+		return locales.OnboardBlurbDeepseek()
 	case kindQwen:
-		return "在阿里云百炼平台申请 API Key"
+		return locales.OnboardBlurbQwen()
 	case kindOpenRouter:
-		return "一个 Key 使用各家模型，含可直接选用的免费模型"
+		return locales.OnboardBlurbOpenRouter()
 	case kindOpenAI:
-		return "在 platform.openai.com 申请 API Key"
+		return locales.OnboardBlurbOpenAI()
 	case kindAnthropic:
-		return "在 console.anthropic.com 申请 API Key"
+		return locales.OnboardBlurbAnthropic()
 	case kindGemini:
-		return "在 aistudio.google.com 申请 API Key"
+		return locales.OnboardBlurbGemini()
 	}
-	return "填写一个 OpenAI 兼容接口的地址"
+	return locales.OnboardBlurbCustom()
 }
 
 func (a *app) modelStep(o *onboarding) {
-	ui.Text("配置模型").Style(obTitle)
-	ui.Text("喵译使用你自己的 AI 服务，密钥只保存在系统钥匙串中。").Style(caption)
+	c := ui.Current()
+	ui.Text(locales.OnboardStepModel).Style(obTitle)
+	ui.Text(func() string { return locales.OnboardModelDesc(appName()) }).Style(caption)
 	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-		ui.Text("地区").Style(caption)
-		ui.Segmented(o.region, "中国大陆", "海外", "自定义").Label("地区")
+		ui.Text(locales.OnboardRegion).Style(caption)
+		ui.Dynamic(func() {
+			_ = c.Locale()
+			ui.Segmented(o.region, locales.GroupCN(), locales.GroupGlobal(), locales.GroupCustom()).Label(locales.OnboardRegion())
+		})
 	})
 	ui.Watch(o.region.Get, func(r, prev int) {
 		if r != prev {
@@ -295,11 +303,12 @@ func (a *app) modelStep(o *onboarding) {
 		}
 	})
 	ui.Dynamic(func() {
+		_ = c.Locale()
 		idxs := kindsOf(o.region.Get())
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
 			for _, i := range idxs {
 				i := i
-				ui.Button(providerKinds[i].Name).Style(s.Dynamic(func() s.Attr {
+				ui.Button(localizedKindName(providerKinds[i].Kind)).Style(s.Dynamic(func() s.Attr {
 					if o.kind.Get() == i {
 						return provCardOn
 					}
@@ -310,6 +319,7 @@ func (a *app) modelStep(o *onboarding) {
 	})
 	// The hint is itself the link to the kind's key page when there is one.
 	ui.Dynamic(func() {
+		_ = c.Locale()
 		k := providerKinds[o.kind.Get()].Kind
 		if u := providerKeyURL(k); u != "" {
 			ui.Link(providerBlurb(k), u).Style(s.FontSize(12)).Label(providerBlurb(k))
@@ -324,24 +334,24 @@ func (a *app) modelStep(o *onboarding) {
 	ui.Show(func() bool { return kind() == kindOpenRouter }, func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Show(o.loggingIn, func() {
-				ui.Text("请在浏览器中完成授权…").Style(statusText)
-				ui.Button("取消").Style(smallButton).OnClick(func() {
+				ui.Text(locales.ProvidersBrowserAuthWait).Style(statusText)
+				ui.Button(locales.ProvidersCancel).Style(smallButton).OnClick(func() {
 					if o.cancel != nil {
 						o.cancel()
 					}
 				})
 			}, func() {
-				ui.Button("一键连接 OpenRouter（推荐）").OnClick(func() { a.onboardingORSignIn(o) })
+				ui.Button(locales.ProvidersORConnectRec).OnClick(func() { a.onboardingORSignIn(o) })
 			})
-			ui.Text("或粘贴 Key：").Style(caption)
+			ui.Text(locales.OnboardOrPasteKey).Style(caption)
 		})
 	})
 	ui.Show(func() bool { return kind() != kindWorkbuddy && kind() != kindCustom }, func() {
 		ui.TextInput(o.key).Password(true).Placeholder("API Key").Label("API Key").Style(fieldStyle)
 	})
 	ui.Show(func() bool { return kind() == kindCustom }, func() {
-		ui.TextInput(o.base).Placeholder("http://127.0.0.1:11434/v1").Label("接口地址").Style(fieldStyle)
-		ui.TextInput(o.key).Password(true).Placeholder("API Key（没有可留空）").Label("API Key").Style(fieldStyle)
+		ui.TextInput(o.base).Placeholder("http://127.0.0.1:11434/v1").Label(locales.ProvidersBaseURL()).Style(fieldStyle)
+		ui.TextInput(o.key).Password(true).Placeholder(locales.ProvidersKeyOptionalPlaceholder).Label("API Key").Style(fieldStyle)
 	})
 	a.modelPicker(o.post, o.model, o.models, o.fetching, o.status, func() provider {
 		return a.onboardingProvider(o)
@@ -349,12 +359,12 @@ func (a *app) modelStep(o *onboarding) {
 	ui.Text(o.status).Style(statusText)
 	ui.Spacer()
 	ui.Row().Style(obButtons).Children(func() {
-		ui.Button("上一步").OnClick(func() { o.step.Set(0) }).Hidden(runtime.GOOS != "darwin")
+		ui.Button(locales.OnboardPrev).OnClick(func() { o.step.Set(0) }).Hidden(runtime.GOOS != "darwin")
 		ui.Spacer()
-		ui.Button("跳过").OnClick(func() { o.step.Set(2) })
-		ui.PrimaryButton("继续").OnClick(func() {
+		ui.Button(locales.OnboardSkip).OnClick(func() { o.step.Set(2) })
+		ui.PrimaryButton(locales.OnboardContinue).OnClick(func() {
 			if err := a.saveOnboardingProvider(o); err != nil {
-				o.status.Set(err.Error())
+				o.status.Set(localizeCoreError(err))
 				return
 			}
 			o.step.Set(2)
@@ -367,22 +377,22 @@ func (a *app) modelStep(o *onboarding) {
 func (a *app) wbSignInView(o *onboarding) {
 	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Show(func() bool { return o.account.Get() != "" }, func() {
-			ui.Text(func() string { return "已登录 · " + o.account.Get() }).Style(badge)
+			ui.Text(func() string { return locales.ProvidersSignedInAs(o.account.Get()) }).Style(badge)
 		}, func() {
 			ui.Show(o.loggingIn, func() {
-				ui.Text("请在浏览器中完成登录…").Style(statusText)
-				ui.Button("取消").Style(smallButton).OnClick(func() {
+				ui.Text(locales.ProvidersWaitBrowserLogin).Style(statusText)
+				ui.Button(locales.ProvidersCancel).Style(smallButton).OnClick(func() {
 					if o.cancel != nil {
 						o.cancel()
 					}
 				})
 			}, func() {
-				ui.PrimaryButton("登录 WorkBuddy").OnClick(func() { a.onboardingSignIn(o) })
+				ui.PrimaryButton(locales.ProvidersSignInWB).OnClick(func() { a.onboardingSignIn(o) })
 			})
 		})
 	})
-	ui.Link("或者粘贴 API Key（在 workbuddy.cn/profile/keys 创建）→", wbKeysPage).Style(s.FontSize(12)).Label("在 workbuddy.cn 创建 API Key")
-	ui.TextInput(o.key).Password(true).Placeholder("API Key（可选，代替登录）").Label("API Key").Style(fieldStyle)
+	ui.Link(locales.OnboardWBKeyLink(), wbKeysPage).Style(s.FontSize(12)).Label(locales.OnboardWBKeyLinkLabel())
+	ui.TextInput(o.key).Password(true).Placeholder(locales.OnboardWBKeyPlaceholder).Label("API Key").Style(fieldStyle)
 }
 
 // onboardingSignIn runs the browser sign-in of the guide's WorkBuddy
@@ -405,12 +415,12 @@ func (a *app) onboardingORSignIn(o *onboarding) {
 			o.loggingIn.Set(false)
 			if err != nil {
 				if ctx.Err() == nil {
-					o.status.Set("连接失败：" + err.Error())
+					o.status.Set(locales.ProvidersConnectFailed(localizeCoreError(err)))
 				}
 				return
 			}
 			o.key.Set(key)
-			o.status.Set("已连接 OpenRouter，选择模型后继续")
+			o.status.Set(locales.OnboardORConnected())
 		})
 	}()
 }
@@ -432,13 +442,13 @@ func (a *app) onboardingSignIn(o *onboarding) {
 			o.loggingIn.Set(false)
 			if err != nil {
 				if ctx.Err() == nil {
-					o.status.Set("登录失败：" + err.Error())
+					o.status.Set(locales.ProvidersSignInFailed(localizeCoreError(err)))
 				}
 				return
 			}
 			name := account
 			if name == "" {
-				name = "WorkBuddy 账号"
+				name = locales.ProvidersWBDefaultAccount()
 			}
 			o.account.Set(name)
 			a.fetchModels(post, o.model, o.models, o.fetching, o.status, provider, true)
@@ -463,13 +473,13 @@ func (a *app) onboardingProvider(o *onboarding) provider {
 // input, a dropdown of the models fetched, and the fetch button.
 func (a *app) modelPicker(post func(func()), model *ui.Signal[string], models *ui.Signal[[]modelOption], fetching *ui.Signal[bool], status *ui.Signal[string], p func() provider, key func() string) {
 	ui.Row().Style(settingRow).Children(func() {
-		ui.TextInput(model).Placeholder("模型 ID").Label("模型").Style(s.Grow(1))
-		ui.Button("获取模型列表").Style(smallButton).Disabled(fetching.Get).OnClick(func() {
+		ui.TextInput(model).Placeholder(locales.ProvidersModelPlaceholder).Label(locales.ProvidersModelLabel()).Style(s.Grow(1))
+		ui.Button(locales.ProvidersFetchModelsBtn).Style(smallButton).Disabled(fetching.Get).OnClick(func() {
 			a.fetchModels(post, model, models, fetching, status, p(), false, key())
 		})
 	})
 	ui.Show(func() bool { return len(models.Get()) > 0 }, func() {
-		ui.Select(model, modelIDs(models)).Label("选择模型").Style(s.Width(s.Fill))
+		ui.Select(model, modelIDs(models)).Label(locales.ProvidersSelectModelLabel()).Style(s.Width(s.Fill))
 	})
 }
 
@@ -494,7 +504,7 @@ func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *u
 	}
 	fetching.Set(true)
 	if !silent {
-		status.Set("正在获取模型列表…")
+		status.Set(locales.ProvidersFetchingModels())
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -507,7 +517,7 @@ func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *u
 		post(func() {
 			fetching.Set(false)
 			if err != nil {
-				status.Set("获取模型列表失败：" + err.Error())
+				status.Set(locales.ProvidersFetchFailed(localizeCoreError(err)))
 				return
 			}
 			models.Set(list)
@@ -521,7 +531,7 @@ func (a *app) fetchModels(post func(func()), model *ui.Signal[string], models *u
 				}
 				model.Set(pick)
 			}
-			status.Set("找到 " + itoa(len(list)) + " 个模型")
+			status.Set(locales.ProvidersModelsFound(len(list)))
 		})
 	}()
 }
@@ -541,26 +551,26 @@ func (a *app) saveOnboardingProvider(o *onboarding) error {
 }
 
 func (a *app) keysStep(o *onboarding) {
-	ui.Text("快捷键说明").Style(obTitle)
+	ui.Text(locales.OnboardKeysTitle).Style(obTitle)
 	ui.Column().Style(group).Children(func() {
 		for _, r := range [][2]string{
-			{"唤出面板，有选中文字时自动翻译", keysText(a.config().PanelShortcut)},
-			{"截图识别并翻译", keysText(a.config().OCRShortcut)},
-			{"在面板里切换翻译 / 重排 / 截图 / 模板", "Tab"},
-			{"执行 · 换行", "↵ · ⇧↵"},
-			{"用结果替换原来选中的文字", ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
-			{"关闭面板", "Esc"},
+			{locales.OnboardKeySummon(), keysText(a.config().PanelShortcut)},
+			{locales.TrayScreenshotOCR(), keysText(a.config().OCRShortcut)},
+			{locales.OnboardKeySwitch(), "Tab · " + ui.ShortcutText(ui.Cmd, ui.Key1) + "–4"},
+			{locales.OnboardKeyRunNewline(), "↵ · ⇧↵"},
+			{locales.OnboardKeyReplace(), ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
+			{locales.OnboardKeyClose(), "Esc"},
 		} {
 			settingRowView(r[0], "", func() { ui.Text(r[1]).Style(badge) })
 		}
 	})
-	ui.Text("快捷键可以在设置 › 通用里修改。").Style(caption)
+	ui.Text(locales.OnboardKeysHint).Style(caption)
 	ui.Spacer()
 	ui.Row().Style(obButtons).Children(func() {
-		ui.Button("上一步").OnClick(func() { o.step.Set(1) })
+		ui.Button(locales.OnboardPrev).OnClick(func() { o.step.Set(1) })
 		ui.Spacer()
-		ui.Button("试一试").OnClick(func() { a.show() })
-		ui.PrimaryButton("继续").OnClick(func() { o.step.Set(3) })
+		ui.Button(locales.OnboardTryIt).OnClick(func() { a.show() })
+		ui.PrimaryButton(locales.OnboardContinue).OnClick(func() { o.step.Set(3) })
 	})
 }
 
@@ -569,12 +579,12 @@ func (a *app) doneStep(o *onboarding) {
 		ui.Box().Style(s.Width(120), s.Height(120), s.Radius(28), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Image(mascot()).Style(s.Width(88), s.Height(88))
 		})
-		ui.Text("一切就绪").Style(obTitle)
-		ui.Text("喵译会待在菜单栏里。选中文字，按 " + keysText(a.config().PanelShortcut) + " 就能翻译。").Style(caption)
+		ui.Text(locales.OnboardDoneTitle).Style(obTitle)
+		ui.Text(func() string { return locales.OnboardDoneDesc(appName(), keysText(a.config().PanelShortcut)) }).Style(caption)
 	})
 	ui.Row().Style(obButtons).Children(func() {
 		ui.Spacer()
-		ui.PrimaryButton("开始使用").OnClick(func() {
+		ui.PrimaryButton(locales.OnboardStartUsing).OnClick(func() {
 			a.finishOnboarding()
 			a.show()
 		})

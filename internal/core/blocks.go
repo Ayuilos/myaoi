@@ -39,11 +39,13 @@ type BlockSpec struct {
 // already bound to the step's provider; EmitDelta is nil for non-streaming
 // blocks.
 type BlockInput struct {
-	Text             string
-	Image            []byte
-	InputText        string
-	TargetLang       string
-	DefaultOCREngine string
+	Text               string
+	Image              []byte
+	InputText          string
+	TargetLang         string
+	RewriteStyle       *int
+	RewriteInstruction string
+	DefaultOCREngine   string
 	Source           SourceContext
 	StepOutputs      map[string]string
 	Params           map[string]any
@@ -477,6 +479,12 @@ func handleRewriteBlock(ctx context.Context, in BlockInput) (string, error) {
 	instruction := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "instruction"), in))
 	if n, ok := intParam(in.Params, "style_index"); ok && n >= 0 && n < len(RewriteStyles) {
 		instruction = RewriteStyles[n].Instruction
+	} else if instruction == "" {
+		if in.RewriteStyle != nil && *in.RewriteStyle >= 0 && *in.RewriteStyle < len(RewriteStyles) {
+			instruction = RewriteStyles[*in.RewriteStyle].Instruction
+		} else if s := strings.TrimSpace(in.RewriteInstruction); s != "" {
+			instruction = s
+		}
 	}
 	if instruction == "" {
 		instruction = "Improve its clarity and structure."

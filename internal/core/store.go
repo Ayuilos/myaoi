@@ -56,6 +56,12 @@ func (s *Store) provider(id string) (Provider, bool) {
 	return s.cfg.Provider(id)
 }
 
+func (s *Store) warmVault(create bool) {
+	if v, ok := s.secrets.(*Vault); ok {
+		_ = v.Warm(create)
+	}
+}
+
 func (s *Store) apiKey(p Provider) string {
 	key, err := s.secrets.Get(p.SecretKey())
 	if err != nil || len(key) == 0 {
@@ -136,6 +142,7 @@ func (s *Store) saveSession(p Provider, sess *wbSession) error {
 	if sess == nil {
 		return nil
 	}
+	s.warmVault(true)
 	data, err := json.Marshal(sess)
 	if err != nil {
 		return err

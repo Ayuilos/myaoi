@@ -2,16 +2,33 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/ui"
 )
 
 func settingsHarness(t *testing.T, cfg config, secrets *memSecrets) (*harness, *ui.Tester) {
 	h := newHarness(t, cfg, secrets)
-	return h, ui.NewTester(h.a.settingsView, settingsWidth, 1800)
+	tt := ui.NewTester(h.a.settingsView, settingsWidth, 1800)
+	t.Cleanup(func() { tt.SetLocale("") })
+	h.mu.Lock()
+	h.settingsTT = tt
+	h.mu.Unlock()
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	h.a.settings.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	return h, tt
 }
 
 func TestSettingsProviders(t *testing.T) {
@@ -169,8 +186,15 @@ func TestSettingsTemplateEditor(t *testing.T) {
 	a := h.a
 	a.settings.open(a, tabTemplates, newTemplateID)
 	tt.Frame()
-	if !tt.HasText("新建流水线") {
-		t.Fatalf("texts %q", tt.Texts())
+	if !tt.HasText("新建流水线") || !tt.HasText("✦ 用 AI 辅助") || tt.HasText("描述你的需求") {
+		t.Fatalf("manual new editor should keep AI composer collapsed by default: %q", tt.Texts())
+	}
+	if err := tt.Click("✦ 用 AI 辅助"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("收起 AI 辅助") {
+		t.Fatalf("AI toggle did not expand composer: %q", tt.Texts())
 	}
 	h.reply = `{"id":"custom.comment_tr","name":"代码注释翻译","description":"只翻译注释","input":"text","enabled":true,"stages":[{"id":"main","steps":[{"id":"tr","name":"翻译注释","block":"prompt","config":{"prompt":"Translate only the comments into {{target_lang}}.\n\n{{prev}}"}}]}]}`
 	if err := tt.Focus("描述你的需求"); err != nil {
@@ -222,10 +246,25 @@ func TestSettingsBuiltinTemplateIsReadOnly(t *testing.T) {
 	if !tt.HasText("复制为自定义") || tt.HasText("✓ 保存流水线") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
+	// Read-only built-in flows must not show or allow AI refinement.
+	for _, forbidden := range []string{"✦ 用 AI 辅助", "✦ 用 AI 组合或微调流水线", "描述你的需求", "更新流水线"} {
+		if tt.HasText(forbidden) {
+			t.Fatalf("built-in flow should not display AI refine UI (%q): %q", forbidden, tt.Texts())
+		}
+	}
+	a.settings.aiAsk.Set("把语气改得更活泼")
+	a.draftFlow(a.settings)
+	tt.Frame()
+	if !a.settings.tBuiltin.Peek() || len(h.requests()) != 0 {
+		t.Fatalf("draftFlow should be a no-op on built-in flow: builtin=%v reqs=%d", a.settings.tBuiltin.Peek(), len(h.requests()))
+	}
 	if err := tt.Click("复制为自定义"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if !tt.HasText("✦ 用 AI 辅助") {
+		t.Fatalf("duplicated custom flow should expose AI assist toggle: %q", tt.Texts())
+	}
 	if err := tt.Click("✓ 保存流水线"); err != nil {
 		t.Fatal(err)
 	}
@@ -237,16 +276,9 @@ func TestSettingsBuiltinTemplateIsReadOnly(t *testing.T) {
 func TestSettingsGeneral(t *testing.T) {
 	h, tt := settingsHarness(t, testConfig(), newSecrets())
 	a := h.a
-	registered := 0
-	a.registerKeys = func() []string { registered++; return nil }
-	// General tab should no longer contain blocklist, external integration, or Danger Zone.
-	if tt.HasText("应用黑名单") || tt.HasText("Danger Zone") || tt.HasText("外部 CLI / Agent 集成") {
-		t.Fatalf("advanced items still in general tab: %q", tt.Texts())
-	}
-	a.settings.panelKeys.Set(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyT})
-	tt.Frame()
-	if !strings.EqualFold(a.config().PanelShortcut, "Alt+T") || registered != 1 || !tt.HasText("快捷键已更新") {
-		t.Errorf("shortcut %q, registered %d", a.config().PanelShortcut, registered)
+	// General tab should no longer contain shortcuts, blocklist, external integration, or Danger Zone.
+	if tt.HasText("全局快捷键") || tt.HasText("应用黑名单") || tt.HasText("Danger Zone") || tt.HasText("外部 CLI / Agent 集成") {
+		t.Fatalf("unexpected sections in general tab: %q", tt.Texts())
 	}
 	a.settings.clip.Set(false)
 	a.settings.trigger.Set(true)
@@ -256,12 +288,103 @@ func TestSettingsGeneral(t *testing.T) {
 	}
 	a.settings.tab.Set(tabAppearance)
 	tt.Frame()
+	if tt.HasText("快捷键参考") || tt.HasText("面板内快捷键") {
+		t.Fatalf("shortcuts reference should live in dedicated Shortcuts tab, not Appearance: %q", tt.Texts())
+	}
 	a.settings.theme.Set(1)
 	a.settings.fontSz.Set(2)
 	tt.Frame()
 	h.tt.Frame()
 	if a.config().Theme != 1 || a.config().FontSize != 2 || a.panel.fontSize.Peek() != 2 {
 		t.Errorf("appearance %d %d", a.config().Theme, a.config().FontSize)
+	}
+}
+
+func TestSettingsShortcutsTabAndLiveHints(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+	registered := 0
+	a.registerKeys = func() []string { registered++; return nil }
+
+	// Without modifier held, sidebar tab keycaps (e.g. ⌘6, ⌘8) and close-window hint are hidden.
+	cmd1 := ui.ShortcutText(ui.Cmd, ui.Key1)
+	cmd6 := ui.ShortcutText(ui.Cmd, ui.Key6)
+	cmd8 := ui.ShortcutText(ui.Cmd, ui.Key8)
+	cmdW := ui.ShortcutText(ui.Cmd, ui.KeyW)
+	if tt.HasText(cmd6) || tt.HasText(cmd8) || tt.HasText(cmdW+" 关闭窗口") {
+		t.Fatalf("modifier hints should not appear before Cmd is held: %q", tt.Texts())
+	}
+
+	// Holding Cmd reveals tab keycaps (⌘1..⌘8) and close-window hint.
+	tt.HoldModifiers(ui.Cmd)
+	for _, want := range []string{cmd1, cmd6, cmd8, cmdW + " 关闭窗口"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q while Cmd held in settings: %q", want, tt.Texts())
+		}
+	}
+	tt.HoldModifiers(0)
+	if tt.HasText(cmd6) || tt.HasText(cmd8) || tt.HasText(cmdW+" 关闭窗口") {
+		t.Fatalf("modifier hints did not clear after releasing Cmd: %q", tt.Texts())
+	}
+
+	// Switch to Shortcuts tab via Cmd+6 and verify all shortcut sections and recorder work.
+	tt.Key(ui.Cmd, ui.Key6)
+	tt.HoldModifiers(0)
+	if st.tab.Peek() != tabShortcuts {
+		t.Fatalf("Cmd+6 tab = %d, want %d", st.tab.Peek(), tabShortcuts)
+	}
+	for _, want := range []string{"全局快捷键", "面板内快捷键", "流水线列表快捷键", "设置窗口快捷键"} {
+		if !tt.HasText(want) {
+			t.Fatalf("shortcuts tab missing %q in %q", want, tt.Texts())
+		}
+	}
+	st.panelKeys.Set(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyT})
+	tt.Frame()
+	if !strings.EqualFold(a.config().PanelShortcut, "Alt+T") || registered != 1 || !tt.HasText("快捷键已更新") {
+		t.Errorf("shortcut %q, registered %d", a.config().PanelShortcut, registered)
+	}
+
+	// Cmd+2 switches to Panel Tabs; Cmd+3 switches to Providers; Cmd+4 switches to Flows; Cmd+N creates a new flow; Cmd+S saves it.
+	tt.Key(ui.Cmd, ui.Key2)
+	if st.tab.Peek() != tabPanelSlots {
+		t.Fatalf("Cmd+2 tab = %d, want %d", st.tab.Peek(), tabPanelSlots)
+	}
+	tt.Key(ui.Cmd, ui.Key3)
+	if st.tab.Peek() != tabProviders {
+		t.Fatalf("Cmd+3 tab = %d, want %d", st.tab.Peek(), tabProviders)
+	}
+	tt.Key(ui.Cmd, ui.Key4)
+	if st.tab.Peek() != tabTemplates {
+		t.Fatalf("Cmd+4 tab = %d, want %d", st.tab.Peek(), tabTemplates)
+	}
+	tt.HoldModifiers(ui.Cmd)
+	if !tt.HasText(ui.ShortcutText(ui.Cmd, ui.KeyN)) {
+		t.Fatalf("flows list missing Cmd+N badge while Cmd held: %q", tt.Texts())
+	}
+	tt.HoldModifiers(0)
+	tt.Key(ui.Cmd, ui.KeyN)
+	if st.tplEditing.Peek() != newTemplateID || st.aiComposeMode.Peek() {
+		t.Fatalf("Cmd+N did not open manual new flow editor: editing=%q compose=%v", st.tplEditing.Peek(), st.aiComposeMode.Peek())
+	}
+	st.tName.Set("快捷保存测试流")
+	st.tPrompt.Set("请处理：\n{{prev}}")
+	tt.HoldModifiers(ui.Cmd)
+	if !tt.HasText(ui.ShortcutText(ui.Cmd, ui.KeyS)) {
+		t.Fatalf("flow editor missing Cmd+S badge while Cmd held: %q", tt.Texts())
+	}
+	tt.HoldModifiers(0)
+	tt.Key(ui.Cmd, ui.KeyS)
+	tt.HoldModifiers(0)
+	if len(a.config().Flows) != 1 || a.config().Flows[0].Name != "快捷保存测试流" {
+		t.Fatalf("Cmd+S did not save custom flow: status=%q flows=%+v", st.tStatus.Peek(), a.config().Flows)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("settings untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("settings static effects: %q", e)
 	}
 }
 
@@ -306,6 +429,10 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	a := h.a
 	o := newOnboarding(a)
 	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
 	o.step.Set(1)
 	tt.Frame()
 	if err := tt.Click("海外"); err != nil {
@@ -350,6 +477,19 @@ func TestViewsTrackSignals(t *testing.T) {
 	}
 	h.a.settings.editTemplate(h.a, "builtin.ocr_academic")
 	tt.Frame()
+	h.a.settings.startAICompose(h.a)
+	tt.Frame()
+	h.a.settings.editTemplate(h.a, newTemplateID)
+	h.a.settings.aiPanelOpen.Set(true)
+	tt.Frame()
+	h.a.settings.tab.Set(tabPanelSlots)
+	tt.Frame()
+	if sls := h.a.settings.panelSlots.Peek(); len(sls) > 1 {
+		h.a.settings.selectSlot(sls[1].ID)
+		tt.Frame()
+		h.a.settings.selectSlot(sls[0].ID)
+		tt.Frame()
+	}
 	h.a.settings.tab.Set(tabProviders)
 	h.a.settings.editProvider(h.a, "openai")
 	tt.Frame()
@@ -357,19 +497,28 @@ func TestViewsTrackSignals(t *testing.T) {
 	tt.Frame()
 	o := newOnboarding(h.a)
 	ot := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
-	for i := range onboardSteps {
+	t.Cleanup(func() { ot.SetLocale("") })
+	ot.SetLocale("")
+	ot.SetLocale("zh-Hans")
+	ot.Frame()
+	for i := range onboardSteps() {
 		o.step.Set(i)
 		ot.Frame()
 	}
 	h.a.panel.input.Set("x")
 	h.a.run()
 	h.idle()
-	for m := range modeLabels {
+	for m := range modeCount {
 		if m != modeOCR {
 			h.a.selectMode(m)
 			h.idle()
 		}
 	}
+	tt.HoldModifiers(ui.Cmd)
+	tt.HoldModifiers(0)
+	h.tt.HoldModifiers(ui.Cmd)
+	h.tt.HoldModifiers(ui.Alt)
+	h.tt.HoldModifiers(0)
 	for name, x := range map[string]*ui.Tester{"settings": tt, "onboarding": ot, "panel": h.tt} {
 		if u := x.Untracked(); len(u) > 0 {
 			t.Errorf("%s reads signals once: %q", name, u)
@@ -409,5 +558,304 @@ func TestSettingsSyncPreservesUnsavedDraft(t *testing.T) {
 	}
 	if st.tplEditing.Peek() != newTemplateID || st.tName.Peek() != "未保存草稿" || st.tDesc.Peek() != "草稿说明" || st.tPrompt.Peek() != "草稿提示词 {{text}}" {
 		t.Errorf("draft overwritten: editing=%q name=%q desc=%q prompt=%q", st.tplEditing.Peek(), st.tName.Peek(), st.tDesc.Peek(), st.tPrompt.Peek())
+	}
+}
+
+func TestSettingsGeneralPermissions(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS-only permission section")
+	}
+	h := newHarness(t, testConfig(), newSecrets())
+	h.desk.setUntrusted(true)
+	h.setScreenOK(false)
+	tt := ui.NewTester(h.a.settingsView, settingsWidth, 1800)
+	t.Cleanup(func() { tt.SetLocale("") })
+	h.mu.Lock()
+	h.settingsTT = tt
+	h.mu.Unlock()
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	h.a.settings.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	for _, want := range []string{"系统权限", "辅助功能权限", "屏幕录制权限", "未授权", "点「-」移除后重新添加"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("授予辅助功能权限"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("授予屏幕录制权限"); err != nil {
+		t.Fatal(err)
+	}
+	got := h.guidedPermissions()
+	if len(got) != 2 || got[0] != permissionflow.Accessibility || got[1] != permissionflow.ScreenRecording {
+		t.Fatalf("guided = %v", got)
+	}
+}
+
+func TestSettingsCustomTargetLanguages(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	if !tt.HasText("翻译目标语言") {
+		t.Fatalf("general tab missing target languages section: %q", tt.Texts())
+	}
+	// Add a custom target language.
+	if err := tt.Focus("添加目标语言"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Tiếng Việt")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	h.tt.Frame()
+	if !slices.Contains(a.config().CustomTargetLanguages, "Tiếng Việt") {
+		t.Fatalf("custom target lang not persisted: %q", a.config().CustomTargetLanguages)
+	}
+	if !slices.Contains(a.panel.targetLangs.Peek(), "Tiếng Việt") {
+		t.Fatalf("panel targetLangs missing custom language: %q", a.panel.targetLangs.Peek())
+	}
+	if !tt.HasText("Tiếng Việt") {
+		t.Fatalf("custom target chip not shown: %q", tt.Texts())
+	}
+
+	// Reject prompt-injection / invalid input.
+	a.settings.customTargetEntry.Set("bad\nprompt")
+	a.addCustomTargetLang(a.settings)
+	tt.Frame()
+	if a.settings.customTargetErr.Peek() == "" {
+		t.Fatalf("expected error for invalid target language")
+	}
+	if len(a.config().CustomTargetLanguages) != 1 {
+		t.Fatalf("invalid language persisted: %q", a.config().CustomTargetLanguages)
+	}
+
+	// Remove the custom target language.
+	if err := tt.Click("移除 Tiếng Việt"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+	if len(a.config().CustomTargetLanguages) != 0 {
+		t.Fatalf("custom target lang not removed: %q", a.config().CustomTargetLanguages)
+	}
+	if slices.Contains(a.panel.targetLangs.Peek(), "Tiếng Việt") {
+		t.Fatalf("panel targetLangs still contains removed language: %q", a.panel.targetLangs.Peek())
+	}
+}
+
+func TestSettingsLocaleSwitchAndAIGenerate(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	a := h.a
+	if err := tt.Click("外观与语言"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("界面语言") || !tt.HasText("用 AI 生成新界面语言") {
+		t.Fatalf("appearance tab missing language sections: %q", tt.Texts())
+	}
+
+	// Live switch to English and verify both settings and panel update in place.
+	if err := tt.Click("切换 en"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+	if !tt.HasText("Appearance & Language") || !tt.HasText("Interface Language") {
+		t.Fatalf("settings did not switch to English: %q", tt.Texts())
+	}
+	if !h.tt.HasText("Settings") || !h.tt.HasText("Translate") {
+		t.Fatalf("panel did not switch to English: %q", h.tt.Texts())
+	}
+
+	// Switch back to Simplified Chinese.
+	if err := tt.Click("Use zh-Hans"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+	if !tt.HasText("外观与语言") || !h.tt.HasText("设置") {
+		t.Fatalf("did not switch back to zh-Hans: settings=%q panel=%q", tt.Texts(), h.tt.Texts())
+	}
+
+	// Mock AI stream to translate every batch cleanly while preserving placeholders.
+	h.stream = func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+		var batch []struct {
+			Key    string `json:"key"`
+			Source string `json:"source"`
+		}
+		if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+			return err
+		}
+		out := make(map[string]string, len(batch))
+		for _, item := range batch {
+			out[item.Key] = "[FR] " + item.Source
+		}
+		raw, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		onDelta(string(raw))
+		return nil
+	}
+
+	// Generate brand-new AI locale pack "fr": should save, hot-load, and switch immediately.
+	a.settings.aiLocaleInput.Set("fr")
+	a.startGenerateLocaleFromInput(a.settings)
+	h.settle(func() bool { tt.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt.Frame()
+	h.tt.Frame()
+
+	frPath := filepath.Join(a.dataDir, "locales", "fr.json")
+	if _, err := os.Stat(frPath); err != nil {
+		t.Fatalf("expected %s to exist: %v", frPath, err)
+	}
+	if !slices.Contains(locales.Catalog.Languages(), "fr") {
+		t.Fatalf("fr not hot-loaded into locales.Catalog: %v", locales.Catalog.Languages())
+	}
+	if got := a.settings.uiChosenLocale.Peek(); got != "fr" {
+		t.Fatalf("uiChosenLocale = %q, want fr", got)
+	}
+	if !tt.HasText("[FR] Appearance & Language") || !h.tt.HasText("[FR] Settings") {
+		t.Fatalf("UI did not hot-switch to generated fr pack: settings=%q panel=%q", tt.Texts(), h.tt.Texts())
+	}
+
+	// Re-translating an already-loaded dynamic pack saves to disk and marks restart required.
+	a.startGenerateLocalePack(a.settings, "fr", false)
+	h.settle(func() bool { tt.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt.Frame()
+	if !a.snapshotPendingLocaleRestart()["fr"] {
+		t.Fatalf("expected fr to be marked pending restart")
+	}
+	if !tt.HasText("[FR] Restart to apply") {
+		t.Fatalf("expected restart badge after retranslate: %q", tt.Texts())
+	}
+
+	// Deleting the pack removes the file and resets chosen locale back to system.
+	a.deleteLocalePack(a.settings, "fr")
+	tt.Frame()
+	h.tt.Frame()
+	if _, err := os.Stat(frPath); !os.IsNotExist(err) {
+		t.Fatalf("expected %s to be deleted, stat err=%v", frPath, err)
+	}
+	if got := a.settings.uiChosenLocale.Peek(); got != "" {
+		t.Fatalf("expected chosen locale reset to system after delete, got %q", got)
+	}
+}
+
+func TestSettingsPanelSlots(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	// General tab no longer embeds the slot editor; open the dedicated「面板功能区」tab.
+	if tt.HasText("面板顶栏预览") {
+		t.Fatalf("General tab should not embed panel slots editor: %q", tt.Texts())
+	}
+	if err := tt.Click("面板功能区"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.tab.Peek() != tabPanelSlots || !tt.HasText("4 / 9") || !tt.HasText("面板顶栏预览") || len(a.config().PanelSlots) != 4 {
+		t.Fatalf("panel slots tab missing defaults: tab=%d len=%d texts=%q", st.tab.Peek(), len(a.config().PanelSlots), tt.Texts())
+	}
+	if tt.HasText("数量上限") {
+		t.Fatalf("max-slots cap picker should be removed: %q", tt.Texts())
+	}
+
+	// Add a 5th slot via the preview bar '+' button; it auto-selects for instant editing.
+	if err := tt.Click("+ 添加功能区"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+	if len(a.config().PanelSlots) != 5 || len(a.panel.slots.Peek()) != 5 || !tt.HasText("5 / 9") {
+		t.Fatalf("adding 5th slot failed: cfg=%d panel=%d texts=%q", len(a.config().PanelSlots), len(a.panel.slots.Peek()), tt.Texts())
+	}
+	fifth := a.config().PanelSlots[4]
+	if st.slotSelected.Peek() != fifth.ID {
+		t.Fatalf("newly added slot not selected: got=%q want=%q", st.slotSelected.Peek(), fifth.ID)
+	}
+
+	// Instant-save rename via slotName signal + instant-save cross-tab chaining chip.
+	st.slotName.Set("译文精修")
+	tt.Frame()
+	h.tt.Frame()
+	if err := tt.Click("引用其他区输出"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+	gotFifth := a.config().PanelSlots[4]
+	if gotFifth.Name != "译文精修" || gotFifth.InputSource.Kind != core.InputSlotOutput || gotFifth.InputSource.FromSlotID != "slot.translate" {
+		t.Fatalf("instant-saved 5th slot = %+v", gotFifth)
+	}
+	if !h.tt.HasText("译文精修") {
+		t.Fatalf("panel header did not sync renamed slot: %q", h.tt.Texts())
+	}
+	if !tt.HasText("自动承接「翻译」的最新输出") {
+		t.Fatalf("missing dynamic chaining description: %q", tt.Texts())
+	}
+
+	// Reorder left via ← button.
+	if err := tt.Click("向左移动"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.config().PanelSlots[3].ID != fifth.ID {
+		t.Fatalf("move left failed: slot[3]=%+v", a.config().PanelSlots[3])
+	}
+
+	// Pin a flow from 「流水线与模板」 tab directly to the top bar.
+	if err := tt.Click("流水线与模板"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("钉到顶栏 论文截图精读"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 6 || a.config().PanelSlots[5].FlowID != "builtin.ocr_academic" || a.config().PanelSlots[5].InputSource.Kind != core.InputScreenshot {
+		t.Fatalf("pinned image flow slot = %+v", a.config().PanelSlots)
+	}
+
+	// Switch back to「面板功能区」, fill up to fixed cap 9, verify 10th is blocked, trim to 1 (min-1 guard), then Reset Defaults.
+	if err := tt.Click("面板功能区"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for len(a.config().PanelSlots) < core.MaxPanelSlotsCap {
+		a.addPanelSlot(st)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != core.MaxPanelSlotsCap || !tt.HasText("9 / 9") {
+		t.Fatalf("expected 9 slots at cap: len=%d", len(a.config().PanelSlots))
+	}
+	a.addPanelSlot(st)
+	if len(a.config().PanelSlots) != core.MaxPanelSlotsCap {
+		t.Fatalf("exceeded fixed cap 9: len=%d", len(a.config().PanelSlots))
+	}
+	for len(a.config().PanelSlots) > 1 {
+		lastID := a.config().PanelSlots[len(a.config().PanelSlots)-1].ID
+		a.deletePanelSlot(st, lastID)
+	}
+	tt.Frame()
+	a.deletePanelSlot(st, a.config().PanelSlots[0].ID)
+	if len(a.config().PanelSlots) != 1 {
+		t.Fatalf("min-1 guard failed: len=%d", len(a.config().PanelSlots))
+	}
+	if err := tt.Click("恢复默认"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 4 || !tt.HasText("4 / 9") {
+		t.Fatalf("reset defaults failed: len=%d", len(a.config().PanelSlots))
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("settings untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("settings static effects: %q", e)
 	}
 }

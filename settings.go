@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"slices"
 	"strconv"
@@ -9,7 +10,10 @@ import (
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -22,21 +26,32 @@ const (
 // Tabs of the settings window.
 const (
 	tabGeneral = iota
+	tabPanelSlots
 	tabProviders
 	tabTemplates
 	tabAppearance
+	tabShortcuts
 	tabAdvanced
 	tabAbout
 )
 
 func tabLabels() []string {
-	return []string{"通用", "服务商与模型", "流水线与模板", "外观", "高级", "关于" + appName()}
+	return []string{
+		locales.SettingsTabGeneral(),
+		locales.SettingsTabPanelSlots(),
+		locales.SettingsTabProviders(),
+		locales.SettingsTabFlows(),
+		locales.SettingsTabAppearance(),
+		locales.SettingsTabShortcuts(),
+		locales.SettingsTabAdvanced(),
+		locales.SettingsTabAbout(appName()),
+	}
 }
 
 var (
 	sidebar         = s.Of(s.Width(190), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface))
 	sideBrand       = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(4, 8, 14, 8))
-	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)))
+	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Gap(6), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	sideItemOn      = s.Of(sideItem, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.Accent.Alpha(0.2))))
 	content         = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
 	contentInner    = s.Of(s.Padding(22, 26), s.Gap(14), s.Width(s.Fill))
@@ -69,13 +84,34 @@ var (
 type settingsState struct {
 	tab         *ui.Signal[int]
 	status      *ui.Signal[string]
+	statusErr   *ui.Signal[bool]
 	loginStatus *ui.Signal[string]
 
 	panelKeys, ocrKeys       *ui.Signal[ui.KeyShortcut]
 	trigger, clip, login     *ui.Signal[bool]
+	axGranted, scrGranted    *ui.Signal[bool]
+	customTargetLangs        *ui.Signal[[]string]
+	customTargetEntry        *ui.Signal[string]
+	customTargetErr          *ui.Signal[string]
+	panelSlots        *ui.Signal[[]core.PanelSlot]
+	slotSelected      *ui.Signal[string]
+	slotLoadedID      string
+	slotName          *ui.Signal[string]
+	slotKind          *ui.Signal[int]
+	slotFlow          *ui.Signal[string]
+	slotOCRSwap       *ui.Signal[bool]
+	slotsStatus       *ui.Signal[string]
+	slotsStatusErr    *ui.Signal[bool]
 	blockEntry               *ui.Signal[string]
 	blocklist                *ui.Signal[[]string]
 	ocrEngine, theme, fontSz *ui.Signal[int]
+	uiChosenLocale           *ui.Signal[string]
+	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
+	aiLocaleInput            *ui.Signal[string]
+	aiLocaleBusy             *ui.Signal[bool]
+	aiLocaleStatus           *ui.Signal[string]
+	aiLocaleStatusErr        *ui.Signal[bool]
+	aiLocaleCancel           context.CancelFunc
 
 	providers                              *ui.Signal[[]core.ProviderStatus]
 	editing                                *ui.Signal[string]
@@ -87,6 +123,7 @@ type settingsState struct {
 	modelList                              *ui.Signal[[]modelOption]
 	providerModels                         *ui.Signal[map[string][]modelOption]
 	pStatus                                *ui.Signal[string]
+	pStatusErr                             *ui.Signal[bool]
 	providersNotice                        *ui.Signal[string]
 	confirmDelete                          *ui.Signal[bool]
 	testingProvider                        *ui.Signal[bool]
@@ -102,6 +139,7 @@ type settingsState struct {
 	sceneTplModel                          *ui.Signal[string]
 	sceneFetching                          *ui.Signal[string]
 	sceneStatus                            *ui.Signal[string]
+	sceneStatusErr                         *ui.Signal[bool]
 	pLoadingEditor                         bool
 	syncingScenes                          bool
 
@@ -110,8 +148,11 @@ type settingsState struct {
 	tplEditing                   *ui.Signal[string]
 	tName, tDesc, tPrompt, tProv *ui.Signal[string]
 	tBuiltin                     *ui.Signal[bool]
+	aiComposeMode, aiPanelOpen   *ui.Signal[bool]
 	aiAsk, tryInput, tryOutput   *ui.Signal[string]
 	aiBusy, tryBusy              *ui.Signal[bool]
+	aiStatus                     *ui.Signal[string]
+	aiStatusErr                  *ui.Signal[bool]
 	tStatus                      *ui.Signal[string]
 	tPromptEl                    *ui.TextAreaElement
 	custom                       *ui.Signal[[]template]
@@ -131,6 +172,7 @@ type settingsState struct {
 	fTriggerAppIDs   *ui.Signal[string]
 	fTriggerAppNames *ui.Signal[string]
 	draftID          string
+	draftGen         int
 	trySteps         *ui.Signal[[]stepView]
 	tryStepIDs       *ui.Memo[[]string]
 	draftCancel      context.CancelFunc
@@ -146,13 +188,36 @@ func newSettingsState(a *app) *settingsState {
 	snap := a.kernel.Snapshot()
 	cfg := snap.Config
 	ks := func(accel string) ui.KeyShortcut { k, _ := ui.ParseKeyShortcut(accel); return k }
+	chosenLoc := ""
+	if a.chosenLocale != nil {
+		chosenLoc = a.chosenLocale()
+	}
+	flows := localizeFlows(snap.Flows)
 	st := &settingsState{
-		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""), loginStatus: ui.NewSignal(""),
+		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""), statusErr: ui.NewSignal(false), loginStatus: ui.NewSignal(""),
 		panelKeys: ui.NewSignal(ks(cfg.PanelShortcut)), ocrKeys: ui.NewSignal(ks(cfg.OCRShortcut)),
 		trigger: ui.NewSignal(cfg.SelectionTrigger), clip: ui.NewSignal(cfg.ClipboardFallback), login: ui.NewSignal(a.openAtLogin()),
-		blockEntry: ui.NewSignal(""), blocklist: ui.NewSignalFunc(cfg.Blocklist, slices.Equal),
-		ocrEngine: ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
-		theme:     ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
+		axGranted: ui.NewSignal(a.desk.trusted()), scrGranted: ui.NewSignal(a.screenAllowed()),
+		customTargetLangs: ui.NewSignalFunc(append([]string(nil), cfg.CustomTargetLanguages...), slices.Equal),
+		customTargetEntry: ui.NewSignal(""),
+		customTargetErr:   ui.NewSignal(""),
+		panelSlots:        ui.NewSignalFunc(append([]core.PanelSlot(nil), cfg.PanelSlots...), slices.Equal),
+		slotSelected:      ui.NewSignal(""),
+		slotName:          ui.NewSignal(""),
+		slotKind:          ui.NewSignal(0),
+		slotFlow:          ui.NewSignal(""),
+		slotOCRSwap:       ui.NewSignal(false),
+		slotsStatus:       ui.NewSignal(""),
+		slotsStatusErr:    ui.NewSignal(false),
+		blockEntry:        ui.NewSignal(""), blocklist: ui.NewSignalFunc(cfg.Blocklist, slices.Equal),
+		ocrEngine:         ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
+		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
+		uiChosenLocale:    ui.NewSignal(chosenLoc),
+		userLocalePacks:   ui.NewSignalFunc(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()), slices.Equal),
+		aiLocaleInput:     ui.NewSignal(""),
+		aiLocaleBusy:      ui.NewSignal(false),
+		aiLocaleStatus:    ui.NewSignal(""),
+		aiLocaleStatusErr: ui.NewSignal(false),
 
 		providers:       ui.NewSignalFunc(snap.Providers, func(x, y []core.ProviderStatus) bool { return slices.Equal(x, y) }),
 		editing:         ui.NewSignal(""),
@@ -170,6 +235,7 @@ func newSettingsState(a *app) *settingsState {
 		modelList:       ui.NewSignalFunc[[]modelOption](nil, slices.Equal),
 		providerModels:  ui.NewSignalFunc(map[string][]modelOption{}, nil),
 		pStatus:         ui.NewSignal(""),
+		pStatusErr:      ui.NewSignal(false),
 		providersNotice: ui.NewSignal(""),
 		confirmDelete:   ui.NewSignal(false),
 		testingProvider: ui.NewSignal(false),
@@ -183,17 +249,20 @@ func newSettingsState(a *app) *settingsState {
 		sceneTplModel:   ui.NewSignal(cfg.TemplateModel),
 		sceneFetching:   ui.NewSignal(""),
 		sceneStatus:     ui.NewSignal(""),
+		sceneStatusErr:  ui.NewSignal(false),
 
 		tplFilter: ui.NewSignal(0), tplQuery: ui.NewSignal(""), tplEditing: ui.NewSignal(""),
-		tName: ui.NewSignal(""), tDesc: ui.NewSignal(""), tPrompt: ui.NewSignal(""), tProv: ui.NewSignal(followDefault),
-		tBuiltin: ui.NewSignal(false), aiAsk: ui.NewSignal(""), tryInput: ui.NewSignal(""), tryOutput: ui.NewSignal(""),
-		aiBusy: ui.NewSignal(false), tryBusy: ui.NewSignal(false), tStatus: ui.NewSignal(""),
+		tName: ui.NewSignal(""), tDesc: ui.NewSignal(""), tPrompt: ui.NewSignal(""), tProv: ui.NewSignal(locales.ProvidersFollowDefault()),
+		tBuiltin: ui.NewSignal(false), aiComposeMode: ui.NewSignal(false), aiPanelOpen: ui.NewSignal(false),
+		aiAsk: ui.NewSignal(""), tryInput: ui.NewSignal(""), tryOutput: ui.NewSignal(""),
+		aiBusy: ui.NewSignal(false), tryBusy: ui.NewSignal(false),
+		aiStatus: ui.NewSignal(""), aiStatusErr: ui.NewSignal(false), tStatus: ui.NewSignal(""),
 		custom: ui.NewSignalFunc(cfg.Templates, slices.Equal),
 
-		flows:            ui.NewSignalFunc(append([]core.Flow(nil), snap.Flows...), nil),
+		flows:            ui.NewSignalFunc(flows, nil),
 		blocks:           ui.NewSignalFunc(append([]core.BlockSpec(nil), snap.Blocks...), nil),
 		ocrFlowID:        ui.NewSignal(cfg.OCRFlowID),
-		ocrFlowName:      ui.NewSignal(flowNameByID(snap.Flows, cfg.OCRFlowID)),
+		ocrFlowName:      ui.NewSignal(flowNameByID(flows, cfg.OCRFlowID)),
 		allowExternal:    ui.NewSignal(cfg.AllowExternalBlocks),
 		allowSystem:      ui.NewSignal(cfg.AllowSystemBlocks),
 		extEnabled:       ui.NewSignal(cfg.ExternalAPIEnabled),
@@ -207,11 +276,25 @@ func newSettingsState(a *app) *settingsState {
 	}
 	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
 	st.sceneText, st.sceneOCR, st.sceneTpl = ui.NewSignal(name(cfg.TextProvider)), ui.NewSignal(name(cfg.OCRProvider)), ui.NewSignal(name(cfg.TemplateProvider))
+	if len(cfg.PanelSlots) > 0 {
+		st.selectSlot(cfg.PanelSlots[0].ID)
+	}
 	st.post = func(fn func()) { fn() }
 	return st
 }
 
-const followDefault = "跟随默认"
+func (st *settingsState) allTargetLangs() []string {
+	return core.AllTargetLanguages(st.customTargetLangs.Get())
+}
+
+func (st *settingsState) packByTag(tag string) (userLocalePackInfo, bool) {
+	for _, pk := range st.userLocalePacks.Get() {
+		if pk.Tag == tag {
+			return pk, true
+		}
+	}
+	return userLocalePackInfo{}, false
+}
 
 // open shows tab, editing template id ("" none, newTemplateID a new one).
 func (st *settingsState) open(a *app, tab int, id string) {
@@ -235,7 +318,7 @@ func (a *app) showSettingsWith(tab int, id string) {
 	st := a.settings
 	st.open(a, tab, id)
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
-		Title:           appName() + " 设置",
+		Title:           locales.SettingsWindowTitle(appName()),
 		Width:           settingsWidth,
 		Height:          settingsHeight,
 		MinWidth:        settingsWidth,
@@ -256,6 +339,9 @@ func (a *app) showSettingsWith(tab int, id string) {
 		if st.tryCancel != nil {
 			st.tryCancel()
 		}
+		if st.aiLocaleCancel != nil {
+			st.aiLocaleCancel()
+		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
 			a.panelBeforeSettings = false
@@ -270,37 +356,92 @@ func (a *app) settingsView() {
 		a.settings = newSettingsState(a)
 	}
 	st := a.settings
-	st.post = ui.Current().Post
-	st.openURL = ui.Current().OpenURL
+	c := ui.Current()
+	st.post = c.Post
+	st.openURL = c.OpenURL
 	applyTheme(a.config().Theme)
+	if runtime.GOOS == "darwin" {
+		refresh := func() {
+			st.axGranted.Set(a.desk.trusted())
+			st.scrGranted.Set(a.screenAllowed())
+		}
+		c.Post(refresh)
+		ticker := time.NewTicker(time.Second)
+		done := make(chan struct{})
+		go func() {
+			for {
+				select {
+				case <-done:
+					return
+				case <-ticker.C:
+					c.Post(refresh)
+				}
+			}
+		}()
+		ui.OnCleanup(func() { ticker.Stop(); close(done) })
+	}
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if a.settingsWin != nil {
 			a.settingsWin.Close()
+		}
+	})
+	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8} {
+		i := i
+		ui.Shortcut(ui.Cmd, k, func() { st.tab.Set(i) })
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+		switch st.tab.Peek() {
+		case tabProviders:
+			if st.editing.Peek() != "" && st.isProviderDirtyPeek() {
+				a.saveProvider(st)
+			}
+		case tabTemplates:
+			if st.tplEditing.Peek() != "" && !st.tBuiltin.Peek() && !st.aiComposeMode.Peek() {
+				a.saveFlow(st)
+			}
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyN, func() {
+		if st.tab.Peek() == tabTemplates && st.tplEditing.Peek() == "" {
+			st.editTemplate(a, newTemplateID)
 		}
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(sidebar).Children(func() {
 			ui.Row().Style(sideBrand).Children(func() {
 				ui.Image(mascot()).Style(s.Width(26), s.Height(26))
-				ui.Text(appName()).Style(s.FontSize(16), s.FontWeight(s.Bold))
+				ui.Text(appName).Style(s.FontSize(16), s.FontWeight(s.Bold))
 			})
-			for i, label := range tabLabels() {
-				ui.Button(label).Style(s.Dynamic(func() s.Attr {
+			for i := range len(tabLabels()) {
+				i := i
+				ui.Button("").Label(func() string { return tabLabels()[i] }).Style(s.Dynamic(func() s.Attr {
 					if st.tab.Get() == i {
 						return sideItemOn
 					}
 					return sideItem
-				})).OnClick(func() { st.tab.Set(i) })
+				})).Children(func() {
+					ui.Text(func() string { return tabLabels()[i] }).Style(s.NoWrap(true), s.MaxLines(1), s.Grow(1))
+					ui.Show(func() bool { return cmdHeld(c) }, func() {
+						ui.Text(ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(i))).Style(kbdBadge)
+					})
+				}).OnClick(func() { st.tab.Set(i) })
 			}
 			ui.Spacer()
+			ui.Show(func() bool { return cmdHeld(c) }, func() {
+				ui.Text(func() string {
+					return locales.SettingsCmdHintClose(ui.ShortcutText(ui.Cmd, ui.KeyW))
+				}).Style(kbdBadge, s.Margin(0, 10, 4, 10))
+			})
 			ui.Text("v"+version+" · "+platformName()).Style(caption, s.Padding(0, 10))
 		})
 		ui.ScrollView().Style(content).Children(func() {
 			ui.Column().Style(contentInner).Children(func() {
 				ui.Show(func() bool { return st.tab.Get() == tabGeneral }, func() { a.generalTab(st) })
+				ui.Show(func() bool { return st.tab.Get() == tabPanelSlots }, func() { a.panelSlotsTab(st) })
 				ui.Show(func() bool { return st.tab.Get() == tabProviders }, func() { a.providersTab(st) })
 				ui.Show(func() bool { return st.tab.Get() == tabTemplates }, func() { a.templatesTab(st) })
 				ui.Show(func() bool { return st.tab.Get() == tabAppearance }, func() { a.appearanceTab(st) })
+				ui.Show(func() bool { return st.tab.Get() == tabShortcuts }, func() { a.shortcutsTab(st) })
 				ui.Show(func() bool { return st.tab.Get() == tabAdvanced }, func() { a.advancedTab(st) })
 				ui.Show(func() bool { return st.tab.Get() == tabAbout }, func() { a.aboutTab(st) })
 			})
@@ -319,7 +460,7 @@ func platformName() string {
 }
 
 // labeled shows a field's label above it.
-func labeled(label string, field func()) {
+func labeled[V ui.StringValue](label V, field func()) {
 	ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
 		ui.Text(label).Style(caption)
 		field()
@@ -327,11 +468,11 @@ func labeled(label string, field func()) {
 }
 
 // settingRowView is a row of a group: a label and a caption, then controls.
-func settingRowView(label, note string, controls func()) {
+func settingRowView[L, N ui.StringValue](label L, note N, controls func()) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Column().Style(rowLabel).Children(func() {
 			ui.Text(label)
-			if note != "" {
+			if str, ok := any(note).(string); !ok || str != "" {
 				ui.Text(note).Style(caption)
 			}
 		})
@@ -340,40 +481,21 @@ func settingRowView(label, note string, controls func()) {
 }
 
 func (a *app) generalTab(st *settingsState) {
-	ui.Text("通用").Style(pageTitle)
-	ui.Text("全局快捷键").Style(sectionTitle)
-	ui.Column().Style(group).Children(func() {
-		settingRowView("唤出翻译面板", "有选中文字时自动填入并翻译", func() {
-			ui.ShortcutRecorder(st.panelKeys).Label("唤出翻译面板")
-		})
-		settingRowView("截图识别并翻译", "框选屏幕区域，识别文字后在面板里翻译", func() {
-			ui.ShortcutRecorder(st.ocrKeys).Label("截图识别并翻译")
-		})
-		ui.Show(func() bool { return st.status.Get() != "" }, func() {
-			ui.Text(st.status).Style(caption, s.TextColor(func() s.Color {
-				msg := st.status.Get()
-				if strings.Contains(msg, "失败") || strings.Contains(msg, "不能相同") {
-					return s.Palette.Danger
-				}
-				return s.Palette.TextMuted
-			}))
-		})
-	})
-	ui.Watch(func() string { return st.panelKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
-	ui.Watch(func() string { return st.ocrKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
+	c := ui.Current()
+	ui.Text(locales.SettingsTabGeneral).Style(pageTitle)
 
-	ui.Text("划词").Style(sectionTitle)
+	ui.Text(locales.GeneralSelectionTitle).Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
 		mouse := runtime.GOOS == "darwin"
-		note := "开启后在光标旁显示书猫小图标，点击后打开中央面板（默认关闭）"
+		note := locales.GeneralSelectionTriggerNote
 		if !mouse {
-			note = "目前仅支持 macOS"
+			note = locales.GeneralSelectionTriggerMacOnly
 		}
-		settingRowView("选中文字时显示悬浮小图标", note, func() {
-			ui.Switch(st.trigger, "").Label("选中文字时显示悬浮小图标").Disabled(!mouse)
+		settingRowView(locales.GeneralSelectionTrigger, note, func() {
+			ui.Switch(st.trigger, "").Label(locales.GeneralSelectionTrigger).Disabled(!mouse)
 		})
-		settingRowView("读不到选区时用复制读取", "部分应用不提供选区，会短暂借用剪贴板，之后自动恢复", func() {
-			ui.Switch(st.clip, "").Label("读不到选区时用复制读取")
+		settingRowView(locales.GeneralClipboardFallback, locales.GeneralClipboardFallbackNote, func() {
+			ui.Switch(st.clip, "").Label(locales.GeneralClipboardFallback)
 		})
 	})
 	ui.Watch(st.trigger.Get, func(v, _ bool) {
@@ -387,7 +509,38 @@ func (a *app) generalTab(st *settingsState) {
 		}
 	})
 
-	ui.Text("截图识别").Style(sectionTitle)
+	ui.Text(locales.GeneralTargetLangsTitle).Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		ui.Text(locales.GeneralTargetLangsNote).Style(caption)
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.GeneralTargetLangBuiltinBadge).Style(caption)
+			for _, lang := range targetLanguages {
+				ui.Text(lang).Style(badge)
+			}
+		})
+		ui.Show(func() bool { return len(st.customTargetLangs.Get()) > 0 }, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+				ui.For(st.customTargetLangs, func(lang string) string { return lang }, func(lang string) {
+					ui.Row().Style(tag).Children(func() {
+						ui.Text(lang).Style(s.FontSize(12))
+						ui.Button("×").Label(func() string { return locales.GeneralTargetLangRemoveLabel(lang) }).Style(linkButton).OnClick(func() {
+							a.removeCustomTargetLang(st, lang)
+						})
+					})
+				})
+			})
+		})
+		ui.Row().Style(settingRow).Children(func() {
+			ui.TextInput(st.customTargetEntry).Placeholder(locales.GeneralTargetLangPlaceholder).
+				OnSubmit(func() { a.addCustomTargetLang(st) }).Label(locales.GeneralTargetLangAddLabel).Style(s.Grow(1))
+			ui.Button(locales.GeneralTargetLangAddBtn).Style(smallButton).OnClick(func() { a.addCustomTargetLang(st) })
+		})
+		ui.Show(func() bool { return st.customTargetErr.Get() != "" }, func() {
+			ui.Text(st.customTargetErr).Style(caption, s.TextColor(s.Palette.Danger))
+		})
+	})
+
+	ui.Text(locales.GeneralOCRTitle).Style(sectionTitle)
 	ocrFlowNames := func() []string {
 		var ns []string
 		for _, f := range imageFlows(st.flows.Get()) {
@@ -397,15 +550,18 @@ func (a *app) generalTab(st *settingsState) {
 	}
 	ui.Column().Style(group).Children(func() {
 		mac := runtime.GOOS == "darwin"
-		note := "AI 识图使用「服务商与模型」里为截图识别指定的模型"
+		note := locales.GeneralOCREngineNote
 		if !mac {
-			note = "本平台使用 AI 识图，需要支持图片输入的模型"
+			note = locales.GeneralOCREngineNonMacNote
 		}
-		settingRowView("识别引擎", note, func() {
-			ui.Segmented(st.ocrEngine, "系统识别（本机）", "AI 识图").Label("识别引擎").Disabled(!mac)
+		settingRowView(locales.GeneralOCREngine, note, func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.ocrEngine, locales.GeneralOCREngineSystem(), locales.GeneralOCREngineAI()).Label(locales.GeneralOCREngine).Disabled(!mac)
+			})
 		})
-		settingRowView("默认截图流水线", "按下截图快捷键后自动运行的图像处理流程", func() {
-			ui.Select(st.ocrFlowName, ocrFlowNames).Label("默认截图流水线")
+		settingRowView(locales.GeneralDefaultOCRFlow, locales.GeneralDefaultOCRFlowNote, func() {
+			ui.Select(st.ocrFlowName, ocrFlowNames).Label(locales.GeneralDefaultOCRFlow)
 		})
 	})
 	ui.Watch(st.ocrEngine.Get, func(v, _ int) {
@@ -433,12 +589,50 @@ func (a *app) generalTab(st *settingsState) {
 		}
 	})
 
-	ui.Text("系统行为").Style(sectionTitle)
+	if runtime.GOOS == "darwin" {
+		ui.Text(locales.GeneralPermissionsTitle).Style(sectionTitle)
+		ui.Column().Style(s.Dynamic(func() s.Attr {
+			if !st.axGranted.Get() || !st.scrGranted.Get() {
+				return cautionGroup
+			}
+			return group
+		})).Children(func() {
+			settingRowView(locales.GeneralPermAxTitle, locales.GeneralPermAxNote, func() {
+				ui.Show(st.axGranted, func() {
+					ui.Text(locales.GeneralPermGranted).Style(badgeAccent)
+				}, func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.GeneralPermNotGranted).Style(badgeWarning)
+						ui.Button(locales.PanelAuthorize).Label(locales.GeneralPermGrantAxLabel).Style(smallButton).OnClick(func() {
+							a.guidePermission(permissionflow.Accessibility)
+						})
+					})
+				})
+			})
+			settingRowView(locales.GeneralPermScrTitle, locales.GeneralPermScrNote, func() {
+				ui.Show(st.scrGranted, func() {
+					ui.Text(locales.GeneralPermGranted).Style(badgeAccent)
+				}, func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.GeneralPermNotGranted).Style(badgeWarning)
+						ui.Button(locales.PanelAuthorize).Label(locales.GeneralPermGrantScrLabel).Style(smallButton).OnClick(func() {
+							a.guidePermission(permissionflow.ScreenRecording)
+						})
+					})
+				})
+			})
+			ui.Show(func() bool { return !st.axGranted.Get() || !st.scrGranted.Get() }, func() {
+				ui.Text(locales.GeneralPermStaleHint).Style(caption)
+			})
+		})
+	}
+
+	ui.Text(locales.GeneralSystemTitle).Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
-		settingRowView("登录时自动启动", "", func() { ui.Switch(st.login, "").Label("登录时自动启动") })
-		settingRowView("常驻菜单栏", "不显示程序坞图标，从菜单栏或快捷键打开", func() { ui.Text("已开启").Style(caption) })
-		settingRowView("首次引导", "重新查看权限、模型和快捷键说明", func() {
-			ui.Button("打开引导").Style(smallButton).OnClick(a.showOnboarding)
+		settingRowView(locales.GeneralOpenAtLogin, "", func() { ui.Switch(st.login, "").Label(locales.GeneralOpenAtLogin) })
+		settingRowView(locales.GeneralMenuBarOnly, locales.GeneralMenuBarOnlyNote, func() { ui.Text(locales.AdvancedEnabledBadge).Style(caption) })
+		settingRowView(locales.GeneralOnboarding, locales.GeneralOnboardingNote, func() {
+			ui.Button(locales.GeneralOpenOnboarding).Style(smallButton).OnClick(a.showOnboarding)
 		})
 		ui.Show(func() bool { return st.loginStatus.Get() != "" }, func() {
 			ui.Text(st.loginStatus).Style(caption, s.TextColor(s.Palette.Danger))
@@ -450,80 +644,113 @@ func (a *app) generalTab(st *settingsState) {
 		}
 		st.loginStatus.Set("")
 		if err := a.setLogin(v); err != nil {
-			st.loginStatus.Set("登录时启动设置失败：" + err.Error())
+			st.loginStatus.Set(locales.GeneralLoginFailed(err.Error()))
 			st.login.Set(!v)
 		}
 	})
 }
 
+func (a *app) addCustomTargetLang(st *settingsState) {
+	lang, err := core.ValidateCustomTargetLang(st.customTargetEntry.Peek())
+	if err != nil {
+		st.customTargetErr.Set(localizeCoreError(err))
+		return
+	}
+	cfg := a.config()
+	for _, existing := range cfg.AllTargetLanguages() {
+		if strings.EqualFold(existing, lang) {
+			st.customTargetErr.Set(locales.GeneralTargetLangDuplicate())
+			return
+		}
+	}
+	next := append(append([]string(nil), cfg.CustomTargetLanguages...), lang)
+	if err := a.kernel.SetCustomTargetLanguages(next); err != nil {
+		st.customTargetErr.Set(localizeCoreError(err))
+		return
+	}
+	st.customTargetEntry.Set("")
+	st.customTargetErr.Set("")
+}
+
+func (a *app) removeCustomTargetLang(st *settingsState, lang string) {
+	cfg := a.config()
+	next := slices.DeleteFunc(append([]string(nil), cfg.CustomTargetLanguages...), func(x string) bool { return x == lang })
+	if err := a.kernel.SetCustomTargetLanguages(next); err != nil {
+		st.customTargetErr.Set(localizeCoreError(err))
+		return
+	}
+	st.customTargetErr.Set("")
+}
+
 func (a *app) advancedTab(st *settingsState) {
 	ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
-		ui.Text("高级").Style(pageTitle)
-		ui.Text("隐私排除、本机外部接口与高风险流水线权限管理。默认遵循最小权限原则。").Style(caption)
+		ui.Text(locales.AdvancedTitle).Style(pageTitle)
+		ui.Text(locales.AdvancedSubtitle).Style(caption)
 	})
 
 	// Tier 1: Privacy / Exclusion (low risk, neutral surface)
 	ui.Row().Style(sectionHeadRow).Children(func() {
-		ui.Text("应用黑名单").Style(sectionHeadText)
-		ui.Text("隐私保护").Style(badge)
+		ui.Text(locales.AdvancedBlocklistTitle).Style(sectionHeadText)
+		ui.Text(locales.AdvancedBlocklistBadge).Style(badge)
 	})
 	ui.Column().Style(group).Children(func() {
-		ui.Text("在这些应用里按快捷键不读取选区，也不显示划词图标。填写应用名或 Bundle ID。").Style(caption)
+		ui.Text(locales.AdvancedBlocklistNote).Style(caption)
 		ui.Show(func() bool { return len(st.blocklist.Get()) > 0 }, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
 				ui.For(st.blocklist, func(b string) string { return b }, func(b string) {
 					ui.Row().Style(tag).Children(func() {
 						ui.Text(b).Style(s.FontSize(12))
-						ui.Button("×").Label("移除 " + b).Style(linkButton).OnClick(func() { a.unblock(st, b) })
+						ui.Button("×").Label(func() string { return locales.GeneralTargetLangRemoveLabel(b) }).Style(linkButton).OnClick(func() { a.unblock(st, b) })
 					})
 				})
 			})
 		})
 		ui.Row().Style(settingRow).Children(func() {
-			ui.TextInput(st.blockEntry).Placeholder("例如 Terminal 或 com.apple.Terminal").OnSubmit(func() { a.block(st) }).
-				Label("添加应用").Style(s.Grow(1))
-			ui.Button("+ 添加应用").Style(smallButton).OnClick(func() { a.block(st) })
+			ui.TextInput(st.blockEntry).Placeholder(locales.AdvancedBlocklistPlaceholder).OnSubmit(func() { a.block(st) }).
+				Label(locales.AdvancedBlocklistAddLabel).Style(s.Grow(1))
+			ui.Button(locales.AdvancedBlocklistAddBtn).Style(smallButton).OnClick(func() { a.block(st) })
 		})
 	})
 
 	// Tier 2: Local External CLI / Agent Integration (medium risk, amber caution card)
 	ui.Row().Style(sectionHeadRow).Children(func() {
-		ui.Text("外部 CLI / Agent 集成").Style(sectionHeadText)
-		ui.Text("中风险 · 本机接口").Style(badgeWarning)
+		ui.Text(locales.AdvancedExternalTitle).Style(sectionHeadText)
+		ui.Text(locales.AdvancedExternalBadge).Style(badgeWarning)
 	})
 	ui.Column().Style(cautionGroup).Children(func() {
-		ui.Text("通过仅限当前用户的 Unix Socket（myaoi.sock · 0600 权限）对外开放安全工作面，绝不暴露密钥、历史或高阶命令模块。").Style(caption)
-		settingRowView("允许本机 CLI / Agent 调用", "开启后可使用 myaoi cli 或 myaoi mcp 连接运行中的喵译", func() {
-			ui.Switch(st.extEnabled, "").Label("允许本机 CLI / Agent 调用")
+		ui.Text(locales.AdvancedExternalNote).Style(caption)
+		settingRowView(locales.AdvancedExternalEnable, locales.AdvancedExternalEnableNote, func() {
+			ui.Switch(st.extEnabled, "").Label(locales.AdvancedExternalEnable)
 		})
 		ui.Show(st.extEnabled, func() {
 			ui.Divider()
-			ui.Text("授权可用于外部调用的服务商（默认不勾选 WorkBuddy 以防风控）").Style(caption)
+			ui.Text(locales.AdvancedExternalProvidersNote).Style(caption)
 			ui.For(st.providers, func(ps core.ProviderStatus) string { return ps.Provider.ID }, func(ps core.ProviderStatus) {
 				pid := ps.Provider.ID
-				note := ps.Provider.Model
-				if note == "" {
-					note = "未选择默认模型"
-				}
-				if ps.Provider.Kind == kindWorkbuddy {
-					note = "WorkBuddy 默认不勾选，避免触发风控"
-				}
 				ui.Row().Style(settingRow).Children(func() {
 					ui.Column().Style(rowLabel).Children(func() {
 						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
 							ui.Text(ps.Provider.Name)
 							if ps.Provider.Kind == kindWorkbuddy {
-								ui.Text("风控提示").Style(badgeWarning)
+								ui.Text(locales.AdvancedExternalWBBadge).Style(badgeWarning)
 							}
 						})
-						ui.Text(note).Style(caption)
+						ui.Text(func() string {
+							if ps.Provider.Kind == kindWorkbuddy {
+								return locales.AdvancedExternalWBNote()
+							}
+							if ps.Provider.Model == "" {
+								return locales.AdvancedExternalNoModel()
+							}
+							return ps.Provider.Model
+						}).Style(caption)
 					})
 					ui.Button(func() string {
 						if slices.Contains(st.extProviders.Get(), pid) {
-							return "已授权 ✓"
+							return locales.AdvancedExternalAuthorized()
 						}
-						return "未授权"
-					}).Label("外部授权 " + ps.Provider.Name).Style(s.Dynamic(func() s.Attr {
+						return locales.AdvancedExternalUnauthorized()
+					}).Label(func() string { return locales.AdvancedExternalAuthLabel(ps.Provider.Name) }).Style(s.Dynamic(func() s.Attr {
 						if slices.Contains(st.extProviders.Get(), pid) {
 							return chipOn
 						}
@@ -551,24 +778,24 @@ func (a *app) advancedTab(st *settingsState) {
 
 	// Tier 3: Danger Zone (high risk, GitHub-style light-red container)
 	ui.Row().Style(sectionHeadRow).Children(func() {
-		ui.Text("Danger Zone · 危险区域").Style(dangerHeadText)
-		ui.Text("高风险 · 谨慎开启").Style(badgeDanger)
+		ui.Text(locales.AdvancedDangerTitle).Style(dangerHeadText)
+		ui.Text(locales.AdvancedDangerBadge).Style(badgeDanger)
 	})
 	ui.Column().Style(dangerZone).Children(func() {
-		ui.Text("以下高阶模块允许流水线向外部发送数据或直接执行本机程序，默认关闭。仅限本人在原生面板与设置页中主动编排，外部 CLI / Agent 与 AI 自动编排永远不可调用。").Style(caption)
+		ui.Text(locales.AdvancedDangerNote).Style(caption)
 
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Column().Style(rowLabel).Children(func() {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-					ui.Text("允许外部 HTTP 模块").Style(s.FontWeight(s.Bold))
-					ui.Text("中高风险 · 数据外发").Style(badgeWarning)
+					ui.Text(locales.AdvancedHTTPTitle).Style(s.FontWeight(s.Bold))
+					ui.Text(locales.AdvancedHTTPBadge).Style(badgeWarning)
 					ui.Show(st.allowExternal, func() {
-						ui.Text("已开启").Style(badgeDanger)
+						ui.Text(locales.AdvancedEnabledBadge).Style(badgeDanger)
 					})
 				})
-				ui.Text("允许流水线向外部 Webhook 或 HTTP 接口发送选区内容与处理结果，存在数据外传与外部副作用风险。").Style(caption)
+				ui.Text(locales.AdvancedHTTPNote).Style(caption)
 			})
-			ui.Switch(st.allowExternal, "").Label("允许外部 HTTP 模块")
+			ui.Switch(st.allowExternal, "").Label(locales.AdvancedHTTPTitle)
 		})
 
 		ui.Box().Style(dangerDivider)
@@ -576,15 +803,15 @@ func (a *app) advancedTab(st *settingsState) {
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Column().Style(rowLabel).Children(func() {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-					ui.Text("允许本机命令模块").Style(s.FontWeight(s.Bold))
-					ui.Text("高危 · 本机执行").Style(badgeDanger)
+					ui.Text(locales.AdvancedCmdTitle).Style(s.FontWeight(s.Bold))
+					ui.Text(locales.AdvancedCmdBadge).Style(badgeDanger)
 					ui.Show(st.allowSystem, func() {
-						ui.Text("已开启").Style(badgeDanger)
+						ui.Text(locales.AdvancedEnabledBadge).Style(badgeDanger)
 					})
 				})
-				ui.Text("允许流水线直接执行本机 CLI 可执行程序（stdin 进、stdout 出，不经 shell），拥有当前用户权限，错误配置可能修改本机文件或状态。").Style(caption)
+				ui.Text(locales.AdvancedCmdNote).Style(caption)
 			})
-			ui.Switch(st.allowSystem, "").Label("允许本机命令模块")
+			ui.Switch(st.allowSystem, "").Label(locales.AdvancedCmdTitle)
 		})
 	})
 	ui.Watch(st.allowExternal.Get, func(v, _ bool) {
@@ -606,16 +833,19 @@ func (a *app) setShortcuts(st *settingsState) {
 		return
 	}
 	if pk != "" && pk == ok {
-		st.status.Set("两个快捷键不能相同")
+		st.statusErr.Set(true)
+		st.status.Set(locales.GeneralShortcutConflict())
 		return
 	}
 	_ = a.kernel.SetShortcuts(pk, ok)
 	if errs := a.registerKeys(); len(errs) > 0 {
-		st.status.Set("快捷键注册失败，可能已被其他应用占用：" + strings.Join(errs, "；"))
+		st.statusErr.Set(true)
+		st.status.Set(locales.GeneralShortcutFailed(strings.Join(errs, "; ")))
 		_ = a.kernel.SetShortcuts(a.panelKeys, a.ocrKeys)
 		return
 	}
-	st.status.Set("快捷键已更新")
+	st.statusErr.Set(false)
+	st.status.Set(locales.GeneralShortcutUpdated())
 }
 
 // sameKeys reports whether two accelerators are the same shortcut.
@@ -654,10 +884,179 @@ func (a *app) toggleExternalProvider(id string) {
 }
 
 func (a *app) appearanceTab(st *settingsState) {
-	ui.Text("外观").Style(pageTitle)
+	c := ui.Current()
+	packTags := ui.NewMemoFunc(func() []string {
+		pks := st.userLocalePacks.Get()
+		out := make([]string, len(pks))
+		for i, pk := range pks {
+			out[i] = pk.Tag
+		}
+		return out
+	}, slices.Equal)
+
+	ui.Text(locales.AppearanceTitle).Style(pageTitle)
+
+	// Interface Language section
+	ui.Text(locales.AppearanceLangSection).Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
-		settingRowView("主题模式", "", func() { ui.Segmented(st.theme, themeLabels...).Label("主题模式") })
-		settingRowView("结果字号", "面板里译文和改写结果的字号", func() { ui.Segmented(st.fontSz, fontSizeLabels...).Label("结果字号") })
+		settingRowView(locales.AppearanceLangFollowSystem, locales.AppearanceLangFollowSystemNote, func() {
+			ui.Show(func() bool { return st.uiChosenLocale.Get() == "" }, func() {
+				ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
+			}, func() {
+				ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " system" }).Style(smallButton).OnClick(func() {
+					a.applyLocale(st, "")
+				})
+			})
+		})
+		for _, tag := range []string{"zh-Hans", "zh-Hant", "en"} {
+			tag := tag
+			autonym := i18n.Autonym(tag)
+			if autonym == "" {
+				autonym = tag
+			}
+			ui.Divider()
+			ui.Row().Style(settingRow).Children(func() {
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Grow(1)).Children(func() {
+					ui.Text(autonym)
+					ui.Text(tag).Style(badge)
+					ui.Text(locales.AppearanceLangBuiltin).Style(badge)
+				})
+				ui.Show(func() bool { return st.uiChosenLocale.Get() == tag }, func() {
+					ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
+				}, func() {
+					ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " " + tag }).Style(smallButton).OnClick(func() {
+						a.applyLocale(st, tag)
+					})
+				})
+			})
+		}
+		ui.For(packTags, func(tag string) string { return tag }, func(tag string) {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+				ui.Divider()
+				ui.Row().Style(settingRow).Children(func() {
+					ui.Column().Style(rowLabel).Children(func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+							ui.Text(func() string {
+								if pk, ok := st.packByTag(tag); ok {
+									return pk.Name
+								}
+								return tag
+							})
+							ui.Text(tag).Style(badge)
+							ui.Text(locales.AppearanceLangAIBadge).Style(badge)
+							ui.Show(func() bool {
+								pk, ok := st.packByTag(tag)
+								return ok && pk.NeedsRestart
+							}, func() {
+								ui.Text(locales.AppearanceLangRestartBadge).Style(badgeWarning)
+							})
+						})
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+							ui.Text(func() string {
+								if pk, ok := st.packByTag(tag); ok {
+									return locales.AppearanceLangCoverage(pk.Translated, pk.Total)
+								}
+								return ""
+							}).Style(caption)
+							ui.Show(func() bool {
+								pk, ok := st.packByTag(tag)
+								return ok && pk.Missing > 0
+							}, func() {
+								ui.Text(func() string {
+									if pk, ok := st.packByTag(tag); ok {
+										return locales.AppearanceLangMissing(pk.Missing)
+									}
+									return ""
+								}).Style(badgeWarning)
+							})
+						})
+					})
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Show(func() bool {
+							pk, ok := st.packByTag(tag)
+							return ok && pk.Loaded
+						}, func() {
+							ui.Show(func() bool { return st.uiChosenLocale.Get() == tag }, func() {
+								ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
+							}, func() {
+								ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " " + tag }).Style(smallButton).OnClick(func() {
+									a.applyLocale(st, tag)
+								})
+							})
+						})
+						ui.Show(func() bool {
+							pk, ok := st.packByTag(tag)
+							return ok && pk.Missing > 0
+						}, func() {
+							ui.Button(locales.AppearanceLangFillMissing).Label(func() string { return locales.AppearanceLangFillMissing() + " " + tag }).Style(smallButton).Disabled(st.aiLocaleBusy).OnClick(func() {
+								a.startGenerateLocalePack(st, tag, true)
+							})
+						})
+						ui.Button(locales.AppearanceLangRegenerate).Label(func() string { return locales.AppearanceLangRegenerate() + " " + tag }).Style(smallButton).Disabled(st.aiLocaleBusy).OnClick(func() {
+							a.startGenerateLocalePack(st, tag, false)
+						})
+						ui.Button(locales.AppearanceLangDelete).Label(func() string { return locales.AppearanceLangDelete() + " " + tag }).Style(dangerBtnText).Disabled(st.aiLocaleBusy).OnClick(func() {
+							a.deleteLocalePack(st, tag)
+						})
+					})
+				})
+			})
+		})
+	})
+
+	// AI Interface Language Generator section
+	ui.Text(locales.AppearanceAIGenSection).Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		ui.Text(locales.AppearanceAIGenNote).Style(caption)
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+			for _, pr := range localePresets {
+				pr := pr
+				ui.Button(pr.Label).Style(chip).Disabled(st.aiLocaleBusy).OnClick(func() {
+					st.aiLocaleInput.Set(pr.Tag)
+				})
+			}
+		})
+		ui.Row().Style(settingRow).Children(func() {
+			ui.TextInput(st.aiLocaleInput).Placeholder(locales.AppearanceAIGenPlaceholder).
+				OnSubmit(func() { a.startGenerateLocaleFromInput(st) }).
+				Label(locales.AppearanceAIGenInputLabel).Disabled(st.aiLocaleBusy).Style(s.Grow(1))
+			ui.Show(st.aiLocaleBusy, func() {
+				ui.Button(locales.AppearanceAIGenCancel).Style(smallButton).OnClick(func() {
+					if st.aiLocaleCancel != nil {
+						st.aiLocaleCancel()
+					}
+				})
+			}, func() {
+				ui.PrimaryButton(locales.AppearanceAIGenStart).Style(smallButton).OnClick(func() {
+					a.startGenerateLocaleFromInput(st)
+				})
+			})
+		})
+		ui.Show(func() bool { return st.aiLocaleStatus.Get() != "" }, func() {
+			ui.Text(st.aiLocaleStatus).Style(caption, s.TextColor(func() s.Color {
+				if st.aiLocaleStatusErr.Get() {
+					return s.Palette.Danger
+				}
+				return s.Palette.TextMuted
+			}))
+		})
+	})
+
+	// Visual appearance section
+	ui.Text(locales.AppearanceVisualSection).Style(sectionTitle)
+	ui.Column().Style(group).Children(func() {
+		settingRowView(locales.AppearanceTheme, "", func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.theme, localizedThemeLabels()...).Label(locales.AppearanceTheme)
+			})
+		})
+		settingRowView(locales.AppearanceFontSize, locales.AppearanceFontSizeNote, func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.fontSz, localizedFontSizeLabels()...).Label(locales.AppearanceFontSize)
+			})
+		})
 	})
 	ui.Watch(st.theme.Get, func(v, _ int) {
 		if v != a.config().Theme {
@@ -670,18 +1069,205 @@ func (a *app) appearanceTab(st *settingsState) {
 			_ = a.kernel.SetAppearance(a.config().Theme, v)
 		}
 	})
-	ui.Text("快捷键参考").Style(sectionTitle)
+}
+
+func (a *app) shortcutsTab(st *settingsState) {
+	c := ui.Current()
+	ui.Text(locales.SettingsTabShortcuts).Style(pageTitle)
+	ui.Text(func() string { return locales.ShortcutsLiveHintNote(cmdModSymbol(), altModSymbol()) }).Style(caption)
+
+	ui.Text(locales.GeneralShortcutsTitle).Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
-		for _, r := range [][2]string{
-			{"唤出面板", keysText(a.config().PanelShortcut)}, {"截图识别", keysText(a.config().OCRShortcut)},
-			{"切换模式", "Tab · " + ui.ShortcutText(ui.Cmd, ui.Key1) + "–4"}, {"执行", "↵"}, {"换行", "⇧↵"},
-			{"复制结果", ui.ShortcutText(ui.Cmd, ui.KeyC)}, {"替换原文", ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
-			{"重新生成", ui.ShortcutText(ui.Cmd, ui.KeyR)}, {"运行第 n 条流水线", ui.ShortcutText(ui.Alt, ui.Key1) + "–9"},
-			{"切换结果分支", "← / → · " + ui.ShortcutText(ui.Alt, ui.KeyLeft) + " / " + ui.ShortcutText(ui.Alt, ui.KeyRight)}, {"关闭", "Esc"},
-		} {
-			settingRowView(r[0], "", func() { ui.Text(r[1]).Style(badge) })
-		}
+		settingRowView(locales.GeneralPanelShortcut, locales.GeneralPanelShortcutNote, func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.ShortcutRecorder(st.panelKeys).Label(locales.GeneralPanelShortcut())
+			})
+		})
+		settingRowView(locales.GeneralOCRShortcut, locales.GeneralOCRShortcutNote, func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.ShortcutRecorder(st.ocrKeys).Label(locales.GeneralOCRShortcut())
+			})
+		})
+		ui.Show(func() bool { return st.status.Get() != "" }, func() {
+			ui.Text(st.status).Style(caption, s.TextColor(func() s.Color {
+				if st.statusErr.Get() {
+					return s.Palette.Danger
+				}
+				return s.Palette.TextMuted
+			}))
+		})
 	})
+	ui.Watch(func() string { return st.panelKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
+	ui.Watch(func() string { return st.ocrKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
+
+	type scRow struct {
+		label func() string
+		keys  func() string
+	}
+	staticKey := func(s string) func() string { return func() string { return s } }
+	renderGroup := func(title func() string, rows []scRow) {
+		ui.Text(title).Style(sectionTitle)
+		ui.Column().Style(group).Children(func() {
+			for _, r := range rows {
+				r := r
+				settingRowView(r.label, "", func() { ui.Text(r.keys).Style(badge) })
+			}
+		})
+	}
+
+	renderGroup(locales.ShortcutsPanelTitle, []scRow{
+		{locales.ShortcutSwitchMode, func() string { return "Tab / ⇧Tab · " + cmdModeRangeText(len(st.panelSlots.Get())) }},
+		{locales.ShortcutRun, staticKey("↵")},
+		{locales.ShortcutNewline, staticKey("⇧↵")},
+		{locales.ShortcutCopyResult, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyC))},
+		{locales.ShortcutCopySource, staticKey(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC))},
+		{locales.ShortcutReplace, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyEnter))},
+		{locales.ShortcutRegenerate, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyR))},
+		{locales.ShortcutRunNthFlow, staticKey(ui.ShortcutText(ui.Alt, ui.Key1) + "–9")},
+		{locales.ShortcutSwitchBranch, staticKey("← / → · " + ui.ShortcutText(ui.Alt, ui.KeyLeft) + " / " + ui.ShortcutText(ui.Alt, ui.KeyRight))},
+		{locales.ShortcutOpenSettings, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyComma))},
+		{locales.ShortcutClose, staticKey("Esc")},
+		{locales.ShortcutQuit, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyQ))},
+	})
+
+	renderGroup(locales.ShortcutsFlowListTitle, []scRow{
+		{locales.ShortcutSelectFlow, staticKey("↑ / ↓")},
+		{locales.ShortcutRunSelectedFlow, staticKey("↵")},
+		{locales.ShortcutEditFlow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyE))},
+		{locales.ShortcutNewFlow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyN))},
+	})
+
+	renderGroup(locales.ShortcutsSettingsTitle, []scRow{
+		{locales.ShortcutSwitchTab, staticKey(ui.ShortcutText(ui.Cmd, ui.Key1) + "–8")},
+		{locales.ShortcutSaveEditor, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyS))},
+		{locales.ShortcutNewFlow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyN))},
+		{locales.ShortcutCloseWindow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyW))},
+	})
+}
+
+func (a *app) applyLocale(st *settingsState, tag string) {
+	if a.setLocale != nil {
+		a.setLocale(tag)
+	}
+	st.uiChosenLocale.Set(tag)
+}
+
+func (a *app) refreshUserLocalePacks(st *settingsState) {
+	st.userLocalePacks.Set(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()))
+}
+
+func (a *app) startGenerateLocaleFromInput(st *settingsState) {
+	if st.aiLocaleBusy.Peek() {
+		return
+	}
+	tag, _, err := resolveUserLocaleTag(st.aiLocaleInput.Peek())
+	if err != nil {
+		st.aiLocaleStatusErr.Set(true)
+		if errors.Is(err, errBuiltinLocaleTag) {
+			st.aiLocaleStatus.Set(locales.AppearanceAIGenBuiltinTag())
+		} else {
+			st.aiLocaleStatus.Set(locales.AppearanceAIGenInvalidTag())
+		}
+		return
+	}
+	a.startGenerateLocalePack(st, tag, false)
+}
+
+func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing bool) {
+	if st.aiLocaleBusy.Peek() {
+		return
+	}
+	name := i18n.Autonym(tag)
+	if name == "" {
+		name = tag
+	}
+	entries := locales.SourceEntries()
+	items := make([]core.LocaleEntry, len(entries))
+	for i, e := range entries {
+		items[i] = core.LocaleEntry{
+			Key:          e.Key,
+			Source:       e.Source,
+			Description:  e.Description,
+			Placeholders: e.Placeholders,
+		}
+	}
+	var existing map[string]string
+	if onlyMissing {
+		existing = readUserLocaleMessages(a.dataDir, tag)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	st.aiLocaleCancel = cancel
+	st.aiLocaleBusy.Set(true)
+	st.aiLocaleStatusErr.Set(false)
+	st.aiLocaleStatus.Set(locales.AppearanceAIGenStarting(name, tag))
+	post := st.post
+	req := core.LocaleGenRequest{
+		TargetTag:  tag,
+		TargetName: name,
+		Entries:    items,
+		Existing:   existing,
+	}
+	go func() {
+		defer cancel()
+		res, err := a.kernel.GenerateLocalePack(ctx, req, func(pr core.LocaleGenProgress) {
+			post(func() {
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenProgress(name, tag, pr.Batch, pr.TotalBatches, pr.DoneKeys, pr.TotalKeys))
+			})
+		})
+		post(func() {
+			st.aiLocaleBusy.Set(false)
+			st.aiLocaleCancel = nil
+			if errors.Is(err, context.Canceled) {
+				st.aiLocaleStatusErr.Set(false)
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenCanceled())
+				return
+			}
+			if err != nil {
+				st.aiLocaleStatusErr.Set(true)
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenFailed(localizeCoreError(err)))
+				return
+			}
+			hotLoaded, validCount, saveErr := saveUserLocalePack(a.dataDir, tag, entries, res.Messages)
+			if saveErr != nil {
+				st.aiLocaleStatusErr.Set(true)
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenFailed(saveErr.Error()))
+				return
+			}
+			if hotLoaded {
+				a.clearLocalePendingRestart(tag)
+				a.refreshUserLocalePacks(st)
+				a.applyLocale(st, tag)
+				st.aiLocaleInput.Set("")
+				st.aiLocaleStatusErr.Set(false)
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenDoneLive(name, tag, validCount))
+			} else {
+				a.markLocalePendingRestart(tag)
+				a.refreshUserLocalePacks(st)
+				st.aiLocaleStatusErr.Set(false)
+				st.aiLocaleStatus.Set(locales.AppearanceAIGenDoneRestart(name, tag, validCount, appName()))
+			}
+		})
+	}()
+}
+
+func (a *app) deleteLocalePack(st *settingsState, tag string) {
+	if st.aiLocaleBusy.Peek() {
+		return
+	}
+	if err := deleteUserLocalePack(a.dataDir, tag); err != nil {
+		st.aiLocaleStatusErr.Set(true)
+		st.aiLocaleStatus.Set(err.Error())
+		return
+	}
+	a.clearLocalePendingRestart(tag)
+	if st.uiChosenLocale.Peek() == tag {
+		a.applyLocale(st, "")
+	}
+	a.refreshUserLocalePacks(st)
+	st.aiLocaleStatusErr.Set(false)
+	st.aiLocaleStatus.Set(locales.AppearanceLangDeleted(tag))
 }
 
 func (a *app) aboutTab(st *settingsState) {
@@ -689,11 +1275,11 @@ func (a *app) aboutTab(st *settingsState) {
 		ui.Box().Style(s.Width(160), s.Height(160), s.Radius(36), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Image(mascot()).Style(s.Width(116), s.Height(116))
 		})
-		ui.Text(appName()).Style(s.FontSize(24), s.FontWeight(s.Bold))
+		ui.Text(appName).Style(s.FontSize(24), s.FontWeight(s.Bold))
 		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(13))
-		ui.Text("版本 " + version).Style(caption)
-		ui.Text("在任何地方，用一个快捷键，对文字做 AI 翻译、重排和识别。").Style(s.FontSize(13), s.Margin(8, 0, 0, 0))
-		ui.Text("API Key 保存在系统钥匙串中；选区和截图只发送给你配置的 AI 服务商。").Style(caption)
+		ui.Text(func() string { return locales.AppVersion(version) }).Style(caption)
+		ui.Text(locales.AppTagline).Style(s.FontSize(13), s.Margin(8, 0, 0, 0))
+		ui.Text(locales.AppPrivacyNote).Style(caption)
 	})
 }
 
@@ -718,6 +1304,15 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	st.trigger.Set(cfg.SelectionTrigger)
 	st.clip.Set(cfg.ClipboardFallback)
 	st.blocklist.Set(append([]string(nil), cfg.Blocklist...))
+	if st.customTargetLangs != nil {
+		st.customTargetLangs.Set(append([]string(nil), cfg.CustomTargetLanguages...))
+	}
+	if st.panelSlots != nil {
+		st.panelSlots.Set(append([]core.PanelSlot(nil), cfg.PanelSlots...))
+		if id := st.slotSelected.Peek(); len(cfg.PanelSlots) > 0 && (id == "" || !slices.ContainsFunc(cfg.PanelSlots, func(sl core.PanelSlot) bool { return sl.ID == id })) {
+			st.selectSlot(cfg.PanelSlots[0].ID)
+		}
+	}
 	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])
 	st.theme.Set(cfg.Theme)
 	st.fontSz.Set(cfg.FontSize)
@@ -741,8 +1336,9 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	if st.custom != nil {
 		st.custom.Set(append([]template(nil), cfg.Templates...))
 	}
+	flows := localizeFlows(snap.Flows)
 	if st.flows != nil {
-		st.flows.Set(append([]core.Flow(nil), snap.Flows...))
+		st.flows.Set(flows)
 	}
 	if st.blocks != nil {
 		st.blocks.Set(append([]core.BlockSpec(nil), snap.Blocks...))
@@ -751,7 +1347,7 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		st.ocrFlowID.Set(cfg.OCRFlowID)
 	}
 	if st.ocrFlowName != nil {
-		if n := flowNameByID(snap.Flows, cfg.OCRFlowID); n != "" {
+		if n := flowNameByID(flows, cfg.OCRFlowID); n != "" {
 			st.ocrFlowName.Set(n)
 		}
 	}
@@ -891,7 +1487,7 @@ func (st *settingsState) isProviderDirtyPeek() bool {
 	if st.editingNew.Peek() {
 		return true
 	}
-	return st.pKind.Peek() != st.origKind.Peek() ||
+	return kindOfLocalized(st.pKind.Peek()) != kindOfLocalized(st.origKind.Peek()) ||
 		strings.TrimSpace(st.pName.Peek()) != strings.TrimSpace(st.origName.Peek()) ||
 		strings.TrimSpace(st.pBase.Peek()) != strings.TrimSpace(st.origBase.Peek()) ||
 		strings.TrimSpace(st.pModel.Peek()) != strings.TrimSpace(st.origMod.Peek()) ||
@@ -911,7 +1507,7 @@ func (a *app) providersTab(st *settingsState) {
 		if st.editingNew.Get() {
 			return true
 		}
-		return st.pKind.Get() != st.origKind.Get() ||
+		return kindOfLocalized(st.pKind.Get()) != kindOfLocalized(st.origKind.Get()) ||
 			strings.TrimSpace(st.pName.Get()) != strings.TrimSpace(st.origName.Get()) ||
 			strings.TrimSpace(st.pBase.Get()) != strings.TrimSpace(st.origBase.Get()) ||
 			strings.TrimSpace(st.pModel.Get()) != strings.TrimSpace(st.origMod.Get()) ||
@@ -927,13 +1523,13 @@ func (a *app) providersTab(st *settingsState) {
 	}, slices.Equal)
 
 	ui.Row().Style(settingRow).Children(func() {
-		ui.Text("服务商与模型").Style(pageTitle, s.Grow(1))
-		ui.Button("+ 添加服务商").Style(smallButton).OnClick(func() { a.requestAddProvider(st) })
+		ui.Text(locales.ProvidersTitle).Style(pageTitle, s.Grow(1))
+		ui.Button(locales.ProvidersAddBtn).Style(smallButton).OnClick(func() { a.requestAddProvider(st) })
 	})
 
 	ui.Row().Style(sectionHeadRow).Children(func() {
-		ui.Text("默认场景分配").Style(sectionHeadText)
-		ui.Text("可为不同场景指定同一服务商下的不同模型").Style(caption)
+		ui.Text(locales.ProvidersScenesTitle).Style(sectionHeadText)
+		ui.Text(locales.ProvidersScenesHint).Style(caption)
 	})
 	names := func() []string {
 		var ns []string
@@ -942,7 +1538,7 @@ func (a *app) providersTab(st *settingsState) {
 		}
 		return ns
 	}
-	sceneRow := func(label, note, which string, provSig, modelSig *ui.Signal[string]) {
+	sceneRow := func(label, note func() string, which string, provSig, modelSig *ui.Signal[string]) {
 		suggestions := func() []string {
 			ps, ok := st.providerByName(provSig.Get())
 			if !ok {
@@ -957,9 +1553,9 @@ func (a *app) providersTab(st *settingsState) {
 		}
 		placeholder := func() string {
 			if ps, ok := st.providerByName(provSig.Get()); ok && ps.Provider.Model != "" {
-				return "跟随默认（" + ps.Provider.Model + "）"
+				return locales.ProvidersFollowDefaultModel(ps.Provider.Model)
 			}
-			return "输入或选择模型 ID"
+			return locales.ProvidersModelInputPlaceholder()
 		}
 		saveModel := func() {
 			a.saveSceneAssignments(st)
@@ -968,11 +1564,11 @@ func (a *app) providersTab(st *settingsState) {
 			m.Style(s.MaxHeight(260))
 			ps, ok := st.providerByNamePeek(provSig.Peek())
 			if !ok {
-				m.Item("暂无可用服务商").Disabled(true)
+				m.Item(locales.ProvidersNoAvailableProvider()).Disabled(true)
 				return
 			}
 			cur := strings.TrimSpace(modelSig.Peek())
-			defItem := m.Item("跟随服务商默认").Checked(cur == "").OnClick(func() {
+			defItem := m.Item(locales.ProvidersFollowProviderDefault()).Checked(cur == "").OnClick(func() {
 				modelSig.Set("")
 				a.saveSceneAssignments(st)
 			})
@@ -989,17 +1585,17 @@ func (a *app) providersTab(st *settingsState) {
 						a.saveSceneAssignments(st)
 					})
 					if opt.Images {
-						it.Trailing("识图")
+						it.Trailing(locales.ProvidersTagVision())
 					} else if opt.Free {
-						it.Trailing("免费")
+						it.Trailing(locales.ProvidersTagFree())
 					}
 				}
 			}
 			m.Separator()
 			fetching := st.sceneFetching.Peek() == ps.Provider.ID
-			fetchLabel := "↻ 获取模型列表"
+			fetchLabel := locales.ProvidersFetchModelsMenu()
 			if fetching {
-				fetchLabel = "正在获取模型列表…"
+				fetchLabel = locales.ProvidersFetchingModels()
 			}
 			m.Item(fetchLabel).Disabled(fetching).OnClick(func() {
 				a.fetchSceneModels(st, ps.Provider.ID)
@@ -1010,48 +1606,65 @@ func (a *app) providersTab(st *settingsState) {
 			ui.Row().Style(settingRow).Children(func() {
 				ui.Column().Style(rowLabel).Children(func() {
 					ui.Text(label)
-					if note != "" {
+					if note != nil {
 						ui.Text(note).Style(caption)
 					}
 				})
 				ui.Show(func() bool { return strings.TrimSpace(modelSig.Get()) != "" }, func() {
-					ui.Text("已指定模型").Style(badgeAccent)
+					ui.Text(locales.ProvidersSceneModelCustom).Style(badgeAccent)
 				}, func() {
-					ui.Text("跟随默认").Style(badge)
+					ui.Text(locales.ProvidersFollowDefault).Style(badge)
 				})
 			})
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
 				ui.Select(provSig, names).Label(label).Style(s.Width(148))
-				ui.Autocomplete(modelSig, suggestions).Placeholder(placeholder).OnSubmit(saveModel).Label(label + " 模型").
+				ui.Autocomplete(modelSig, suggestions).Placeholder(placeholder).OnSubmit(saveModel).Label(func() string { return locales.ProvidersSceneModelLabel(label()) }).
 					OnFocus(func(in bool) {
 						if !in {
 							saveModel()
 						}
 					}).Style(s.Grow(1))
-				ui.PopoverMenuButton("选择", buildMenu, ui.PopoverMenuButtonOptions{
-					Placement: ui.Placement{Align: s.End},
-				}).Label("选择" + label + "模型").Style(smallButton)
+				c := ui.Current()
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					ui.PopoverMenuButton(locales.ProvidersPickBtn(), buildMenu, ui.PopoverMenuButtonOptions{
+						Placement: ui.Placement{Align: s.End},
+					}).Label(func() string { return locales.ProvidersPickSceneModelLabel(label()) }).Style(smallButton)
+				})
 			})
 		})
 	}
 	ui.Column().Style(group).Children(func() {
-		sceneRow("文本翻译 & 改写", "", "text", st.sceneText, st.sceneTextModel)
+		sceneRow(locales.ProvidersSceneText, nil, "text", st.sceneText, st.sceneTextModel)
 		ui.Divider()
-		sceneRow("截图 OCR 识别", "使用 AI 识图时，需要支持图片输入的模型", "ocr", st.sceneOCR, st.sceneOCRModel)
+		sceneRow(locales.ProvidersSceneOCR, locales.ProvidersSceneOCRNote, "ocr", st.sceneOCR, st.sceneOCRModel)
 		ui.Divider()
-		sceneRow("AI 辅助编排流水线与模板", "", "template", st.sceneTpl, st.sceneTplModel)
+		sceneRow(locales.ProvidersSceneTemplate, nil, "template", st.sceneTpl, st.sceneTplModel)
 		ui.Show(func() bool { return st.sceneStatus.Get() != "" }, func() {
 			ui.Text(st.sceneStatus).Style(caption, s.TextColor(func() s.Color {
-				if strings.Contains(st.sceneStatus.Get(), "失败") {
+				if st.sceneStatusErr.Get() {
 					return s.Palette.Danger
 				}
 				return s.Palette.TextMuted
 			}))
 		})
 	})
-	watchScene := func(provSig, modelSig *ui.Signal[string]) {
+	watchScene := func(which string, provSig, modelSig *ui.Signal[string]) {
 		ui.Watch(provSig.Get, func(name, prev string) {
 			if st.syncingScenes || prev == "" || name == prev {
+				return
+			}
+			cfg := a.config()
+			var curID string
+			switch which {
+			case "text":
+				curID = cfg.TextProvider
+			case "ocr":
+				curID = cfg.OCRProvider
+			case "template":
+				curID = cfg.TemplateProvider
+			}
+			if cur, ok := cfg.ProviderExact(curID); ok && cur.Name == name {
 				return
 			}
 			// Switching a scene to another provider clears any model override
@@ -1060,12 +1673,12 @@ func (a *app) providersTab(st *settingsState) {
 			a.saveSceneAssignments(st)
 		})
 	}
-	watchScene(st.sceneText, st.sceneTextModel)
-	watchScene(st.sceneOCR, st.sceneOCRModel)
-	watchScene(st.sceneTpl, st.sceneTplModel)
+	watchScene("text", st.sceneText, st.sceneTextModel)
+	watchScene("ocr", st.sceneOCR, st.sceneOCRModel)
+	watchScene("template", st.sceneTpl, st.sceneTplModel)
 
 	ui.Row().Style(sectionHeadRow).Children(func() {
-		ui.Text("已配置服务商").Style(sectionHeadText, s.Grow(1))
+		ui.Text(locales.ProvidersConfiguredTitle).Style(sectionHeadText, s.Grow(1))
 		ui.Show(func() bool { return st.providersNotice.Get() != "" }, func() {
 			ui.Text(st.providersNotice).Style(caption)
 		})
@@ -1078,13 +1691,13 @@ func (a *app) providersTab(st *settingsState) {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Grow(1)).Children(func() {
 					ui.Text(func() string {
 						if n := strings.TrimSpace(st.pName.Get()); n != "" {
-							return "新建服务商 · " + n
+							return locales.ProvidersNewNamed(n)
 						}
-						return "新建服务商"
+						return locales.ProvidersNew()
 					}).Style(s.FontWeight(s.Bold))
-					ui.Text("未保存").Style(badgeWarning)
+					ui.Text(locales.ProvidersUnsavedBadge).Style(badgeWarning)
 				})
-				ui.Button("取消").Label("取消新建服务商").Style(smallButton).OnClick(func() { a.cancelProviderEdit(st) })
+				ui.Button(locales.ProvidersCancel).Label(locales.ProvidersCancelNewLabel).Style(smallButton).OnClick(func() { a.cancelProviderEdit(st) })
 			})
 			ui.Divider()
 			a.providerEditorBody(st, pDirty)
@@ -1112,34 +1725,34 @@ func (a *app) providersTab(st *settingsState) {
 						ui.Show(func() bool {
 							ps, ok := st.providerStatus(pid)
 							return ok && st.sceneText.Get() == ps.Provider.Name
-						}, func() { ui.Text("文本").Style(badgeAccent) })
+						}, func() { ui.Text(locales.ProvidersTagText).Style(badgeAccent) })
 						ui.Show(func() bool {
 							ps, ok := st.providerStatus(pid)
 							return ok && st.sceneOCR.Get() == ps.Provider.Name
-						}, func() { ui.Text("识图").Style(badgeAccent) })
+						}, func() { ui.Text(locales.ProvidersTagOCR).Style(badgeAccent) })
 						ui.Show(func() bool {
 							ps, ok := st.providerStatus(pid)
 							return ok && st.sceneTpl.Get() == ps.Provider.Name
-						}, func() { ui.Text("编排").Style(badgeAccent) })
+						}, func() { ui.Text(locales.ProvidersTagCompose).Style(badgeAccent) })
 					})
 					ui.Text(func() string {
 						if ps, ok := st.providerStatus(pid); ok {
-							return kindName(ps.Provider.Kind) + " · " + ps.Provider.BaseURL
+							return localizedKindName(ps.Provider.Kind) + " · " + ps.Provider.BaseURL
 						}
 						return ""
 					}).Style(caption, s.SingleLine(true))
 				})
 				ui.Text(func() string {
 					if ps, ok := st.providerStatus(pid); ok {
-						return ps.BadgeText
+						return localizedProviderBadge(ps)
 					}
 					return ""
 				}).Style(badge)
 				ui.Button(func() string {
 					if isOpen() {
-						return "收起"
+						return locales.ProvidersCollapse()
 					}
-					return "配置"
+					return locales.ProvidersConfigure()
 				}).Style(smallButton).OnClick(func() {
 					if st.editing.Peek() == pid && !st.editingNew.Peek() {
 						a.requestCloseProviderEditor(st)
@@ -1151,9 +1764,9 @@ func (a *app) providersTab(st *settingsState) {
 			ui.Text(func() string {
 				ps, ok := st.providerStatus(pid)
 				if !ok || ps.Provider.Model == "" {
-					return "默认模型：未选择"
+					return locales.ProvidersDefaultModelUnset()
 				}
-				return "默认模型：" + ps.Provider.Model
+				return locales.ProvidersDefaultModel(ps.Provider.Model)
 			}).Style(caption, s.TextColor(func() s.Color {
 				if ps, ok := st.providerStatus(pid); ok && ps.Provider.Model == "" {
 					return s.Palette.Warning
@@ -1190,7 +1803,8 @@ func (a *app) fetchSceneModels(st *settingsState, providerID string) {
 		return
 	}
 	st.sceneFetching.Set(providerID)
-	st.sceneStatus.Set("正在获取模型列表…")
+	st.sceneStatusErr.Set(false)
+	st.sceneStatus.Set(locales.ProvidersFetchingModels())
 	post := st.post
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -1199,11 +1813,13 @@ func (a *app) fetchSceneModels(st *settingsState, providerID string) {
 		post(func() {
 			st.sceneFetching.Set("")
 			if err != nil {
-				st.sceneStatus.Set("获取模型列表失败：" + err.Error())
+				st.sceneStatusErr.Set(true)
+				st.sceneStatus.Set(locales.ProvidersFetchFailed(localizeCoreError(err)))
 				return
 			}
 			st.cacheProviderModels(providerID, list)
-			st.sceneStatus.Set("已获取 " + strconv.Itoa(len(list)) + " 个可用模型，可从下拉菜单选择")
+			st.sceneStatusErr.Set(false)
+			st.sceneStatus.Set(locales.ProvidersSceneFetched(len(list)))
 		})
 	}()
 }
@@ -1217,7 +1833,7 @@ func (st *settingsState) editProvider(a *app, id string) {
 	p := ps.Provider
 	st.editingNew.Set(false)
 	st.editing.Set(id)
-	kname := kindName(p.Kind)
+	kname := localizedKindName(p.Kind)
 	st.pKind.Set(kname)
 	st.pName.Set(p.Name)
 	st.pBase.Set(p.BaseURL)
@@ -1230,6 +1846,7 @@ func (st *settingsState) editProvider(a *app, id string) {
 	st.pHasKey.Set(ps.HasKey)
 	st.modelList.Set(append([]modelOption(nil), st.providerModels.Peek()[id]...))
 	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
 	st.providersNotice.Set("")
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
@@ -1248,7 +1865,7 @@ func (a *app) startNewProvider(st *settingsState) {
 		}
 	}
 	draftID := cfg.NewProviderID(kind)
-	kname := kindName(kind)
+	kname := localizedKindName(kind)
 	name := a.uniqueName(kname, draftID)
 	base := kindBaseURL(kind)
 	st.editingNew.Set(true)
@@ -1265,6 +1882,7 @@ func (a *app) startNewProvider(st *settingsState) {
 	st.pHasKey.Set(false)
 	st.modelList.Set(nil)
 	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
 	st.providersNotice.Set("")
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
@@ -1318,7 +1936,9 @@ func (a *app) revertProviderEdits(st *settingsState) {
 		a.cancelProviderEdit(st)
 		return
 	}
-	st.pLoadingEditor = true
+	if st.pKind.Peek() != st.origKind.Peek() {
+		st.pLoadingEditor = true
+	}
 	st.pKind.Set(st.origKind.Peek())
 	st.pName.Set(st.origName.Peek())
 	st.pBase.Set(st.origBase.Peek())
@@ -1360,32 +1980,23 @@ func (a *app) uniqueName(name, id string) string {
 	return out
 }
 
-func kindOf(name string) string {
-	for _, k := range providerKinds {
-		if k.Name == name {
-			return k.Kind
-		}
-	}
-	return kindCustom
-}
-
 // orConnectEditor is the OpenRouter row of the provider editor: one click
 // connects the account, filling and keeping the key the flow yields.
 func (a *app) orConnectEditor(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Column().Style(rowLabel).Children(func() {
-			ui.Text("OpenRouter 账号").Style(s.FontWeight(s.Bold))
-			ui.Text("在浏览器里授权后自动填入密钥").Style(caption)
+			ui.Text(locales.ProvidersORAccount).Style(s.FontWeight(s.Bold))
+			ui.Text(locales.ProvidersORAccountNote).Style(caption)
 		})
 		ui.Show(st.orConnecting, func() {
-			ui.Text("请在浏览器中完成授权…").Style(statusText)
-			ui.Button("取消授权").Style(smallButton).OnClick(func() {
+			ui.Text(locales.ProvidersBrowserAuthWait).Style(statusText)
+			ui.Button(locales.ProvidersCancelAuth).Style(smallButton).OnClick(func() {
 				if st.orCancel != nil {
 					st.orCancel()
 				}
 			})
 		}, func() {
-			ui.Button("一键连接 OpenRouter").Style(smallButton).OnClick(func() { a.settingsORSignIn(st) })
+			ui.Button(locales.ProvidersORConnect).Style(smallButton).OnClick(func() { a.settingsORSignIn(st) })
 		})
 	})
 }
@@ -1410,17 +2021,19 @@ func (a *app) settingsORSignIn(st *settingsState) {
 			st.orConnecting.Set(false)
 			if err != nil {
 				if ctx.Err() == nil {
-					st.pStatus.Set("连接失败：" + err.Error())
+					st.pStatusErr.Set(true)
+					st.pStatus.Set(locales.ProvidersConnectFailed(localizeCoreError(err)))
 				}
 				return
 			}
+			st.pStatusErr.Set(false)
 			if isNew {
 				st.pKey.Set(key)
-				st.pStatus.Set("已连接 OpenRouter，选择默认模型后点击保存")
+				st.pStatus.Set(locales.ProvidersORConnectedNew())
 				return
 			}
 			st.pHasKey.Set(true)
-			st.pStatus.Set("已连接 OpenRouter")
+			st.pStatus.Set(locales.ProvidersORConnected())
 		})
 	}()
 }
@@ -1429,32 +2042,32 @@ func (a *app) settingsORSignIn(st *settingsState) {
 func (a *app) wbSignInEditor(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
 		ui.Column().Style(rowLabel).Children(func() {
-			ui.Text("WorkBuddy 账号").Style(s.FontWeight(s.Bold))
+			ui.Text(locales.ProvidersWBAccount).Style(s.FontWeight(s.Bold))
 			ui.Text(func() string {
 				if st.wbAccount.Get() != "" {
-					return "已登录 · " + st.wbAccount.Get()
+					return locales.ProvidersSignedInAs(st.wbAccount.Get())
 				}
 				if st.pHasKey.Get() {
-					return "未登录，正在使用 API Key"
+					return locales.ProvidersWBUsingKey()
 				}
-				return "登录后使用账号内的模型；也可以只填 API Key"
+				return locales.ProvidersWBNote()
 			}).Style(caption)
 		})
 		ui.Show(func() bool { return st.wbAccount.Get() != "" }, func() {
-			ui.Button("退出登录").Style(smallButton).OnClick(func() {
+			ui.Button(locales.ProvidersSignOut).Style(smallButton).OnClick(func() {
 				_ = a.kernel.SignOutWorkBuddy(st.editing.Peek())
 				st.wbAccount.Set("")
 			})
 		}, func() {
 			ui.Show(st.loggingIn, func() {
-				ui.Text("等待浏览器登录…").Style(statusText)
-				ui.Button("取消登录").Style(smallButton).OnClick(func() {
+				ui.Text(locales.ProvidersWaitBrowserLogin).Style(statusText)
+				ui.Button(locales.ProvidersCancelLogin).Style(smallButton).OnClick(func() {
 					if st.loginCancel != nil {
 						st.loginCancel()
 					}
 				})
 			}, func() {
-				ui.PrimaryButton("登录").Style(smallButton).OnClick(func() { a.settingsSignIn(st) })
+				ui.PrimaryButton(locales.ProvidersSignIn).Style(smallButton).OnClick(func() { a.settingsSignIn(st) })
 			})
 		})
 	})
@@ -1467,6 +2080,7 @@ func (a *app) settingsSignIn(st *settingsState) {
 	}
 	st.loggingIn.Set(true)
 	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	st.loginCancel = cancel
 	post := st.post
@@ -1486,7 +2100,8 @@ func (a *app) settingsSignIn(st *settingsState) {
 			st.loggingIn.Set(false)
 			if err != nil {
 				if ctx.Err() == nil {
-					st.pStatus.Set("登录失败：" + err.Error())
+					st.pStatusErr.Set(true)
+					st.pStatus.Set(locales.ProvidersSignInFailed(localizeCoreError(err)))
 				}
 				return
 			}
@@ -1495,31 +2110,36 @@ func (a *app) settingsSignIn(st *settingsState) {
 					p = saved
 					st.editingNew.Set(false)
 					st.editing.Set(saved.ID)
-					st.origKind.Set(kindName(saved.Kind))
+					st.origKind.Set(localizedKindName(saved.Kind))
 					st.origName.Set(saved.Name)
 					st.origBase.Set(saved.BaseURL)
 					st.origMod.Set(saved.Model)
 				}
 			}
 			st.wbAccount.Set(account)
-			st.pStatus.Set("登录成功")
+			st.pStatusErr.Set(false)
+			st.pStatus.Set(locales.ProvidersSignInOK())
 			a.fetchProviderModelsWith(st, p, "", true)
 		})
 	}()
 }
 
 func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
-	var kinds []string
-	for _, k := range providerKinds {
-		kinds = append(kinds, k.Name)
+	c := ui.Current()
+	kinds := func() []string {
+		out := make([]string, 0, len(providerKinds))
+		for _, k := range providerKinds {
+			out = append(out, localizedKindName(k.Kind))
+		}
+		return out
 	}
 	ui.Column().Style(s.Gap(10), s.Width(s.Fill), s.Padding(4, 0, 0, 0)).Children(func() {
 		// Dirty-state micro banner with one-click revert.
 		ui.Show(func() bool { return pDirty.Get() && !st.editingNew.Get() }, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(6, 10), s.Radius(8),
 				s.Background(s.Palette.Warning.Alpha(0.08)), s.BorderColor(s.Palette.Warning.Alpha(0.28)), s.BorderWidth(1), s.Width(s.Fill)).Children(func() {
-				ui.Text("有未保存的修改").Style(caption, s.TextColor(s.Palette.Warning), s.Grow(1))
-				ui.Button("还原修改").Style(linkButton).OnClick(func() { a.revertProviderEdits(st) })
+				ui.Text(locales.ProvidersDirtyBanner).Style(caption, s.TextColor(s.Palette.Warning), s.Grow(1))
+				ui.Button(locales.ProvidersRevert).Style(linkButton).OnClick(func() { a.revertProviderEdits(st) })
 			})
 		})
 
@@ -1527,63 +2147,63 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		ui.Show(func() bool { return st.pendingSwitchID.Get() != "" }, func() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(8, 10), s.Radius(8),
 				s.Background(s.Palette.Danger.Alpha(0.07)), s.BorderColor(s.Palette.Danger.Alpha(0.30)), s.BorderWidth(1), s.Width(s.Fill)).Children(func() {
-				ui.Text("当前修改尚未保存，确定放弃？").Style(caption, s.TextColor(s.Palette.Danger), s.Grow(1))
-				ui.Button("放弃修改").Style(dangerBtnText).OnClick(func() { a.applyPendingSwitch(st) })
-				ui.Button("继续编辑").Style(smallButton).OnClick(func() { st.pendingSwitchID.Set("") })
+				ui.Text(locales.ProvidersDiscardPrompt).Style(caption, s.TextColor(s.Palette.Danger), s.Grow(1))
+				ui.Button(locales.ProvidersDiscardBtn).Style(dangerBtnText).OnClick(func() { a.applyPendingSwitch(st) })
+				ui.Button(locales.ProvidersKeepEditing).Style(smallButton).OnClick(func() { st.pendingSwitchID.Set("") })
 			})
 		})
 
-		settingRowView("类型", "", func() { ui.Select(st.pKind, kinds).Label("类型") })
-		labeled("名称", func() { ui.TextInput(st.pName).Placeholder("名称").Label("名称").Style(fieldStyle) })
-		labeled("接口地址", func() {
-			ui.TextInput(st.pBase).Placeholder("https://api.openai.com/v1").Label("接口地址").Style(fieldStyle)
+		settingRowView(locales.ProvidersType, "", func() { ui.Select(st.pKind, kinds).Label(locales.ProvidersType) })
+		labeled(locales.ProvidersName, func() { ui.TextInput(st.pName).Placeholder(locales.ProvidersName).Label(locales.ProvidersName).Style(fieldStyle) })
+		labeled(locales.ProvidersBaseURL, func() {
+			ui.TextInput(st.pBase).Placeholder("https://api.openai.com/v1").Label(locales.ProvidersBaseURL).Style(fieldStyle)
 		})
-		ui.Show(func() bool { return kindOf(st.pKind.Get()) == kindWorkbuddy }, func() { a.wbSignInEditor(st) })
-		ui.Show(func() bool { return kindOf(st.pKind.Get()) == kindOpenRouter }, func() { a.orConnectEditor(st) })
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindWorkbuddy }, func() { a.wbSignInEditor(st) })
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindOpenRouter }, func() { a.orConnectEditor(st) })
 		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
 			ui.Text(func() string {
 				if !st.editingNew.Get() {
 					if ps, ok := st.providerStatus(st.editing.Get()); ok && ps.MaskedKey != "" {
-						return "API Key · 已保存 " + ps.MaskedKey
+						return locales.ProvidersKeySavedLabel(ps.MaskedKey)
 					}
 				}
 				return "API Key"
 			}).Style(caption)
 			ui.TextInput(st.pKey).Password(true).Placeholder(func() string {
-				if kindOf(st.pKind.Get()) == kindWorkbuddy {
-					return "可选，代替登录；在 workbuddy.cn/profile/keys 创建"
+				if kindOfLocalized(st.pKind.Get()) == kindWorkbuddy {
+					return locales.ProvidersKeyWBPlaceholder()
 				}
 				if st.pHasKey.Get() {
-					return "已保存在系统钥匙串中，留空则不修改"
+					return locales.ProvidersKeySavedPlaceholder()
 				}
 				return "API Key"
 			}).Label("API Key").Style(fieldStyle)
 		})
 		ui.Dynamic(func() {
-			if u := providerKeyURL(kindOf(st.pKind.Get())); u != "" {
-				ui.Link("申请或查看 API Key →", u).Style(s.FontSize(12)).Label("申请 API Key")
+			_ = c.Locale()
+			if u := providerKeyURL(kindOfLocalized(st.pKind.Get())); u != "" {
+				ui.Link(locales.ProvidersKeyLink(), u).Style(s.FontSize(12)).Label(locales.ProvidersKeyLinkLabel())
 			}
 		})
 		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
-			ui.Text("默认模型（未为场景单独指定模型时使用）").Style(caption)
+			ui.Text(locales.ProvidersDefaultModelCaption).Style(caption)
 			ui.Row().Style(settingRow).Children(func() {
-				ui.TextInput(st.pModel).Placeholder("模型 ID").Label("模型").Style(s.Grow(1))
+				ui.TextInput(st.pModel).Placeholder(locales.ProvidersModelPlaceholder).Label(locales.ProvidersModelLabel).Style(s.Grow(1))
 				ui.Button(func() string {
 					if st.fetchingModels.Get() {
-						return "获取中…"
+						return locales.ProvidersFetchingBtn()
 					}
-					return "获取模型列表"
+					return locales.ProvidersFetchModelsBtn()
 				}).Style(smallButton).Disabled(st.fetchingModels.Get).OnClick(func() { a.fetchProviderModels(st) })
 			})
 			ui.Show(func() bool { return len(st.modelList.Get()) > 0 }, func() {
-				ui.Combobox(st.pModel, modelIDs(st.modelList)).Placeholder("输入关键词筛选模型…").Label("选择模型").Style(s.Width(s.Fill))
+				ui.Combobox(st.pModel, modelIDs(st.modelList)).Placeholder(locales.ProvidersFilterModelsPlaceholder).Label(locales.ProvidersSelectModelLabel).Style(s.Width(s.Fill))
 			})
 		})
 
 		ui.Show(func() bool { return st.pStatus.Get() != "" }, func() {
 			ui.Text(st.pStatus).Style(statusText, s.TextColor(func() s.Color {
-				msg := st.pStatus.Get()
-				if strings.Contains(msg, "失败") || strings.Contains(msg, "错误") || strings.Contains(msg, "不能为空") || strings.Contains(msg, "开头") || strings.Contains(msg, "没有选择模型") {
+				if st.pStatusErr.Get() {
 					return s.Palette.Danger
 				}
 				return s.Palette.TextMuted
@@ -1593,32 +2213,37 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Show(func() bool { return !st.editingNew.Get() }, func() {
 				ui.Show(st.confirmDelete, func() {
-					ui.Text("确认删除？").Style(caption, s.TextColor(s.Palette.Danger))
-					ui.Button("确认删除").Style(dangerBtnSolid).OnClick(func() { a.deleteProvider(st) })
-					ui.Button("保留").Style(smallButton).OnClick(func() { st.confirmDelete.Set(false) })
+					ui.Text(locales.ProvidersConfirmDeletePrompt).Style(caption, s.TextColor(s.Palette.Danger))
+					ui.Button(locales.ProvidersConfirmDeleteBtn).Style(dangerBtnSolid).OnClick(func() { a.deleteProvider(st) })
+					ui.Button(locales.ProvidersKeepBtn).Style(smallButton).OnClick(func() { st.confirmDelete.Set(false) })
 				}, func() {
-					ui.Button("删除").Style(dangerBtnText).Disabled(func() bool { return len(st.providers.Get()) <= 1 }).OnClick(func() { st.confirmDelete.Set(true) })
+					ui.Button(locales.ProvidersDeleteBtn).Style(dangerBtnText).Disabled(func() bool { return len(st.providers.Get()) <= 1 }).OnClick(func() { st.confirmDelete.Set(true) })
 				})
 			})
 			ui.Spacer()
 			ui.Button(func() string {
 				if st.testingProvider.Get() {
-					return "测试中…"
+					return locales.ProvidersTestingBtn()
 				}
-				return "测试连接"
+				return locales.ProvidersTestBtn()
 			}).Style(smallButton).Disabled(st.testingProvider).OnClick(func() { a.testProvider(st) })
 			ui.Button(func() string {
 				if pDirty.Get() || st.editingNew.Get() {
-					return "取消"
+					return locales.ProvidersCancel()
 				}
-				return "关闭"
+				return locales.ProvidersClose()
 			}).Style(smallButton).OnClick(func() { a.cancelProviderEdit(st) })
-			ui.Button("保存").Style(s.Dynamic(func() s.Attr {
+			ui.Button("").Label(locales.ProvidersSaveBtn).Style(s.Dynamic(func() s.Attr {
 				if pDirty.Get() {
-					return primaryBtnStyle
+					return s.Of(primaryBtnStyle, s.Gap(4))
 				}
-				return smallButton
-			})).Disabled(func() bool { return !pDirty.Get() }).OnClick(func() { a.saveProvider(st) })
+				return s.Of(smallButton, s.Gap(4))
+			})).Children(func() {
+				ui.Text(locales.ProvidersSaveBtn).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Show(func() bool { return cmdHeld(c) && pDirty.Get() }, func() {
+					ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyS)).Style(kbdBadgeOnAccent)
+				})
+			}).Disabled(func() bool { return !pDirty.Get() }).OnClick(func() { a.saveProvider(st) })
 		})
 	})
 	ui.Watch(st.pKind.Get, func(k, prev string) {
@@ -1629,8 +2254,8 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		if prev == "" || k == prev {
 			return
 		}
-		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == kindBaseURL(kindOf(prev)) {
-			st.pBase.Set(kindBaseURL(kindOf(k)))
+		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == kindBaseURL(kindOfLocalized(prev)) {
+			st.pBase.Set(kindBaseURL(kindOfLocalized(k)))
 		}
 		if n := st.pName.Peek(); n == "" || strings.HasPrefix(n, prev) {
 			st.pName.Set(a.uniqueName(k, st.editing.Peek()))
@@ -1640,10 +2265,10 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 
 // formProvider returns the provider the editor shows and the unsaved key typed in it.
 func (a *app) formProvider(st *settingsState) (provider, string, error) {
-	p := provider{ID: st.editing.Peek(), Kind: kindOf(st.pKind.Peek()), Name: strings.TrimSpace(st.pName.Peek()),
+	p := provider{ID: st.editing.Peek(), Kind: kindOfLocalized(st.pKind.Peek()), Name: strings.TrimSpace(st.pName.Peek()),
 		BaseURL: strings.TrimSpace(st.pBase.Peek()), Model: strings.TrimSpace(st.pModel.Peek())}
 	if p.Name == "" {
-		p.Name = kindName(p.Kind)
+		p.Name = localizedKindName(p.Kind)
 	}
 	p.Name = a.uniqueName(p.Name, p.ID)
 	if err := validateBaseURL(p.BaseURL); err != nil {
@@ -1655,12 +2280,14 @@ func (a *app) formProvider(st *settingsState) (provider, string, error) {
 func (a *app) saveProvider(st *settingsState) {
 	p, key, err := a.formProvider(st)
 	if err != nil {
-		st.pStatus.Set(err.Error())
+		st.pStatusErr.Set(true)
+		st.pStatus.Set(localizeCoreError(err))
 		return
 	}
 	p, err = a.kernel.SaveProvider(p, key)
 	if err != nil {
-		st.pStatus.Set("保存失败：" + err.Error())
+		st.pStatusErr.Set(true)
+		st.pStatus.Set(locales.ProvidersSaveFailed(localizeCoreError(err)))
 		return
 	}
 	if models := st.modelList.Peek(); len(models) > 0 {
@@ -1669,7 +2296,7 @@ func (a *app) saveProvider(st *settingsState) {
 	st.pKey.Set("")
 	st.pHasKey.Set(st.pHasKey.Peek() || key != "")
 	st.pName.Set(p.Name)
-	st.origKind.Set(kindName(p.Kind))
+	st.origKind.Set(localizedKindName(p.Kind))
 	st.origName.Set(p.Name)
 	st.origBase.Set(p.BaseURL)
 	st.origMod.Set(p.Model)
@@ -1678,13 +2305,15 @@ func (a *app) saveProvider(st *settingsState) {
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
 	st.pStatus.Set("")
-	st.providersNotice.Set("已保存「" + p.Name + "」")
+	st.pStatusErr.Set(false)
+	st.providersNotice.Set(locales.ProvidersSavedNotice(p.Name))
 }
 
 func (a *app) deleteProvider(st *settingsState) {
 	name := st.origName.Peek()
 	if err := a.kernel.DeleteProvider(st.editing.Peek()); err != nil {
-		st.pStatus.Set(err.Error())
+		st.pStatusErr.Set(true)
+		st.pStatus.Set(localizeCoreError(err))
 		st.confirmDelete.Set(false)
 		return
 	}
@@ -1693,7 +2322,7 @@ func (a *app) deleteProvider(st *settingsState) {
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
 	if name != "" {
-		st.providersNotice.Set("已删除「" + name + "」")
+		st.providersNotice.Set(locales.ProvidersDeletedNotice(name))
 	}
 }
 
@@ -1701,7 +2330,8 @@ func (a *app) deleteProvider(st *settingsState) {
 func (a *app) fetchProviderModels(st *settingsState) {
 	p, key, err := a.formProvider(st)
 	if err != nil {
-		st.pStatus.Set(err.Error())
+		st.pStatusErr.Set(true)
+		st.pStatus.Set(localizeCoreError(err))
 		return
 	}
 	a.fetchProviderModelsWith(st, p, key, false)
@@ -1713,7 +2343,8 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 	}
 	st.fetchingModels.Set(true)
 	if !silent {
-		st.pStatus.Set("正在获取模型列表…")
+		st.pStatusErr.Set(false)
+		st.pStatus.Set(locales.ProvidersFetchingModels())
 	}
 	post := st.post
 	go func() {
@@ -1723,7 +2354,8 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 		post(func() {
 			st.fetchingModels.Set(false)
 			if err != nil {
-				st.pStatus.Set("获取模型列表失败：" + err.Error())
+				st.pStatusErr.Set(true)
+				st.pStatus.Set(locales.ProvidersFetchFailed(localizeCoreError(err)))
 				return
 			}
 			st.modelList.Set(list)
@@ -1738,7 +2370,8 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 				}
 				st.pModel.Set(pick)
 			}
-			st.pStatus.Set("找到 " + itoa(len(list)) + " 个模型")
+			st.pStatusErr.Set(false)
+			st.pStatus.Set(locales.ProvidersModelsFound(len(list)))
 		})
 	}()
 }
@@ -1752,11 +2385,13 @@ func (a *app) testProvider(st *settingsState) {
 		err = errNoModel
 	}
 	if err != nil {
-		st.pStatus.Set(err.Error())
+		st.pStatusErr.Set(true)
+		st.pStatus.Set(localizeCoreError(err))
 		return
 	}
 	st.testingProvider.Set(true)
-	st.pStatus.Set("正在测试连接…")
+	st.pStatusErr.Set(false)
+	st.pStatus.Set(locales.ProvidersTestingStatus())
 	post := st.post
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -1766,10 +2401,12 @@ func (a *app) testProvider(st *settingsState) {
 		post(func() {
 			st.testingProvider.Set(false)
 			if err != nil {
-				st.pStatus.Set("连接失败：" + err.Error())
+				st.pStatusErr.Set(true)
+				st.pStatus.Set(locales.ProvidersConnectFailed(localizeCoreError(err)))
 				return
 			}
-			st.pStatus.Set("连接成功 · " + strconv.FormatFloat(time.Since(start).Seconds(), 'f', 1, 64) + "s · 回复：" + firstLine(result.Text))
+			st.pStatusErr.Set(false)
+			st.pStatus.Set(locales.ProvidersTestOK(strconv.FormatFloat(time.Since(start).Seconds(), 'f', 1, 64), firstLine(result.Text)))
 		})
 	}()
 }

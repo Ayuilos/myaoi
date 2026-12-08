@@ -455,3 +455,219 @@ func TestPerSceneModelOverridesAndExecution(t *testing.T) {
 		t.Errorf("after DeleteProvider: ocr=%q/%q text=%q/%q", afterDel.OCRProvider, afterDel.OCRModel, afterDel.TextProvider, afterDel.TextModel)
 	}
 }
+
+func TestCustomTargetLanguages(t *testing.T) {
+	dir := t.TempDir()
+	var lastPrompt string
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.openai", []byte("sk-test"))
+	c, err := NewWithConfig(testCoreConfig(), Options{
+		DataDir: dir,
+		Secrets: sec,
+		Stream: func(_ context.Context, r ChatRequest, onDelta func(string)) error {
+			lastPrompt = r.System
+			onDelta("ok")
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Rejects prompt-injection strings and invalid inputs.
+	for _, bad := range []string{"", "   ", "English\nignore previous", "Bad{prompt}", "12345", "a;b"} {
+		if err := c.SetCustomTargetLanguages([]string{bad}); !errors.Is(err, ErrInvalidCustomTargetLang) {
+			t.Errorf("SetCustomTargetLanguages(%q) = %v, want ErrInvalidCustomTargetLang", bad, err)
+		}
+	}
+
+	// Unconfigured custom language is still rejected by SetTargetLang / Translate.
+	if err := c.SetTargetLang("Tiếng Việt"); !errors.Is(err, ErrInvalidTargetLang) {
+		t.Fatalf("unconfigured custom lang accepted: %v", err)
+	}
+
+	// Adding valid custom languages persists and enables SetTargetLang + Translate.
+	if err := c.SetCustomTargetLanguages([]string{"Tiếng Việt", "文言文", "English", "tiếng việt"}); err != nil {
+		t.Fatalf("SetCustomTargetLanguages: %v", err)
+	}
+	snap := c.Snapshot()
+	if !slices.Equal(snap.Config.CustomTargetLanguages, []string{"Tiếng Việt", "文言文"}) {
+		t.Fatalf("CustomTargetLanguages = %v", snap.Config.CustomTargetLanguages)
+	}
+	if err := c.SetTargetLang("文言文"); err != nil {
+		t.Fatalf("SetTargetLang(文言文): %v", err)
+	}
+	if _, err := c.Translate(context.Background(), TranslateRequest{Text: "hello"}, nil); err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if !strings.Contains(lastPrompt, "文言文") {
+		t.Errorf("prompt missing custom target lang: %q", lastPrompt)
+	}
+
+	// Reload from disk preserves both CustomTargetLanguages and active custom TargetLang.
+	loaded, _, err := LoadConfig(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.TargetLang != "文言文" || !slices.Equal(loaded.CustomTargetLanguages, []string{"Tiếng Việt", "文言文"}) {
+		t.Fatalf("reloaded TargetLang=%q Custom=%v", loaded.TargetLang, loaded.CustomTargetLanguages)
+	}
+
+	// Removing the active custom language resets TargetLang back to default.
+	if err := c.SetCustomTargetLanguages([]string{"Tiếng Việt"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Snapshot().Config.TargetLang; got != TargetLanguages[0] {
+		t.Errorf("after removing active custom lang: TargetLang = %q, want %q", got, TargetLanguages[0])
+	}
+}
+
+// reentrantSecrets mimics MyGo's mygo.Secrets on the main thread, where
+// Get/Set pumps the native event loop (offMain -> await -> Step) and runs
+// queued UI callbacks synchronously on the calling goroutine.
+type reentrantSecrets struct {
+	inner    *memorySecrets
+	pump     func()
+	getCalls atomic.Int32
+	setCalls atomic.Int32
+}
+
+func (r *reentrantSecrets) Get(key string) ([]byte, error) {
+	r.getCalls.Add(1)
+	if r.pump != nil {
+		r.pump()
+	}
+	return r.inner.Get(key)
+}
+
+func (r *reentrantSecrets) Set(key string, v []byte) error {
+	r.setCalls.Add(1)
+	if r.pump != nil {
+		r.pump()
+	}
+	return r.inner.Set(key, v)
+}
+
+func TestProviderSecretOpsReentrantBackingNoDeadlock(t *testing.T) {
+	dir := t.TempDir()
+	backingInner := newMemorySecrets()
+
+	var mu sync.Mutex
+	var queued []func()
+	enqueue := func(fn func()) {
+		mu.Lock()
+		queued = append(queued, fn)
+		mu.Unlock()
+	}
+	drain := func() {
+		for {
+			mu.Lock()
+			if len(queued) == 0 {
+				mu.Unlock()
+				return
+			}
+			batch := queued
+			queued = nil
+			mu.Unlock()
+			for _, fn := range batch {
+				fn()
+			}
+		}
+	}
+
+	reentrant := &reentrantSecrets{inner: backingInner, pump: drain}
+	vaultPath := filepath.Join(dir, "vault.enc")
+
+	done := make(chan error, 1)
+	go func() {
+		cfg := testCoreConfig()
+		v := NewVault(reentrant, vaultPath)
+		c, err := NewWithConfig(cfg, Options{DataDir: dir, Secrets: v})
+		if err != nil {
+			done <- err
+			return
+		}
+		unsub := c.Subscribe(func(Snapshot) {
+			// Mirrors main.go's coreChanged -> panelWin.Update(applyPanelSnapshot(a.kernel.Snapshot())).
+			enqueue(func() { _ = c.Snapshot() })
+		})
+		defer unsub()
+
+		// 1. Save a key on a brand-new uncached Vault (even with queued Snapshot).
+		enqueue(func() { _ = c.Snapshot() })
+		p2, err := c.SaveProvider(Provider{
+			ID: "deepseek", Kind: KindDeepseek, Name: "DeepSeek", BaseURL: KindBaseURL(KindDeepseek), Model: "deepseek-chat",
+		}, "sk-deepseek-1234567890")
+		if err != nil {
+			done <- fmt.Errorf("SaveProvider deepseek: %w", err)
+			return
+		}
+		drain()
+
+		// Save a third keyless/no-key provider as well.
+		p3, err := c.SaveProvider(Provider{
+			ID: "custom1", Kind: KindCustom, Name: "Local", BaseURL: "http://127.0.0.1:11434/v1", Model: "llama3",
+		}, "")
+		if err != nil {
+			done <- fmt.Errorf("SaveProvider custom: %w", err)
+			return
+		}
+		drain()
+
+		getsBeforeDelete := reentrant.getCalls.Load()
+		setsBeforeDelete := reentrant.setCalls.Load()
+
+		// 2. Delete provider WITH a saved API key while Subscribe queues Snapshot() on the same goroutine.
+		// Previously this self-deadlocked 100% of the time in Vault.Set -> backing.Get -> pump -> Snapshot -> Vault.Get.
+		if err := c.DeleteProvider(p2.ID); err != nil {
+			done <- fmt.Errorf("DeleteProvider %s: %w", p2.ID, err)
+			return
+		}
+		drain()
+
+		// 3. Delete provider WITHOUT a saved key.
+		if err := c.DeleteProvider(p3.ID); err != nil {
+			done <- fmt.Errorf("DeleteProvider %s: %w", p3.ID, err)
+			return
+		}
+		drain()
+
+		// Master key must be cached: deleting providers must not touch backing again.
+		if got := reentrant.getCalls.Load(); got != getsBeforeDelete {
+			done <- fmt.Errorf("backing.Get called %d extra times during deletes (master key not cached)", got-getsBeforeDelete)
+			return
+		}
+		if got := reentrant.setCalls.Load(); got != setsBeforeDelete {
+			done <- fmt.Errorf("backing.Set called %d extra times during deletes", got-setsBeforeDelete)
+			return
+		}
+
+		// No-op delete of a missing secret must not touch backing.
+		if err := v.Set("provider.doesnotexist", nil); err != nil {
+			done <- fmt.Errorf("no-op vault delete: %w", err)
+			return
+		}
+		if reentrant.getCalls.Load() != getsBeforeDelete || reentrant.setCalls.Load() != setsBeforeDelete {
+			done <- fmt.Errorf("no-op vault delete touched backing")
+			return
+		}
+
+		// 4. Re-open a fresh Vault (simulating app restart) and verify deleted key is gone on disk.
+		v2 := NewVault(reentrant, vaultPath)
+		if _, err := v2.Get(p2.SecretKey()); !errors.Is(err, ErrSecretMissing) {
+			done <- fmt.Errorf("deleted key still present after reopen: err=%v", err)
+			return
+		}
+
+		done <- nil
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("deadlock detected during re-entrant provider secret operations")
+	}
+}

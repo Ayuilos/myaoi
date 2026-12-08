@@ -54,17 +54,30 @@ func (systemClipboard) Read(formats ...transfer.Format) (transfer.Data, error) {
 func (systemClipboard) Write(data transfer.Data) error { return mygo.Clipboard.Write(data) }
 func (systemClipboard) ReadText() string               { return mygo.Clipboard.ReadText() }
 
+// snapshotClipboard saves the current clipboard contents when readable,
+// falling back to plain text if another representation cannot be read.
+func snapshotClipboard(cb clipboard) (transfer.Data, bool) {
+	if saved, err := cb.Read(); err == nil {
+		return saved, true
+	}
+	if saved, err := cb.Read(transfer.Text); err == nil {
+		return saved, true
+	}
+	return transfer.Data{}, false
+}
+
 // copySelection presses Cmd/Ctrl+C in the app the user is in and returns
 // what it copies, then puts back what the clipboard held.
 func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error) {
-	saved, err := cb.Read()
-	if err != nil {
-		return "", err
+	saved, hasSaved := snapshotClipboard(cb)
+	if hasSaved || cb.ReadText() != "" {
+		if err := cb.Write(transfer.Data{}); err != nil {
+			return "", err
+		}
 	}
-	if err := cb.Write(transfer.Data{}); err != nil {
-		return "", err
+	if hasSaved {
+		defer cb.Write(saved)
 	}
-	defer cb.Write(saved)
 	if err := d.pressCopy(); err != nil {
 		return "", err
 	}
@@ -97,19 +110,21 @@ func readSelection(ctx context.Context, d desktop, cb clipboard, useClipboard bo
 // pasteText replaces the selection of the app the user is in with text,
 // through the clipboard, which it then puts back.
 func pasteText(d desktop, cb clipboard, text string) error {
-	saved, err := cb.Read()
-	if err != nil {
-		return err
-	}
+	saved, hasSaved := snapshotClipboard(cb)
 	if err := cb.Write(transfer.TextData(text)); err != nil {
 		return err
 	}
 	time.Sleep(40 * time.Millisecond)
 	if err := d.pressPaste(); err != nil {
-		cb.Write(saved)
+		if hasSaved {
+			cb.Write(saved)
+		}
 		return err
 	}
 	// The app reads the clipboard as it handles the key.
 	time.Sleep(400 * time.Millisecond)
+	if !hasSaved {
+		return nil
+	}
 	return cb.Write(saved)
 }

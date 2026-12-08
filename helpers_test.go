@@ -9,6 +9,7 @@ import (
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
@@ -52,13 +53,22 @@ func (m *memSecrets) Set(key string, v []byte) error {
 
 // fakeClipboard keeps text, as the clipboard of the tests.
 type fakeClipboard struct {
-	mu   sync.Mutex
-	text string
+	mu          sync.Mutex
+	text        string
+	readErr     error
+	readTextErr error
+	writes      int
 }
 
-func (c *fakeClipboard) Read(...transfer.Format) (transfer.Data, error) {
+func (c *fakeClipboard) Read(formats ...transfer.Format) (transfer.Data, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if len(formats) == 0 && c.readErr != nil {
+		return transfer.Data{}, c.readErr
+	}
+	if len(formats) > 0 && c.readTextErr != nil {
+		return transfer.Data{}, c.readTextErr
+	}
 	if c.text == "" {
 		return transfer.Data{}, nil
 	}
@@ -71,6 +81,7 @@ func (c *fakeClipboard) Write(d transfer.Data) error {
 		return err
 	}
 	c.mu.Lock()
+	c.writes++
 	c.text = string(b)
 	c.mu.Unlock()
 	return nil
@@ -97,9 +108,16 @@ type fakeDesktop struct {
 	pasted  []string
 	capture []byte
 	capErr  error
-	ocr     string
-	ocrErr  error
-	watched func(string)
+	ocr       string
+	ocrErr    error
+	untrusted bool
+	watched   func(string)
+}
+
+func (d *fakeDesktop) setUntrusted(v bool) {
+	d.mu.Lock()
+	d.untrusted = v
+	d.mu.Unlock()
 }
 
 func (d *fakeDesktop) selectedText() (string, error) { return d.selection, nil }
@@ -120,7 +138,11 @@ func (d *fakeDesktop) pressPaste() error {
 	return nil
 }
 func (d *fakeDesktop) frontmostApp() appInfo { return d.app }
-func (d *fakeDesktop) trusted() bool         { return true }
+func (d *fakeDesktop) trusted() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.untrusted
+}
 func (d *fakeDesktop) captureRegion(context.Context) ([]byte, error) {
 	return d.capture, d.capErr
 }
@@ -134,21 +156,26 @@ func (d *fakeDesktop) watchMouse(fn func(string)) (func(), error) {
 
 // harness is an app with fakes around it and its panel in a Tester.
 type harness struct {
-	t       *testing.T
-	a       *app
-	tt      *ui.Tester
-	desk    *fakeDesktop
-	clip    *fakeClipboard
-	secrets *memSecrets
-	mu      sync.Mutex
-	reqs    []chatRequest
-	reply   string
-	stream  core.StreamFunc
-	models  core.FetchModelsFunc
-	hidden  int
-	shown   int
-	visible bool
-	opened  []string
+	t          *testing.T
+	a          *app
+	tt         *ui.Tester
+	settingsTT *ui.Tester
+	desk       *fakeDesktop
+	clip       *fakeClipboard
+	secrets    *memSecrets
+	mu         sync.Mutex
+	reqs       []chatRequest
+	reply      string
+	stream     core.StreamFunc
+	models     core.FetchModelsFunc
+	hidden     int
+	shown      int
+	visible    bool
+	opened     []string
+	screenOK   bool
+	guided     []permissionflow.Permission
+	chosenLoc  string
+	curLoc     string
 }
 
 func testConfig() config {
@@ -161,7 +188,7 @@ func testConfig() config {
 func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...string) *harness {
 	t.Helper()
 	clip := &fakeClipboard{}
-	h := &harness{t: t, desk: &fakeDesktop{clip: clip, app: appInfo{ID: "com.example.Editor", Name: "Editor"}}, clip: clip, secrets: secrets, reply: "Hello, world"}
+	h := &harness{t: t, desk: &fakeDesktop{clip: clip, app: appInfo{ID: "com.example.Editor", Name: "Editor"}}, clip: clip, secrets: secrets, reply: "Hello, world", screenOK: true}
 	h.stream = func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
 		h.mu.Lock()
 		h.reqs = append(h.reqs, r)
@@ -179,8 +206,9 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 	if len(wbEndpoints) > 0 {
 		endpoint = wbEndpoints[0]
 	}
+	dataDir := t.TempDir()
 	kernel, err := core.NewWithConfig(cfg, core.Options{
-		DataDir:           t.TempDir(),
+		DataDir:           dataDir,
 		Secrets:           secrets,
 		WorkBuddyEndpoint: endpoint,
 		SystemOCR:         h.desk.recognizeText,
@@ -195,6 +223,8 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		t.Fatal(err)
 	}
 	a := newApp(kernel, h.desk, clip)
+	a.dataDir = dataDir
+	h.curLoc = "zh-Hans"
 	a.hide = func() { h.hidden++; h.visible = false }
 	a.show = func() { h.shown++; h.visible = true }
 	a.visible = func() bool { return h.visible }
@@ -202,8 +232,60 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 	a.registerKeys = func() []string { return nil }
 	a.loginState = func() bool { return false }
 	a.setLogin = func(bool) error { return nil }
+	a.screenAllowed = func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.screenOK
+	}
+	a.guidePermission = func(p permissionflow.Permission) {
+		h.mu.Lock()
+		h.guided = append(h.guided, p)
+		h.mu.Unlock()
+	}
+	a.localeState = func() string {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.curLoc
+	}
+	a.chosenLocale = func() string {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.chosenLoc
+	}
+	a.setLocale = func(tag string) {
+		eff := tag
+		if eff == "" {
+			eff = "zh-Hans"
+		}
+		h.mu.Lock()
+		h.chosenLoc = tag
+		h.curLoc = eff
+		stt := h.settingsTT
+		h.mu.Unlock()
+		if h.tt != nil {
+			h.tt.SetLocale(eff)
+			h.tt.Frame()
+		}
+		if stt != nil {
+			stt.SetLocale(eff)
+			stt.Frame()
+		}
+		a.refreshLocaleChrome()
+		if h.tt != nil {
+			h.tt.Frame()
+		}
+		if stt != nil {
+			stt.Frame()
+		}
+	}
 	h.a = a
 	h.tt = ui.NewTester(a.panelView, panelWidth, panelHeight)
+	t.Cleanup(func() { h.tt.SetLocale("") })
+	h.tt.SetLocale("")
+	h.tt.SetLocale("zh-Hans")
+	h.tt.Frame()
+	a.panel.sync(a, a.kernel.Snapshot())
+	h.tt.Frame()
 	return h
 }
 
@@ -211,6 +293,18 @@ func (h *harness) requests() []chatRequest {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return append([]chatRequest(nil), h.reqs...)
+}
+
+func (h *harness) setScreenOK(v bool) {
+	h.mu.Lock()
+	h.screenOK = v
+	h.mu.Unlock()
+}
+
+func (h *harness) guidedPermissions() []permissionflow.Permission {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]permissionflow.Permission(nil), h.guided...)
 }
 
 // settle runs frames until cond holds, or fails.

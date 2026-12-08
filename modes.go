@@ -1,12 +1,12 @@
 package main
 
-// Modes of the panel, in the order its capsules show them.
+// Default slot indexes for the out-of-the-box 4-slot layout, preserved as
+// convenience aliases for tests and index-based navigation.
 const (
 	modeTranslate = iota
 	modeRewrite
 	modeOCR
 	modeTemplates
 	modeFlows = modeTemplates
+	modeCount = 4
 )
-
-var modeLabels = []string{"翻译", "重排", "截图识别", "流水线"}

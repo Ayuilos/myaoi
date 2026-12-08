@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -399,6 +401,42 @@ func TestSummonBlockedApp(t *testing.T) {
 	}
 }
 
+func TestSummonUntrustedShowsBanner(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	h.desk.setUntrusted(true)
+	h.desk.selection = "hello"
+	h.a.summon()
+	h.settle(func() bool { return h.shown == 1 })
+	if h.a.panel.input.Peek() != "" {
+		t.Fatalf("untrusted summon populated input %q", h.a.panel.input.Peek())
+	}
+	for _, want := range []string{"未获得辅助功能权限，无法自动读取选区文字", "去授权", "重新检测"} {
+		if !h.tt.HasText(want) {
+			t.Fatalf("missing %q in %q", want, h.tt.Texts())
+		}
+	}
+	if err := h.tt.Click("去授权"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.guidedPermissions(); len(got) != 1 || got[0] != permissionflow.Accessibility {
+		t.Fatalf("guided = %v", got)
+	}
+	h.desk.setUntrusted(false)
+	if err := h.tt.Click("重新检测"); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	if h.tt.HasText("未获得辅助功能权限，无法自动读取选区文字") {
+		t.Fatalf("banner still visible after trust restored: %q", h.tt.Texts())
+	}
+	h.visible = false
+	h.a.summon()
+	h.settle(func() bool { return h.shown == 2 && !h.a.panel.busy.Peek() })
+	if h.a.panel.input.Peek() != "hello" || len(h.requests()) != 1 {
+		t.Errorf("input %q, requests %d", h.a.panel.input.Peek(), len(h.requests()))
+	}
+}
+
 func TestCapture(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
 	h.desk.capture = []byte("png")
@@ -417,6 +455,54 @@ func TestCapture(t *testing.T) {
 	h.tt.Key(ui.Cmd|ui.Shift, ui.KeyC)
 	if h.tt.Clipboard() != "Local-first tools" {
 		t.Errorf("clipboard %q", h.tt.Clipboard())
+	}
+}
+
+func TestOCRHeaderNoOverflow(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{{
+		ID:          "custom.long_ocr",
+		Name:        "论文截图精读与专业术语对照",
+		Description: "长名称截图流水线",
+		Input:       core.MediaImage,
+		Enabled:     true,
+		Stages: []core.FlowStage{
+			{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Name: "识图", Block: "ocr"}}},
+			{ID: "s2", Steps: []core.FlowStep{{ID: "tr", Name: "翻译", Block: "translate"}}},
+		},
+	}}
+	cfg.OCRFlowID = "custom.long_ocr"
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.capture = []byte("png")
+	h.desk.ocr = "Local-first tools"
+	h.a.startCapture()
+	h.settle(func() bool { return h.a.panel.input.Peek() != "" && !h.a.panel.busy.Peek() })
+
+	for _, name := range []string{"设置", "目标语言", "截图流水线", "重新框选"} {
+		r, ok := h.tt.Find(name)
+		if !ok {
+			t.Fatalf("missing %q in %q", name, h.tt.Texts())
+		}
+		if r.W <= 0 || r.X < 0 || r.X+r.W > panelWidth {
+			t.Errorf("%q overflows panel width %d: rect=%+v", name, panelWidth, r)
+		}
+	}
+	settingsRect, _ := h.tt.Find("设置")
+	recapRect, _ := h.tt.Find("重新框选")
+	if recapRect.Y <= settingsRect.Y {
+		t.Errorf("expected 重新框选 on second bar below 设置: settings=%+v recap=%+v", settingsRect, recapRect)
+	}
+	if err := h.tt.Click("设置"); err != nil {
+		t.Fatalf("clicking 设置 failed: %v", err)
+	}
+	if len(h.opened) != 1 || h.opened[0] != "通用:" {
+		t.Errorf("opened = %q, want [通用:]", h.opened)
+	}
+	if u := h.tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := h.tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
 	}
 }
 
@@ -555,5 +641,220 @@ func TestAppearanceBeforePanelViewMounted(t *testing.T) {
 	}
 	if a.panel.fontSize.Peek() != 2 {
 		t.Errorf("panel font size %d", a.panel.fontSize.Peek())
+	}
+}
+
+func TestPanelModifierShortcutHints(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	tt := h.tt
+
+	cmd1 := ui.ShortcutText(ui.Cmd, ui.Key1)
+	cmd2 := ui.ShortcutText(ui.Cmd, ui.Key2)
+	cmd3 := ui.ShortcutText(ui.Cmd, ui.Key3)
+	cmd4 := ui.ShortcutText(ui.Cmd, ui.Key4)
+	cmdComma := ui.ShortcutText(ui.Cmd, ui.KeyComma)
+	cmdShiftC := ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC)
+	cmdE := ui.ShortcutText(ui.Cmd, ui.KeyE)
+	cmdN := ui.ShortcutText(ui.Cmd, ui.KeyN)
+	alt1 := ui.ShortcutText(ui.Alt, ui.Key1)
+
+	// Normal state: no modifier badges shown in header.
+	if tt.HasText(cmd1) || tt.HasText(cmdComma) || tt.HasText(cmdShiftC+" 复制原文") {
+		t.Fatalf("unexpected modifier hints before Cmd held: %q", tt.Texts())
+	}
+
+	// Holding Cmd shows mode keycaps (⌘1..⌘4), Settings keycap (⌘,), and footer hint strip.
+	tt.HoldModifiers(ui.Cmd)
+	for _, want := range []string{cmd1, cmd2, cmd3, cmd4, cmdComma} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing header keycap %q while Cmd held: %q", want, tt.Texts())
+		}
+	}
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), cmd1+"–4 切换模式") {
+		t.Fatalf("footer Cmd hint strip missing: %q", tt.Texts())
+	}
+	// Buttons remain clickable by their base label while Cmd is held.
+	if err := tt.Click("重排"); err != nil {
+		t.Fatalf("mode button click failed while Cmd held: %v", err)
+	}
+	if h.a.panel.mode.Peek() != modeRewrite {
+		t.Fatalf("mode = %d, want modeRewrite", h.a.panel.mode.Peek())
+	}
+	tt.HoldModifiers(0)
+	if tt.HasText(cmd1) || tt.HasText(cmdComma) {
+		t.Fatalf("header keycaps did not clear after releasing Cmd: %q", tt.Texts())
+	}
+
+	// With a collapsed source card, holding Cmd reveals the Copy Source hint.
+	h.a.selectMode(modeTranslate)
+	h.a.panel.input.Set("Hello")
+	h.a.run()
+	h.idle()
+	tt.HoldModifiers(ui.Cmd)
+	if !tt.HasText(cmdShiftC + " 复制原文") {
+		t.Fatalf("collapsed source card missing Copy Source Cmd hint: %q", tt.Texts())
+	}
+	tt.HoldModifiers(0)
+
+	// In flow list mode, holding Cmd shows standalone ⌘N and selected row ⌘E 编辑 keycaps; holding Alt previews ⌥1 flow in footer.
+	h.a.selectMode(modeTemplates)
+	tt.Frame()
+	tt.HoldModifiers(ui.Cmd)
+	if !slices.Contains(tt.Texts(), cmdN) || !slices.Contains(tt.Texts(), cmdE+" 编辑") {
+		t.Fatalf("flow list missing Cmd+N / Cmd+E keycaps: %q", tt.Texts())
+	}
+	tt.HoldModifiers(ui.Alt)
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), alt1+" ") {
+		t.Fatalf("footer Alt flow preview missing: %q", tt.Texts())
+	}
+	tt.HoldModifiers(0)
+	if slices.Contains(tt.Texts(), cmdN) || slices.Contains(tt.Texts(), cmdE+" 编辑") {
+		t.Fatalf("flow list Cmd keycaps did not clear: %q", tt.Texts())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestScreenshotIsolationPersistenceAndEmptyAutoCapture(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	tt := h.tt
+	p := h.a.panel
+
+	// 1. Run a normal translation in slot.translate ("Hello world").
+	h.reply = "你好世界"
+	p.input.Set("Hello world")
+	h.a.run()
+	h.idle()
+	if !tt.HasText("你好世界") {
+		t.Fatalf("initial translation missing: %q", tt.Texts())
+	}
+
+	// 2. Clicking the empty screenshot slot auto-triggers capture once.
+	h.desk.capture = []byte("png-1")
+	h.desk.ocr = "Screenshot OCR line"
+	h.reply = "截图译文结果"
+	if err := tt.Click("截图识别"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle(func() bool { return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Screenshot OCR line" && !p.busy.Peek() })
+	if !tt.HasText("截图译文结果") {
+		t.Fatalf("screenshot translation missing: %q", tt.Texts())
+	}
+
+	// 3. Switching back to 翻译 preserves "Hello world" — OCR text MUST NOT leak into 翻译!
+	if err := tt.Click("翻译"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if p.input.Peek() != "Hello world" || !tt.HasText("你好世界") || tt.HasText("Screenshot OCR line") {
+		t.Fatalf("OCR leaked into Translate tab: input=%q texts=%q", p.input.Peek(), tt.Texts())
+	}
+
+	// 4. Switching back to 截图识别 displays the previous screenshot result WITHOUT re-capturing!
+	h.desk.capture = nil // if capture were called again, it would fail / clear!
+	if err := tt.Click("截图识别"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if p.activeSlotID.Peek() != "slot.ocr" || p.input.Peek() != "Screenshot OCR line" || !tt.HasText("截图译文结果") {
+		t.Fatalf("switching back to screenshot tab lost previous result or re-captured: input=%q texts=%q", p.input.Peek(), tt.Texts())
+	}
+}
+
+func TestCustomPanelSlotsAndFlexibleInputSources(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom.polish", Name: "译文精修", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "rw", Name: "精修", Block: "rewrite"}}}},
+		},
+		{
+			ID: "custom.ocr_notes", Name: "识图笔记", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "p", Name: "笔记", Block: "prompt", Config: map[string]any{"prompt": "NOTES:\n{{prev}}"}}}}},
+		},
+	}
+	cfg.PanelSlots = []core.PanelSlot{
+		{ID: "slot.translate", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.isolated", Name: "私人草稿", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputIsolated}},
+		{ID: "slot.clip", Name: "剪贴板快译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputClipboard}},
+		{ID: "slot.ocr", Kind: core.SlotKindFlow, FlowID: "builtin.ocr_translate", InputSource: core.SlotInputSource{Kind: core.InputScreenshot}, AllowOCRSwap: true},
+		{ID: "slot.from_out", Name: "精修译文", Kind: core.SlotKindFlow, FlowID: "custom.polish", InputSource: core.SlotInputSource{Kind: core.InputSlotOutput, FromSlotID: "slot.translate"}},
+		{ID: "slot.from_ocr", Name: "截图笔记", Kind: core.SlotKindFlow, FlowID: "custom.ocr_notes", InputSource: core.SlotInputSource{Kind: core.InputSlotInput, FromSlotID: "slot.ocr"}},
+	}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	p := h.a.panel
+
+	// 1. Run Translate -> produces "中文译文".
+	h.reply = "中文译文"
+	p.input.Set("Source sentence")
+	h.a.run()
+	h.idle()
+
+	// 2. Isolated slot (⌘2) has its own independent buffer, unaffected by slot.translate.
+	tt.Key(ui.Cmd, ui.Key2)
+	tt.HoldModifiers(0)
+	if p.activeSlotID.Peek() != "slot.isolated" || p.input.Peek() != "" {
+		t.Fatalf("isolated slot leaked shared input: id=%q input=%q", p.activeSlotID.Peek(), p.input.Peek())
+	}
+	p.input.Set("Private note")
+	tt.Key(ui.Cmd, ui.Key1)
+	tt.HoldModifiers(0)
+	if p.input.Peek() != "Source sentence" {
+		t.Fatalf("isolated edit polluted shared input: %q", p.input.Peek())
+	}
+
+	// 3. Clipboard slot (⌘3) reads system clipboard on activate.
+	tt.SetClipboard("Clipboard text")
+	h.reply = "剪贴板译文"
+	tt.Key(ui.Cmd, ui.Key3)
+	tt.HoldModifiers(0)
+	h.idle()
+	if p.activeSlotID.Peek() != "slot.clip" || p.input.Peek() != "Clipboard text" || !tt.HasText("剪贴板译文") {
+		t.Fatalf("clipboard slot failed: id=%q input=%q texts=%q", p.activeSlotID.Peek(), p.input.Peek(), tt.Texts())
+	}
+
+	// 4. slot_output slot (⌘5) pulls slot.translate's output ("中文译文") and automatically renders rewrite style bar!
+	h.reply = "精修后的中文译文"
+	tt.Key(ui.Cmd, ui.Key5)
+	tt.HoldModifiers(0)
+	h.idle()
+	if p.activeSlotID.Peek() != "slot.from_out" || p.input.Peek() != "中文译文" || !tt.HasText("更正式") || !tt.HasText("精修后的中文译文") {
+		t.Fatalf("slot_output / unpinned rewrite slot failed: id=%q input=%q texts=%q", p.activeSlotID.Peek(), p.input.Peek(), tt.Texts())
+	}
+
+	// 5. Screenshot slot (⌘4) -> then slot_input slot (⌘6) follows slot.ocr's recognized text!
+	h.desk.capture = []byte("png-paper")
+	h.desk.ocr = "Recognized paper text"
+	h.reply = "论文译文"
+	tt.Key(ui.Cmd, ui.Key4)
+	tt.HoldModifiers(0)
+	h.settle(func() bool { return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Recognized paper text" && !p.busy.Peek() })
+
+	h.reply = "提炼笔记"
+	tt.Key(ui.Cmd, ui.Key6)
+	tt.HoldModifiers(0)
+	h.idle()
+	if p.activeSlotID.Peek() != "slot.from_ocr" || p.input.Peek() != "Recognized paper text" || !tt.HasText("提炼笔记") {
+		t.Fatalf("slot_input from OCR failed: id=%q input=%q texts=%q", p.activeSlotID.Peek(), p.input.Peek(), tt.Texts())
+	}
+
+	// Shared slot.translate is STILL untouched ("Source sentence").
+	tt.Key(ui.Cmd, ui.Key1)
+	tt.HoldModifiers(0)
+	if p.input.Peek() != "Source sentence" {
+		t.Fatalf("shared slot was polluted: %q", p.input.Peek())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
 	}
 }

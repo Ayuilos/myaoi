@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -177,8 +178,8 @@ func (macDesktop) press(code uint16) error {
 	if err := loadMac(); err != nil {
 		return err
 	}
-	const hidSystemState, hidEventTap, maskCommand = 1, 0, 1 << 20
-	src := cgEventSourceCreate(hidSystemState)
+	const privateState, hidEventTap, maskCommand = -1, 0, 1 << 20
+	src := cgEventSourceCreate(privateState)
 	if src != 0 {
 		defer cfRelease(src)
 	}
@@ -192,6 +193,9 @@ func (macDesktop) press(code uint16) error {
 		cgEventSetFlags(ev, maskCommand)
 		cgEventPost(hidEventTap, ev)
 		cfRelease(ev)
+		if down {
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 	return nil
 }

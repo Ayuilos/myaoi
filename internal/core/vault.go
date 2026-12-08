@@ -14,12 +14,18 @@ import (
 // Vault is the app's SecretStore with every secret in one sealed file,
 // whose single master key is all the credential store holds: the system
 // asks the user about it once, not once per item.
+//
+// Calls into backing (e.g. mygo.Secrets) are ALWAYS made without holding
+// v.mu, because on desktop toolkits like MyGo a Keychain read/write on the
+// main thread pumps the UI event loop while waiting — re-entering callers
+// that read Vault.Get on the same thread would otherwise self-deadlock.
 type Vault struct {
 	backing SecretStore // the credential store, for the master key only
 	file    string
 
 	mu     sync.Mutex
 	items  map[string][]byte
+	key    []byte // cached 32-byte master key once loaded or created
 	loaded bool
 }
 
@@ -30,39 +36,32 @@ func NewVault(backing SecretStore, file string) *Vault {
 
 const vaultKeyName = "vault.key"
 
-// load reads and unseals the vault, once.
-func (v *Vault) load() error {
-	if v.loaded {
-		return nil
+func (v *Vault) cachedKey() []byte {
+	v.mu.Lock()
+	var k []byte
+	if len(v.key) == 32 {
+		k = append([]byte(nil), v.key...)
 	}
-	v.items = map[string][]byte{}
-	sealed, err := os.ReadFile(v.file)
-	if errors.Is(err, os.ErrNotExist) {
-		v.loaded = true
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	key, err := v.masterKey(false)
-	if err != nil {
-		return err
-	}
-	data, err := openSealed(key, sealed)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(data, &v.items); err != nil {
-		return err
-	}
-	v.loaded = true
-	return nil
+	v.mu.Unlock()
+	return k
 }
 
-// masterKey is the vault's sealing key, made on first use.
-func (v *Vault) masterKey(create bool) ([]byte, error) {
+// ensureKey returns the 32-byte master key, caching it in memory once fetched
+// or created. MUST be called without holding v.mu.
+func (v *Vault) ensureKey(create bool) ([]byte, error) {
+	if k := v.cachedKey(); len(k) == 32 {
+		return k, nil
+	}
 	if k, err := v.backing.Get(vaultKeyName); err == nil && len(k) == 32 {
-		return append([]byte(nil), k...), nil
+		cp := append([]byte(nil), k...)
+		v.mu.Lock()
+		if len(v.key) != 32 {
+			v.key = append([]byte(nil), cp...)
+		} else {
+			cp = append([]byte(nil), v.key...)
+		}
+		v.mu.Unlock()
+		return cp, nil
 	}
 	if !create {
 		return nil, errors.New("没有 vault 密钥")
@@ -74,16 +73,70 @@ func (v *Vault) masterKey(create bool) ([]byte, error) {
 	if err := v.backing.Set(vaultKeyName, k); err != nil {
 		return nil, err
 	}
-	return k, nil
+	v.mu.Lock()
+	v.key = append([]byte(nil), k...)
+	v.mu.Unlock()
+	return append([]byte(nil), k...), nil
 }
 
-// save seals the vault back to its file.
-func (v *Vault) save() error {
-	data, err := json.Marshal(v.items)
+// ensureLoaded reads and unseals the vault once without holding v.mu across
+// file or backing credential-store I/O.
+func (v *Vault) ensureLoaded() error {
+	v.mu.Lock()
+	if v.loaded {
+		v.mu.Unlock()
+		return nil
+	}
+	v.mu.Unlock()
+
+	sealed, err := os.ReadFile(v.file)
+	if errors.Is(err, os.ErrNotExist) {
+		v.mu.Lock()
+		if !v.loaded {
+			v.items = map[string][]byte{}
+			v.loaded = true
+		}
+		v.mu.Unlock()
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	key, err := v.masterKey(true)
+	key, err := v.ensureKey(false)
+	if err != nil {
+		return err
+	}
+	data, err := openSealed(key, sealed)
+	if err != nil {
+		return err
+	}
+	items := map[string][]byte{}
+	if err := json.Unmarshal(data, &items); err != nil {
+		return err
+	}
+	v.mu.Lock()
+	if !v.loaded {
+		v.items = items
+		v.loaded = true
+	}
+	v.mu.Unlock()
+	return nil
+}
+
+// Warm pre-loads vault items and caches the master key without holding any
+// store or vault lock. Call before entering locked mutations so subsequent
+// Get/Set operations never touch the backing credential store.
+func (v *Vault) Warm(create bool) error {
+	if err := v.ensureLoaded(); err != nil {
+		return err
+	}
+	_, err := v.ensureKey(create)
+	return err
+}
+
+// saveLocked seals the vault back to its file using key. Caller must hold v.mu.
+func (v *Vault) saveLocked(key []byte) error {
+	data, err := json.Marshal(v.items)
 	if err != nil {
 		return err
 	}
@@ -104,11 +157,11 @@ func (v *Vault) save() error {
 // Get reads key, ErrSecretMissing when it is not there. The returned bytes
 // are a copy, so callers cannot mutate the vault through them.
 func (v *Vault) Get(key string) ([]byte, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if err := v.load(); err != nil {
+	if err := v.ensureLoaded(); err != nil {
 		return nil, err
 	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	val, ok := v.items[key]
 	if !ok {
 		return nil, ErrSecretMissing
@@ -121,17 +174,35 @@ var ErrSecretMissing = errors.New("密钥不存在")
 
 // Set writes key, or drops it when value is nil.
 func (v *Vault) Set(key string, value []byte) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if err := v.load(); err != nil {
+	if err := v.ensureLoaded(); err != nil {
 		return err
 	}
 	if value == nil {
+		v.mu.Lock()
+		_, exists := v.items[key]
+		v.mu.Unlock()
+		if !exists {
+			return nil
+		}
+	}
+	masterKey, err := v.ensureKey(true)
+	if err != nil {
+		return err
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.items == nil {
+		v.items = map[string][]byte{}
+	}
+	if value == nil {
+		if _, exists := v.items[key]; !exists {
+			return nil
+		}
 		delete(v.items, key)
 	} else {
 		v.items[key] = append([]byte(nil), value...)
 	}
-	return v.save()
+	return v.saveLocked(masterKey)
 }
 
 // MigrateSecretsToVault moves the secrets the credential store holds into

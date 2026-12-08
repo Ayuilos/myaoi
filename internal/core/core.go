@@ -145,11 +145,14 @@ type Admin interface {
 	SetShortcuts(panel, ocr string) error
 	SetOCREngine(engine string) error
 	SetOCRFlow(flowID string) error
+	SetPanelSlots(slots []PanelSlot) error
 	SetElevatedBlocks(allowExternal, allowSystem bool) error
 	ValidateFlowAdmin(f Flow) error
 	SaveFlowAdmin(f Flow) (Flow, error)
 	RunFlowAdmin(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error)
 	SetExternalAPI(enabled bool, allowedProviders []string) error
+	SetCustomTargetLanguages(langs []string) error
+	GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onProgress func(LocaleGenProgress)) (LocaleGenResult, error)
 	SetOnboarded(done bool) error
 }
 
@@ -182,6 +185,7 @@ func New(opts Options) (*Core, error) {
 // NewWithConfig opens a core over cfg. It is primarily useful for tests and
 // for embedders that perform their own migration before construction.
 func NewWithConfig(cfg Config, opts Options) (*Core, error) {
+	cfg.PanelSlots = sanitizePanelSlots(cfg.PanelSlots, cfg.OCRFlowID, AllFlows(cfg.Flows, cfg.Templates))
 	registry := DefaultBlockRegistry()
 	store := newStore(cfg, opts.DataDir, opts.Secrets)
 	store.blocks = registry.Blocks
@@ -206,6 +210,7 @@ func OpenDataDir(dir string, backing SecretStore, opts Options) (*Core, error) {
 	if backing != nil {
 		v := NewVault(backing, VaultFile(configPath))
 		MigrateSecretsToVault(v, backing, cfg)
+		_ = v.Warm(false)
 		secrets = v
 	}
 	opts.DataDir = dir
@@ -226,7 +231,11 @@ func targetOrDefault(configured, requested string) string {
 	return configured
 }
 
-var errInvalidTargetLang = errors.New("目标语言不在支持列表中")
+// ErrInvalidTargetLang is returned when a target language is not in the
+// configured whitelist (built-in or user-configured custom target languages).
+var ErrInvalidTargetLang = errors.New("目标语言不在支持列表中")
+
+var errInvalidTargetLang = ErrInvalidTargetLang
 
 func validateTargetLang(lang string) error {
 	if !validTarget(lang) {
@@ -239,8 +248,8 @@ func validateTargetLang(lang string) error {
 func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func(string)) (RunResult, error) {
 	cfg := c.store.Snapshot().Config
 	target := targetOrDefault(cfg.TargetLang, req.TargetLang)
-	if err := validateTargetLang(target); err != nil {
-		return RunResult{}, err
+	if !cfg.ValidTargetLang(target) {
+		return RunResult{}, errInvalidTargetLang
 	}
 	if req.ProviderID != "" {
 		return c.engine.run(ctx, req.ProviderID, TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
@@ -285,8 +294,8 @@ func (c *Core) Rewrite(ctx context.Context, req RewriteRequest, onDelta func(str
 func (c *Core) RunTemplate(ctx context.Context, req TemplateRequest, onDelta func(string)) (RunResult, error) {
 	cfg := c.store.Snapshot().Config
 	target := targetOrDefault(cfg.TargetLang, req.TargetLang)
-	if err := validateTargetLang(target); err != nil {
-		return RunResult{}, err
+	if !cfg.ValidTargetLang(target) {
+		return RunResult{}, errInvalidTargetLang
 	}
 	var t Template
 	if req.Inline != nil {
@@ -366,15 +375,18 @@ func (c *Core) SuggestedFlows(source SourceContext, input MediaKind) []Flow {
 }
 
 // ValidateFlow statically validates a flow at the Workspace trust boundary.
-func (c *Core) ValidateFlow(f Flow) error { return ValidateFlow(c.registry, f, false) }
+func (c *Core) ValidateFlow(f Flow) error {
+	cfg := c.store.Snapshot().Config
+	return validateFlowWithTargets(c.registry, f, false, cfg.ValidTargetLang)
+}
 
 // ValidateFlowAdmin validates a flow at the Admin trust boundary, enforcing
 // the user's explicit opt-in switches for elevated blocks.
 func (c *Core) ValidateFlowAdmin(f Flow) error {
-	if err := ValidateFlow(c.registry, f, true); err != nil {
+	cfg := c.store.Snapshot().Config
+	if err := validateFlowWithTargets(c.registry, f, true, cfg.ValidTargetLang); err != nil {
 		return err
 	}
-	cfg := c.store.Snapshot().Config
 	needsExt, needsSys := FlowTrustNeeds(c.registry, f)
 	if needsExt && !cfg.AllowExternalBlocks {
 		return errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
@@ -443,7 +455,7 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 			}
 		}
 		f.Builtin = false
-		if err := ValidateFlow(c.registry, f, allowElevated); err != nil {
+		if err := validateFlowWithTargets(c.registry, f, allowElevated, cfg.ValidTargetLang); err != nil {
 			return false, err
 		}
 		if allowElevated {
@@ -492,6 +504,7 @@ func (c *Core) DeleteFlow(id string) error {
 		if cfg.OCRFlowID == id {
 			cfg.OCRFlowID = DefaultConfig().OCRFlowID
 		}
+		cfg.sanitize()
 		return true, nil
 	})
 }
@@ -516,6 +529,61 @@ func (c *Core) SetOCRFlow(flowID string) error {
 			return false, nil
 		}
 		cfg.OCRFlowID = flowID
+		for idx := range cfg.PanelSlots {
+			if cfg.PanelSlots[idx].Kind == SlotKindFlow && cfg.PanelSlots[idx].InputSource.Kind == InputScreenshot && cfg.PanelSlots[idx].AllowOCRSwap {
+				cfg.PanelSlots[idx].FlowID = flowID
+				break
+			}
+		}
+		return true, nil
+	})
+}
+
+// SetPanelSlots replaces the central panel's top-bar functional slots (1..9).
+// It is an Admin-only operation.
+func (c *Core) SetPanelSlots(slots []PanelSlot) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		all := AllFlows(cfg.Flows, cfg.Templates)
+		clean := copyPanelSlots(slots)
+		seen := map[string]bool{}
+		next := 1
+		for i := range clean {
+			clean[i].ID = strings.TrimSpace(clean[i].ID)
+			if clean[i].ID == "" || seen[clean[i].ID] {
+				for {
+					cand := "slot.custom_" + strconv.Itoa(next)
+					next++
+					if !seen[cand] {
+						clean[i].ID = cand
+						break
+					}
+				}
+			}
+			seen[clean[i].ID] = true
+			clean[i].Name = strings.TrimSpace(clean[i].Name)
+			clean[i].FlowID = strings.TrimSpace(clean[i].FlowID)
+			clean[i].InputSource.FromSlotID = strings.TrimSpace(clean[i].InputSource.FromSlotID)
+			if clean[i].Kind == SlotKindLibrary {
+				clean[i].FlowID = ""
+				clean[i].AllowOCRSwap = false
+			}
+			if clean[i].InputSource.Kind != InputSlotOutput && clean[i].InputSource.Kind != InputSlotInput {
+				clean[i].InputSource.FromSlotID = ""
+			}
+		}
+		if err := ValidatePanelSlots(clean, all); err != nil {
+			return false, err
+		}
+		cfg.PanelSlots = clean
+		// Keep OCRFlowID synced with the primary swappable screenshot slot if it points to an image flow.
+		for _, sl := range clean {
+			if sl.Kind == SlotKindFlow && sl.InputSource.Kind == InputScreenshot && sl.AllowOCRSwap {
+				if f, ok := flowByIDSlice(all, sl.FlowID); ok && (f.Input == MediaImage || f.Input == MediaAny) {
+					cfg.OCRFlowID = sl.FlowID
+				}
+				break
+			}
+		}
 		return true, nil
 	})
 }
@@ -581,21 +649,56 @@ func (c *Core) DeleteTemplate(id string) error {
 		if len(cfg.Templates) == before {
 			return false, errors.New("模板不存在")
 		}
+		cfg.sanitize()
 		return true, nil
 	})
 }
 
-// SetTargetLang changes the target language, strictly inside the whitelist
-// whose values are safe to interpolate into prompts.
+// SetTargetLang changes the target language, strictly inside the configured
+// whitelist (built-in or user-added custom target languages).
 func (c *Core) SetTargetLang(lang string) error {
-	if err := validateTargetLang(lang); err != nil {
-		return err
-	}
 	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if !cfg.ValidTargetLang(lang) {
+			return false, errInvalidTargetLang
+		}
 		if cfg.TargetLang == lang {
 			return false, nil
 		}
 		cfg.TargetLang = lang
+		return true, nil
+	})
+}
+
+// SetCustomTargetLanguages replaces the user-configured custom target language
+// list after validating every entry against prompt-injection rules.
+func (c *Core) SetCustomTargetLanguages(langs []string) error {
+	seen := make(map[string]bool, len(TargetLanguages)+len(langs))
+	for _, x := range TargetLanguages {
+		seen[strings.ToLower(x)] = true
+	}
+	clean := make([]string, 0, len(langs))
+	for _, raw := range langs {
+		lang, err := ValidateCustomTargetLang(raw)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(lang)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		clean = append(clean, lang)
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		nextTarget := cfg.TargetLang
+		if !ValidTargetLang(nextTarget) && !slices.Contains(clean, nextTarget) {
+			nextTarget = TargetLanguages[0]
+		}
+		if slices.Equal(cfg.CustomTargetLanguages, clean) && cfg.TargetLang == nextTarget {
+			return false, nil
+		}
+		cfg.CustomTargetLanguages = append([]string(nil), clean...)
+		cfg.TargetLang = nextTarget
 		return true, nil
 	})
 }
@@ -673,6 +776,9 @@ func (c *Core) AddDefaultProvider() (Provider, error) {
 // SaveProvider saves a provider. newAPIKey empty preserves the existing key.
 func (c *Core) SaveProvider(p Provider, newAPIKey string) (Provider, error) {
 	newAPIKey = strings.TrimSpace(newAPIKey)
+	if newAPIKey != "" {
+		c.store.warmVault(true)
+	}
 	var out Provider
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
 		var err error
@@ -703,6 +809,7 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 	if strings.TrimSpace(p.Model) == "" {
 		return Provider{}, ErrNoModel
 	}
+	c.store.warmVault(true)
 	// Resolve the ID exactly as the mutation below will before checking how
 	// the provider is authenticated; a WorkBuddy sign-in is stored by ID.
 	resolved := p
@@ -768,6 +875,7 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 // the config mutation has committed, so a failed save can never orphan the
 // still-configured provider without a way to authenticate it.
 func (c *Core) DeleteProvider(id string) error {
+	c.store.warmVault(false)
 	var victim Provider
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
 		if len(cfg.Providers) <= 1 {
@@ -884,6 +992,7 @@ func (c *Core) SignInWorkBuddy(ctx context.Context, p Provider, openURL func(str
 
 // SignOutWorkBuddy drops a provider's session.
 func (c *Core) SignOutWorkBuddy(providerID string) error {
+	c.store.warmVault(false)
 	p, ok := c.store.Snapshot().Config.ProviderExact(providerID)
 	if !ok {
 		return errors.New("服务商不存在")
@@ -911,6 +1020,7 @@ func (c *Core) ConnectOpenRouter(ctx context.Context, saveToProviderID string, o
 	if !ok {
 		return key, errors.New("服务商不存在")
 	}
+	c.store.warmVault(true)
 	return key, c.store.mutate(func(*Config) (bool, error) {
 		if err := c.store.setAPIKey(p, key); err != nil {
 			return false, fmt.Errorf("密钥保存失败：%w", err)

@@ -48,6 +48,20 @@ var BuiltinFlows = []Flow{
 			{ID: "concise", Name: "更简洁", Block: "rewrite", Config: map[string]any{"style_index": 1}},
 		}}},
 	},
+	{
+		ID: "builtin.translate", Name: "快捷翻译", Description: "将输入文本翻译为当前目标语言",
+		Input: MediaText, Enabled: true, Builtin: true,
+		Stages: []FlowStage{{ID: "main", Steps: []FlowStep{
+			{ID: "translate", Name: "翻译", Block: "translate"},
+		}}},
+	},
+	{
+		ID: "builtin.rewrite", Name: "风格重排", Description: "按所选风格或自定义指令改写文本",
+		Input: MediaText, Enabled: true, Builtin: true,
+		Stages: []FlowStage{{ID: "main", Steps: []FlowStep{
+			{ID: "rewrite", Name: "重排", Block: "rewrite"},
+		}}},
+	},
 }
 
 // AllFlows returns built-in flows, then user flows, then legacy templates

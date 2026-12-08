@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 )
 
@@ -22,10 +23,10 @@ const (
 // without.
 var preferredLanguages = mygo.App.PreferredLanguages
 
-// appName is the app's name in the system language: Simplified Chinese
+// appName is the app's name in the active UI language: Simplified Chinese
 // users see 喵译, Traditional Chinese users 喵譯, everyone else Myaoi.
 func appName() string {
-	return nameForLanguages(preferredLanguages())
+	return locales.AppName()
 }
 
 // nameForLanguages resolves the name for a list of preferred language
