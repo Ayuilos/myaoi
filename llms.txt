@@ -9,11 +9,12 @@
 Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built with Go + MyGo native UI, zero Electron/WebView overhead).
 
 - **Platform status**:
-  - **macOS (Apple Silicon & Intel)**: Full support — global hotkeys, Accessibility selection capture & in-place replace, floating selection trigger icon, offline Apple Vision OCR, AI Vision OCR, Spotlight glass panel.
+  - **macOS (Apple Silicon & Intel)**: Full support — global hotkeys, Accessibility selection capture & in-place replace (with multi-line / paragraph break preservation across browsers, Electron, and PDFs), floating selection trigger icon, frozen-screen interactive screenshot capture overlay, offline Apple Vision OCR (with paragraph layout reconstruction), AI Vision OCR, Spotlight glass panel.
   - **Windows / Linux**: Experimental preview — native panel, AI providers, pipelines, and AI Vision OCR work; system selection-capture and native OCR are stubs.
 - **Local-first privacy**:
   - All API keys and OAuth session tokens live in one AES-256-GCM encrypted file (`vault.enc`) in the user data directory; the OS keychain stores only a single 32-byte master key (`vault.key`).
   - Requests go directly from the user's machine to the user's configured AI provider. There is no Myaoi cloud server, telemetry, or cloud history.
+  - Optional local execution history is stored solely on disk in owner-only (`0600`) UTC monthly JSONL files (`history/YYYY-MM.jsonl`), automatically redacted of secrets/tokens, and strictly isolated behind `core.Admin` (never readable by external CLI/MCP).
 
 ## 2. Installation & First Launch (macOS)
 
@@ -25,30 +26,39 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
    Or right-click `Myaoi.app` → Open.
 3. **Permissions** (Settings › General › System Permissions, or Onboarding):
    - **Accessibility (辅助功能)**: required to read selected text from other apps and replace text in place (`⌘↵`).
-   - **Screen Recording (屏幕录制)**: required for interactive screenshot OCR (`⌥⇧M`). Restart Myaoi after granting.
+   - **Screen Recording (屏幕录制)**: required for the frozen-screen interactive screenshot overlay (`⌥⇧M`). Restart Myaoi after granting. When not yet granted, Myaoi automatically falls back to macOS's interactive `screencapture -i` picker.
    - **Stale permission fix**: If macOS System Settings shows Myaoi enabled but Myaoi still reports "Not Granted" (common after replacing an older ad-hoc build), select Myaoi in System Settings, click `-` to remove it, and re-add `/Applications/Myaoi.app`.
 
-## 3. Panel Behavior & Keyboard Shortcuts
+## 3. Panel Behavior, Screenshot Overlay & Keyboard Shortcuts
 
-- **Spotlight compact mode**: Opens as a slim 3-row floating bar (`~148px` tall) anchored in the upper center of the active display. Expands smoothly downward to `500px` when results stream in or when switching to the Pipeline Library, and shrinks back when cleared.
+- **Spotlight compact mode**: Opens as a slim 3-row floating bar (`~148px` tall) anchored in the upper center of the active display. Expands smoothly downward to `500px` when results stream in, when opening inline Quick History, or when switching to the Pipeline Library, and shrinks back when cleared.
+- **Multi-line & paragraph preservation**: Selection translation preserves multi-line and paragraph breaks across browsers, Electron apps, and PDFs (automatically upgrading Accessibility selections via `Cmd+C` when clipboard fallback is enabled); macOS Vision OCR reconstructs paragraph layout from bounding boxes.
 - **Live modifier hints**: Hold `⌘` (or `Ctrl` on Windows/Linux) or `⌥` (`Alt`) anywhere in the panel or settings window to reveal live shortcut keycap badges on buttons, tabs, and the footer.
 
 ### Global Shortcuts (configurable in Settings › Shortcuts)
-- `⌥M` (`Alt+M`): Summon/hide panel; if text is selected in another app, auto-captures and runs the active selection-accepting tab.
-- `⌥⇧M` (`Alt+Shift+M`): Interactive region screenshot OCR (`screencapture -i` on macOS) into the screenshot tab.
+- **Customizable bindings**: Both global shortcuts (`⌥M` / `Alt+M` and `⌥⇧M` / `Alt+Shift+M` by default) can be bound to **any defined flow** — whether pinned to the panel top bar or unpinned.
+  - Triggering an **unpinned** flow opens it in a temporary leftmost **ephemeral pill tab** with 1-click **Pin to Top Bar** and dismiss actions.
+  - The menu bar tray dynamically mirrors the bound flow names and shortcut labels.
+- **Frozen-Screen Interactive Capture Overlay** (default on macOS when Screen Recording permission is granted):
+  - Instantly freezes all displays into a lossless full-screen overlay covering the macOS top menu bar and notch, with a 4-rect dark scrim cutout around the selection.
+  - Drag to draw a selection, then fine-tune with **8 resize handles**, interior drag-to-move, **arrow keys** (1pt) / **`Shift+Arrow`** (10pt), or **`⌘A`** (full screen).
+  - Top notch-safe branded HUD shows live status and an inline **OCR flow switcher**; live physical Retina pixel dimensions appear above the selection; a floating two-step confirmation bar offers **Reset / Cancel / Confirm** (`Enter`, `Space`, or double-click inside selection confirms; `Esc` or right-click cancels).
+  - Cropping runs off the main thread in exact physical Retina pixels after the overlay unfreezes immediately.
 
 ### Panel Shortcuts
-- `⌘1`–`⌘9`: Switch between configured top-bar functional tabs (up to 9).
+- `⌘1`–`⌘9`: Switch between configured top-bar functional tabs (up to 9). Repeating `⌘<digit>` while already on a screenshot tab immediately triggers a fresh screenshot capture (clicking the active screenshot tab keeps the current result).
 - `Tab` / `Shift+Tab`: Cycle functional tabs.
 - `↵`: Run active tab / pipeline (`Shift+↵` inserts a newline).
 - `⌘C`: Copy selected input text if highlighted, otherwise copy the active result.
 - `⌘⇧C`: Copy source text.
 - `⌘↵`: Replace the original selected text in the source app with the result (clipboard is restored afterward).
 - `⌘R`: Regenerate result.
+- `⌘Y`: Toggle inline **Quick History** view inside the panel (search, filter, arrow-key navigate, `↵` to load back into the panel).
+- `⌘⇧Y`: Open the standalone **History & Logs Workbench** window.
 - `←` / `→` or `⌥←` / `⌥→`: Switch active branch in parallel pipeline results.
 - `⌥1`–`⌥9`: Quick-run the nth pipeline directly.
 - `⌘,`: Open Settings.
-- `Esc`: Stop streaming, collapse back, or hide panel.
+- `Esc`: Stop streaming, close Quick History, collapse back, or hide panel.
 - `⌘Q`: Quit Myaoi.
 
 ### Pipeline Library Tab Shortcuts
@@ -63,9 +73,10 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
 - `⌘N`: New manual pipeline (when on Pipelines & Templates list).
 - `⌘W`: Close settings window.
 
-## 4. Providers & Per-Scene Models (Settings › Providers & Models)
+## 4. Providers, Discovery & Per-Scene Models (Settings › Providers & Models)
 
-- Supported providers: **WorkBuddy** (browser OAuth or API Key), **OpenRouter** (browser OAuth or API Key, includes free models), **DeepSeek**, **Qwen (DashScope)**, **OpenAI**, **Anthropic**, **Gemini**, and **Custom OpenAI-compatible** endpoints.
+- **Built-in & catalog providers**: **WorkBuddy** (browser OAuth or API Key), **OpenRouter** (browser OAuth or API Key, aggregator with fast models across major labs including free models), **DeepSeek**, **Qwen (DashScope)**, **OpenAI**, **Anthropic**, **Gemini**, **Magpie** (local agent discovery), **300+ additional providers via the `models.dev` catalog** ("More providers"), and **Custom OpenAI-compatible** endpoints.
+- **Fast-model recommendations & region-aware onboarding**: Single-vendor providers recommend their fast translation-ready model by default; aggregators recommend fast models across labs. First-run onboarding hides Mainland China presets automatically when the system locale is not Simplified Chinese (`zh-Hans`), and informs non-Chinese users they can localize the entire UI with AI right after setup.
 - **Per-scene routing**: Assign different providers or specific models independently for:
   1. Text Translate & Rewrite
   2. Screenshot AI OCR (requires a vision-capable model when OCR Engine is set to AI Vision)
@@ -74,6 +85,7 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
 ## 5. Customizable Panel Functional Tabs (Settings › Panel Tabs)
 
 - Configure **1 to 9** top-bar tabs (fixed cap of 9 matching `⌘1`–`⌘9`; defaults to 4: Translate, Rewrite, Screenshot OCR, Pipelines). Top bar scrolls horizontally when crowded.
+- **Drag-to-reorder & Reset safety**: Drag tabs directly in Settings › Panel Tabs with smooth spring-gliding siblings and instant persistence. **Reset Defaults** only appears when modified from defaults, requires inline 2-step confirmation, and displays a 1-click **Undo** banner immediately after resetting.
 - Each tab has:
   - **Display Name** (optional; defaults to pipeline name)
   - **Tab Type**: `Pinned Pipeline` (runs one bound pipeline directly) or `Pipeline Library` (searchable list of all pipelines)
@@ -96,12 +108,27 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
 - **AI Composer**: Click **Compose Pipeline with AI** to describe a workflow in natural language; built-in pipelines are read-only (duplicate first to customize). Includes foreground-app trigger rules (by Bundle ID or app name) and inline step-by-step dry-run.
 - **Danger Zone (Settings › Advanced)**: Opt-in `http` (external webhook) and `command` (local executable, stdin→stdout, no shell) blocks are OFF by default, strictly restricted to human-authored native UI use, and never callable by external CLI/MCP or AI drafting.
 
-## 7. Multi-Language UI & Custom Target Languages
+## 7. AI Execution History & Logs (`⌘Y` / `⌘⇧Y` & Settings › Advanced)
 
-- **Interface Language (Settings › Appearance & Language)**: Built-in `en`, `zh-Hans`, `zh-Hant`. Enter any BCP 47 tag or language name (e.g. `ja`, `fr`, `de`, `한국어`) to generate a full UI locale pack using your configured AI model. Brand-new generated languages activate immediately; re-translating or filling missing keys in an already-loaded language pack takes effect on next restart.
+- **Full coverage**: Automatically records every AI and pipeline execution — Translate, Rewrite, Screenshot OCR, Custom Flows, AI Flow/Template Composer, AI UI Locale Pack generation, and External CLI/MCP calls.
+- **Dual entry points**:
+  - **Panel Quick History (`⌘Y`)**: Inline searchable, filterable recent list inside the main panel; arrow keys navigate and `↵` loads any past record back into the panel.
+  - **History & Logs Workbench (`⌘⇧Y` / tray / Settings › Advanced)**: Standalone full window featuring a collapsible **7-day activity & model share overview strip**, Master-Detail reading view, per-step **Execution Trace Waterfall & Step Inspector** (timings, models, prompts, inputs/outputs, token estimates), star/bookmark toggle, delete, and **Markdown export** (friendly for Obsidian/Notion research notes).
+- **Privacy, redaction & retention controls (Settings › Advanced › History & Logs)**:
+  - Stored locally in owner-only (`0600`) UTC monthly JSONL files (`history/YYYY-MM.jsonl`), strictly Admin-only (external CLI/MCP cannot read history).
+  - Automatic secret redaction scrubs active Vault secrets, `Authorization`/`Bearer` headers, `x-api-key`, and common API key prefixes (`sk-`, `gh*`, `AIza`, `AKIA`) before persistence.
+  - **Save original screenshots** is **OFF by default** — users explicitly opt in to save captured PNGs in `history/images/` (deleted automatically with their history entry or on clear/prune).
+  - Configurable **Retention Days** (`7` / `30` / `90` / `365` / `Forever`) and **Max Entries** (`500` / `1000` / `2000` / `5000` / `Unlimited`) using locale-safe integer settings. **Starred entries are permanently exempt** from retention and cap pruning, and external CLI/MCP calls have an independent quota so they cannot evict local user history.
+  - Supports **Pause Recording** and **Clear All History** with 2-step confirmation.
+
+## 8. Multi-Language UI & Custom Target Languages
+
+- **Interface Language (Settings › Appearance & Language)**: Built-in `en`, `zh-Hans`, `zh-Hant`. Enter any BCP 47 tag or language name (e.g. `ja`, `fr`, `de`, `한국어`) to generate a full UI locale pack using your configured AI model.
+  - Runs with **2-way concurrent background batching** — closing Settings does not interrupt generation, partial checkpoints are saved to disk for resume, reopening Settings restores live progress, and an active-task indicator appears in the Settings sidebar even when viewing other tabs.
+  - The Settings sidebar width adapts automatically to longer translated tab labels. Brand-new generated languages activate immediately; updates to an already-loaded language pack display an inline **Restart Now / Later** prompt.
 - **Custom Target Languages (Settings › General)**: Built-in target languages are always available; add any custom language or style (e.g. `Русский`, `Tiếng Việt`, `文言文`, `粤语`).
 
-## 8. Local CLI & MCP Server (Settings › Advanced)
+## 9. Local CLI & MCP Server (Settings › Advanced)
 
 Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
 
@@ -128,14 +155,14 @@ MCP stdio registration (Claude Desktop / MCP hosts):
 ```
 Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow`, `myaoi_compose_flow`, `myaoi_save_flow`).
 
-## 9. Software Updates (Settings › About & Tray Menu)
+## 10. Software Updates (Settings › About & Tray Menu)
 
 - Uses Ed25519-signed releases and binary delta updates from `github.com/ayuilos/myaoi`.
 - Click **Check for Updates…** in the menu bar tray or Settings › About; toggle **Automatic checks**, **Automatic download & install**, or **Beta pre-releases**.
 
-## 10. Common Troubleshooting
+## 11. Common Troubleshooting
 
-- **Selection not captured in certain apps**: Enable **Settings › General › Copy fallback when selection is unavailable** (briefly borrows and restores the clipboard), check **Settings › Advanced › App Blocklist**, and confirm Accessibility permission is granted.
+- **Selection not captured in certain apps**: Enable **Settings › General › Copy fallback when selection is unavailable** (briefly borrows and restores the clipboard), check **Settings › Advanced › App Blocklist** (includes an interactive macOS picker for running/installed apps with icons plus Finder `.app` selection), and confirm Accessibility permission is granted.
 - **Accessibility / Screen Recording stuck as "Not Granted"**: Remove Myaoi with `-` in macOS System Settings and re-add `/Applications/Myaoi.app`, then restart Myaoi.
 - **OCR returns empty text**: Ensure Screen Recording permission is granted, or switch OCR Engine to **AI Vision** with a vision-capable model in Settings › Providers & Models.
-- **Where is data stored (macOS)?**: `~/Library/Application Support/Myaoi/` (`config.json`, `vault.enc`, `locales/`, `myaoi.sock`, `updater.json`).
+- **Where is data stored (macOS)?**: `~/Library/Application Support/Myaoi/` (`config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models.dev.json`, `myaoi.sock`, `updater.json`).
