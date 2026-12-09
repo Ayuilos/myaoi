@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi (喵译) — 隐私脱敏审计与快速历史面板</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed-dim": "#ffb59c",
+            "surface": "#faf9f7",
+            "on-secondary-container": "#7a4c3d",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-surface-variant": "#55423c",
+            "on-tertiary": "#ffffff",
+            "secondary": "#815343",
+            "primary-fixed": "#ffdbd0",
+            "tertiary-container": "#008282",
+            "surface-container": "#efeeec",
+            "on-tertiary-fixed": "#002020",
+            "on-primary-container": "#fffbff",
+            "surface-container-highest": "#e3e2e0",
+            "on-tertiary-container": "#f3fffe",
+            "secondary-container": "#fec1ad",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-primary-fixed": "#390c00",
+            "surface-dim": "#dbdad8",
+            "inverse-primary": "#ffb59c",
+            "on-error-container": "#93000a",
+            "outline-variant": "#dcc1b9",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#e9e8e6",
+            "on-background": "#1a1c1b",
+            "on-secondary-fixed": "#321207",
+            "error-container": "#ffdad6",
+            "on-surface": "#1a1c1b",
+            "tertiary": "#006767",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-variant": "#e3e2e0",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed-variant": "#7c2e10",
+            "outline": "#89726b",
+            "surface-tint": "#9b4425",
+            "inverse-surface": "#2f3130",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary-container": "#b75a39",
+            "tertiary-fixed": "#89f4f3",
+            "primary": "#984223",
+            "background": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "secondary-fixed": "#ffdbd0"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .icon-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body antialiased min-h-screen flex flex-col items-center justify-center p-6 lg:p-10 selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Desktop Canvas Container -->
+<main class="w-full max-w-[1360px] mx-auto">
+<!-- Subtle Showcase Header -->
+<div class="flex items-center justify-between mb-6 px-2">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">shield_lock</span>
+</div>
+<span class="text-sm font-semibold tracking-tight text-on-surface">Myaoi (喵译)</span>
+<span class="text-xs text-on-surface-variant/70">·</span>
+<span class="text-xs text-on-surface-variant">隐私脱敏审计 &amp; 快速历史面板</span>
+</div>
+<div class="hidden sm:flex items-center gap-2 text-xs text-on-surface-variant">
+<span class="px-2 py-0.5 rounded-md bg-surface-container-lowest border border-outline-variant/50 font-mono">macOS Native</span>
+<span class="px-2 py-0.5 rounded-md bg-tertiary-fixed/40 text-on-tertiary-fixed-variant border border-tertiary/20 font-medium">本地零上传脱敏</span>
+</div>
+</div>
+<!-- Side-by-Side Application Views -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+<!-- ========================================================= -->
+<!-- LEFT WINDOW CARD: History Workbench ("执行日志" Trace Tab) -->
+<!-- ========================================================= -->
+<section class="xl:col-span-7 bg-surface-container-lowest/95 backdrop-blur-xl rounded-2xl border border-outline-variant/50 shadow-[0_20px_50px_-12px_rgba(26,28,27,0.08)] overflow-hidden">
+<!-- Native macOS Window Titlebar -->
+<header class="px-5 py-3.5 bg-surface/80 border-b border-outline-variant/40 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-4">
+<!-- macOS Traffic Lights -->
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 border border-error/20"></span>
+<span class="w-3 h-3 rounded-full bg-primary-fixed-dim border border-primary/20"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-container/80 border border-tertiary/20"></span>
+</div>
+<!-- Title & Metadata -->
+<div class="flex items-center gap-2.5">
+<h1 class="text-sm font-semibold text-on-surface tracking-tight">截图识别并翻译 · 2026-12-09 21:15</h1>
+<span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-surface-container text-on-surface-variant">预览</span>
+<span class="px-2 py-0.5 text-[11px] font-mono font-medium rounded-md bg-surface-container text-on-surface-variant">0.72s</span>
+</div>
+</div>
+<!-- Segmented Tabs -->
+<div class="inline-flex p-0.5 rounded-lg bg-surface-container border border-outline-variant/40">
+<button class="px-3 py-1 text-xs font-medium rounded-md text-on-surface-variant hover:text-on-surface transition-colors" type="button">
+              阅读视图
+            </button>
+<button class="px-3 py-1 text-xs font-medium rounded-md bg-primary text-on-primary shadow-sm" type="button">
+              执行日志
+            </button>
+</div>
+</header>
+<!-- Workbench Body -->
+<div class="p-5 space-y-5">
+<!-- Execution Waterfall Timeline -->
+<div class="space-y-2.5">
+<div class="flex items-center justify-between text-xs text-on-surface-variant px-1">
+<span class="font-medium">执行流水线 (2 步)</span>
+<span class="font-mono text-[11px]">总耗时 0.72s</span>
+</div>
+<!-- Stage 1 -->
+<div class="p-3 rounded-xl bg-surface border border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined icon-filled text-tertiary text-[18px]">check_circle</span>
+<span class="text-xs font-medium text-on-surface">① 视觉 OCR · macOS Vision · 0.18s</span>
+</div>
+<div class="flex items-center gap-3 sm:w-44">
+<div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full w-1/4 rounded-full bg-tertiary"></div>
+</div>
+<span class="text-[11px] font-mono text-on-surface-variant shrink-0">25%</span>
+</div>
+</div>
+<!-- Stage 2 (Selected) -->
+<div class="p-3.5 rounded-xl bg-primary-fixed/20 border border-primary/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-2">
+<span class="material-symbols-outlined icon-filled text-primary text-[18px]">check_circle</span>
+<span class="text-xs font-semibold text-on-surface">② 翻译至简体中文 · OpenAI · gpt-6-luna · 0.54s</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/60 text-on-tertiary-fixed-variant border border-tertiary/20">
+<span class="material-symbols-outlined text-[13px]">shield</span>
+                  发送前脱敏 2 项
+                </span>
+</div>
+<div class="flex items-center gap-3 sm:w-44 shrink-0">
+<div class="w-full h-2 rounded-full bg-primary-fixed/50 overflow-hidden">
+<div class="h-full w-3/4 rounded-full bg-primary"></div>
+</div>
+<span class="text-[11px] font-mono font-medium text-primary shrink-0">75%</span>
+</div>
+</div>
+</div>
+<!-- Selected Step Privacy Audit Inspector -->
+<div class="rounded-xl bg-surface border border-outline-variant/50 p-4 space-y-3.5">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">policy</span>
+<h2 class="text-xs font-semibold text-on-surface">步骤隐私审计详情</h2>
+</div>
+<!-- Metadata Badges -->
+<div class="flex flex-wrap items-center gap-1.5">
+<span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant">输入 64 字</span>
+<span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant">输出 48 字</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-tertiary-fixed/50 text-on-tertiary-fixed-variant border border-tertiary/20">
+<span class="material-symbols-outlined text-[13px]">shield</span>
+                  密钥 ×1 · 邮箱 ×1
+                </span>
+</div>
+</div>
+<!-- Read-only Audit Code Box -->
+<div class="space-y-1.5">
+<div class="text-[11px] font-medium text-on-surface-variant">
+                实际发往 AI 的脱敏请求 (Sent to AI · Redacted)
+              </div>
+<div class="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 font-mono text-xs leading-relaxed text-on-surface select-all">
+                Please rotate key <span class="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-medium border border-tertiary/25">[{{API_KEY_1}}]</span> and notify <span class="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-medium border border-tertiary/25">[{{EMAIL_1}}]</span> immediately.
+              </div>
+</div>
+<!-- Bottom Caption -->
+<div class="flex items-center gap-1.5 text-[11px] text-on-surface-variant/90 pt-0.5">
+<span class="material-symbols-outlined text-tertiary text-[15px]">verified_user</span>
+<span>上游服务商仅收到上述占位符文本，原值从未离开本机。</span>
+</div>
+</div>
+</div>
+</section>
+<!-- ========================================================= -->
+<!-- RIGHT WINDOW CARD: Central Panel Inline Quick History (⌘Y) -->
+<!-- ========================================================= -->
+<section class="xl:col-span-5 bg-surface-container-lowest/90 backdrop-blur-xl rounded-2xl border border-outline-variant/50 shadow-[0_24px_60px_-15px_rgba(26,28,27,0.1)] overflow-hidden">
+<!-- Compact Floating Panel Header -->
+<header class="px-4 py-3 bg-surface/70 border-b border-outline-variant/40 flex items-center justify-between gap-2">
+<div class="flex items-center gap-3 overflow-x-auto">
+<!-- Simplified Book-Cat Icon -->
+<div class="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary" title="Myaoi 喵译">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+<path d="M9 9l1.5-2 1.5 1.5L13.5 7 15 9"></path>
+<circle cx="10.5" cy="11.5" fill="currentColor" r="0.5"></circle>
+<circle cx="13.5" cy="11.5" fill="currentColor" r="0.5"></circle>
+</svg>
+</div>
+<!-- Horizontal Mode Tabs -->
+<nav class="flex items-center gap-1 text-xs">
+<button class="px-2.5 py-1 rounded-md text-on-surface-variant hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">翻译</button>
+<button class="px-2.5 py-1 rounded-md text-on-surface-variant hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">重排</button>
+<button class="px-2.5 py-1 rounded-md text-on-surface-variant hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">截图识别</button>
+<button class="px-2.5 py-1 rounded-md text-on-surface-variant hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">流水线</button>
+</nav>
+</div>
+<!-- Trailing Actions: Active History & Settings -->
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1.5 rounded-lg bg-primary-fixed/50 text-primary border border-primary/20 flex items-center justify-center" title="历史记录 (⌘Y)" type="button">
+<span class="material-symbols-outlined icon-filled text-[18px]">history</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low transition-colors flex items-center justify-center" title="设置" type="button">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+</button>
+</div>
+</header>
+<!-- Search & Filter Bar -->
+<div class="p-3.5 space-y-2.5 border-b border-outline-variant/30 bg-surface/40">
+<div class="relative">
+<span class="material-symbols-outlined text-on-surface-variant/70 text-[18px] absolute left-3 top-1/2 -translate-y-1/2">search</span>
+<input class="w-full pl-9 pr-3 py-1.5 text-xs bg-surface-container-lowest border border-outline-variant/60 rounded-lg text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary" placeholder="搜索最近翻译与流水线记录…" readonly="" type="text" value=""/>
+</div>
+<!-- Compact Filter Chips -->
+<div class="flex items-center gap-1.5">
+<button class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-primary text-on-primary" type="button">全部</button>
+<button class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" type="button">收藏</button>
+<button class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" type="button">翻译/重排</button>
+<button class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" type="button">截图</button>
+</div>
+</div>
+<!-- Compact Recent History List Rows -->
+<div class="p-2 space-y-1">
+<!-- Row 1 (Focused) -->
+<div class="px-3 py-2.5 rounded-xl bg-primary-fixed/20 border border-primary/30 flex items-center justify-between gap-3 cursor-pointer">
+<div class="min-w-0 space-y-0.5">
+<div class="text-xs font-medium text-on-surface truncate">
+                翻译 · 请将发票发送至 <span class="px-1 py-0.2 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-mono text-[11px]">[邮箱 #1]</span>…
+              </div>
+<div class="text-[11px] text-on-surface-variant">Chrome · 刚刚</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/60 text-on-tertiary-fixed-variant border border-tertiary/20 shrink-0">
+<span class="material-symbols-outlined text-[13px]">shield</span>
+              3
+            </span>
+</div>
+<!-- Row 2 -->
+<div class="px-3 py-2.5 rounded-xl hover:bg-surface-container-low transition-colors flex items-center justify-between gap-3 cursor-pointer">
+<div class="min-w-0 space-y-0.5">
+<div class="text-xs font-medium text-on-surface truncate">
+                截图识别并翻译 · 请立即轮换 <span class="px-1 py-0.2 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-mono text-[11px]">[密钥 #1]</span>…
+              </div>
+<div class="text-[11px] text-on-surface-variant">预览 · 12m</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/60 text-on-tertiary-fixed-variant border border-tertiary/20 shrink-0">
+<span class="material-symbols-outlined text-[13px]">shield</span>
+              2
+            </span>
+</div>
+<!-- Row 3 -->
+<div class="px-3 py-2.5 rounded-xl hover:bg-surface-container-low transition-colors flex items-center justify-between gap-3 cursor-pointer">
+<div class="min-w-0 space-y-0.5">
+<div class="text-xs font-medium text-on-surface truncate">
+                文本重排 · 本研究提出了一种新的…
+              </div>
+<div class="text-[11px] text-on-surface-variant">Obsidian · 1h</div>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="px-3 py-2.5 rounded-xl hover:bg-surface-container-low transition-colors flex items-center justify-between gap-3 cursor-pointer">
+<div class="min-w-0 space-y-0.5">
+<div class="text-xs font-medium text-on-surface truncate">
+                翻译 · 请联系 <span class="px-1 py-0.2 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-mono text-[11px]">[邮箱 #1]</span> 获取配置…
+              </div>
+<div class="text-[11px] text-on-surface-variant">Slack · 昨天</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/60 text-on-tertiary-fixed-variant border border-tertiary/20 shrink-0">
+<span class="material-symbols-outlined text-[13px]">shield</span>
+              1
+            </span>
+</div>
+</div>
+<!-- Panel Footer with Keyboard Hints -->
+<footer class="px-4 py-2.5 bg-surface/80 border-t border-outline-variant/40 flex items-center justify-between text-[11px] text-on-surface-variant">
+<div class="flex items-center gap-3">
+<span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 font-mono text-[10px]">↑↓</kbd> 选择</span>
+<span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 font-mono text-[10px]">↵</kbd> 载入面板</span>
+</div>
+<div>
+<span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 font-mono text-[10px]">⌘⇧Y</kbd> 打开完整工作台</span>
+</div>
+</footer>
+</section>
+</div>
+</main>
+</body></html>

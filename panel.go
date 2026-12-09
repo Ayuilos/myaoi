@@ -40,8 +40,8 @@ var mascot = sync.OnceValue(func() *ui.Bitmap {
 })
 
 var (
-	page            = s.Of(s.Width(s.Fill), s.Height(s.Fill))
-	header          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(10, 14, 4, 14), s.Gap(6), s.Align(s.Center))
+	page             = s.Of(s.Width(s.Fill), s.Height(s.Fill))
+	header           = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(10, 14, 4, 14), s.Gap(6), s.Align(s.Center))
 	capsule          = s.Of(s.Padding(5, 12), s.Gap(4), s.Radius(999), s.FontSize(13), s.NoShrink(true), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	capsuleOn        = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), pillShadow, s.Hover(s.Background(s.Palette.AccentHover)))
 	capsuleCompact   = s.Of(capsule, s.Padding(5, 8))
@@ -50,48 +50,48 @@ var (
 	ephemeralKeyPill = s.Of(s.Padding(1, 5), s.Radius(4), s.FontSize(10), s.FontWeight(s.Bold), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.35)), s.TextColor(s.Palette.Accent), s.NoWrap(true), s.NoShrink(true))
 	ephemeralClose   = s.Of(s.Padding(2), s.Radius(999), s.MinHeight(0), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.Accent.Alpha(0.18))))
 	ephemeralStrip   = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(4, 14, 6, 14), s.Gap(8), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.06)), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Accent.Alpha(0.18)))
-	chipRow         = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
-	ocrBar          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 14, 8, 14), s.Gap(8), s.Align(s.Center))
-	chip            = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
-	chipOn          = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
-	sourceBox       = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(12, 16))
-	sourceCard      = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
-	cardHead        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
-	cardTitle       = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-	preview         = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
-	linkButton      = s.Of(s.Padding(0, 4), s.FontSize(12), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.MinHeight(0))
-	resultHead      = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
-	resultLabel     = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
-	resultBox       = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
+	chipRow          = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
+	ocrBar           = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 14, 8, 14), s.Gap(8), s.Align(s.Center))
+	chip             = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
+	chipOn           = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
+	sourceBox        = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(12, 16))
+	sourceCard       = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
+	cardHead         = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
+	cardTitle        = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+	preview          = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
+	linkButton       = s.Of(s.Padding(0, 4), s.FontSize(12), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.MinHeight(0))
+	resultHead       = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
+	resultLabel      = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
+	resultBox        = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
 	ocrReadyStrip    = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(10), s.Align(s.Center))
 	settingsGhostBtn = s.Of(s.FontSize(12), s.NoShrink(true), s.Gap(5), s.Padding(4, 8), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	smallLogo        = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
-	footer          = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
-	hint            = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-	copiedStyle     = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7), s.Hover(s.Background(s.RGB(28, 130, 72))), s.Pressed(s.Background(s.RGB(22, 112, 62))))
-	errorText       = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1), s.SingleLine(true))
-	searchBox       = s.Of(s.Grow(1), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)))
-	listStyle       = s.Of(s.Grow(1), s.Height(0), s.Padding(4, 8), s.Background(s.Transparent))
-	tplRow          = s.Of(s.Direction(s.Horizontal), s.Padding(8, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Width(s.Fill))
-	tplRowOn        = s.Of(tplRow, s.Background(s.Palette.Accent.Alpha(0.14)))
-	tplName         = s.Of(s.FontSize(14), s.FontWeight(s.Bold))
-	tplDesc         = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-	badge           = s.Of(s.FontSize(11), s.Padding(1, 6), s.Radius(4), s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
-	badgeAccent     = s.Of(badge, s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent))
-	stepStrip       = s.Of(s.Direction(s.Horizontal), s.Padding(2, 14, 4, 14), s.Gap(4), s.Align(s.Center), s.Wrap(true))
-	stepPill        = s.Of(s.Padding(2, 8), s.Radius(999), s.FontSize(11), s.Background(s.Palette.Surface), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.MinHeight(0))
-	stepPillOn      = s.Of(stepPill, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent))
-	stepPillErr     = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
-	inspectCard     = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
-	branchBar       = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
-	splitRow        = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Gap(10), s.Padding(6, 14, 12, 14))
-	branchCard      = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
-	branchCardOn    = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
-	branchHead      = s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))
-	branchTitleBtn  = s.Of(s.Padding(0, 2), s.FontSize(12), s.FontWeight(s.Bold), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text), s.MinHeight(0))
-	branchTitleOn   = s.Of(branchTitleBtn, s.TextColor(s.Palette.Accent))
-	branchErrNotice = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger))
-	axBanner        = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Warning.Alpha(0.10)), s.BorderColor(s.Palette.Warning.Alpha(0.36)), s.BorderWidth(1))
+	footer           = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
+	hint             = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	copiedStyle      = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7), s.Hover(s.Background(s.RGB(28, 130, 72))), s.Pressed(s.Background(s.RGB(22, 112, 62))))
+	errorText        = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1), s.SingleLine(true))
+	searchBox        = s.Of(s.Grow(1), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)))
+	listStyle        = s.Of(s.Grow(1), s.Height(0), s.Padding(4, 8), s.Background(s.Transparent))
+	tplRow           = s.Of(s.Direction(s.Horizontal), s.Padding(8, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Width(s.Fill))
+	tplRowOn         = s.Of(tplRow, s.Background(s.Palette.Accent.Alpha(0.14)))
+	tplName          = s.Of(s.FontSize(14), s.FontWeight(s.Bold))
+	tplDesc          = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	badge            = s.Of(s.FontSize(11), s.Padding(1, 6), s.Radius(4), s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
+	badgeAccent      = s.Of(badge, s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent))
+	stepStrip        = s.Of(s.Direction(s.Horizontal), s.Padding(2, 14, 4, 14), s.Gap(4), s.Align(s.Center), s.Wrap(true))
+	stepPill         = s.Of(s.Padding(2, 8), s.Radius(999), s.FontSize(11), s.Background(s.Palette.Surface), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.MinHeight(0))
+	stepPillOn       = s.Of(stepPill, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent))
+	stepPillErr      = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
+	inspectCard      = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
+	branchBar        = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
+	splitRow         = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Gap(10), s.Padding(6, 14, 12, 14))
+	branchCard       = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
+	branchCardOn     = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
+	branchHead       = s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))
+	branchTitleBtn   = s.Of(s.Padding(0, 2), s.FontSize(12), s.FontWeight(s.Bold), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text), s.MinHeight(0))
+	branchTitleOn    = s.Of(branchTitleBtn, s.TextColor(s.Palette.Accent))
+	branchErrNotice  = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger))
+	axBanner         = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Warning.Alpha(0.10)), s.BorderColor(s.Palette.Warning.Alpha(0.36)), s.BorderWidth(1))
 )
 
 var circledDigits = []string{"①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"}
@@ -118,11 +118,15 @@ type stepView struct {
 // output is one generated answer, kept by the key of the function,
 // its parameters and the input that made it.
 type output struct {
-	label    string
-	text     string
-	flowID   string
-	steps    []stepView
-	branches []stepView // steps of the latest active stage; len > 1 => parallel
+	label         string
+	text          string
+	flowID        string
+	maskedCount   int
+	maskedItems   []core.PrivacyMaskItem
+	maskedInput   string
+	sentImageToAI bool
+	steps         []stepView
+	branches      []stepView // steps of the latest active stage; len > 1 => parallel
 }
 
 func cloneOutput(o output) output {
@@ -132,7 +136,22 @@ func cloneOutput(o output) output {
 	if len(o.branches) > 0 {
 		o.branches = append([]stepView(nil), o.branches...)
 	}
+	if len(o.maskedItems) > 0 {
+		o.maskedItems = append([]core.PrivacyMaskItem(nil), o.maskedItems...)
+	}
 	return o
+}
+
+func privacyItemsEqual(a, b []core.PrivacyMaskItem) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // slotSession holds one top-bar functional slot's isolated runtime state so
@@ -165,13 +184,20 @@ type panel struct {
 	// outputs is every answer the panel generated, keyed as key() is:
 	// looking at another slot's output and coming back shows it again,
 	// never generating anew. result and resultLabel derive from it.
-	outputs     *ui.Signal[map[string]output]
-	result      *ui.Memo[string]
-	resultLabel *ui.Memo[string]
-	stepIDs     *ui.Memo[[]string]
-	branchIDs   *ui.Memo[[]string]
-	err, status *ui.Signal[string]
-	copied      *ui.Signal[bool]
+	outputs           *ui.Signal[map[string]output]
+	result            *ui.Memo[string]
+	resultLabel       *ui.Memo[string]
+	maskedCount       *ui.Memo[int]
+	maskedItems       *ui.Memo[[]core.PrivacyMaskItem]
+	maskedInput       *ui.Memo[string]
+	sentImageToAI     *ui.Memo[bool]
+	privacyDrawerOpen *ui.Signal[bool]
+	privacyShowMasked *ui.Signal[bool]
+	privacyAllowToast *ui.Signal[string]
+	stepIDs           *ui.Memo[[]string]
+	branchIDs         *ui.Memo[[]string]
+	err, status       *ui.Signal[string]
+	copied            *ui.Signal[bool]
 	// mode mirrors the active slot's 0-based index in slots.
 	mode        *ui.Signal[int]
 	target      *ui.Signal[string]
@@ -197,9 +223,9 @@ type panel struct {
 	ocrFlowName             *ui.Signal[string]
 	activeBranch            *ui.Signal[int]
 	// parallelLayout: 0 = default split (12b) when 2 branches, 1 = tabs (12a).
-	parallelLayout *ui.Signal[int]
-	inspectStep    *ui.Signal[string]
-	providerLabel  *ui.Signal[string]
+	parallelLayout    *ui.Signal[int]
+	inspectStep       *ui.Signal[string]
+	providerLabel     *ui.Signal[string]
 	fontSize          *ui.Signal[int]
 	ocrKeys           *ui.Signal[string]
 	ocrShortcutFlowID *ui.Signal[string]
@@ -259,19 +285,19 @@ func newPanel(cfg config) *panel {
 		copied: ui.NewSignal(false), err: ui.NewSignal(""), status: ui.NewSignal(""),
 		mode: ui.NewSignal(0), target: ui.NewSignal(cfg.TargetLang),
 		targetLangs: ui.NewSignalFunc(cfg.AllTargetLanguages(), slices.Equal),
-		style: ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
+		style:       ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
 		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false), axMissing: ui.NewSignal(false),
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
-		templates:      ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
-		flows:          ui.NewSignalFunc(fs, nil),
-		suggestedFlows: ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
-		sourceAppName:  ui.NewSignal(""),
-		ocrFlowID:      ui.NewSignal(ocrID),
-		ocrFlowName:    ui.NewSignal(flowNameByID(fs, ocrID)),
-		activeBranch:   ui.NewSignal(0),
-		parallelLayout: ui.NewSignal(0),
-		inspectStep:    ui.NewSignal(""),
-		providerLabel:  ui.NewSignal(""),
+		templates:         ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
+		flows:             ui.NewSignalFunc(fs, nil),
+		suggestedFlows:    ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
+		sourceAppName:     ui.NewSignal(""),
+		ocrFlowID:         ui.NewSignal(ocrID),
+		ocrFlowName:       ui.NewSignal(flowNameByID(fs, ocrID)),
+		activeBranch:      ui.NewSignal(0),
+		parallelLayout:    ui.NewSignal(0),
+		inspectStep:       ui.NewSignal(""),
+		providerLabel:     ui.NewSignal(""),
 		fontSize:          ui.NewSignal(cfg.FontSize),
 		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
 		ocrShortcutFlowID: ui.NewSignal(cfg.OCRShortcutFlowID),
@@ -280,6 +306,9 @@ func newPanel(cfg config) *panel {
 		historyFilter:     ui.NewSignal("all"),
 		historyItems:      ui.NewSignalFunc[[]core.HistoryEntry](nil, nil),
 		historySelectedID: ui.NewSignal(""),
+		privacyDrawerOpen: ui.NewSignal(false),
+		privacyShowMasked: ui.NewSignal(false),
+		privacyAllowToast: ui.NewSignal(""),
 		sessions:          map[string]*slotSession{},
 	}
 	p.post = func(fn func()) { fn() }
@@ -1142,6 +1171,9 @@ func (a *app) useTemplate(id string) {
 	p.template.Set(id)
 	p.activeBranch.Set(0)
 	p.inspectStep.Set("")
+	p.privacyDrawerOpen.Set(false)
+	p.privacyShowMasked.Set(false)
+	p.privacyAllowToast.Set("")
 	p.err.Set("")
 	p.saveActiveSession()
 	p.focus()
@@ -1207,6 +1239,10 @@ func (a *app) panelView() {
 		return o.text
 	})
 	p.resultLabel = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].label })
+	p.maskedCount = ui.NewMemo(func() int { return p.outputs.Get()[p.key()].maskedCount })
+	p.maskedItems = ui.NewMemoFunc(func() []core.PrivacyMaskItem { return p.outputs.Get()[p.key()].maskedItems }, privacyItemsEqual)
+	p.maskedInput = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].maskedInput })
+	p.sentImageToAI = ui.NewMemo(func() bool { return p.outputs.Get()[p.key()].sentImageToAI })
 	p.stepIDs = ui.NewMemoFunc(func() []string {
 		o := p.outputs.Get()[p.key()]
 		if len(o.steps) <= 1 {
@@ -1846,13 +1882,165 @@ func (a *app) resultView() {
 	ui.Row().Style(resultHead).Children(func() {
 		ui.Text(p.resultLabel).Style(resultLabel)
 		ui.Text(p.status).Style(hint, s.Grow(1))
+		ui.Show(func() bool {
+			return !p.busy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
+		}, func() {
+			privacyChipText := func() string {
+				if p.sentImageToAI.Get() {
+					if cnt := p.maskedCount.Get(); cnt > 0 {
+						return locales.PanelPrivacyImageWarn(strconv.Itoa(cnt))
+					}
+					return locales.PanelPrivacyImageOnlyWarn()
+				}
+				return locales.PanelPrivacyChipCollapsed(strconv.Itoa(p.maskedCount.Get()))
+			}
+			ui.Button("").Label(privacyChipText).Style(s.Dynamic(func() s.Attr {
+				base := s.Of(
+					s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.NoShrink(true),
+					s.Padding(2, 8), s.Radius(999), s.MinHeight(0),
+					s.BorderWidth(1), s.Cursor(s.CursorPointer),
+				)
+				if p.sentImageToAI.Get() {
+					return s.Of(base,
+						s.Background(s.Palette.Warning.Alpha(0.14)),
+						s.BorderColor(s.Palette.Warning.Alpha(0.36)),
+						s.TextColor(s.Palette.Warning),
+						s.Hover(s.Background(s.Palette.Warning.Alpha(0.22))),
+					)
+				}
+				bg := privacyChipBg
+				if p.privacyDrawerOpen.Get() {
+					bg = privacyChipBgOpen
+				}
+				return s.Of(base,
+					s.Background(bg),
+					s.BorderColor(privacyChipBorder),
+					s.TextColor(privacyTeal),
+					s.Hover(s.Background(privacyChipBgHover)),
+				)
+			})).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(11), s.Height(11), s.NoShrink(true))
+				ui.Text(privacyChipText).Style(s.FontSize(11), s.FontWeight(s.Medium), s.NoWrap(true))
+				ui.Show(func() bool { return len(p.maskedItems.Get()) > 0 }, func() {
+					ui.Text(func() string {
+						if p.privacyDrawerOpen.Get() {
+							return "▾"
+						}
+						return "▸"
+					}).Style(s.FontSize(10), s.NoShrink(true))
+				})
+			}).OnClick(func() {
+				if len(p.maskedItems.Peek()) == 0 {
+					return
+				}
+				next := !p.privacyDrawerOpen.Peek()
+				p.privacyDrawerOpen.Set(next)
+				if !next {
+					p.privacyShowMasked.Set(false)
+				}
+			})
+		})
 		ui.Show(p.busy, func() {
 			ui.Image(mascot()).Style(smallLogo)
 			ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
 		})
 	})
+	ui.Show(func() bool {
+		return p.privacyDrawerOpen.Get() && len(p.maskedItems.Get()) > 0
+	}, a.privacyDrawerView)
 	ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
 	ui.Show(func() bool { return len(p.branchIDs.Get()) > 1 }, a.parallelResultView, a.singleResultView)
+}
+
+func (a *app) privacyDrawerView() {
+	p := a.panel
+	ui.Dynamic(func() {
+		items := p.maskedItems.Get()
+		if len(items) == 0 {
+			return
+		}
+		hasMaskedInput := strings.TrimSpace(p.maskedInput.Get()) != ""
+		showMasked := p.privacyShowMasked.Get()
+		toast := p.privacyAllowToast.Get()
+
+		ui.Column().Style(
+			s.Margin(2, 14, 6, 14), s.Padding(8, 12), s.Radius(10),
+			s.Background(privacyDrawerBg),
+			s.BorderWidth(1), s.BorderColor(privacyDrawerBorder),
+			s.Gap(6), s.NoShrink(true),
+		).Children(func() {
+			ui.Row().Style(
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill),
+				s.Padding(0, 0, 5, 0), s.BorderWidth(0, 0, 1, 0), s.BorderColor(privacyDrawerBorder),
+			).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(13), s.Height(13), s.TextColor(privacyTeal), s.NoShrink(true))
+				ui.Text(locales.PanelPrivacyDrawerTitle(strconv.Itoa(len(items)))).Style(
+					s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(privacyTealInk), s.Grow(1), s.SingleLine(true),
+				)
+				if toast != "" {
+					ui.Text(toast).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+				}
+				if hasMaskedInput {
+					ui.Button(func() string {
+						if showMasked {
+							return locales.PanelPrivacyViewRestored()
+						}
+						return locales.PanelPrivacyViewMasked()
+					}).Style(linkButton, s.FontSize(11), s.TextColor(privacyTeal), s.NoShrink(true)).OnClick(func() {
+						p.privacyShowMasked.Set(!p.privacyShowMasked.Peek())
+					})
+				}
+			})
+
+			renderRows := func() {
+				for _, item := range items {
+					it := item
+					ui.Row().Style(
+						s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill),
+						s.Padding(2, 4), s.Radius(6),
+					).Children(func() {
+						ui.Text(privacyKindLabel(it.Kind)).Style(
+							s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(privacyTeal),
+							s.Padding(1, 6), s.Radius(4), s.Background(s.Palette.Surface),
+							s.BorderWidth(1), s.BorderColor(privacyChipBorder), s.NoShrink(true),
+						)
+						ui.Text(it.Preview).Style(s.FontSize(11), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						ui.Text("→").Style(caption, s.NoShrink(true))
+						ui.Text(it.Placeholder).Style(
+							s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted),
+							s.Padding(1, 5), s.Radius(4), s.Background(s.Palette.Surface),
+							s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.NoWrap(true), s.NoShrink(true),
+						)
+						if it.CanAllow && it.Original != "" {
+							ui.Button(locales.PanelPrivacyAllowBtn).Style(linkButton, s.FontSize(11), s.NoShrink(true)).OnClick(func() {
+								pm := a.config().PrivacyMaskSettings()
+								exists := false
+								for _, existing := range pm.Allow {
+									if strings.EqualFold(existing, it.Original) {
+										exists = true
+										break
+									}
+								}
+								if !exists {
+									pm.Allow = append(pm.Allow, it.Original)
+									_ = a.kernel.SetPrivacyMaskSettings(pm)
+								}
+								p.privacyAllowToast.Set(locales.PanelPrivacyAllowDone())
+							})
+						}
+					})
+				}
+			}
+			if len(items) > 4 {
+				ui.ScrollView().Style(s.Width(s.Fill), s.Height(148)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(renderRows)
+				})
+			} else {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(renderRows)
+			}
+			ui.Text(locales.PanelPrivacyDrawerFooter()).Style(caption)
+		})
+	})
 }
 
 func (a *app) stepProgressView() {
@@ -1961,14 +2149,29 @@ func (a *app) stepProgressView() {
 func (a *app) singleResultView() {
 	p := a.panel
 	ui.ScrollView().Style(resultBox).Children(func() {
-		ui.Text(func() string {
-			if r := p.result.Get(); r != "" {
-				return r
+		ui.Dynamic(func() {
+			fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
+			if p.privacyShowMasked.Get() {
+				if maskedIn := strings.TrimSpace(p.maskedInput.Get()); maskedIn != "" {
+					renderRedactedRichText(maskedIn, fs)
+					return
+				}
 			}
-			return "…"
-		}).Selectable().Style(s.Dynamic(func() s.Attr {
-			return s.Of(s.FontSize(resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]), s.LineHeight(1.5))
-		}))
+			r := p.result.Get()
+			if r == "" {
+				ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				return
+			}
+			// Keep plain Text during streaming for smooth frame rate; apply inline
+			// pale-cyan + dotted-underline highlights once streaming completes.
+			if !p.busy.Get() {
+				if items := p.maskedItems.Get(); len(items) > 0 {
+					renderRestoredPrivacyText(r, items, fs)
+					return
+				}
+			}
+			ui.Text(r).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+		})
 	})
 }
 
@@ -2086,29 +2289,33 @@ func (a *app) parallelSplitView() {
 					})
 				})
 				ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
-					ui.Text(func() string {
-						b, _, ok := p.branchAt(stepID)
-						if !ok {
-							return "…"
-						}
-						if b.errText != "" {
-							return locales.PanelErrorPrefix(b.errText)
-						}
-						if b.text != "" {
-							return b.text
-						}
-						if b.status == "skipped" {
-							return locales.PanelStepSkippedShort()
-						}
-						return "…"
-					}).Selectable().Style(s.Dynamic(func() s.Attr {
+					ui.Dynamic(func() {
 						b, _, ok := p.branchAt(stepID)
 						fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
-						if ok && b.errText != "" {
-							return s.Of(branchErrNotice, s.LineHeight(1.5))
+						if !ok {
+							ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							return
 						}
-						return s.Of(s.FontSize(fs), s.LineHeight(1.5))
-					}))
+						if b.errText != "" {
+							ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
+							return
+						}
+						if b.text != "" {
+							if !p.busy.Get() {
+								if items := p.maskedItems.Get(); len(items) > 0 {
+									renderRestoredPrivacyText(b.text, items, fs)
+									return
+								}
+							}
+							ui.Text(b.text).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							return
+						}
+						if b.status == "skipped" {
+							ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							return
+						}
+						ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+					})
 				})
 			})
 		})
@@ -2118,34 +2325,35 @@ func (a *app) parallelSplitView() {
 func (a *app) parallelTabsView() {
 	p := a.panel
 	ui.ScrollView().Style(resultBox).Children(func() {
-		ui.Text(func() string {
+		ui.Dynamic(func() {
 			o := p.outputs.Get()[p.key()]
+			fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
 			if len(o.branches) == 0 {
-				return "…"
+				ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				return
 			}
 			idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
 			b := o.branches[idx]
 			if b.errText != "" {
-				return locales.PanelErrorPrefix(b.errText)
+				ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
+				return
 			}
 			if b.text != "" {
-				return b.text
+				if !p.busy.Get() {
+					if items := p.maskedItems.Get(); len(items) > 0 {
+						renderRestoredPrivacyText(b.text, items, fs)
+						return
+					}
+				}
+				ui.Text(b.text).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				return
 			}
 			if b.status == "skipped" {
-				return locales.PanelStepSkippedShort()
+				ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				return
 			}
-			return "…"
-		}).Selectable().Style(s.Dynamic(func() s.Attr {
-			o := p.outputs.Get()[p.key()]
-			fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
-			if len(o.branches) > 0 {
-				idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
-				if o.branches[idx].errText != "" {
-					return s.Of(branchErrNotice, s.LineHeight(1.5))
-				}
-			}
-			return s.Of(s.FontSize(fs), s.LineHeight(1.5))
-		}))
+			ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+		})
 	})
 }
 
@@ -2671,6 +2879,9 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 	})
 	p.activeBranch.Set(0)
 	p.inspectStep.Set("")
+	p.privacyDrawerOpen.Set(false)
+	p.privacyShowMasked.Set(false)
+	p.privacyAllowToast.Set("")
 	p.err.Set("")
 	if isCapture {
 		p.status.Set(locales.PanelStatusRecognizing())
@@ -2781,6 +2992,18 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						} else if o.branches[0].id == ev.StepID || o.text == "" {
 							o.text = ev.Output
 						}
+						if len(ev.MaskedItems) > 0 {
+							o.maskedItems = core.MergePrivacyMaskItems(o.maskedItems, ev.MaskedItems)
+							o.maskedCount = len(o.maskedItems)
+						} else if ev.MaskedCount > o.maskedCount {
+							o.maskedCount = ev.MaskedCount
+						}
+						if ev.MaskedInput != "" && o.maskedInput == "" {
+							o.maskedInput = ev.MaskedInput
+						}
+						if ev.SentImageToAI {
+							o.sentImageToAI = true
+						}
 						return o
 					})
 				case core.EventStepSkip:
@@ -2832,6 +3055,23 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 			}
 			p.busy.Set(false)
 			p.cancel = nil
+			if len(res.MaskedItems) > 0 || res.MaskedCount > 0 || res.MaskedInput != "" || res.SentImageToAI {
+				p.updateOutput(activeKey, func(o output) output {
+					if len(res.MaskedItems) > 0 {
+						o.maskedItems = core.MergePrivacyMaskItems(o.maskedItems, res.MaskedItems)
+						o.maskedCount = len(o.maskedItems)
+					} else if res.MaskedCount > o.maskedCount {
+						o.maskedCount = res.MaskedCount
+					}
+					if res.MaskedInput != "" {
+						o.maskedInput = res.MaskedInput
+					}
+					if res.SentImageToAI {
+						o.sentImageToAI = true
+					}
+					return o
+				})
+			}
 			switch {
 			case errors.Is(err, context.Canceled):
 				p.status.Set(locales.PanelStatusStopped())
@@ -3131,6 +3371,9 @@ func (a *app) quickHistoryKey(k ui.TextKey) bool {
 		if e, ok := a.selectedQuickHistoryPeek(); ok && strings.TrimSpace(e.OutputText) != "" {
 			p.clip.SetText(e.OutputText)
 			a.flashCopied()
+			if isEntryRedacted(e) {
+				p.status.Set(locales.HistoryRedactedNotice())
+			}
 		}
 		return true
 	case k.Key == ui.KeyEscape:
@@ -3171,7 +3414,11 @@ func (a *app) loadHistoryEntryIntoPanel(entry core.HistoryEntry) {
 		p.fromSelection.Set(false)
 		p.sourceOpen.Set(true)
 		p.err.Set("")
-		p.status.Set("")
+		if isEntryRedacted(entry) {
+			p.status.Set(locales.HistoryRedactedNotice())
+		} else {
+			p.status.Set("")
+		}
 		p.saveActiveSession()
 		a.show()
 	})
@@ -3242,14 +3489,20 @@ func (a *app) quickHistoryView() {
 								ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 									ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Width(s.Fill)).Children(func() {
 										ui.Text(metaLine).Style(caption, s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+										if e.MaskedCount > 0 {
+											ui.Row().Style(privacyBadge).Children(func() {
+												ui.Icon(iconShield).Style(s.Width(9), s.Height(9), s.TextColor(privacyTeal), s.NoShrink(true))
+												ui.Text(strconv.Itoa(e.MaskedCount)).Style(s.FontSize(9), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+											})
+										}
 										if e.Starred {
 											ui.Icon(iconStarFilled).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 										}
 									})
-									if src := firstLine(e.InputText); src != "" {
+									if src := formatRedactedPreview(firstLine(e.InputText)); src != "" {
 										ui.Text(src).Style(caption, s.SingleLine(true))
 									}
-									outPrev := firstLine(e.OutputText)
+									outPrev := formatRedactedPreview(firstLine(e.OutputText))
 									if outPrev == "" && e.ErrText != "" {
 										outPrev = e.ErrText
 									}
@@ -3292,6 +3545,12 @@ func (a *app) quickHistoryView() {
 
 					ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill)).Children(func() {
 						ui.Text(strings.Join(meta, " · ")).Style(caption, s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						if cur.MaskedCount > 0 {
+							ui.Row().Style(privacyBadge).Children(func() {
+								ui.Icon(iconShield).Style(s.Width(10), s.Height(10), s.TextColor(privacyTeal), s.NoShrink(true))
+								ui.Text(locales.HistoryRowMaskedBadge(strconv.Itoa(cur.MaskedCount))).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+							})
+						}
 						ui.Button("").Label(locales.HistoryActionStar).Style(linkButton).Children(func() {
 							if cur.Starred {
 								btnIcon(iconStarFilled)
@@ -3303,17 +3562,20 @@ func (a *app) quickHistoryView() {
 							a.refreshQuickHistory()
 						})
 					})
-					if src := firstLine(cur.InputText); src != "" {
+					if src := formatRedactedPreview(firstLine(cur.InputText)); src != "" {
 						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(s.Palette.Surface), s.Width(s.Fill))
 					}
+					fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
 					ui.ScrollView().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
 						body := cur.OutputText
 						if strings.TrimSpace(body) == "" && cur.ErrText != "" {
 							body = cur.ErrText
 						}
-						ui.Text(body).Selectable().Style(s.Dynamic(func() s.Attr {
-							return s.Of(s.FontSize(resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]), s.LineHeight(1.55))
-						}))
+						if core.ContainsRedactedPlaceholder(body) {
+							renderRedactedRichText(body, fs)
+						} else {
+							ui.Text(body).Selectable().Style(s.FontSize(fs), s.LineHeight(1.55))
+						}
 					})
 				})
 			})
@@ -3346,6 +3608,9 @@ func (a *app) quickHistoryView() {
 				if e, ok := a.selectedQuickHistoryPeek(); ok && strings.TrimSpace(e.OutputText) != "" {
 					p.clip.SetText(e.OutputText)
 					a.flashCopied()
+					if isEntryRedacted(e) {
+						p.status.Set(locales.HistoryRedactedNotice())
+					}
 				}
 			})
 		})

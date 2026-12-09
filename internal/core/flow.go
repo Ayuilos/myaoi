@@ -107,38 +107,50 @@ const (
 
 // FlowEvent is one serialized progress callback of a flow execution.
 type FlowEvent struct {
-	Kind       FlowEventKind
-	StageIndex int
-	StepID     string
-	StepName   string
-	Block      string
-	Delta      string
-	Output     string
-	Elapsed    time.Duration
-	Err        error
+	Kind          FlowEventKind
+	StageIndex    int
+	StepID        string
+	StepName      string
+	Block         string
+	Delta         string
+	Output        string
+	Elapsed       time.Duration
+	MaskedCount   int
+	MaskedItems   []PrivacyMaskItem `json:"-"`
+	MaskedInput   string            `json:"-"`
+	SentImageToAI bool              `json:"-"`
+	Err           error
 }
 
 // StepResult is the deterministic result record of one step.
 type StepResult struct {
-	StageIndex int
-	StepID     string
-	StepName   string
-	Block      string
-	ProviderID string
-	Output     string
-	Skipped    bool
-	Elapsed    time.Duration
-	Err        error
+	StageIndex    int
+	StepID        string
+	StepName      string
+	Block         string
+	ProviderID    string
+	Output        string
+	Skipped       bool
+	Elapsed       time.Duration
+	MaskedCount   int
+	MaskedItems   []PrivacyMaskItem `json:"-"`
+	MaskedInput   string            `json:"-"`
+	SentImageToAI bool              `json:"-"`
+	Err           error
 }
 
 // FlowResult is the complete deterministic execution trace of a flow.
 type FlowResult struct {
-	FlowID    string
-	FlowName  string
-	FinalText string
-	Branches  []StepResult
-	Steps     []StepResult
-	Elapsed   time.Duration
+	FlowID        string
+	FlowName      string
+	FinalText     string
+	Branches      []StepResult
+	Steps         []StepResult
+	Elapsed       time.Duration
+	MaskedCount   int
+	MaskedItems   []PrivacyMaskItem `json:"-"`
+	MaskedInput   string            `json:"-"`
+	SentImageToAI bool              `json:"-"`
 }
 
 // TemplateToFlow maps a legacy single-step template onto the unified flow

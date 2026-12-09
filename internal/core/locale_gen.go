@@ -304,7 +304,7 @@ func (c *Core) runLocaleBatch(ctx context.Context, p Provider, system, userPromp
 		if attempt > 0 {
 			prompt += "\n\nIMPORTANT: Your previous response was not valid JSON. Return ONLY a raw JSON object mapping each key to its translated string, with no markdown fences or extra text."
 		}
-		res, err := c.engine.runWithProvider(ctx, p, "", system, prompt, nil, "locale-gen", nil)
+		res, err := c.engine.runWithProviderOpts(ctx, p, "", system, prompt, nil, "locale-gen", true, nil)
 		lastRes = res
 		if err != nil {
 			return nil, res, err

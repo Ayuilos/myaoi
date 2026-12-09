@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator · 喵译</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#dbdad8",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-tertiary-fixed": "#002020",
+            "on-secondary-fixed": "#321207",
+            "surface-container": "#efeeec",
+            "background": "#faf9f7",
+            "outline-variant": "#dcc1b9",
+            "primary": "#984223",
+            "secondary-fixed": "#ffdbd0",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-secondary": "#ffffff",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-fixed": "#390c00",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface": "#faf9f7",
+            "tertiary-fixed": "#89f4f3",
+            "tertiary-container": "#008282",
+            "surface-container-lowest": "#ffffff",
+            "on-background": "#1a1c1b",
+            "secondary": "#815343",
+            "on-surface": "#1a1c1b",
+            "on-secondary-container": "#7a4c3d",
+            "on-error-container": "#93000a",
+            "on-primary-container": "#fffbff",
+            "error": "#ba1a1a",
+            "inverse-surface": "#2f3130",
+            "on-error": "#ffffff",
+            "surface-variant": "#e3e2e0",
+            "tertiary": "#006767",
+            "primary-container": "#b75a39",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-container-low": "#f4f3f1",
+            "primary-fixed": "#ffdbd0",
+            "surface-tint": "#9b4425",
+            "outline": "#89726b",
+            "inverse-on-surface": "#f1f1ef",
+            "error-container": "#ffdad6",
+            "primary-fixed-dim": "#ffb59c",
+            "on-surface-variant": "#55423c",
+            "on-tertiary-container": "#f3fffe",
+            "surface-container-high": "#e9e8e6",
+            "on-primary": "#ffffff",
+            "surface-bright": "#faf9f7",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "secondary-container": "#fec1ad"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    .spotlight-shadow {
+      box-shadow:
+        0 24px 48px -12px rgba(26, 28, 27, 0.12),
+        0 8px 20px -6px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(220, 193, 185, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-container-low font-body text-on-surface antialiased flex items-center justify-center p-6 sm:p-12 selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Ambient warm desktop backdrop -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+<div class="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-primary-fixed/25 blur-3xl"></div>
+<div class="absolute -bottom-32 right-1/4 w-96 h-96 rounded-full bg-secondary-fixed/20 blur-3xl"></div>
+</div>
+<!-- Centered Floating Spotlight Panel (~560px) -->
+<main class="w-full max-w-[560px] bg-surface-container-lowest/85 backdrop-blur-xl rounded-2xl spotlight-shadow overflow-hidden transition-all duration-200">
+<!-- 1. Top Functional Tabs Bar -->
+<header class="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40 bg-surface/60">
+<nav aria-label="功能模式" class="flex items-center gap-1">
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium bg-primary text-on-primary shadow-sm transition-all active:scale-[0.98]" data-tab="translate" type="button">
+          翻译
+        </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]" data-tab="rephrase" type="button">
+          重排
+        </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]" data-tab="ocr" type="button">
+          截图识别
+        </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]" data-tab="pipeline" type="button">
+          流水线
+        </button>
+</nav>
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low/80 hover:bg-surface-container transition-colors active:scale-[0.98]" type="button">
+<span>简体中文</span>
+<span class="text-[10px] leading-none opacity-70">▾</span>
+</button>
+<button aria-label="历史记录" class="p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" title="历史记录" type="button">
+<span class="material-symbols-outlined">history</span>
+</button>
+<button aria-label="设置" class="p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" title="设置" type="button">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</header>
+<!-- 2. Collapsed Source Preview Bar -->
+<section class="px-4 pt-3.5 pb-1">
+<div class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-surface-container-low/90 border border-outline-variant/25">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="shrink-0 text-[11px] font-medium text-on-surface-variant/75">原文</span>
+<p class="text-xs text-on-surface-variant truncate">
+            Please send the invoice to alice@corp.com, key sk-proj-…
+          </p>
+</div>
+<button class="shrink-0 text-xs font-medium text-primary hover:text-primary-container transition-colors px-1.5 py-0.5 rounded hover:bg-primary-fixed/30" type="button">
+          编辑
+        </button>
+</div>
+</section>
+<!-- 3. Result Header Row -->
+<section class="px-5 pt-3.5 pb-2 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 text-xs">
+<span class="font-medium text-on-surface">译文 · 简体中文</span>
+<span class="text-on-surface-variant/60">生成完成 · 0.6s</span>
+</div>
+<!-- Quiet Collapsed Disclosure Chip -->
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-tertiary-fixed/25 text-tertiary hover:bg-tertiary-fixed/40 transition-colors active:scale-[0.98]" title="点击查看已脱敏项目" type="button">
+<span class="material-symbols-outlined !text-[13px]">shield</span>
+<span>已脱敏 3 项</span>
+<span class="text-[10px] leading-none opacity-80 ml-0.5">▸</span>
+</button>
+</section>
+<!-- 4. Clean Translation Body (Distraction-Free Reading) -->
+<section class="px-5 pt-1 pb-6">
+<p class="text-[15px] leading-[1.8] text-on-surface font-normal tracking-normal">
+        请将发票发送至 <span class="underline decoration-dotted decoration-tertiary/60 underline-offset-4 bg-tertiary-fixed/15 rounded px-0.5" title="已自动脱敏并还原：邮箱">alice@corp.com</span>，或致电 <span class="underline decoration-dotted decoration-tertiary/60 underline-offset-4 bg-tertiary-fixed/15 rounded px-0.5" title="已自动脱敏并还原：电话">138-0013-8000</span>。接口认证密钥为 <span class="underline decoration-dotted decoration-tertiary/60 underline-offset-4 bg-tertiary-fixed/15 rounded px-0.5 font-mono text-[13.5px]" title="已自动脱敏并还原：API Key">sk-proj-abc1234567890XYZ</span>，请妥善保管。
+      </p>
+</section>
+<!-- 5. Bottom Footer Action Bar -->
+<footer class="px-4 py-3 border-t border-outline-variant/40 bg-surface/50 flex items-center justify-between gap-3">
+<span class="text-[11px] text-on-surface-variant/70 font-medium tracking-tight">
+        OpenAI · gpt-6-luna
+      </span>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]" type="button">
+<span>重新生成</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/70">⌘R</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]" type="button">
+<span>替换原文</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/70">⌘↵</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-primary text-on-primary hover:bg-primary-container shadow-sm transition-all active:scale-[0.98]" id="copy-btn" type="button">
+<span id="copy-label">复制</span>
+<kbd class="font-mono text-[10px] text-on-primary/80">⌘C</kbd>
+</button>
+</div>
+</footer>
+</main>
+<script>
+    // Subtle tab switching interaction
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-all active:scale-[0.98]';
+        });
+        btn.className = 'tab-btn px-3 py-1 rounded-full text-xs font-medium bg-primary text-on-primary shadow-sm transition-all active:scale-[0.98]';
+      });
+    });
+
+    // Copy feedback interaction
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    copyBtn.addEventListener('click', () => {
+      const original = copyLabel.textContent;
+      copyLabel.textContent = '已复制';
+      setTimeout(() => {
+        copyLabel.textContent = original;
+      }, 1400);
+    });
+  </script>
+</body></html>

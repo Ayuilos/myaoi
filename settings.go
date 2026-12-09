@@ -112,30 +112,30 @@ type settingsState struct {
 	customTargetLangs        *ui.Signal[[]string]
 	customTargetEntry        *ui.Signal[string]
 	customTargetErr          *ui.Signal[string]
-	panelSlots        *ui.Signal[[]core.PanelSlot]
-	panelTarget       *ui.Signal[string]
-	ocrTarget         *ui.Signal[string]
-	panelTargetLabel  *ui.Signal[string]
-	ocrTargetLabel    *ui.Signal[string]
-	syncingShortcuts  bool
-	slotSelected      *ui.Signal[string]
-	slotLoadedID      string
-	slotDragID        *ui.Signal[string]
-	slotDragDX        *ui.Signal[float32]
-	slotEls           map[string]ui.Element
-	slotPressID       string
-	slotPressStartX   float32
-	slotDragAnchorX   float32
-	slotDragDirty     bool
-	slotName          *ui.Signal[string]
-	slotKind          *ui.Signal[int]
-	slotFlow          *ui.Signal[string]
-	slotOCRSwap       *ui.Signal[bool]
-	slotsStatus       *ui.Signal[string]
-	slotsStatusErr    *ui.Signal[bool]
-	slotConfirmReset  *ui.Signal[bool]
-	slotCanUndo       *ui.Signal[bool]
-	slotUndoBackup    []core.PanelSlot
+	panelSlots               *ui.Signal[[]core.PanelSlot]
+	panelTarget              *ui.Signal[string]
+	ocrTarget                *ui.Signal[string]
+	panelTargetLabel         *ui.Signal[string]
+	ocrTargetLabel           *ui.Signal[string]
+	syncingShortcuts         bool
+	slotSelected             *ui.Signal[string]
+	slotLoadedID             string
+	slotDragID               *ui.Signal[string]
+	slotDragDX               *ui.Signal[float32]
+	slotEls                  map[string]ui.Element
+	slotPressID              string
+	slotPressStartX          float32
+	slotDragAnchorX          float32
+	slotDragDirty            bool
+	slotName                 *ui.Signal[string]
+	slotKind                 *ui.Signal[int]
+	slotFlow                 *ui.Signal[string]
+	slotOCRSwap              *ui.Signal[bool]
+	slotsStatus              *ui.Signal[string]
+	slotsStatusErr           *ui.Signal[bool]
+	slotConfirmReset         *ui.Signal[bool]
+	slotCanUndo              *ui.Signal[bool]
+	slotUndoBackup           []core.PanelSlot
 	blockEntry               *ui.Signal[string]
 	blocklist                *ui.Signal[[]string]
 	blockPickerOpen          *ui.Signal[bool]
@@ -152,6 +152,17 @@ type settingsState struct {
 	histConfirmClear         *ui.Signal[bool]
 	histStatus               *ui.Signal[string]
 	syncingHistory           bool
+	privMaskEnabled          *ui.Signal[bool]
+	privMaskSecrets          *ui.Signal[bool]
+	privMaskPersonal         *ui.Signal[bool]
+	privMaskWords            *ui.Signal[string]
+	privMaskAllow            *ui.Signal[string]
+	privPreviewOpen          *ui.Signal[bool]
+	privPreviewInput         *ui.Signal[string]
+	privRulesStatus          *ui.Signal[string]
+	privWordsSynced          string
+	privAllowSynced          string
+	syncingPrivacy           bool
 	ocrEngine, theme, fontSz *ui.Signal[int]
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
@@ -274,7 +285,7 @@ func newSettingsState(a *app) *settingsState {
 		panelTarget: ui.NewSignal(cfg.PanelShortcutFlowID), ocrTarget: ui.NewSignal(cfg.OCRShortcutFlowID),
 		panelTargetLabel: ui.NewSignal(shortcutTargetDisplayLabel(cfg.PanelShortcutFlowID, flows, cfg.PanelSlots, false)),
 		ocrTargetLabel:   ui.NewSignal(shortcutTargetDisplayLabel(cfg.OCRShortcutFlowID, flows, cfg.PanelSlots, true)),
-		trigger: ui.NewSignal(cfg.SelectionTrigger), clip: ui.NewSignal(cfg.ClipboardFallback), login: ui.NewSignal(a.openAtLogin()),
+		trigger:          ui.NewSignal(cfg.SelectionTrigger), clip: ui.NewSignal(cfg.ClipboardFallback), login: ui.NewSignal(a.openAtLogin()),
 		axGranted: ui.NewSignal(a.desk.trusted()), scrGranted: ui.NewSignal(a.screenAllowed()),
 		customTargetLangs: ui.NewSignalFunc(append([]string(nil), cfg.CustomTargetLanguages...), slices.Equal),
 		customTargetEntry: ui.NewSignal(""),
@@ -293,50 +304,60 @@ func newSettingsState(a *app) *settingsState {
 		slotConfirmReset:  ui.NewSignal(false),
 		slotCanUndo:       ui.NewSignal(false),
 		blockEntry:        ui.NewSignal(""), blocklist: ui.NewSignalFunc(cfg.Blocklist, slices.Equal),
-		blockPickerOpen:   ui.NewSignal(false),
-		blockManualOpen:   ui.NewSignal(false),
-		blockSearch:       ui.NewSignal(""),
-		discoveredApps:    ui.NewSignalFunc[[]desktopApp](nil, slices.Equal),
-		appIconTick:       ui.NewSignal(0),
-		histEnabled:       ui.NewSignal(!cfg.HistoryPaused),
-		histSaveShot:      ui.NewSignal(cfg.HistorySaveScreenshots),
-		histRetDays:       ui.NewSignal(cfg.HistorySettings().RetentionDays),
-		histMaxEntries:    ui.NewSignal(cfg.HistorySettings().MaxEntries),
-		histCount:         ui.NewSignal(a.kernel.HistoryStats().TotalAll),
-		histConfirmClear:  ui.NewSignal(false),
-		histStatus:        ui.NewSignal(""),
-		ocrEngine:         ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
-		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
-		uiChosenLocale:    ui.NewSignal(chosenLoc),
-		userLocalePacks:   ui.NewSignalFunc(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()), slices.Equal),
+		blockPickerOpen:  ui.NewSignal(false),
+		blockManualOpen:  ui.NewSignal(false),
+		blockSearch:      ui.NewSignal(""),
+		discoveredApps:   ui.NewSignalFunc[[]desktopApp](nil, slices.Equal),
+		appIconTick:      ui.NewSignal(0),
+		histEnabled:      ui.NewSignal(!cfg.HistoryPaused),
+		histSaveShot:     ui.NewSignal(cfg.HistorySaveScreenshots),
+		histRetDays:      ui.NewSignal(cfg.HistorySettings().RetentionDays),
+		histMaxEntries:   ui.NewSignal(cfg.HistorySettings().MaxEntries),
+		histCount:        ui.NewSignal(a.kernel.HistoryStats().TotalAll),
+		histConfirmClear: ui.NewSignal(false),
+		histStatus:       ui.NewSignal(""),
+		privMaskEnabled:  ui.NewSignal(cfg.PrivacyMaskSettings().Enabled),
+		privMaskSecrets:  ui.NewSignal(cfg.PrivacyMaskSettings().Secrets),
+		privMaskPersonal: ui.NewSignal(cfg.PrivacyMaskSettings().Personal),
+		privMaskWords:    ui.NewSignal(strings.Join(cfg.PrivacyMaskSettings().Words, ", ")),
+		privMaskAllow:    ui.NewSignal(strings.Join(cfg.PrivacyMaskSettings().Allow, ", ")),
+		privPreviewOpen:  ui.NewSignal(false),
+		privPreviewInput: ui.NewSignal(""),
+		privRulesStatus:  ui.NewSignal(""),
+		privWordsSynced:  strings.Join(cfg.PrivacyMaskSettings().Words, ", "),
+		privAllowSynced:  strings.Join(cfg.PrivacyMaskSettings().Allow, ", "),
+		ocrEngine:        ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
+		theme:            ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
+		uiChosenLocale:         ui.NewSignal(chosenLoc),
+		userLocalePacks:        ui.NewSignalFunc(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()), slices.Equal),
 		aiLocaleInput:          ui.NewSignal(initInput),
 		aiLocaleTargetName:     ui.NewSignal(job.Name),
 		aiLocaleBusy:           ui.NewSignal(job.Busy),
-		aiLocaleStatus:    ui.NewSignal(job.Status),
+		aiLocaleStatus:         ui.NewSignal(job.Status),
 		aiLocaleStatusErr:      ui.NewSignal(job.StatusErr),
 		aiLocaleProgress:       ui.NewSignal(localeJobRatio(job)),
 		restartBannerDismissed: ui.NewSignal(false),
-		autoCheckUpdates:    ui.NewSignal(autoChk),
-		autoDownloadUpdates: ui.NewSignal(autoDl),
-		betaUpdates:         ui.NewSignal(cfg.BetaUpdates),
-		availableUpdate:     ui.NewSignal(availVer),
-		manualCopied:        ui.NewSignal(false),
+		autoCheckUpdates:       ui.NewSignal(autoChk),
+		autoDownloadUpdates:    ui.NewSignal(autoDl),
+		betaUpdates:            ui.NewSignal(cfg.BetaUpdates),
+		availableUpdate:        ui.NewSignal(availVer),
+		manualCopied:           ui.NewSignal(false),
 
-		providers:       ui.NewSignalFunc(snap.Providers, func(x, y []core.ProviderStatus) bool { return slices.Equal(x, y) }),
-		editing:         ui.NewSignal(""),
-		editingNew:      ui.NewSignal(false),
-		pKind:           ui.NewSignal(""),
-		pName:           ui.NewSignal(""),
-		pBase:           ui.NewSignal(""),
-		pModel:          ui.NewSignal(""),
-		pKey:            ui.NewSignal(""),
-		pCatalogID:      ui.NewSignal(""),
-		origKind:        ui.NewSignal(""),
-		origName:        ui.NewSignal(""),
-		origBase:        ui.NewSignal(""),
-		origMod:         ui.NewSignal(""),
-		origCatalogID:   ui.NewSignal(""),
-		pHasKey:         ui.NewSignal(false),
+		providers:     ui.NewSignalFunc(snap.Providers, func(x, y []core.ProviderStatus) bool { return slices.Equal(x, y) }),
+		editing:       ui.NewSignal(""),
+		editingNew:    ui.NewSignal(false),
+		pKind:         ui.NewSignal(""),
+		pName:         ui.NewSignal(""),
+		pBase:         ui.NewSignal(""),
+		pModel:        ui.NewSignal(""),
+		pKey:          ui.NewSignal(""),
+		pCatalogID:    ui.NewSignal(""),
+		origKind:      ui.NewSignal(""),
+		origName:      ui.NewSignal(""),
+		origBase:      ui.NewSignal(""),
+		origMod:       ui.NewSignal(""),
+		origCatalogID: ui.NewSignal(""),
+		pHasKey:       ui.NewSignal(false),
 		localGateways: ui.NewSignalFunc[[]localGateway](nil, func(x, y []localGateway) bool {
 			if len(x) != len(y) {
 				return false
@@ -1008,7 +1029,9 @@ func (a *app) advancedTab(st *settingsState) {
 				})
 			})
 		})
-		ui.Show(func() bool { return len(st.blocklist.Get()) == 0 && len(st.discoveredApps.Get()) > 0 && !st.blockPickerOpen.Get() }, func() {
+		ui.Show(func() bool {
+			return len(st.blocklist.Get()) == 0 && len(st.discoveredApps.Get()) > 0 && !st.blockPickerOpen.Get()
+		}, func() {
 			ui.Text(locales.AdvancedBlocklistEmptyNote).Style(caption)
 		})
 
@@ -1028,7 +1051,7 @@ func (a *app) advancedTab(st *settingsState) {
 						ui.Text(locales.AdvancedBlocklistPrivacySuggest).Style(caption)
 						for _, app := range recs {
 							app := app
-							ui.Button("+ "+app.Name).Style(chip).OnClick(func() {
+							ui.Button("+ " + app.Name).Style(chip).OnClick(func() {
 								a.blockApp(app)
 							})
 						}
@@ -1131,7 +1154,7 @@ func (a *app) advancedTab(st *settingsState) {
 						ui.Text(locales.AdvancedBlocklistDetectedPrivacy).Style(caption)
 						for _, app := range recs {
 							app := app
-							ui.Button("+ "+app.Name).Style(chip).OnClick(func() {
+							ui.Button("+ " + app.Name).Style(chip).OnClick(func() {
 								a.blockApp(app)
 							})
 						}
@@ -1238,6 +1261,133 @@ func (a *app) advancedTab(st *settingsState) {
 	ui.Watch(st.histSaveShot.Get, func(_, _ bool) { saveHist() })
 	ui.Watch(st.histRetDays.Get, func(_, _ int) { saveHist() })
 	ui.Watch(st.histMaxEntries.Get, func(_, _ int) { saveHist() })
+
+	// Tier 1c: Pre-Send Reversible Privacy Masking (on by default)
+	ui.Row().Style(sectionHeadRow).Children(func() {
+		ui.Text(locales.AdvancedPrivacyTitle).Style(sectionHeadText)
+		ui.Text(locales.AdvancedPrivacyBadge).Style(s.Of(badge, s.Background(privacyChipBg), s.TextColor(privacyTeal)))
+		ui.Spacer()
+		ui.Button(func() string {
+			if st.privPreviewOpen.Get() {
+				return locales.AdvancedPrivacyTryHide()
+			}
+			return locales.AdvancedPrivacyTryBtn()
+		}).Style(smallButton).OnClick(func() {
+			st.privPreviewOpen.Set(!st.privPreviewOpen.Peek())
+		})
+	})
+	currentPrivacySettings := func() core.PrivacyMaskSettings {
+		return core.PrivacyMaskSettings{
+			Enabled:  st.privMaskEnabled.Peek(),
+			Secrets:  st.privMaskSecrets.Peek(),
+			Personal: st.privMaskPersonal.Peek(),
+			Words:    core.ParsePrivacyWordList(st.privMaskWords.Peek()),
+			Allow:    core.ParsePrivacyWordList(st.privMaskAllow.Peek()),
+		}
+	}
+	savePrivacyToggles := func() {
+		if st.syncingPrivacy {
+			return
+		}
+		pm := a.config().PrivacyMaskSettings()
+		pm.Enabled = st.privMaskEnabled.Peek()
+		pm.Secrets = st.privMaskSecrets.Peek()
+		pm.Personal = st.privMaskPersonal.Peek()
+		_ = a.kernel.SetPrivacyMaskSettings(pm)
+	}
+	savePrivacyRules := func() {
+		if st.syncingPrivacy {
+			return
+		}
+		pm := currentPrivacySettings()
+		_ = a.kernel.SetPrivacyMaskSettings(pm)
+		st.privWordsSynced = st.privMaskWords.Peek()
+		st.privAllowSynced = st.privMaskAllow.Peek()
+		st.privRulesStatus.Set(locales.AdvancedPrivacyRulesSaved())
+	}
+	ui.Column().Style(group).Children(func() {
+		settingRowView(locales.AdvancedPrivacyEnable, locales.AdvancedPrivacyEnableNote, func() {
+			ui.Switch(st.privMaskEnabled, "").Label(locales.AdvancedPrivacyEnable)
+		})
+		ui.Show(st.privMaskEnabled, func() {
+			ui.Divider()
+			settingRowView(locales.AdvancedPrivacySecrets, locales.AdvancedPrivacySecretsNote, func() {
+				ui.Switch(st.privMaskSecrets, "").Label(locales.AdvancedPrivacySecrets)
+			})
+			ui.Divider()
+			settingRowView(locales.AdvancedPrivacyPersonal, locales.AdvancedPrivacyPersonalNote, func() {
+				ui.Switch(st.privMaskPersonal, "").Label(locales.AdvancedPrivacyPersonal)
+			})
+			ui.Divider()
+			ui.Column().Style(s.Gap(4)).Children(func() {
+				ui.Text(locales.AdvancedPrivacyWords).Style(s.FontSize(13))
+				ui.Text(locales.AdvancedPrivacyWordsNote).Style(caption)
+				ui.TextInput(st.privMaskWords).Placeholder(locales.AdvancedPrivacyWordsPlaceholder).
+					OnSubmit(savePrivacyRules).Label(locales.AdvancedPrivacyWords).Style(s.Width(s.Fill))
+			})
+			ui.Divider()
+			ui.Column().Style(s.Gap(4)).Children(func() {
+				ui.Text(locales.AdvancedPrivacyAllow).Style(s.FontSize(13))
+				ui.Text(locales.AdvancedPrivacyAllowNote).Style(caption)
+				ui.TextInput(st.privMaskAllow).Placeholder(locales.AdvancedPrivacyAllowPlaceholder).
+					OnSubmit(savePrivacyRules).Label(locales.AdvancedPrivacyAllow).Style(s.Width(s.Fill))
+			})
+			ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Button(locales.AdvancedPrivacySaveRules).Style(smallButton).OnClick(savePrivacyRules)
+				ui.Show(func() bool { return st.privRulesStatus.Get() != "" }, func() {
+					ui.Text(st.privRulesStatus).Style(s.FontSize(11), s.TextColor(privacyTeal))
+				})
+			})
+		})
+		ui.Show(st.privPreviewOpen, func() {
+			ui.Divider()
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.TextInput(st.privPreviewInput).Placeholder(locales.AdvancedPrivacyTryPlaceholder).
+					Label(locales.AdvancedPrivacyTryBtn).Style(s.Width(s.Fill))
+				ui.Dynamic(func() {
+					sample := st.privPreviewInput.Get()
+					if strings.TrimSpace(sample) == "" {
+						return
+					}
+					pm := core.PrivacyMaskSettings{
+						Enabled:  st.privMaskEnabled.Get(),
+						Secrets:  st.privMaskSecrets.Get(),
+						Personal: st.privMaskPersonal.Get(),
+						Words:    core.ParsePrivacyWordList(st.privMaskWords.Get()),
+						Allow:    core.ParsePrivacyWordList(st.privMaskAllow.Get()),
+					}
+					prev := a.kernel.PreviewPrivacyMask(sample, pm)
+					if prev.Count == 0 {
+						ui.Text(locales.AdvancedPrivacyTryNone).Style(caption)
+						return
+					}
+					ui.Text(locales.AdvancedPrivacyTryHit(strconv.Itoa(prev.Count))).Style(
+						s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(privacyTeal),
+					)
+					ui.Box().Style(
+						s.Padding(8, 10), s.Radius(8), s.Width(s.Fill),
+						s.Background(s.Palette.Background),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+					).Children(func() {
+						ui.Text(prev.Masked).Selectable().Style(s.FontSize(12), s.LineHeight(1.45))
+					})
+				})
+			})
+		})
+	})
+	ui.Watch(st.privMaskEnabled.Get, func(_, _ bool) { savePrivacyToggles() })
+	ui.Watch(st.privMaskSecrets.Get, func(_, _ bool) { savePrivacyToggles() })
+	ui.Watch(st.privMaskPersonal.Get, func(_, _ bool) { savePrivacyToggles() })
+	ui.Watch(st.privMaskWords.Get, func(_, _ string) {
+		if !st.syncingPrivacy && st.privRulesStatus.Peek() != "" {
+			st.privRulesStatus.Set("")
+		}
+	})
+	ui.Watch(st.privMaskAllow.Get, func(_, _ string) {
+		if !st.syncingPrivacy && st.privRulesStatus.Peek() != "" {
+			st.privRulesStatus.Set("")
+		}
+	})
 
 	// Tier 2: Local External CLI / Agent Integration (medium risk, amber caution card)
 	ui.Row().Style(sectionHeadRow).Children(func() {
@@ -2676,6 +2826,28 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		st.histCount.Set(a.kernel.HistoryStats().TotalAll)
 		st.syncingHistory = false
 	}
+	if st.privMaskEnabled != nil {
+		st.syncingPrivacy = true
+		pm := cfg.PrivacyMaskSettings()
+		st.privMaskEnabled.Set(pm.Enabled)
+		st.privMaskSecrets.Set(pm.Secrets)
+		st.privMaskPersonal.Set(pm.Personal)
+		joinedWords := strings.Join(pm.Words, ", ")
+		if st.privMaskWords.Peek() == st.privWordsSynced {
+			if st.privMaskWords.Peek() != joinedWords {
+				st.privMaskWords.Set(joinedWords)
+			}
+			st.privWordsSynced = joinedWords
+		}
+		joinedAllow := strings.Join(pm.Allow, ", ")
+		if st.privMaskAllow.Peek() == st.privAllowSynced {
+			if st.privMaskAllow.Peek() != joinedAllow {
+				st.privMaskAllow.Set(joinedAllow)
+			}
+			st.privAllowSynced = joinedAllow
+		}
+		st.syncingPrivacy = false
+	}
 	if st.extProviders != nil {
 		st.extProviders.Set(append([]string(nil), cfg.ExternalProviders...))
 	}
@@ -3587,7 +3759,9 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		})
 
 		settingRowView(locales.ProvidersType, "", func() { ui.Select(st.pKind, kinds).Label(locales.ProvidersType) })
-		labeled(locales.ProvidersName, func() { ui.TextInput(st.pName).Placeholder(locales.ProvidersName).Label(locales.ProvidersName).Style(fieldStyle) })
+		labeled(locales.ProvidersName, func() {
+			ui.TextInput(st.pName).Placeholder(locales.ProvidersName).Label(locales.ProvidersName).Style(fieldStyle)
+		})
 		labeled(locales.ProvidersBaseURL, func() {
 			ui.TextInput(st.pBase).Placeholder("https://api.openai.com/v1").Label(locales.ProvidersBaseURL).Style(fieldStyle)
 		})

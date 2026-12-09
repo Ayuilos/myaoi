@@ -53,7 +53,8 @@
 - **Spotlight-grade speed**: Native Go + MyGo UI with zero WebView overhead; `⌥M` captures selection and translates immediately, `⌘↵` replaces text in place and restores your clipboard.
 - **1–9 customizable top-bar tabs**: Pin any built-in or custom pipeline, isolate screenshot OCR sessions so results persist when switching tabs, and chain one tab's output into another.
 - **Modular Stage-Branch pipelines**: Combine zero-latency local transforms (PDF line-unwrap, regex, glossary) with serial/parallel AI steps, AI flow drafting, and foreground-app auto-suggestions.
-- **Local-first privacy**: All API keys and OAuth tokens are sealed in a single AES-256-GCM vault (`vault.enc`) keyed by one OS keychain secret. Requests go directly to your configured provider — zero cloud relay, zero telemetry.
+- **Local-first privacy & default-ON pre-send masking**: All API keys and OAuth tokens are sealed in a single AES-256-GCM vault (`vault.enc`) keyed by one OS keychain secret. Before sending text prompts to any AI provider (raw images sent to AI Vision OCR are not masked), Myaoi locally replaces detected secrets (API keys, private keys, Bearer/JWT tokens, passwords) and PII (emails, phones, IDs, bank cards, internal IPs, detailed Chinese addresses, custom words) with reversible placeholders, restores them live while streaming with subtle inline highlights, and keeps local history logs redacted — with a calm collapsible `🛡 Masked N` inspection drawer and 1-click allowlist for non-secret PII/words. Zero cloud relay, zero telemetry.
+- **Frozen-screen interactive OCR & local Execution History**: Full-screen time-freeze screenshot overlay with 8-handle resize, arrow-key nudging, notch-safe HUD, and Retina-exact cropping; built-in Quick History (`⌘Y`) and History & Logs Workbench (`⌘⇧Y`) with 7-day stats, inline redacted badges, execution trace waterfalls, and Markdown export.
 - **Dynamic AI locales + CLI & MCP**: Built-in `en` / `zh-Hans` / `zh-Hant` plus on-demand AI generation of any UI language pack; optional owner-only Unix socket (`myaoi.sock`) exposing `myaoi cli` and `myaoi mcp`.
 
 ## Installation
@@ -62,7 +63,7 @@ Download the latest build from **[GitHub Releases](https://github.com/ayuilos/my
 
 | Platform | Status | Notes |
 |---|---|---|
-| **macOS** (Apple Silicon & Intel) | **Full Support** | Global hotkeys, Accessibility selection capture & in-place replace, floating trigger icon, offline Apple Vision OCR, AI Vision OCR |
+| **macOS** (Apple Silicon & Intel) | **Full Support** | Global hotkeys, Accessibility selection capture & in-place replace, floating trigger icon, frozen-screen interactive capture overlay, offline Apple Vision OCR, AI Vision OCR, pre-send privacy masking, local History & Logs |
 | **Windows / Linux** | **Experimental Preview** | Native panel, providers, pipelines, and AI Vision OCR; OS-level selection capture and native OCR are still in progress |
 
 > **macOS first-open tip**: Releases are currently self-signed (not Apple-notarized). If macOS warns that the app cannot be verified or appears damaged after dragging to `/Applications`, run once:

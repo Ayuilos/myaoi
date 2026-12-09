@@ -67,10 +67,14 @@ type Snapshot struct {
 }
 
 type RunResult struct {
-	Text       string
-	Label      string
-	ProviderID string
-	Elapsed    time.Duration
+	Text          string
+	Label         string
+	ProviderID    string
+	Elapsed       time.Duration
+	MaskedCount   int
+	MaskedItems   []PrivacyMaskItem `json:"-"`
+	MaskedInput   string            `json:"-"`
+	SentImageToAI bool              `json:"-"`
 }
 
 type TranslateRequest struct {
@@ -174,6 +178,9 @@ type Admin interface {
 	ExportHistoryMarkdown(entries []HistoryEntry) string
 	SetHistorySettings(s HistorySettings) error
 	SubscribeHistory(fn func()) (unsubscribe func())
+
+	SetPrivacyMaskSettings(s PrivacyMaskSettings) error
+	PreviewPrivacyMask(text string, s PrivacyMaskSettings) PrivacyMaskPreview
 }
 
 // Core is the in-process headless kernel. It implements both Workspace and
@@ -228,6 +235,7 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 		discoveryClient:  opts.HTTPClient,
 	}
 	history.setSecretProvider(c.activeSecretValues)
+	engine.setSecretProvider(c.activeSecretValues)
 	return c, nil
 }
 
@@ -310,11 +318,11 @@ func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func
 	}
 	prompt := TranslatePrompt(target)
 	var (
-		p      Provider
-		ok     bool
-		res    RunResult
-		err    error
-		start  = time.Now()
+		p     Provider
+		ok    bool
+		res   RunResult
+		err   error
+		start = time.Now()
 	)
 	if req.ProviderID != "" {
 		p, ok = cfg.Provider(req.ProviderID)
@@ -1463,4 +1471,32 @@ func (c *Core) SubscribeHistory(fn func()) func() {
 		return func() {}
 	}
 	return c.history.Subscribe(fn)
+}
+
+// SetPrivacyMaskSettings updates the pre-send reversible privacy masking
+// toggles and custom word/allowlist rules.
+func (c *Core) SetPrivacyMaskSettings(s PrivacyMaskSettings) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		words := sanitizePrivacyWords(s.Words)
+		allow := sanitizePrivacyWords(s.Allow)
+		if cfg.PrivacyMaskDisabled == !s.Enabled &&
+			cfg.PrivacyMaskSecretsDisabled == !s.Secrets &&
+			cfg.PrivacyMaskPersonalDisabled == !s.Personal &&
+			slices.Equal(cfg.PrivacyMaskWords, words) &&
+			slices.Equal(cfg.PrivacyMaskAllow, allow) {
+			return false, nil
+		}
+		cfg.PrivacyMaskDisabled = !s.Enabled
+		cfg.PrivacyMaskSecretsDisabled = !s.Secrets
+		cfg.PrivacyMaskPersonalDisabled = !s.Personal
+		cfg.PrivacyMaskWords = words
+		cfg.PrivacyMaskAllow = allow
+		return true, nil
+	})
+}
+
+// PreviewPrivacyMask runs an offline dry-run of the privacy masker for the
+// Settings › Advanced "Try it" sandbox.
+func (c *Core) PreviewPrivacyMask(text string, s PrivacyMaskSettings) PrivacyMaskPreview {
+	return PreviewPrivacyMask(text, s, c.activeSecretValues())
 }

@@ -46,50 +46,57 @@ const (
 // visualization and debugging. Secrets (API keys, auth headers, tokens) are
 // never stored here.
 type HistoryStep struct {
-	StageIndex   int    `json:"stageIndex"`
-	StepID       string `json:"stepID"`
-	StepName     string `json:"stepName"`
-	Block        string `json:"block"`
-	ProviderID   string `json:"providerID,omitempty"`
-	ProviderName string `json:"providerName,omitempty"`
-	Model        string `json:"model,omitempty"`
-	StartMs      int64  `json:"startMs"`
-	ElapsedMs    int64  `json:"elapsedMs"`
-	Status       string `json:"status"` // "ok" | "error" | "skipped"
-	InputText    string `json:"inputText,omitempty"`
-	Prompt       string `json:"prompt,omitempty"`
-	OutputText   string `json:"outputText,omitempty"`
-	ErrText      string `json:"errText,omitempty"`
-	InputChars   int    `json:"inputChars,omitempty"`
-	OutputChars  int    `json:"outputChars,omitempty"`
-	EstInTokens  int    `json:"estInTokens,omitempty"`
-	EstOutTokens int    `json:"estOutTokens,omitempty"`
+	StageIndex      int    `json:"stageIndex"`
+	StepID          string `json:"stepID"`
+	StepName        string `json:"stepName"`
+	Block           string `json:"block"`
+	ProviderID      string `json:"providerID,omitempty"`
+	ProviderName    string `json:"providerName,omitempty"`
+	Model           string `json:"model,omitempty"`
+	StartMs         int64  `json:"startMs"`
+	ElapsedMs       int64  `json:"elapsedMs"`
+	Status          string `json:"status"` // "ok" | "error" | "skipped"
+	InputText       string `json:"inputText,omitempty"`
+	Prompt          string `json:"prompt,omitempty"`
+	OutputText      string `json:"outputText,omitempty"`
+	ErrText         string `json:"errText,omitempty"`
+	InputChars      int    `json:"inputChars,omitempty"`
+	OutputChars     int    `json:"outputChars,omitempty"`
+	EstInTokens     int    `json:"estInTokens,omitempty"`
+	EstOutTokens    int    `json:"estOutTokens,omitempty"`
+	MaskedCount     int    `json:"maskedCount,omitempty"`
+	RedactedRequest string `json:"redactedRequest,omitempty"`
+	SentImageToAI   bool   `json:"sentImageToAI,omitempty"`
 }
 
 // HistoryEntry is one persisted AI or pipeline execution record.
 type HistoryEntry struct {
-	ID           string        `json:"id"`
-	CreatedAt    time.Time     `json:"createdAt"`
-	Kind         HistoryKind   `json:"kind"`
-	Status       HistoryStatus `json:"status"`
-	Title        string        `json:"title"`
-	FlowID       string        `json:"flowID,omitempty"`
-	TargetLang   string        `json:"targetLang,omitempty"`
-	Source       SourceContext `json:"source"`
-	ProviderID   string        `json:"providerID,omitempty"`
-	ProviderName string        `json:"providerName,omitempty"`
-	Model        string        `json:"model,omitempty"`
-	ElapsedMs    int64         `json:"elapsedMs"`
-	InputText    string        `json:"inputText"`
-	OutputText   string        `json:"outputText"`
-	ErrText      string        `json:"errText,omitempty"`
-	InputChars   int           `json:"inputChars"`
-	OutputChars  int           `json:"outputChars"`
-	EstInTokens  int           `json:"estInTokens"`
-	EstOutTokens int           `json:"estOutTokens"`
-	Starred      bool          `json:"starred,omitempty"`
-	ImageFile    string        `json:"imageFile,omitempty"`
-	Steps        []HistoryStep `json:"steps,omitempty"`
+	ID            string            `json:"id"`
+	CreatedAt     time.Time         `json:"createdAt"`
+	Kind          HistoryKind       `json:"kind"`
+	Status        HistoryStatus     `json:"status"`
+	Title         string            `json:"title"`
+	FlowID        string            `json:"flowID,omitempty"`
+	TargetLang    string            `json:"targetLang,omitempty"`
+	Source        SourceContext     `json:"source"`
+	ProviderID    string            `json:"providerID,omitempty"`
+	ProviderName  string            `json:"providerName,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	ElapsedMs     int64             `json:"elapsedMs"`
+	InputText     string            `json:"inputText"`
+	OutputText    string            `json:"outputText"`
+	ErrText       string            `json:"errText,omitempty"`
+	InputChars    int               `json:"inputChars"`
+	OutputChars   int               `json:"outputChars"`
+	EstInTokens   int               `json:"estInTokens"`
+	EstOutTokens  int               `json:"estOutTokens"`
+	Starred       bool              `json:"starred,omitempty"`
+	ImageFile     string            `json:"imageFile,omitempty"`
+	MaskedCount   int               `json:"maskedCount,omitempty"`
+	MaskedKinds   map[string]int    `json:"maskedKinds,omitempty"`
+	SentImageToAI bool              `json:"sentImageToAI,omitempty"`
+	MaskedItems   []PrivacyMaskItem `json:"-"`
+	Steps         []HistoryStep     `json:"steps,omitempty"`
 }
 
 // HistoryQuery filters history entries for the panel quick-history view and the
@@ -120,14 +127,15 @@ type HistoryModelShare struct {
 
 // HistoryStats summarizes recent activity for the collapsible overview strip.
 type HistoryStats struct {
-	TotalAll     int
-	Total7d      int
-	TodayCount   int
-	StarredCount int
-	AvgElapsedMs int64
-	SuccessRate  float64
-	Daily        []HistoryDayBucket
-	Models       []HistoryModelShare
+	TotalAll      int
+	Total7d       int
+	TodayCount    int
+	StarredCount  int
+	MaskedCount7d int
+	AvgElapsedMs  int64
+	SuccessRate   float64
+	Daily         []HistoryDayBucket
+	Models        []HistoryModelShare
 }
 
 var historyIDSeq atomic.Uint64
@@ -154,6 +162,13 @@ func estimateTokens(s string) int {
 func copyHistoryEntry(e HistoryEntry) HistoryEntry {
 	if len(e.Steps) > 0 {
 		e.Steps = append([]HistoryStep(nil), e.Steps...)
+	}
+	if len(e.MaskedKinds) > 0 {
+		km := make(map[string]int, len(e.MaskedKinds))
+		for k, v := range e.MaskedKinds {
+			km[k] = v
+		}
+		e.MaskedKinds = km
 	}
 	return e
 }
@@ -542,19 +557,47 @@ func (h *historyStore) Append(entry HistoryEntry, imagePNG []byte, cfg Config) H
 	}
 
 	origInput := entry.InputText
-	entry.InputText = truncateHistoryText(redactHistorySecrets(entry.InputText, knownSecrets), maxHistoryFieldBytes)
-	entry.OutputText = truncateHistoryText(redactHistorySecrets(entry.OutputText, knownSecrets), maxHistoryFieldBytes)
-	entry.ErrText = truncateHistoryText(redactHistorySecrets(entry.ErrText, knownSecrets), maxHistoryFieldBytes)
+	pm := cfg.PrivacyMaskSettings()
+	var pmSess *privacyMaskSession
+	if pm.Enabled && (pm.Secrets || pm.Personal || len(pm.Words) > 0) {
+		pmSess = newPrivacyMaskSession(pm, knownSecrets)
+		if len(entry.MaskedItems) > 0 {
+			pmSess.Preseed(entry.MaskedItems)
+		}
+	}
+	// Clear transient MaskedItems so raw original values are never retained in memory.
+	entry.MaskedItems = nil
+	scrub := func(text string, limit int) string {
+		if text == "" {
+			return ""
+		}
+		if pmSess != nil {
+			text, _ = pmSess.Mask(text)
+		}
+		return truncateHistoryText(redactHistorySecrets(text, knownSecrets), limit)
+	}
+	entry.InputText = scrub(entry.InputText, maxHistoryFieldBytes)
+	entry.OutputText = scrub(entry.OutputText, maxHistoryFieldBytes)
+	entry.ErrText = scrub(entry.ErrText, maxHistoryFieldBytes)
 	for i := range entry.Steps {
 		st := &entry.Steps[i]
 		if st.InputText == origInput && len(st.InputText) > maxHistoryStepDupInputBytes {
 			st.InputText = ""
 		} else {
-			st.InputText = truncateHistoryText(redactHistorySecrets(st.InputText, knownSecrets), maxHistoryStepFieldBytes)
+			st.InputText = scrub(st.InputText, maxHistoryStepFieldBytes)
 		}
-		st.Prompt = truncateHistoryText(redactHistorySecrets(st.Prompt, knownSecrets), maxHistoryStepFieldBytes)
-		st.OutputText = truncateHistoryText(redactHistorySecrets(st.OutputText, knownSecrets), maxHistoryStepFieldBytes)
-		st.ErrText = truncateHistoryText(redactHistorySecrets(st.ErrText, knownSecrets), maxHistoryStepFieldBytes)
+		st.Prompt = scrub(st.Prompt, maxHistoryStepFieldBytes)
+		st.OutputText = scrub(st.OutputText, maxHistoryStepFieldBytes)
+		st.ErrText = scrub(st.ErrText, maxHistoryStepFieldBytes)
+		st.RedactedRequest = scrub(st.RedactedRequest, maxHistoryStepFieldBytes)
+	}
+	if pmSess != nil && pmSess.Count() > 0 {
+		if entry.MaskedCount == 0 {
+			entry.MaskedCount = pmSess.Count()
+		}
+		if len(entry.MaskedKinds) == 0 {
+			entry.MaskedKinds = pmSess.KindCounts()
+		}
 	}
 
 	h.mu.Lock()
@@ -867,6 +910,9 @@ func (h *historyStore) Stats(now time.Time) HistoryStats {
 		lt := e.CreatedAt.Local()
 		if !lt.Before(weekStart) {
 			st.Total7d++
+			if e.MaskedCount > 0 {
+				st.MaskedCount7d++
+			}
 			if idx, ok := dayIdx[lt.Format("2006-01-02")]; ok {
 				st.Daily[idx].Count++
 				if idx == 6 {

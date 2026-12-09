@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Miffan Translator (喵译) - Spotlight AI Translation</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-error": "#ffffff",
+            "on-secondary-fixed": "#321207",
+            "primary": "#984223",
+            "on-secondary": "#ffffff",
+            "secondary-fixed-dim": "#f5b9a5",
+            "tertiary": "#006767",
+            "secondary-container": "#fec1ad",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#002020",
+            "on-surface": "#1a1c1b",
+            "on-tertiary-container": "#f3fffe",
+            "secondary-fixed": "#ffdbd0",
+            "on-surface-variant": "#55423c",
+            "surface-tint": "#9b4425",
+            "primary-container": "#b75a39",
+            "surface-container-low": "#f4f3f1",
+            "surface-container": "#efeeec",
+            "surface-dim": "#dbdad8",
+            "inverse-on-surface": "#f1f1ef",
+            "background": "#faf9f7",
+            "inverse-primary": "#ffb59c",
+            "outline": "#89726b",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#ffdbd0",
+            "surface": "#faf9f7",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-error-container": "#93000a",
+            "error-container": "#ffdad6",
+            "on-primary-container": "#fffbff",
+            "error": "#ba1a1a",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface-variant": "#e3e2e0",
+            "on-background": "#1a1c1b",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "tertiary-container": "#008282",
+            "inverse-surface": "#2f3130",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#ffb59c",
+            "tertiary-fixed": "#89f4f3",
+            "surface-bright": "#faf9f7",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-container": "#7a4c3d",
+            "on-primary-fixed": "#390c00",
+            "secondary": "#815343",
+            "outline-variant": "#dcc1b9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .icon-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-background font-body text-on-surface antialiased flex items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+<!-- Subtle Warm Blurred macOS Desktop Canvas -->
+<div class="fixed inset-0 -z-10 bg-surface-container-low">
+<div class="absolute -top-32 -left-32 w-[520px] h-[520px] rounded-full bg-primary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/3 -right-24 w-[460px] h-[460px] rounded-full bg-tertiary-fixed/25 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/4 w-[560px] h-[560px] rounded-full bg-secondary-fixed/35 blur-3xl"></div>
+</div>
+<!-- Floating Spotlight Panel (~580px wide, 16px rounded corners) -->
+<main class="w-full max-w-[580px] bg-surface-container-lowest/85 backdrop-blur-2xl rounded-2xl border border-outline-variant/50 shadow-[0_24px_60px_-15px_rgba(26,28,27,0.14),0_4px_16px_-4px_rgba(26,28,27,0.06)] overflow-hidden flex flex-col">
+<!-- 1. Top Functional Tabs Bar -->
+<header class="flex items-center justify-between px-3.5 py-2.5 border-b border-outline-variant/35 bg-surface/60">
+<nav aria-label="功能模式" class="flex items-center gap-1">
+<button class="px-3 py-1 rounded-full text-xs font-medium bg-primary text-on-primary shadow-sm transition-all active:scale-[0.98]" type="button">
+          翻译
+        </button>
+<button class="px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" type="button">
+          重排
+        </button>
+<button class="px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" type="button">
+          截图识别
+        </button>
+<button class="px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" type="button">
+          流水线
+        </button>
+</nav>
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant bg-surface-container-low/80 hover:bg-surface-container border border-outline-variant/40 transition-colors" type="button">
+<span>简体中文</span>
+<span class="text-[10px] opacity-75">▾</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" title="历史记录" type="button">
+<span class="material-symbols-outlined text-[17px]">history</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" title="设置" type="button">
+<span class="material-symbols-outlined text-[17px]">settings</span>
+</button>
+</div>
+</header>
+<!-- 2. Collapsed Source Preview Card -->
+<section class="px-4 pt-3 pb-2">
+<div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-surface-container-low/90 border border-outline-variant/40">
+<div class="flex items-center gap-2 min-w-0 flex-1">
+<span class="shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant">
+            原文
+          </span>
+<p class="text-xs text-on-surface-variant truncate font-normal">
+            Please send the invoice to alice@corp.com, key sk-proj-…
+          </p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-tertiary-fixed/40 text-on-tertiary-fixed-variant border border-tertiary/15">
+<span class="text-[11px]">🛡</span>
+<span>3</span>
+</span>
+<button class="text-xs font-medium text-primary hover:text-on-primary-fixed-variant px-1.5 py-0.5 rounded hover:bg-primary-fixed/40 transition-colors" type="button">
+            编辑
+          </button>
+</div>
+</div>
+</section>
+<!-- 3. Result Header & Privacy Protection Controls -->
+<section class="px-4 pt-2 pb-2 flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="text-xs font-semibold text-on-surface">译文 · 简体中文</span>
+<span class="text-[11px] text-on-surface-variant/80">生成完成 · 0.6s</span>
+</div>
+<div class="flex items-center gap-2">
+<!-- Interactive Clickable Shield Badge -->
+<button aria-expanded="true" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-tertiary-fixed/45 text-on-tertiary-fixed-variant border border-tertiary/20 hover:bg-tertiary-fixed/65 transition-colors cursor-pointer" id="privacy-toggle-btn" type="button">
+<span>🛡 已脱敏保护 3 项</span>
+<span class="text-[10px] transition-transform duration-150" id="privacy-caret">▾</span>
+</button>
+<!-- 2-Option Segmented Switcher -->
+<div class="inline-flex items-center p-0.5 rounded-full bg-surface-container border border-outline-variant/40 text-[11px] font-medium">
+<button class="px-2.5 py-0.5 rounded-full text-on-surface-variant hover:text-on-surface transition-colors" id="mode-plain-btn" type="button">
+            还原文本
+          </button>
+<button class="px-2.5 py-0.5 rounded-full bg-surface-container-lowest text-on-surface shadow-sm transition-colors" id="mode-annotated-btn" type="button">
+            脱敏标注
+          </button>
+</div>
+</div>
+</section>
+<!-- 4. Expanded Privacy Protection Inspector Drawer -->
+<section class="px-4 pb-2.5" id="privacy-drawer">
+<div class="rounded-xl bg-surface-container-low/95 border border-outline-variant/50 overflow-hidden">
+<div class="divide-y divide-outline-variant/30">
+<!-- Row 1 -->
+<div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+<div class="flex items-center gap-2 min-w-0">
+<span class="shrink-0 w-9 text-center py-0.5 rounded bg-primary-fixed/60 text-on-primary-fixed-variant text-[11px] font-medium">
+                密钥
+              </span>
+<span class="font-mono text-[11px] text-on-surface truncate">sk-proj-•••XYZ</span>
+<span class="text-[11px] text-on-surface-variant/75 shrink-0">→ AI 仅见</span>
+<code class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-mono text-[11px] text-on-surface-variant shrink-0">{{API_KEY_1}}</code>
+</div>
+<button class="shrink-0 text-[11px] text-on-surface-variant hover:text-primary transition-colors" type="button">
+              加入白名单
+            </button>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+<div class="flex items-center gap-2 min-w-0">
+<span class="shrink-0 w-9 text-center py-0.5 rounded bg-tertiary-fixed/50 text-on-tertiary-fixed-variant text-[11px] font-medium">
+                邮箱
+              </span>
+<span class="font-mono text-[11px] text-on-surface truncate">alice@corp.com</span>
+<span class="text-[11px] text-on-surface-variant/75 shrink-0">→ AI 仅见</span>
+<code class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-mono text-[11px] text-on-surface-variant shrink-0">{{EMAIL_1}}</code>
+</div>
+<button class="shrink-0 text-[11px] text-on-surface-variant hover:text-primary transition-colors" type="button">
+              加入白名单
+            </button>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+<div class="flex items-center gap-2 min-w-0">
+<span class="shrink-0 w-9 text-center py-0.5 rounded bg-secondary-fixed/70 text-on-secondary-fixed-variant text-[11px] font-medium">
+                手机
+              </span>
+<span class="font-mono text-[11px] text-on-surface truncate">138-****-8000</span>
+<span class="text-[11px] text-on-surface-variant/75 shrink-0">→ AI 仅见</span>
+<code class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-mono text-[11px] text-on-surface-variant shrink-0">{{PHONE_1}}</code>
+</div>
+<button class="shrink-0 text-[11px] text-on-surface-variant hover:text-primary transition-colors" type="button">
+              加入白名单
+            </button>
+</div>
+</div>
+<!-- Drawer Footer Caption -->
+<div class="px-3 py-1.5 bg-surface-container/60 border-t border-outline-variant/30 text-[11px] text-on-surface-variant/85">
+          发送前已在本地替换，流式返回时自动还原；本地历史仅存脱敏版。
+        </div>
+</div>
+</section>
+<!-- 5. Annotated Translation Result Body -->
+<section class="px-4 py-2.5">
+<!-- Annotated View (Active by default) -->
+<div class="text-[15px] leading-[1.8] text-on-surface font-normal" id="result-annotated">
+        请将发票发送至
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md bg-tertiary-fixed/35 border border-tertiary/20 text-on-tertiary-fixed-variant text-[13.5px] align-baseline">
+<span class="text-[10px] font-medium opacity-80">🛡 邮箱</span>
+<span class="font-mono text-[13px]">alice@corp.com</span>
+</span>，或致电
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md bg-secondary-fixed/50 border border-secondary/20 text-on-secondary-fixed-variant text-[13.5px] align-baseline">
+<span class="text-[10px] font-medium opacity-80">🛡 手机</span>
+<span class="font-mono text-[13px]">138-0013-8000</span>
+</span>。接口认证密钥为
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md bg-primary-fixed/45 border border-primary/20 text-on-primary-fixed-variant text-[13.5px] align-baseline">
+<span class="text-[10px] font-medium opacity-80">🛡 密钥</span>
+<span class="font-mono text-[13px]">sk-proj-abc1234567890XYZ</span>
+</span>，请妥善保管。
+      </div>
+<!-- Plain Restored View (Hidden by default) -->
+<div class="hidden text-[15px] leading-[1.8] text-on-surface font-normal" id="result-plain">
+        请将发票发送至 alice@corp.com，或致电 138-0013-8000。接口认证密钥为 sk-proj-abc1234567890XYZ，请妥善保管。
+      </div>
+</section>
+<!-- 6. Bottom Footer Action Bar -->
+<footer class="mt-1 px-4 py-2.5 border-t border-outline-variant/35 bg-surface/70 flex items-center justify-between gap-3">
+<div class="text-[11px] text-on-surface-variant/85 font-normal">
+        OpenAI · gpt-6-luna
+      </div>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" type="button">
+<span>重新生成</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/75">⌘R</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors active:scale-[0.98]" type="button">
+<span>替换原文</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant/75">⌘↵</kbd>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary text-on-primary hover:bg-primary-container shadow-sm transition-all active:scale-[0.98]" id="copy-btn" type="button">
+<span id="copy-label">复制</span>
+<kbd class="font-mono text-[10px] text-on-primary/85">⌘C</kbd>
+</button>
+</div>
+</footer>
+</main>
+<script>
+    const privacyToggleBtn = document.getElementById('privacy-toggle-btn');
+    const privacyDrawer = document.getElementById('privacy-drawer');
+    const privacyCaret = document.getElementById('privacy-caret');
+
+    privacyToggleBtn.addEventListener('click', () => {
+      const isHidden = privacyDrawer.classList.toggle('hidden');
+      privacyToggleBtn.setAttribute('aria-expanded', String(!isHidden));
+      privacyCaret.style.transform = isHidden ? 'rotate(-90deg)' : 'rotate(0deg)';
+    });
+
+    const modePlainBtn = document.getElementById('mode-plain-btn');
+    const modeAnnotatedBtn = document.getElementById('mode-annotated-btn');
+    const resultPlain = document.getElementById('result-plain');
+    const resultAnnotated = document.getElementById('result-annotated');
+
+    modePlainBtn.addEventListener('click', () => {
+      resultPlain.classList.remove('hidden');
+      resultAnnotated.classList.add('hidden');
+      modePlainBtn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+      modePlainBtn.classList.remove('text-on-surface-variant');
+      modeAnnotatedBtn.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+      modeAnnotatedBtn.classList.add('text-on-surface-variant');
+    });
+
+    modeAnnotatedBtn.addEventListener('click', () => {
+      resultAnnotated.classList.remove('hidden');
+      resultPlain.classList.add('hidden');
+      modeAnnotatedBtn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+      modeAnnotatedBtn.classList.remove('text-on-surface-variant');
+      modePlainBtn.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+      modePlainBtn.classList.add('text-on-surface-variant');
+    });
+
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    copyBtn.addEventListener('click', () => {
+      const text = resultPlain.textContent.trim();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      copyLabel.textContent = '已复制';
+      setTimeout(() => {
+        copyLabel.textContent = '复制';
+      }, 1500);
+    });
+  </script>
+</body></html>

@@ -45,24 +45,250 @@ var (
 	histStatusDotCn = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.TextMuted), s.NoShrink(true))
 	histCodeBox     = s.Of(s.Width(s.Fill), s.Padding(10, 12), s.Radius(8), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	histPausePillOn = s.Of(smallButton, s.Gap(5), s.Background(s.Palette.Warning.Alpha(0.16)), s.BorderColor(s.Palette.Warning.Alpha(0.45)), s.TextColor(s.Palette.Warning))
+
+	// Calm Teal / Pale-Cyan privacy palette matching Stitch Round 12 (24b/24c/24d/24e).
+	privacyTeal          = s.LightDark(s.RGB(0, 103, 103), s.RGB(108, 215, 215))
+	privacyTealInk       = s.LightDark(s.RGB(0, 79, 79), s.RGB(184, 244, 243))
+	privacyInlineBg      = s.LightDark(s.RGBA(137, 244, 243, 0.24), s.RGBA(108, 215, 215, 0.16))
+	privacyInlineBgHover = s.LightDark(s.RGBA(137, 244, 243, 0.45), s.RGBA(108, 215, 215, 0.28))
+	privacyUnderline     = s.LightDark(s.RGBA(0, 103, 103, 0.62), s.RGBA(108, 215, 215, 0.72))
+	privacyChipBg        = s.LightDark(s.RGBA(137, 244, 243, 0.30), s.RGBA(0, 130, 130, 0.24))
+	privacyChipBgHover   = s.LightDark(s.RGBA(137, 244, 243, 0.46), s.RGBA(0, 130, 130, 0.34))
+	privacyChipBgOpen    = s.LightDark(s.RGBA(137, 244, 243, 0.48), s.RGBA(0, 130, 130, 0.38))
+	privacyChipBorder    = s.LightDark(s.RGBA(0, 103, 103, 0.22), s.RGBA(108, 215, 215, 0.30))
+	privacyDrawerBg      = s.LightDark(s.RGBA(137, 244, 243, 0.16), s.RGBA(0, 130, 130, 0.12))
+	privacyDrawerBorder  = s.LightDark(s.RGBA(0, 103, 103, 0.22), s.RGBA(108, 215, 215, 0.26))
+
+	privacyPill     = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Padding(1, 6), s.Radius(6), s.Background(privacyChipBg), s.BorderWidth(1), s.BorderColor(privacyChipBorder), s.Margin(0, 2), s.NoShrink(true))
+	privacyBadge    = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Padding(1, 6), s.Radius(999), s.Background(privacyChipBg), s.BorderWidth(1), s.BorderColor(privacyChipBorder), s.NoShrink(true))
+	privacyBanner   = s.Of(s.Width(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(privacyDrawerBg), s.BorderWidth(1), s.BorderColor(privacyDrawerBorder), s.Gap(6))
+	privacyAuditBox = s.Of(s.Width(s.Fill), s.Padding(10, 12), s.Radius(8), s.Background(privacyDrawerBg), s.BorderWidth(1), s.BorderColor(privacyDrawerBorder), s.Gap(6))
 )
 
+var privacyKindOrder = []string{
+	"API_KEY", "TOKEN", "PRIVATE_KEY", "PASSWORD",
+	"EMAIL", "PHONE", "ID_CARD", "BANK_CARD", "IP", "ADDRESS", "NAME", "WORD",
+}
+
+func privacyKindLabel(kind string) string {
+	switch kind {
+	case "API_KEY":
+		return locales.PrivacyKindAPIKey()
+	case "TOKEN":
+		return locales.PrivacyKindToken()
+	case "PRIVATE_KEY":
+		return locales.PrivacyKindPrivateKey()
+	case "PASSWORD":
+		return locales.PrivacyKindPassword()
+	case "EMAIL":
+		return locales.PrivacyKindEmail()
+	case "PHONE":
+		return locales.PrivacyKindPhone()
+	case "ID_CARD":
+		return locales.PrivacyKindIDCard()
+	case "BANK_CARD":
+		return locales.PrivacyKindBankCard()
+	case "IP":
+		return locales.PrivacyKindIP()
+	case "ADDRESS":
+		return locales.PrivacyKindAddress()
+	case "NAME":
+		return locales.PrivacyKindName()
+	case "WORD":
+		return locales.PrivacyKindWord()
+	default:
+		return kind
+	}
+}
+
+func formatRedactedPreview(text string) string {
+	if !core.ContainsRedactedPlaceholder(text) {
+		return text
+	}
+	var b strings.Builder
+	for _, sp := range core.ParseRedactedSpans(text) {
+		if sp.IsRedacted {
+			b.WriteByte('[')
+			b.WriteString(privacyKindLabel(sp.Kind))
+			if sp.Index != "" {
+				b.WriteString(" #")
+				b.WriteString(sp.Index)
+			}
+			b.WriteByte(']')
+		} else {
+			b.WriteString(sp.Text)
+		}
+	}
+	return b.String()
+}
+
+func renderRedactedRichText(text string, fontSize float32) {
+	if !core.ContainsRedactedPlaceholder(text) {
+		ui.Text(text).Selectable().Style(s.FontSize(fontSize), s.LineHeight(1.6))
+		return
+	}
+	spans := core.ParseRedactedSpans(text)
+	ui.RichText(func() {
+		for _, sp := range spans {
+			if !sp.IsRedacted {
+				ui.Text(sp.Text)
+				continue
+			}
+			lbl := privacyKindLabel(sp.Kind)
+			if sp.Index != "" {
+				lbl += " #" + sp.Index
+			}
+			ui.Row().Style(privacyPill).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(10), s.Height(10), s.TextColor(privacyTeal), s.NoShrink(true))
+				ui.Text(lbl).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+			})
+		}
+	}).Selectable().Style(s.FontSize(fontSize), s.LineHeight(1.65))
+}
+
+type restoredPrivacySpan struct {
+	Text    string
+	Matched bool
+	Item    core.PrivacyMaskItem
+}
+
+// splitRestoredPrivacySpans locates restored original sensitive values inside
+// live panel output so they can be highlighted inline with a pale-cyan wash
+// and dotted teal underline (Stitch Round 12 24d/24e).
+func splitRestoredPrivacySpans(text string, items []core.PrivacyMaskItem) ([]restoredPrivacySpan, bool) {
+	if text == "" || len(items) == 0 {
+		return nil, false
+	}
+	seen := make(map[string]struct{}, len(items))
+	targets := make([]core.PrivacyMaskItem, 0, len(items))
+	for _, it := range items {
+		if it.Original == "" {
+			continue
+		}
+		if _, dup := seen[it.Original]; dup {
+			continue
+		}
+		seen[it.Original] = struct{}{}
+		targets = append(targets, it)
+	}
+	if len(targets) == 0 {
+		return nil, false
+	}
+	// Longest original first so tie-breaks prefer the most specific span.
+	slices.SortFunc(targets, func(a, b core.PrivacyMaskItem) int {
+		if d := len(b.Original) - len(a.Original); d != 0 {
+			return d
+		}
+		return strings.Compare(a.Original, b.Original)
+	})
+
+	var out []restoredPrivacySpan
+	pos := 0
+	matched := false
+	for pos < len(text) {
+		bestIdx := -1
+		bestItem := core.PrivacyMaskItem{}
+		for _, it := range targets {
+			idx := strings.Index(text[pos:], it.Original)
+			if idx < 0 {
+				continue
+			}
+			absIdx := pos + idx
+			if bestIdx < 0 || absIdx < bestIdx || (absIdx == bestIdx && len(it.Original) > len(bestItem.Original)) {
+				bestIdx = absIdx
+				bestItem = it
+			}
+		}
+		if bestIdx < 0 {
+			out = append(out, restoredPrivacySpan{Text: text[pos:]})
+			break
+		}
+		if bestIdx > pos {
+			out = append(out, restoredPrivacySpan{Text: text[pos:bestIdx]})
+		}
+		end := bestIdx + len(bestItem.Original)
+		out = append(out, restoredPrivacySpan{
+			Text:    text[bestIdx:end],
+			Matched: true,
+			Item:    bestItem,
+		})
+		matched = true
+		pos = end
+	}
+	return out, matched
+}
+
+func renderRestoredPrivacyText(text string, items []core.PrivacyMaskItem, fontSize float32) {
+	spans, matched := splitRestoredPrivacySpans(text, items)
+	if !matched {
+		ui.Text(text).Selectable().Style(s.FontSize(fontSize), s.LineHeight(1.6))
+		return
+	}
+	ui.RichText(func() {
+		for _, sp := range spans {
+			if !sp.Matched {
+				ui.Text(sp.Text)
+				continue
+			}
+			runStyle := s.Of(
+				s.Background(privacyInlineBg),
+				s.DottedUnderline(true),
+				s.DecorationColor(privacyUnderline),
+				s.DecorationThickness(1.5),
+				s.UnderlineOffset(3),
+				s.Padding(0, 3),
+				s.Radius(4),
+				s.Hover(
+					s.Background(privacyInlineBgHover),
+					s.DecorationColor(privacyTeal),
+				),
+			)
+			ui.Text(sp.Text).Style(runStyle).Tooltip(privacyKindLabel(sp.Item.Kind) + " · " + sp.Item.Placeholder)
+		}
+	}).Selectable().Style(s.FontSize(fontSize), s.LineHeight(1.65))
+}
+
+func isEntryRedacted(e core.HistoryEntry) bool {
+	return e.MaskedCount > 0 ||
+		core.ContainsRedactedPlaceholder(e.InputText) ||
+		core.ContainsRedactedPlaceholder(e.OutputText)
+}
+
+func effectiveMaskedCounts(e core.HistoryEntry) (int, map[string]int) {
+	if len(e.MaskedKinds) > 0 {
+		cnt := e.MaskedCount
+		if cnt <= 0 {
+			for _, v := range e.MaskedKinds {
+				cnt += v
+			}
+		}
+		return cnt, e.MaskedKinds
+	}
+	inferredCnt, kinds := core.ExtractRedactedKindCounts(e.InputText, e.OutputText)
+	cnt := e.MaskedCount
+	if cnt <= 0 {
+		cnt = inferredCnt
+	}
+	return cnt, kinds
+}
+
 type historyState struct {
-	query           *ui.Signal[string]
-	filter          *ui.Signal[string]
-	entries         *ui.Signal[[]core.HistoryEntry]
-	stats           *ui.Signal[core.HistoryStats]
-	selectedID      *ui.Signal[string]
-	detailTab       *ui.Signal[int] // 0 = result comparison, 1 = trace & steps
-	selectedStepIdx *ui.Signal[int]
-	statsOpen       *ui.Signal[bool]
-	sourceExpanded  *ui.Signal[bool]
-	imageExpanded   *ui.Signal[bool]
-	paused          *ui.Signal[bool]
-	confirmDeleteID *ui.Signal[string]
-	toast           *ui.Signal[string]
-	post            func(func())
-	clip            ui.Clipboard
+	query               *ui.Signal[string]
+	filter              *ui.Signal[string]
+	entries             *ui.Signal[[]core.HistoryEntry]
+	stats               *ui.Signal[core.HistoryStats]
+	selectedID          *ui.Signal[string]
+	detailTab           *ui.Signal[int] // 0 = result comparison, 1 = trace & steps
+	selectedStepIdx     *ui.Signal[int]
+	statsOpen           *ui.Signal[bool]
+	sourceExpanded      *ui.Signal[bool]
+	imageExpanded       *ui.Signal[bool]
+	showRawPlaceholders *ui.Signal[bool]
+	paused              *ui.Signal[bool]
+	confirmDeleteID     *ui.Signal[string]
+	toast               *ui.Signal[string]
+	post                func(func())
+	clip                ui.Clipboard
 
 	imgMu    sync.Mutex
 	imgCache map[string]*ui.Bitmap
@@ -71,20 +297,21 @@ type historyState struct {
 func newHistoryState(a *app) *historyState {
 	cfg := a.config()
 	st := &historyState{
-		query:           ui.NewSignal(""),
-		filter:          ui.NewSignal("all"),
-		entries:         ui.NewSignalFunc[[]core.HistoryEntry](nil, nil),
-		stats:           ui.NewSignalFunc(a.kernel.HistoryStats(), nil),
-		selectedID:      ui.NewSignal(""),
-		detailTab:       ui.NewSignal(0),
-		selectedStepIdx: ui.NewSignal(0),
-		statsOpen:       ui.NewSignal(true),
-		sourceExpanded:  ui.NewSignal(true),
-		imageExpanded:   ui.NewSignal(false),
-		paused:          ui.NewSignal(cfg.HistoryPaused),
-		confirmDeleteID: ui.NewSignal(""),
-		toast:           ui.NewSignal(""),
-		imgCache:        map[string]*ui.Bitmap{},
+		query:               ui.NewSignal(""),
+		filter:              ui.NewSignal("all"),
+		entries:             ui.NewSignalFunc[[]core.HistoryEntry](nil, nil),
+		stats:               ui.NewSignalFunc(a.kernel.HistoryStats(), nil),
+		selectedID:          ui.NewSignal(""),
+		detailTab:           ui.NewSignal(0),
+		selectedStepIdx:     ui.NewSignal(0),
+		statsOpen:           ui.NewSignal(true),
+		sourceExpanded:      ui.NewSignal(true),
+		imageExpanded:       ui.NewSignal(false),
+		showRawPlaceholders: ui.NewSignal(false),
+		paused:              ui.NewSignal(cfg.HistoryPaused),
+		confirmDeleteID:     ui.NewSignal(""),
+		toast:               ui.NewSignal(""),
+		imgCache:            map[string]*ui.Bitmap{},
 	}
 	st.refresh(a)
 	return st
@@ -470,6 +697,12 @@ func (a *app) historyStatsStripView(st *historyState) {
 			ui.Column().Style(histStatsCard).Children(func() {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6)).Children(func() {
 					ui.Text(locales.HistoryStats7dTitle(strconv.Itoa(stats.Total7d))).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.Grow(1))
+					if stats.MaskedCount7d > 0 {
+						ui.Row().Style(privacyBadge).Children(func() {
+							ui.Icon(iconShield).Style(s.Width(10), s.Height(10), s.TextColor(privacyTeal), s.NoShrink(true))
+							ui.Text(locales.HistoryStatsMasked(strconv.Itoa(stats.MaskedCount7d))).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+						})
+					}
 					ui.Text(locales.HistoryStats7dLegend()).Style(caption)
 				})
 				maxCount := 1
@@ -583,15 +816,21 @@ func (a *app) historyListPaneView(st *historyState) {
 								if orig := historyOriginBadge(e); orig != "" {
 									ui.Text(orig).Style(badge, s.NoShrink(true))
 								}
+								if e.MaskedCount > 0 {
+									ui.Row().Style(privacyBadge).Children(func() {
+										ui.Icon(iconShield).Style(s.Width(10), s.Height(10), s.TextColor(privacyTeal), s.NoShrink(true))
+										ui.Text(locales.HistoryRowMaskedBadge(strconv.Itoa(e.MaskedCount))).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+									})
+								}
 								if e.Starred {
 									ui.Icon(iconStarFilled).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 								}
 							})
-							if src := firstLine(e.InputText); src != "" {
+							if src := formatRedactedPreview(firstLine(e.InputText)); src != "" {
 								ui.Text(src).Style(caption, s.SingleLine(true))
 							}
 							ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill)).Children(func() {
-								outPrev := firstLine(e.OutputText)
+								outPrev := formatRedactedPreview(firstLine(e.OutputText))
 								if outPrev == "" && e.ErrText != "" {
 									outPrev = e.ErrText
 								}
@@ -605,6 +844,7 @@ func (a *app) historyListPaneView(st *historyState) {
 						st.selectedStepIdx.Set(0)
 						st.confirmDeleteID.Set("")
 						st.imageExpanded.Set(false)
+						st.showRawPlaceholders.Set(false)
 					})
 				}
 			})
@@ -626,6 +866,7 @@ func (a *app) historyDetailPaneView(st *historyState) {
 			tab := st.detailTab.Get()
 			imgOpen := st.imageExpanded.Get()
 			srcOpen := st.sourceExpanded.Get()
+			showRaw := st.showRawPlaceholders.Get()
 			selStep := st.selectedStepIdx.Get()
 			confirmDel := st.confirmDeleteID.Get() == e.ID
 
@@ -682,7 +923,11 @@ func (a *app) historyDetailPaneView(st *historyState) {
 								ui.Text(locales.HistoryActionCopy).Style(s.NoWrap(true), s.MaxLines(1))
 							}).OnClick(func() {
 								st.clip.SetText(e.OutputText)
-								st.showToast(locales.PanelCopied())
+								if isEntryRedacted(e) {
+									st.showToast(locales.HistoryRedactedNotice())
+								} else {
+									st.showToast(locales.PanelCopied())
+								}
 							})
 						}
 						if confirmDel {
@@ -718,7 +963,7 @@ func (a *app) historyDetailPaneView(st *historyState) {
 				})
 
 				if tab == 0 {
-					a.historyResultTabView(st, e, imgOpen, srcOpen)
+					a.historyResultTabView(st, e, imgOpen, srcOpen, showRaw)
 				} else {
 					a.historyTraceTabView(st, e, selStep)
 				}
@@ -727,7 +972,38 @@ func (a *app) historyDetailPaneView(st *historyState) {
 	})
 }
 
-func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpen, srcOpen bool) {
+func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpen, srcOpen, showRaw bool) {
+	// Privacy Redaction Summary Banner (Stitch Round 12 24b)
+	if isEntryRedacted(e) || e.SentImageToAI {
+		cnt, kinds := effectiveMaskedCounts(e)
+		ui.Column().Style(privacyBanner).Children(func() {
+			if isEntryRedacted(e) {
+				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+					ui.Icon(iconShield).Style(s.Width(14), s.Height(14), s.TextColor(privacyTeal), s.NoShrink(true))
+					ui.Text(locales.HistoryBannerMaskedTitle(strconv.Itoa(max(cnt, 1)))).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(privacyTealInk))
+					for _, k := range privacyKindOrder {
+						if n := kinds[k]; n > 0 {
+							ui.Text(fmt.Sprintf("%s ×%d", privacyKindLabel(k), n)).Style(s.FontSize(11), s.TextColor(privacyTeal), s.Padding(1, 6), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(privacyChipBorder))
+						}
+					}
+					ui.Spacer()
+					ui.Button(func() string {
+						if showRaw {
+							return locales.HistoryToggleRichPlaceholder()
+						}
+						return locales.HistoryToggleRawPlaceholder()
+					}).Style(linkButton, s.FontSize(11)).OnClick(func() {
+						st.showRawPlaceholders.Set(!st.showRawPlaceholders.Peek())
+					})
+				})
+				ui.Text(locales.HistoryBannerMaskedNote()).Style(caption)
+			}
+			if e.SentImageToAI {
+				ui.Text(locales.HistoryBannerImageWarn()).Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.Warning))
+			}
+		})
+	}
+
 	// Optional saved screenshot PNG preview (when user opted into HistorySaveScreenshots)
 	if e.ImageFile != "" {
 		ui.Column().Style(histDetailCard).Children(func() {
@@ -770,9 +1046,13 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 				})
 			})
 			if srcOpen {
-				ui.Text(e.InputText).Selectable().Style(s.FontSize(13), s.LineHeight(1.55))
+				if !showRaw && core.ContainsRedactedPlaceholder(e.InputText) {
+					renderRedactedRichText(e.InputText, 13)
+				} else {
+					ui.Text(e.InputText).Selectable().Style(s.FontSize(13), s.LineHeight(1.55))
+				}
 			} else {
-				ui.Text(firstLine(e.InputText)).Style(preview)
+				ui.Text(formatRedactedPreview(firstLine(e.InputText))).Style(preview)
 			}
 		})
 	}
@@ -784,13 +1064,13 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 		if len(branches) == 2 {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(12), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				for i, br := range branches {
-					a.historyBranchCardView(st, i, br, true)
+					a.historyBranchCardView(st, i, br, true, showRaw)
 				}
 			})
 		} else {
 			ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
 				for i, br := range branches {
-					a.historyBranchCardView(st, i, br, false)
+					a.historyBranchCardView(st, i, br, false, showRaw)
 				}
 			})
 		}
@@ -803,13 +1083,15 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 		})
 		if e.ErrText != "" && strings.TrimSpace(e.OutputText) == "" {
 			ui.Text(e.ErrText).Selectable().Style(branchErrNotice)
+		} else if !showRaw && core.ContainsRedactedPlaceholder(e.OutputText) {
+			renderRedactedRichText(e.OutputText, 14)
 		} else {
 			ui.Text(e.OutputText).Selectable().Style(s.FontSize(14), s.LineHeight(1.6))
 		}
 	})
 }
 
-func (a *app) historyBranchCardView(st *historyState, idx int, br core.HistoryStep, split bool) {
+func (a *app) historyBranchCardView(st *historyState, idx int, br core.HistoryStep, split, showRaw bool) {
 	cardSt := histDetailCard
 	if split {
 		cardSt = s.Of(histDetailCard, s.Grow(1), s.Width(0))
@@ -820,19 +1102,25 @@ func (a *app) historyBranchCardView(st *historyState, idx int, br core.HistorySt
 	}
 	ui.Column().Style(cardSt).Children(func() {
 		ui.Row().Style(cardHead).Children(func() {
-			ui.Text(stepNumberBadge(idx) + " " + name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true))
+			ui.Text(stepNumberBadge(idx)+" "+name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true))
 			if strings.TrimSpace(br.OutputText) != "" {
 				ui.Button("").Label(locales.PanelCopyBranch).Style(linkButton, s.Gap(4)).Children(func() {
 					btnIcon(iconCopy)
 					ui.Text(locales.PanelCopyBranch).Style(s.NoWrap(true), s.MaxLines(1))
 				}).OnClick(func() {
 					st.clip.SetText(br.OutputText)
-					st.showToast(locales.PanelCopied())
+					if core.ContainsRedactedPlaceholder(br.OutputText) {
+						st.showToast(locales.HistoryRedactedNotice())
+					} else {
+						st.showToast(locales.PanelCopied())
+					}
 				})
 			}
 		})
 		if br.ErrText != "" {
 			ui.Text(br.ErrText).Selectable().Style(branchErrNotice)
+		} else if !showRaw && core.ContainsRedactedPlaceholder(br.OutputText) {
+			renderRedactedRichText(br.OutputText, 13)
 		} else {
 			ui.Text(br.OutputText).Selectable().Style(s.FontSize(13), s.LineHeight(1.55))
 		}
@@ -917,9 +1205,17 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 			}
 
 			ui.Button("").Label(name).Style(rowSt).Children(func() {
-				ui.Column().Style(s.Width(160), s.NoShrink(true), s.Gap(1)).Children(func() {
-					ui.Text(stepNumberBadge(i) + " " + name).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true))
-					ui.Text(sub).Style(caption, s.SingleLine(true))
+				ui.Column().Style(s.Width(176), s.NoShrink(true), s.Gap(2)).Children(func() {
+					ui.Text(stepNumberBadge(i)+" "+name).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true))
+					ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4)).Children(func() {
+						ui.Text(sub).Style(caption, s.SingleLine(true))
+						if step.MaskedCount > 0 {
+							ui.Row().Style(privacyBadge).Children(func() {
+								ui.Icon(iconShield).Style(s.Width(9), s.Height(9), s.TextColor(privacyTeal), s.NoShrink(true))
+								ui.Text(locales.HistoryTraceMaskedBadge(strconv.Itoa(step.MaskedCount))).Style(s.FontSize(9), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
+							})
+						}
+					})
 				})
 				ui.Row().Style(s.Grow(1), s.Width(0), s.Height(10), s.Radius(4), s.Background(s.Palette.Background)).Children(func() {
 					if startPct > 0 {
@@ -930,7 +1226,7 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 						ui.Box().Style(s.Grow(tailPct), s.Width(0), s.Height(s.Fill))
 					}
 				})
-				ui.Text(formatElapsedShort(step.ElapsedMs) + mark).Style(caption, s.Width(64), s.TextAlign(s.End), s.NoShrink(true))
+				ui.Text(formatElapsedShort(step.ElapsedMs)+mark).Style(caption, s.Width(64), s.TextAlign(s.End), s.NoShrink(true))
 			}).OnClick(func() {
 				st.selectedStepIdx.Set(i)
 			})
@@ -945,7 +1241,7 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 	}
 	ui.Column().Style(histDetailCard).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Wrap(true), s.Width(s.Fill)).Children(func() {
-			ui.Text(locales.HistoryTraceStepDetail(stepNumberBadge(selIdx) + " " + stepName)).Style(s.FontSize(13), s.FontWeight(s.Bold))
+			ui.Text(locales.HistoryTraceStepDetail(stepNumberBadge(selIdx)+" "+stepName)).Style(s.FontSize(13), s.FontWeight(s.Bold))
 			if step.ProviderName != "" || step.Model != "" {
 				ui.Text(strings.Trim(step.ProviderName+" · "+step.Model, " ·")).Style(badge)
 			}
@@ -965,7 +1261,25 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 			}
 		})
 
-		if strings.TrimSpace(step.InputText) != "" {
+		redactedReq := strings.TrimSpace(step.RedactedRequest)
+		if redactedReq == "" && (step.MaskedCount > 0 || core.ContainsRedactedPlaceholder(step.InputText)) {
+			redactedReq = strings.TrimSpace(step.InputText)
+		}
+		if redactedReq != "" && (step.MaskedCount > 0 || core.ContainsRedactedPlaceholder(redactedReq)) {
+			ui.Column().Style(privacyAuditBox).Children(func() {
+				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6)).Children(func() {
+					ui.Icon(iconShield).Style(s.Width(12), s.Height(12), s.TextColor(privacyTeal), s.NoShrink(true))
+					ui.Text(locales.HistoryTraceSentToAI()).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(privacyTealInk))
+				})
+				renderRedactedRichText(redactedReq, 12)
+				ui.Text(locales.HistoryTraceSentToAINote()).Style(caption)
+				if step.SentImageToAI {
+					ui.Text(locales.HistoryBannerImageWarn()).Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.Warning))
+				}
+			})
+		} else if step.SentImageToAI {
+			ui.Text(locales.HistoryBannerImageWarn()).Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.Warning))
+		} else if strings.TrimSpace(step.InputText) != "" {
 			ui.Text(locales.HistoryTraceInput()).Style(caption)
 			ui.Column().Style(histCodeBox).Children(func() {
 				ui.Text(step.InputText).Selectable().Style(s.FontSize(12), s.LineHeight(1.45))

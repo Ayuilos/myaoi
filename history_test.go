@@ -220,3 +220,167 @@ func TestSelectActiveScreenshotSlotRecaptures(t *testing.T) {
 	h.a.selectSlotByShortcut(shotSlot.ID)
 	h.settle(func() bool { return h.a.panel.input.Peek() == "third shot" && !h.a.panel.busy.Peek() })
 }
+
+func TestPanelPrivacyMaskBadgeAndSettingsControls(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk-test"))
+	// Echo back req.User from the fake LLM so we can verify both masking upstream
+	// and real-time restoration in the panel.
+	var seenUpstream string
+	h.stream = func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+		seenUpstream = r.User
+		onDelta("译文：" + r.User)
+		return nil
+	}
+
+	tt := h.tt
+	if err := tt.Focus("原文"); err != nil {
+		t.Fatal(err)
+	}
+	raw := "Contact alice@corp.com with sk-proj-abc1234567890XYZ"
+	tt.Type(raw)
+	tt.Key(0, ui.KeyEnter)
+	h.idle()
+
+	if strings.Contains(seenUpstream, "alice@corp.com") || strings.Contains(seenUpstream, "sk-proj-abc1234567890XYZ") {
+		t.Fatalf("upstream LLM received unmasked input: %q", seenUpstream)
+	}
+	wantResult := "译文：" + raw
+	if got := h.a.panel.result.Peek(); got != wantResult {
+		t.Fatalf("panel result = %q, want %q", got, wantResult)
+	}
+	if got := h.a.panel.maskedCount.Peek(); got != 2 {
+		t.Fatalf("panel maskedCount = %d, want 2", got)
+	}
+	// Round 12 (24d): calm collapsed header pill, drawer closed by default,
+	// and restored values highlighted inline inside ui.RichText.
+	if !tt.HasText("已脱敏 2 项") {
+		t.Fatalf("expected calm collapsed privacy chip in panel header, texts=%q", tt.Texts())
+	}
+	if !tt.HasText("alice@corp.com") || !tt.HasText("sk-proj-abc1234567890XYZ") {
+		t.Fatalf("expected inline restored privacy highlights in panel reading area, texts=%q", tt.Texts())
+	}
+	if h.a.panel.privacyDrawerOpen.Peek() {
+		t.Fatal("expected privacy drawer to be collapsed by default")
+	}
+	// Expanding the drawer (24e) reveals placeholders and View masked text toggle.
+	h.a.panel.privacyDrawerOpen.Set(true)
+	tt.Frame()
+	if !tt.HasText("{{EMAIL_1}}") || !tt.HasText("{{API_KEY_1}}") {
+		t.Fatalf("expected placeholders in expanded privacy drawer, texts=%q", tt.Texts())
+	}
+	h.a.panel.privacyShowMasked.Set(true)
+	tt.Frame()
+	if !tt.HasText("邮箱 #1") {
+		t.Fatalf("expected inline redacted pill in View masked text mode, texts=%q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("panel privacy UI has untracked signal reads: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Fatalf("panel privacy UI has static effects: %v", se)
+	}
+
+	// Verify History Workbench (24b/24c) renders redacted badges, summary banner, inline pills, and trace audit box.
+	hst := newHistoryState(h.a)
+	htt := ui.NewTester(func() { h.a.historyView(hst) }, historyWidth, historyHeight)
+	defer htt.Close()
+	htt.Frame()
+	if !htt.HasText("Masked 2") && !htt.HasText("脱敏 2") {
+		t.Fatalf("expected History Workbench list masked badge, texts=%q", htt.Texts())
+	}
+	if !htt.HasText("Show raw placeholders") && !htt.HasText("查看占位符源码") {
+		t.Fatalf("expected History Workbench raw-placeholder toggle in privacy banner, texts=%q", htt.Texts())
+	}
+	hst.detailTab.Set(1)
+	htt.Frame()
+	if !htt.HasText("Redacted Request Sent to AI") && !htt.HasText("实际发往 AI 的脱敏请求") {
+		t.Fatalf("expected Execution Trace Sent-to-AI redacted audit box, texts=%q", htt.Texts())
+	}
+
+	// Verify Settings › Advanced privacy toggles, offline preview sandbox, and M3 explicit save for word lists.
+	st := newSettingsState(h.a)
+	h.a.settings = st
+	st.tab.Set(tabAdvanced)
+	stt := ui.NewTester(h.a.settingsView, settingsWidth, settingsHeight*3)
+	defer stt.Close()
+	stt.Frame()
+
+	// M3 + M-2: Typing into privMaskWords must NOT persist on keystrokes, must NOT be
+	// clobbered by background sync(), and toggling a switch must NOT flush unsaved drafts.
+	st.privMaskWords.Set("SecretProjectX")
+	stt.Frame()
+	if len(h.a.config().PrivacyMaskSettings().Words) != 0 {
+		t.Fatalf("M3: expected word list NOT to persist on every keystroke, got %v", h.a.config().PrivacyMaskSettings().Words)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	stt.Frame()
+	if got := st.privMaskWords.Peek(); got != "SecretProjectX" {
+		t.Fatalf("M-2: background sync() clobbered unsaved word draft: got %q", got)
+	}
+	st.privMaskSecrets.Set(false)
+	stt.Frame()
+	if len(h.a.config().PrivacyMaskSettings().Words) != 0 {
+		t.Fatalf("M-2: toggling switch should not flush unsaved word draft, got %v", h.a.config().PrivacyMaskSettings().Words)
+	}
+	st.privMaskSecrets.Set(true)
+	stt.Frame()
+	saveBtn := "Save lists"
+	if stt.HasText("保存词表") {
+		saveBtn = "保存词表"
+	}
+	if err := stt.Click(saveBtn); err != nil {
+		t.Fatalf("M3: click %q: %v", saveBtn, err)
+	}
+	stt.Frame()
+	if got := h.a.config().PrivacyMaskSettings().Words; len(got) != 1 || got[0] != "SecretProjectX" {
+		t.Fatalf("M3: expected Save lists button to persist word list, got %v", got)
+	}
+
+	st.privPreviewOpen.Set(true)
+	st.privPreviewInput.Set("Call 13800138000")
+	stt.Frame()
+	if !stt.HasText("{{PHONE_1}}") {
+		t.Fatalf("expected offline preview to show {{PHONE_1}}, texts=%q", stt.Texts())
+	}
+	st.privMaskEnabled.Set(false)
+	stt.Frame()
+	if h.a.config().PrivacyMaskSettings().Enabled {
+		t.Fatal("expected PrivacyMaskSettings().Enabled to be false after toggle")
+	}
+}
+
+func TestSplitRestoredPrivacySpans(t *testing.T) {
+	items := []core.PrivacyMaskItem{
+		{Kind: "EMAIL", Placeholder: "{{EMAIL_1}}", Original: "alice@corp.com"},
+		{Kind: "WORD", Placeholder: "{{WORD_1}}", Original: "alice"},
+		{Kind: "API_KEY", Placeholder: "{{API_KEY_1}}", Original: "sk-proj-abc1234567890XYZ"},
+	}
+	text := "请发送至 alice@corp.com，密钥为 sk-proj-abc1234567890XYZ，再次抄送 alice@corp.com。"
+	spans, matched := splitRestoredPrivacySpans(text, items)
+	if !matched {
+		t.Fatal("expected matched=true")
+	}
+	var reconstructed strings.Builder
+	matchedTexts := []string{}
+	for _, sp := range spans {
+		reconstructed.WriteString(sp.Text)
+		if sp.Matched {
+			matchedTexts = append(matchedTexts, sp.Text)
+		}
+	}
+	if reconstructed.String() != text {
+		t.Fatalf("reconstructed = %q, want %q", reconstructed.String(), text)
+	}
+	want := []string{"alice@corp.com", "sk-proj-abc1234567890XYZ", "alice@corp.com"}
+	if len(matchedTexts) != len(want) {
+		t.Fatalf("matchedTexts = %v, want %v", matchedTexts, want)
+	}
+	for i := range want {
+		if matchedTexts[i] != want[i] {
+			t.Fatalf("matchedTexts[%d] = %q, want %q", i, matchedTexts[i], want[i])
+		}
+	}
+	if _, ok := splitRestoredPrivacySpans("no secrets here", items); ok {
+		t.Fatal("expected matched=false when no original value appears in output")
+	}
+}

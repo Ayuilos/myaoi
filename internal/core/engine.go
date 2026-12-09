@@ -14,15 +14,20 @@ import (
 // engine is the core's execution engine: request preparation, streaming,
 // OCR routing, model listing and WorkBuddy session renewal.
 type engine struct {
-	store       *Store
-	client      *http.Client
-	systemOCR   SystemOCRFunc
-	stream      StreamFunc
-	fetchModels FetchModelsFunc
-	wbEndpoint  string
-	authLog     io.Writer
+	store          *Store
+	client         *http.Client
+	systemOCR      SystemOCRFunc
+	stream         StreamFunc
+	fetchModels    FetchModelsFunc
+	wbEndpoint     string
+	authLog        io.Writer
+	secretProvider func() []string
 
 	refreshLocks sync.Map // provider ID -> *sync.Mutex
+}
+
+func (e *engine) setSecretProvider(fn func() []string) {
+	e.secretProvider = fn
 }
 
 func newEngine(store *Store, opts Options) *engine {
@@ -150,6 +155,10 @@ func (e *engine) run(ctx context.Context, providerID, system, user string, image
 // runWithProvider executes one streaming request through an explicit provider,
 // optionally with an unsaved draft key.
 func (e *engine) runWithProvider(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, onDelta func(string)) (RunResult, error) {
+	return e.runWithProviderOpts(ctx, p, tempAPIKey, system, user, image, label, false, onDelta)
+}
+
+func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, skipPrivacyMask bool, onDelta func(string)) (RunResult, error) {
 	start := time.Now()
 	result := RunResult{Label: label, ProviderID: p.ID}
 	if strings.TrimSpace(p.Model) == "" {
@@ -159,17 +168,61 @@ func (e *engine) runWithProvider(ctx context.Context, p Provider, tempAPIKey, sy
 	if err != nil {
 		return result, err
 	}
-	req.System, req.User, req.Image = system, user, image
+
+	var unmasker *privacyStreamUnmasker
+	reqSystem, reqUser := system, user
+	if len(image) > 0 {
+		result.SentImageToAI = true
+	}
+	if !skipPrivacyMask && (strings.TrimSpace(user) != "" || strings.TrimSpace(system) != "") {
+		pm := e.store.Snapshot().Config.PrivacyMaskSettings()
+		if pm.Enabled && (pm.Secrets || pm.Personal || len(pm.Words) > 0) {
+			var known []string
+			if e.secretProvider != nil {
+				known = e.secretProvider()
+			}
+			sess := newPrivacyMaskSession(pm, known)
+			maskedSys, _ := sess.Mask(system)
+			maskedUser, _ := sess.Mask(user)
+			if n := sess.Count(); n > 0 {
+				reqUser = maskedUser
+				if strings.TrimSpace(maskedSys) != "" {
+					reqSystem = maskedSys + "\n" + privacyMaskPromptNote
+				} else {
+					reqSystem = privacyMaskPromptNote
+				}
+				result.MaskedCount = n
+				result.MaskedItems = sess.Items()
+				result.MaskedInput = maskedUser
+				unmasker = sess.NewStreamUnmasker()
+			}
+		}
+	}
+
+	req.System, req.User, req.Image = reqSystem, reqUser, image
 	var mu sync.Mutex
 	var text strings.Builder
-	err = e.stream(ctx, req, func(delta string) {
+	emit := func(out string) {
+		if out == "" {
+			return
+		}
 		mu.Lock()
-		text.WriteString(delta)
+		text.WriteString(out)
 		mu.Unlock()
 		if onDelta != nil {
-			onDelta(delta)
+			onDelta(out)
 		}
+	}
+	err = e.stream(ctx, req, func(delta string) {
+		if unmasker != nil {
+			emit(unmasker.Write(delta))
+			return
+		}
+		emit(delta)
 	})
+	if unmasker != nil {
+		emit(unmasker.Flush())
+	}
 	result.Elapsed = time.Since(start)
 	mu.Lock()
 	result.Text = text.String()

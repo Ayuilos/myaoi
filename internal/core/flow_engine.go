@@ -128,7 +128,7 @@ func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
 	return cfg.SceneProvider("text")
 }
 
-func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int, recordPrompt func(string)) BlockInput {
+func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int, recordPrompt func(string), recordRunMeta func(RunResult)) BlockInput {
 	var emitDelta func(string)
 	if streaming {
 		emitDelta = func(delta string) {
@@ -152,7 +152,11 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 			if !hasProv {
 				return RunResult{Label: "流水线 · " + stepDisplayName(step), ProviderID: prov.ID}, ErrNoProvider
 			}
-			return fe.engine.runWithProvider(ctx, prov, "", system, user, image, "流水线 · "+stepDisplayName(step), onDelta)
+			res, err := fe.engine.runWithProvider(ctx, prov, "", system, user, image, "流水线 · "+stepDisplayName(step), onDelta)
+			if recordRunMeta != nil {
+				recordRunMeta(res)
+			}
+			return res, err
 		},
 		SystemOCR:  fe.engine.systemOCR,
 		HTTPClient: fe.engine.client,
@@ -167,15 +171,23 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	emitter := &flowEventEmitter{fn: onEvent}
 	emitDone := false
 	var (
-		histCfg   Config
+		histCfg    Config
 		histTarget string
-		histSteps []HistoryStep
-		histOCRIn string
+		histSteps  []HistoryStep
+		histOCRIn  string
 	)
 	defer func() {
 		result.Elapsed = time.Since(start)
 		if emitDone {
-			emitter.emit(FlowEvent{Kind: EventFlowDone, Elapsed: result.Elapsed, Err: err})
+			emitter.emit(FlowEvent{
+				Kind:          EventFlowDone,
+				Elapsed:       result.Elapsed,
+				MaskedCount:   result.MaskedCount,
+				MaskedItems:   result.MaskedItems,
+				MaskedInput:   result.MaskedInput,
+				SentImageToAI: result.SentImageToAI,
+				Err:           err,
+			})
 			if fe.history != nil && !histCfg.HistoryPaused {
 				fe.recordFlowHistory(histCfg, f, input, histTarget, histOCRIn, histSteps, result, err)
 			}
@@ -293,6 +305,20 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 					hs.StartMs = stepStart.Sub(start).Milliseconds()
 					in := fe.blockInput(input, currentText, target, cfg.OCREngine, stepOutputs, step, stepProvs[i], stepHasProv[i], spec.Streaming, emitter, stageIndex, func(pr string) {
 						hs.Prompt = pr
+					}, func(rr RunResult) {
+						if rr.SentImageToAI {
+							res.SentImageToAI = true
+							hs.SentImageToAI = true
+						}
+						if len(rr.MaskedItems) > 0 {
+							res.MaskedItems = MergePrivacyMaskItems(res.MaskedItems, rr.MaskedItems)
+							res.MaskedCount = len(res.MaskedItems)
+							hs.MaskedCount = res.MaskedCount
+						}
+						if rr.MaskedInput != "" {
+							res.MaskedInput = rr.MaskedInput
+							hs.RedactedRequest = rr.MaskedInput
+						}
 					})
 					output, runErr := handler(ctx, in)
 					res.Elapsed = time.Since(stepStart)
@@ -315,13 +341,25 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 				results[i] = res
 				stageHist[i] = hs
 				if res.Err != nil {
-					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Elapsed: res.Elapsed, Err: res.Err})
+					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI, Err: res.Err})
 				} else {
-					emitter.emit(FlowEvent{Kind: EventStepDone, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Output: res.Output, Elapsed: res.Elapsed})
+					emitter.emit(FlowEvent{Kind: EventStepDone, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Output: res.Output, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI})
 				}
 			}()
 		}
 		wg.Wait()
+		for _, r := range results {
+			if r.SentImageToAI {
+				result.SentImageToAI = true
+			}
+			if len(r.MaskedItems) > 0 {
+				result.MaskedItems = MergePrivacyMaskItems(result.MaskedItems, r.MaskedItems)
+				result.MaskedCount = len(result.MaskedItems)
+			}
+			if result.MaskedInput == "" && r.MaskedInput != "" {
+				result.MaskedInput = r.MaskedInput
+			}
+		}
 		result.Steps = append(result.Steps, results...)
 		histSteps = append(histSteps, stageHist...)
 		if histOCRIn == "" {
@@ -430,20 +468,31 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 		title = f.ID
 	}
 
+	var maskedKinds map[string]int
+	if len(result.MaskedItems) > 0 {
+		maskedKinds = map[string]int{}
+		for _, it := range result.MaskedItems {
+			maskedKinds[it.Kind]++
+		}
+	}
 	fe.history.Append(HistoryEntry{
-		Kind:         kind,
-		Status:       status,
-		Title:        title,
-		FlowID:       f.ID,
-		TargetLang:   target,
-		Source:       input.Source,
-		ProviderID:   provID,
-		ProviderName: provName,
-		Model:        model,
-		ElapsedMs:    result.Elapsed.Milliseconds(),
-		InputText:    inText,
-		OutputText:   result.FinalText,
-		ErrText:      errText,
-		Steps:        steps,
+		Kind:          kind,
+		Status:        status,
+		Title:         title,
+		FlowID:        f.ID,
+		TargetLang:    target,
+		Source:        input.Source,
+		ProviderID:    provID,
+		ProviderName:  provName,
+		Model:         model,
+		ElapsedMs:     result.Elapsed.Milliseconds(),
+		InputText:     inText,
+		OutputText:    result.FinalText,
+		ErrText:       errText,
+		MaskedCount:   result.MaskedCount,
+		MaskedKinds:   maskedKinds,
+		SentImageToAI: result.SentImageToAI,
+		MaskedItems:   result.MaskedItems,
+		Steps:         steps,
 	}, input.Image, cfg)
 }

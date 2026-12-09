@@ -10315,3 +10315,651 @@ func CaptureOverlayCancel() string {
 func (msgs Messages) CaptureOverlayCancel() string {
 	return Catalog.Format(msgs.locale, "captureOverlayCancel", nil)
 }
+
+// PanelPrivacyMaskedBadge says "Masked {count} item(s)"
+// in the language the app shows.
+func PanelPrivacyMaskedBadge(count string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyMaskedBadge(count) })
+}
+
+// PanelPrivacyMaskedBadge says "Masked {count} item(s)"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyMaskedBadge(count string) string {
+	return Catalog.Format(msgs.locale, "panelPrivacyMaskedBadge", map[string]any{"count": count})
+}
+
+// AdvancedPrivacyTitle says "Pre-Send Privacy Masking"
+// in the language the app shows.
+func AdvancedPrivacyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTitle() })
+}
+
+// AdvancedPrivacyTitle says "Pre-Send Privacy Masking"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTitle() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTitle", nil)
+}
+
+// AdvancedPrivacyBadge says "On by default"
+// in the language the app shows.
+func AdvancedPrivacyBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyBadge() })
+}
+
+// AdvancedPrivacyBadge says "On by default"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyBadge() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyBadge", nil)
+}
+
+// AdvancedPrivacyEnable says "Mask sensitive data before sending to AI"
+// in the language the app shows.
+func AdvancedPrivacyEnable() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyEnable() })
+}
+
+// AdvancedPrivacyEnable says "Mask sensitive data before sending to AI"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyEnable() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyEnable", nil)
+}
+
+// AdvancedPrivacyEnableNote says "Replaces secrets and personal data locally with reversible placeholders before sending, restores them automatically w…"
+// in the language the app shows.
+func AdvancedPrivacyEnableNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyEnableNote() })
+}
+
+// AdvancedPrivacyEnableNote says "Replaces secrets and personal data locally with reversible placeholders before sending, restores them automatically w…"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyEnableNote() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyEnableNote", nil)
+}
+
+// AdvancedPrivacySecrets says "Mask secrets & credentials"
+// in the language the app shows.
+func AdvancedPrivacySecrets() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacySecrets() })
+}
+
+// AdvancedPrivacySecrets says "Mask secrets & credentials"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacySecrets() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacySecrets", nil)
+}
+
+// AdvancedPrivacySecretsNote says "API keys, private key blocks, Bearer/JWT tokens, Vault secrets, and connection-string passwords."
+// in the language the app shows.
+func AdvancedPrivacySecretsNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacySecretsNote() })
+}
+
+// AdvancedPrivacySecretsNote says "API keys, private key blocks, Bearer/JWT tokens, Vault secrets, and connection-string passwords."
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacySecretsNote() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacySecretsNote", nil)
+}
+
+// AdvancedPrivacyPersonal says "Mask personal data (PII)"
+// in the language the app shows.
+func AdvancedPrivacyPersonal() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyPersonal() })
+}
+
+// AdvancedPrivacyPersonal says "Mask personal data (PII)"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyPersonal() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyPersonal", nil)
+}
+
+// AdvancedPrivacyPersonalNote says "Emails, phone numbers, ID cards, bank cards, internal/server IPs, detailed Chinese addresses, and explicitly labeled …"
+// in the language the app shows.
+func AdvancedPrivacyPersonalNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyPersonalNote() })
+}
+
+// AdvancedPrivacyPersonalNote says "Emails, phone numbers, ID cards, bank cards, internal/server IPs, detailed Chinese addresses, and explicitly labeled …"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyPersonalNote() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyPersonalNote", nil)
+}
+
+// AdvancedPrivacyWords says "Custom masked words"
+// in the language the app shows.
+func AdvancedPrivacyWords() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyWords() })
+}
+
+// AdvancedPrivacyWords says "Custom masked words"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyWords() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyWords", nil)
+}
+
+// AdvancedPrivacyWordsNote says "Project codenames, internal hosts, or names (comma-separated)."
+// in the language the app shows.
+func AdvancedPrivacyWordsNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyWordsNote() })
+}
+
+// AdvancedPrivacyWordsNote says "Project codenames, internal hosts, or names (comma-separated)."
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyWordsNote() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyWordsNote", nil)
+}
+
+// AdvancedPrivacyWordsPlaceholder says "e.g. ProjectAtlas, internal.corp"
+// in the language the app shows.
+func AdvancedPrivacyWordsPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyWordsPlaceholder() })
+}
+
+// AdvancedPrivacyWordsPlaceholder says "e.g. ProjectAtlas, internal.corp"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyWordsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyWordsPlaceholder", nil)
+}
+
+// AdvancedPrivacyAllow says "Never mask (allowlist)"
+// in the language the app shows.
+func AdvancedPrivacyAllow() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyAllow() })
+}
+
+// AdvancedPrivacyAllow says "Never mask (allowlist)"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyAllow() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyAllow", nil)
+}
+
+// AdvancedPrivacyAllowNote says "Exact values to send unmodified (comma-separated, case-insensitive)."
+// in the language the app shows.
+func AdvancedPrivacyAllowNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyAllowNote() })
+}
+
+// AdvancedPrivacyAllowNote says "Exact values to send unmodified (comma-separated, case-insensitive)."
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyAllowNote() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyAllowNote", nil)
+}
+
+// AdvancedPrivacyAllowPlaceholder says "e.g. support@public.org"
+// in the language the app shows.
+func AdvancedPrivacyAllowPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyAllowPlaceholder() })
+}
+
+// AdvancedPrivacyAllowPlaceholder says "e.g. support@public.org"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyAllowPlaceholder() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyAllowPlaceholder", nil)
+}
+
+// AdvancedPrivacyTryBtn says "Try it offline"
+// in the language the app shows.
+func AdvancedPrivacyTryBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTryBtn() })
+}
+
+// AdvancedPrivacyTryBtn says "Try it offline"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTryBtn() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTryBtn", nil)
+}
+
+// AdvancedPrivacyTryHide says "Hide preview"
+// in the language the app shows.
+func AdvancedPrivacyTryHide() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTryHide() })
+}
+
+// AdvancedPrivacyTryHide says "Hide preview"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTryHide() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTryHide", nil)
+}
+
+// AdvancedPrivacyTryPlaceholder says "Paste sample text locally to preview what will be sent to AI…"
+// in the language the app shows.
+func AdvancedPrivacyTryPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTryPlaceholder() })
+}
+
+// AdvancedPrivacyTryPlaceholder says "Paste sample text locally to preview what will be sent to AI…"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTryPlaceholder", nil)
+}
+
+// AdvancedPrivacyTryHit says "Will mask {count} item(s) — sent to AI:"
+// in the language the app shows.
+func AdvancedPrivacyTryHit(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTryHit(count) })
+}
+
+// AdvancedPrivacyTryHit says "Will mask {count} item(s) — sent to AI:"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTryHit(count string) string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTryHit", map[string]any{"count": count})
+}
+
+// AdvancedPrivacyTryNone says "No sensitive items detected — text will be sent as written."
+// in the language the app shows.
+func AdvancedPrivacyTryNone() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyTryNone() })
+}
+
+// AdvancedPrivacyTryNone says "No sensitive items detected — text will be sent as written."
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyTryNone() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyTryNone", nil)
+}
+
+// AdvancedPrivacySaveRules says "Save lists"
+// in the language the app shows.
+func AdvancedPrivacySaveRules() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacySaveRules() })
+}
+
+// AdvancedPrivacySaveRules says "Save lists"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacySaveRules() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacySaveRules", nil)
+}
+
+// AdvancedPrivacyRulesSaved says "Saved"
+// in the language the app shows.
+func AdvancedPrivacyRulesSaved() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedPrivacyRulesSaved() })
+}
+
+// AdvancedPrivacyRulesSaved says "Saved"
+// in the language of msgs.
+func (msgs Messages) AdvancedPrivacyRulesSaved() string {
+	return Catalog.Format(msgs.locale, "advancedPrivacyRulesSaved", nil)
+}
+
+// PrivacyKindAPIKey says "API Key"
+// in the language the app shows.
+func PrivacyKindAPIKey() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindAPIKey() })
+}
+
+// PrivacyKindAPIKey says "API Key"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindAPIKey() string {
+	return Catalog.Format(msgs.locale, "privacyKindAPIKey", nil)
+}
+
+// PrivacyKindToken says "Token"
+// in the language the app shows.
+func PrivacyKindToken() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindToken() })
+}
+
+// PrivacyKindToken says "Token"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindToken() string {
+	return Catalog.Format(msgs.locale, "privacyKindToken", nil)
+}
+
+// PrivacyKindPrivateKey says "Private Key"
+// in the language the app shows.
+func PrivacyKindPrivateKey() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindPrivateKey() })
+}
+
+// PrivacyKindPrivateKey says "Private Key"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindPrivateKey() string {
+	return Catalog.Format(msgs.locale, "privacyKindPrivateKey", nil)
+}
+
+// PrivacyKindPassword says "Password"
+// in the language the app shows.
+func PrivacyKindPassword() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindPassword() })
+}
+
+// PrivacyKindPassword says "Password"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindPassword() string {
+	return Catalog.Format(msgs.locale, "privacyKindPassword", nil)
+}
+
+// PrivacyKindEmail says "Email"
+// in the language the app shows.
+func PrivacyKindEmail() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindEmail() })
+}
+
+// PrivacyKindEmail says "Email"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindEmail() string {
+	return Catalog.Format(msgs.locale, "privacyKindEmail", nil)
+}
+
+// PrivacyKindPhone says "Phone"
+// in the language the app shows.
+func PrivacyKindPhone() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindPhone() })
+}
+
+// PrivacyKindPhone says "Phone"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindPhone() string {
+	return Catalog.Format(msgs.locale, "privacyKindPhone", nil)
+}
+
+// PrivacyKindIDCard says "ID"
+// in the language the app shows.
+func PrivacyKindIDCard() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindIDCard() })
+}
+
+// PrivacyKindIDCard says "ID"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindIDCard() string {
+	return Catalog.Format(msgs.locale, "privacyKindIDCard", nil)
+}
+
+// PrivacyKindBankCard says "Bank Card"
+// in the language the app shows.
+func PrivacyKindBankCard() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindBankCard() })
+}
+
+// PrivacyKindBankCard says "Bank Card"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindBankCard() string {
+	return Catalog.Format(msgs.locale, "privacyKindBankCard", nil)
+}
+
+// PrivacyKindIP says "IP Address"
+// in the language the app shows.
+func PrivacyKindIP() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindIP() })
+}
+
+// PrivacyKindIP says "IP Address"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindIP() string {
+	return Catalog.Format(msgs.locale, "privacyKindIP", nil)
+}
+
+// PrivacyKindAddress says "Address"
+// in the language the app shows.
+func PrivacyKindAddress() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindAddress() })
+}
+
+// PrivacyKindAddress says "Address"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindAddress() string {
+	return Catalog.Format(msgs.locale, "privacyKindAddress", nil)
+}
+
+// PrivacyKindName says "Name"
+// in the language the app shows.
+func PrivacyKindName() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindName() })
+}
+
+// PrivacyKindName says "Name"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindName() string {
+	return Catalog.Format(msgs.locale, "privacyKindName", nil)
+}
+
+// PrivacyKindWord says "Word"
+// in the language the app shows.
+func PrivacyKindWord() string {
+	return i18n.Say(func(l string) string { return In(l).PrivacyKindWord() })
+}
+
+// PrivacyKindWord says "Word"
+// in the language of msgs.
+func (msgs Messages) PrivacyKindWord() string {
+	return Catalog.Format(msgs.locale, "privacyKindWord", nil)
+}
+
+// PanelPrivacyChipCollapsed says "Masked {count}"
+// in the language the app shows.
+func PanelPrivacyChipCollapsed(count string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyChipCollapsed(count) })
+}
+
+// PanelPrivacyChipCollapsed says "Masked {count}"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyChipCollapsed(count string) string {
+	return Catalog.Format(msgs.locale, "panelPrivacyChipCollapsed", map[string]any{"count": count})
+}
+
+// PanelPrivacyImageWarn says "Text masked {count} (raw screenshot sent to AI)"
+// in the language the app shows.
+func PanelPrivacyImageWarn(count string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyImageWarn(count) })
+}
+
+// PanelPrivacyImageWarn says "Text masked {count} (raw screenshot sent to AI)"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyImageWarn(count string) string {
+	return Catalog.Format(msgs.locale, "panelPrivacyImageWarn", map[string]any{"count": count})
+}
+
+// PanelPrivacyImageOnlyWarn says "Raw screenshot sent to AI (unmasked)"
+// in the language the app shows.
+func PanelPrivacyImageOnlyWarn() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyImageOnlyWarn() })
+}
+
+// PanelPrivacyImageOnlyWarn says "Raw screenshot sent to AI (unmasked)"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyImageOnlyWarn() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyImageOnlyWarn", nil)
+}
+
+// PanelPrivacyDrawerTitle says "Detected {count} item(s) replaced locally with placeholders"
+// in the language the app shows.
+func PanelPrivacyDrawerTitle(count string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyDrawerTitle(count) })
+}
+
+// PanelPrivacyDrawerTitle says "Detected {count} item(s) replaced locally with placeholders"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyDrawerTitle(count string) string {
+	return Catalog.Format(msgs.locale, "panelPrivacyDrawerTitle", map[string]any{"count": count})
+}
+
+// PanelPrivacyViewMasked says "View masked text"
+// in the language the app shows.
+func PanelPrivacyViewMasked() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyViewMasked() })
+}
+
+// PanelPrivacyViewMasked says "View masked text"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyViewMasked() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyViewMasked", nil)
+}
+
+// PanelPrivacyViewRestored says "Back to restored"
+// in the language the app shows.
+func PanelPrivacyViewRestored() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyViewRestored() })
+}
+
+// PanelPrivacyViewRestored says "Back to restored"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyViewRestored() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyViewRestored", nil)
+}
+
+// PanelPrivacyAllowBtn says "Allow"
+// in the language the app shows.
+func PanelPrivacyAllowBtn() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyAllowBtn() })
+}
+
+// PanelPrivacyAllowBtn says "Allow"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyAllowBtn() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyAllowBtn", nil)
+}
+
+// PanelPrivacyAllowDone says "Added to allowlist"
+// in the language the app shows.
+func PanelPrivacyAllowDone() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyAllowDone() })
+}
+
+// PanelPrivacyAllowDone says "Added to allowlist"
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyAllowDone() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyAllowDone", nil)
+}
+
+// PanelPrivacyDrawerFooter says "Detected items were masked locally before sending and restored while streaming; local history stores redacted text."
+// in the language the app shows.
+func PanelPrivacyDrawerFooter() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPrivacyDrawerFooter() })
+}
+
+// PanelPrivacyDrawerFooter says "Detected items were masked locally before sending and restored while streaming; local history stores redacted text."
+// in the language of msgs.
+func (msgs Messages) PanelPrivacyDrawerFooter() string {
+	return Catalog.Format(msgs.locale, "panelPrivacyDrawerFooter", nil)
+}
+
+// HistoryStatsMasked says "Protected {count}"
+// in the language the app shows.
+func HistoryStatsMasked(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsMasked(count) })
+}
+
+// HistoryStatsMasked says "Protected {count}"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsMasked(count string) string {
+	return Catalog.Format(msgs.locale, "historyStatsMasked", map[string]any{"count": count})
+}
+
+// HistoryRowMaskedBadge says "Masked {count}"
+// in the language the app shows.
+func HistoryRowMaskedBadge(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryRowMaskedBadge(count) })
+}
+
+// HistoryRowMaskedBadge says "Masked {count}"
+// in the language of msgs.
+func (msgs Messages) HistoryRowMaskedBadge(count string) string {
+	return Catalog.Format(msgs.locale, "historyRowMaskedBadge", map[string]any{"count": count})
+}
+
+// HistoryBannerMaskedTitle says "Saved redacted ({count} item(s) detected)"
+// in the language the app shows.
+func HistoryBannerMaskedTitle(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBannerMaskedTitle(count) })
+}
+
+// HistoryBannerMaskedTitle says "Saved redacted ({count} item(s) detected)"
+// in the language of msgs.
+func (msgs Messages) HistoryBannerMaskedTitle(count string) string {
+	return Catalog.Format(msgs.locale, "historyBannerMaskedTitle", map[string]any{"count": count})
+}
+
+// HistoryBannerMaskedNote says "Detected text items were masked before sending and stored redacted in local history logs."
+// in the language the app shows.
+func HistoryBannerMaskedNote() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBannerMaskedNote() })
+}
+
+// HistoryBannerMaskedNote says "Detected text items were masked before sending and stored redacted in local history logs."
+// in the language of msgs.
+func (msgs Messages) HistoryBannerMaskedNote() string {
+	return Catalog.Format(msgs.locale, "historyBannerMaskedNote", nil)
+}
+
+// HistoryBannerImageWarn says "Note: A raw screenshot was sent to AI Vision OCR and was not text-masked."
+// in the language the app shows.
+func HistoryBannerImageWarn() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBannerImageWarn() })
+}
+
+// HistoryBannerImageWarn says "Note: A raw screenshot was sent to AI Vision OCR and was not text-masked."
+// in the language of msgs.
+func (msgs Messages) HistoryBannerImageWarn() string {
+	return Catalog.Format(msgs.locale, "historyBannerImageWarn", nil)
+}
+
+// HistoryToggleRawPlaceholder says "Show raw placeholders"
+// in the language the app shows.
+func HistoryToggleRawPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryToggleRawPlaceholder() })
+}
+
+// HistoryToggleRawPlaceholder says "Show raw placeholders"
+// in the language of msgs.
+func (msgs Messages) HistoryToggleRawPlaceholder() string {
+	return Catalog.Format(msgs.locale, "historyToggleRawPlaceholder", nil)
+}
+
+// HistoryToggleRichPlaceholder says "Show inline badges"
+// in the language the app shows.
+func HistoryToggleRichPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryToggleRichPlaceholder() })
+}
+
+// HistoryToggleRichPlaceholder says "Show inline badges"
+// in the language of msgs.
+func (msgs Messages) HistoryToggleRichPlaceholder() string {
+	return Catalog.Format(msgs.locale, "historyToggleRichPlaceholder", nil)
+}
+
+// HistoryTraceMaskedBadge says "Pre-send masked {count}"
+// in the language the app shows.
+func HistoryTraceMaskedBadge(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceMaskedBadge(count) })
+}
+
+// HistoryTraceMaskedBadge says "Pre-send masked {count}"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceMaskedBadge(count string) string {
+	return Catalog.Format(msgs.locale, "historyTraceMaskedBadge", map[string]any{"count": count})
+}
+
+// HistoryTraceSentToAI says "Redacted Request Sent to AI"
+// in the language the app shows.
+func HistoryTraceSentToAI() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceSentToAI() })
+}
+
+// HistoryTraceSentToAI says "Redacted Request Sent to AI"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceSentToAI() string {
+	return Catalog.Format(msgs.locale, "historyTraceSentToAI", nil)
+}
+
+// HistoryTraceSentToAINote says "Detected sensitive items in this text request were replaced with placeholders before sending."
+// in the language the app shows.
+func HistoryTraceSentToAINote() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceSentToAINote() })
+}
+
+// HistoryTraceSentToAINote says "Detected sensitive items in this text request were replaced with placeholders before sending."
+// in the language of msgs.
+func (msgs Messages) HistoryTraceSentToAINote() string {
+	return Catalog.Format(msgs.locale, "historyTraceSentToAINote", nil)
+}
+
+// HistoryRedactedNotice says "This record was saved redacted — placeholders cannot be restored to original values."
+// in the language the app shows.
+func HistoryRedactedNotice() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryRedactedNotice() })
+}
+
+// HistoryRedactedNotice says "This record was saved redacted — placeholders cannot be restored to original values."
+// in the language of msgs.
+func (msgs Messages) HistoryRedactedNotice() string {
+	return Catalog.Format(msgs.locale, "historyRedactedNotice", nil)
+}

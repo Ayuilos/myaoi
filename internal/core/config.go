@@ -168,11 +168,16 @@ type Config struct {
 	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
 	ExternalAPIEnabled     bool       `json:"externalAPIEnabled,omitempty"`
 	ExternalProviders      []string   `json:"externalProviders,omitempty"`
-	HistoryPaused          bool       `json:"historyPaused,omitempty"`
-	HistorySaveScreenshots bool       `json:"historySaveScreenshots,omitempty"`
-	HistoryRetentionDays   int        `json:"historyRetentionDays,omitempty"`
-	HistoryMaxEntries      int        `json:"historyMaxEntries,omitempty"`
-	BetaUpdates            bool       `json:"betaUpdates,omitempty"`
+	HistoryPaused               bool       `json:"historyPaused,omitempty"`
+	HistorySaveScreenshots      bool       `json:"historySaveScreenshots,omitempty"`
+	HistoryRetentionDays        int        `json:"historyRetentionDays,omitempty"`
+	HistoryMaxEntries           int        `json:"historyMaxEntries,omitempty"`
+	PrivacyMaskDisabled         bool       `json:"privacyMaskDisabled,omitempty"`
+	PrivacyMaskSecretsDisabled  bool       `json:"privacyMaskSecretsDisabled,omitempty"`
+	PrivacyMaskPersonalDisabled bool       `json:"privacyMaskPersonalDisabled,omitempty"`
+	PrivacyMaskWords            []string   `json:"privacyMaskWords,omitempty"`
+	PrivacyMaskAllow            []string   `json:"privacyMaskAllow,omitempty"`
+	BetaUpdates                 bool       `json:"betaUpdates,omitempty"`
 	Onboarded              bool       `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to
@@ -203,6 +208,18 @@ func (c Config) HistorySettings() HistorySettings {
 		SaveScreenshots: c.HistorySaveScreenshots,
 		RetentionDays:   sanitizeHistoryRetentionDays(c.HistoryRetentionDays),
 		MaxEntries:      sanitizeHistoryMaxEntries(c.HistoryMaxEntries),
+	}
+}
+
+// PrivacyMaskSettings returns the normalized pre-send privacy masking config.
+// Enabled, Secrets, and Personal all default to true.
+func (c Config) PrivacyMaskSettings() PrivacyMaskSettings {
+	return PrivacyMaskSettings{
+		Enabled:  !c.PrivacyMaskDisabled,
+		Secrets:  !c.PrivacyMaskSecretsDisabled,
+		Personal: !c.PrivacyMaskPersonalDisabled,
+		Words:    sanitizePrivacyWords(c.PrivacyMaskWords),
+		Allow:    sanitizePrivacyWords(c.PrivacyMaskAllow),
 	}
 }
 
@@ -428,6 +445,8 @@ func (c *Config) sanitize() {
 	c.PanelSlots = sanitizePanelSlots(c.PanelSlots, c.OCRFlowID, flows)
 	c.HistoryRetentionDays = sanitizeHistoryRetentionDays(c.HistoryRetentionDays)
 	c.HistoryMaxEntries = sanitizeHistoryMaxEntries(c.HistoryMaxEntries)
+	c.PrivacyMaskWords = sanitizePrivacyWords(c.PrivacyMaskWords)
+	c.PrivacyMaskAllow = sanitizePrivacyWords(c.PrivacyMaskAllow)
 	if len(c.ExternalProviders) > 0 {
 		seen := map[string]bool{}
 		clean := make([]string, 0, len(c.ExternalProviders))
@@ -501,5 +520,7 @@ func copyConfig(c Config) Config {
 	c.Flows = copyFlows(c.Flows)
 	c.PanelSlots = copyPanelSlots(c.PanelSlots)
 	c.ExternalProviders = append([]string(nil), c.ExternalProviders...)
+	c.PrivacyMaskWords = append([]string(nil), c.PrivacyMaskWords...)
+	c.PrivacyMaskAllow = append([]string(nil), c.PrivacyMaskAllow...)
 	return c
 }
