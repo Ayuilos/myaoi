@@ -32,6 +32,13 @@ const (
 	libObjCPath             = "/usr/lib/libobjc.A.dylib"
 )
 
+type cgPoint struct{ X, Y float64 }
+type cgSize struct{ Width, Height float64 }
+type cgRect struct {
+	Origin cgPoint
+	Size   cgSize
+}
+
 var (
 	macOnce sync.Once
 	macErr  error
@@ -48,10 +55,13 @@ var (
 	cgEventCreateKeyboard func(source uintptr, key uint16, down bool) uintptr
 	cgEventSetFlags       func(event uintptr, flags uint64)
 	cgEventPost           func(tap uint32, event uintptr)
+	msgRect               func(obj objc.ID, sel objc.SEL) cgRect
 	poolPush, poolPop     uintptr
 	visionLoaded          bool
 	kAXFocusedUIElement   uintptr
 	kAXSelectedText       uintptr
+	kAXRole               uintptr
+	kAXDOMClassList       uintptr
 )
 
 func loadMac() error {
@@ -91,10 +101,19 @@ func loadMac() error {
 		}
 		poolPush, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPush")
 		poolPop, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPop")
+		msgSendName := "objc_msgSend"
+		if runtime.GOARCH == "amd64" {
+			msgSendName = "objc_msgSend_stret"
+		}
+		if p, err := purego.Dlsym(libs[libObjCPath], msgSendName); err == nil {
+			purego.RegisterFunc(&msgRect, p)
+		}
 		withPool(func() {
 			// Retained for the life of the app.
 			kAXFocusedUIElement = uintptr(nsString("AXFocusedUIElement").Send(sel("retain")))
 			kAXSelectedText = uintptr(nsString("AXSelectedText").Send(sel("retain")))
+			kAXRole = uintptr(nsString("AXRole").Send(sel("retain")))
+			kAXDOMClassList = uintptr(nsString("AXDOMClassList").Send(sel("retain")))
 		})
 		if _, err := purego.Dlopen(visionPath, purego.RTLD_LAZY|purego.RTLD_GLOBAL); err == nil {
 			visionLoaded = true
@@ -163,12 +182,53 @@ func (macDesktop) clipboardChangeCount() (int64, bool) {
 
 func (macDesktop) trusted() bool { return loadMac() == nil && axIsProcessTrusted() }
 
-func (d macDesktop) selectedText() (text string, err error) {
+func axStringAttr(elem, attr uintptr) string {
+	var val uintptr
+	if axCopyAttributeValue(elem, attr, &val) != 0 || val == 0 {
+		return ""
+	}
+	defer cfRelease(val)
+	if cfGetTypeID(val) != cfStringGetTypeID() {
+		return ""
+	}
+	var s string
+	withPool(func() { s = goString(objc.ID(val)) })
+	return s
+}
+
+func axHasAttr(elem, attr uintptr) bool {
+	var val uintptr
+	if axCopyAttributeValue(elem, attr, &val) != 0 || val == 0 {
+		return false
+	}
+	cfRelease(val)
+	return true
+}
+
+func axShouldPreferClipboard(focused uintptr, role string) bool {
+	switch role {
+	case "AXTextField", "AXComboBox", "AXSearchField":
+		// Single-line native input controls: AXSelectedText is exact.
+		return false
+	case "AXTextArea":
+		// Native NSTextView preserves newlines faithfully; web/Electron DOM
+		// textareas (contenteditable, Monaco, ProseMirror, etc.) expose
+		// AXDOMClassList and often flatten paragraph breaks.
+		return axHasAttr(focused, kAXDOMClassList)
+	default:
+		// AXWebArea, AXGroup, AXStaticText, AXScrollArea, AXHeading, PDF views,
+		// etc.: AXSelectedText frequently drops paragraph breaks across DOM or
+		// layout nodes, whereas Cmd+C preserves them cleanly.
+		return true
+	}
+}
+
+func (d macDesktop) selectedTextDetail() (text string, preferClipboard bool, err error) {
 	if err := loadMac(); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if !axIsProcessTrusted() {
-		return "", errSelectionUnavailable
+		return "", false, errSelectionUnavailable
 	}
 	system := axCreateSystemWide()
 	defer cfRelease(system)
@@ -176,23 +236,32 @@ func (d macDesktop) selectedText() (text string, err error) {
 	axSetMessagingTimeout(system, 0.25)
 	var focused uintptr
 	if axCopyAttributeValue(system, kAXFocusedUIElement, &focused) != 0 || focused == 0 {
-		return "", errSelectionUnavailable
+		return "", false, errSelectionUnavailable
 	}
 	defer cfRelease(focused)
 	if cfGetTypeID(focused) != axUIElementGetTypeID() {
-		return "", errSelectionUnavailable
+		return "", false, errSelectionUnavailable
 	}
 	axSetMessagingTimeout(focused, 0.25)
 	var value uintptr
 	if axCopyAttributeValue(focused, kAXSelectedText, &value) != 0 || value == 0 {
-		return "", errSelectionUnavailable
+		return "", false, errSelectionUnavailable
 	}
 	defer cfRelease(value)
 	if cfGetTypeID(value) != cfStringGetTypeID() {
-		return "", errSelectionUnavailable
+		return "", false, errSelectionUnavailable
 	}
-	withPool(func() { text = goString(objc.ID(value)) })
-	return text, nil
+	withPool(func() { text = normalizeLineBreaks(goString(objc.ID(value))) })
+	if strings.TrimSpace(text) == "" {
+		return "", false, nil
+	}
+	role := axStringAttr(focused, kAXRole)
+	return text, axShouldPreferClipboard(focused, role), nil
+}
+
+func (d macDesktop) selectedText() (text string, err error) {
+	text, _, err = d.selectedTextDetail()
+	return text, err
 }
 
 func (macDesktop) press(code uint16) error {
@@ -284,18 +353,45 @@ func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, e
 		}
 		results := request.Send(sel("results"))
 		n := objc.Send[uint](results, sel("count"))
-		var lines []byte
-		for i := range n {
-			cand := results.Send(sel("objectAtIndex:"), i).Send(sel("topCandidates:"), uint(1)).Send(sel("firstObject"))
-			if cand == 0 {
-				continue
+		if msgRect != nil {
+			ocrLines := make([]ocrLine, 0, n)
+			for i := range n {
+				obs := results.Send(sel("objectAtIndex:"), i)
+				if obs == 0 {
+					continue
+				}
+				cand := obs.Send(sel("topCandidates:"), uint(1)).Send(sel("firstObject"))
+				if cand == 0 {
+					continue
+				}
+				s := goString(cand.Send(sel("string")))
+				if strings.TrimSpace(s) == "" {
+					continue
+				}
+				box := msgRect(obs, sel("boundingBox"))
+				ocrLines = append(ocrLines, ocrLine{
+					Text:   s,
+					X:      box.Origin.X,
+					Y:      box.Origin.Y,
+					Width:  box.Size.Width,
+					Height: box.Size.Height,
+				})
 			}
-			if len(lines) > 0 {
-				lines = append(lines, '\n')
+			text = formatOCRLines(ocrLines)
+		} else {
+			var lines []byte
+			for i := range n {
+				cand := results.Send(sel("objectAtIndex:"), i).Send(sel("topCandidates:"), uint(1)).Send(sel("firstObject"))
+				if cand == 0 {
+					continue
+				}
+				if len(lines) > 0 {
+					lines = append(lines, '\n')
+				}
+				lines = append(lines, goString(cand.Send(sel("string")))...)
 			}
-			lines = append(lines, goString(cand.Send(sel("string")))...)
+			text = normalizeLineBreaks(string(lines))
 		}
-		text = string(lines)
 	})
 	if err == nil {
 		err = ctx.Err()

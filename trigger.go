@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -17,11 +18,12 @@ const triggerSize = 30
 // selects text, with the selection trigger on. A click on it opens the
 // panel with the text.
 type trigger struct {
-	a     *app
-	win   *mygo.Window
-	text  string
-	timer *time.Timer
-	gen   int
+	a               *app
+	win             *mygo.Window
+	text            string
+	preferClipboard bool
+	timer           *time.Timer
+	gen             int
 }
 
 func newTrigger(a *app) *trigger { return &trigger{a: a} }
@@ -41,20 +43,29 @@ func (t *trigger) gesture(g string) {
 		if ownApp(app) || t.a.config().Blocked(app) {
 			return
 		}
-		text, err := t.a.desk.selectedText()
+		var text string
+		var preferClip bool
+		var err error
+		if r, ok := t.a.desk.(richSelectionReader); ok {
+			text, preferClip, err = r.selectedTextDetail()
+		} else {
+			text, err = t.a.desk.selectedText()
+		}
+		text = normalizeLineBreaks(text)
 		if err != nil || strings.TrimSpace(text) == "" {
 			return
 		}
 		mygo.RunOnMain(func() {
 			if gen == t.gen {
-				t.showAt(text, mygo.Screen.CursorScreenPoint())
+				t.showAt(text, preferClip, mygo.Screen.CursorScreenPoint())
 			}
 		})
 	}()
 }
 
-func (t *trigger) showAt(text string, at mygo.Point) {
+func (t *trigger) showAt(text string, preferClipboard bool, at mygo.Point) {
 	t.text = text
+	t.preferClipboard = preferClipboard
 	if t.win == nil {
 		t.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:        appName(),
@@ -93,16 +104,32 @@ func (t *trigger) hide() {
 
 func (t *trigger) open() {
 	text := t.text
+	preferClip := t.preferClipboard
 	t.gen++
 	t.hide()
 	a := t.a
-	a.onPanel(func() {
-		a.panel.loadSelection(text, true)
-		app := a.desk.frontmostApp()
-		a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
-		a.run()
-		a.show()
-	})
+	deliver := func(finalText string) {
+		a.onPanel(func() {
+			a.panel.loadSelection(finalText, true)
+			app := a.desk.frontmostApp()
+			a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
+			a.run()
+			a.show()
+		})
+	}
+	if preferClip && a.config().ClipboardFallback && a.desk.trusted() {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			clipText, err := copySelection(ctx, a.desk, a.clip)
+			cancel()
+			if err == nil && strings.TrimSpace(clipText) != "" {
+				text = normalizeLineBreaks(clipText)
+			}
+			deliver(text)
+		}()
+		return
+	}
+	deliver(text)
 }
 
 func (t *trigger) view() {

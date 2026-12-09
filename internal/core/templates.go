@@ -24,7 +24,7 @@ type Template struct {
 // BuiltinTemplates are the templates every installation has.
 var BuiltinTemplates = []Template{
 	{ID: "builtin.academic", Name: "学术润色翻译", Description: "保持术语准确，转为地道的学术表达", Builtin: true,
-		Prompt: "Translate the text into {{target_lang}} as polished academic writing. Keep technical terms accurate and consistent, use a formal register, and keep citations, formulas and numbers unchanged. Output only the translation.\n\n{{text}}"},
+		Prompt: "Translate the text into {{target_lang}} as polished academic writing. Keep technical terms accurate and consistent, use a formal register, preserve paragraph breaks and line breaks, and keep citations, formulas and numbers unchanged. Output only the translation.\n\n{{text}}"},
 	{ID: "builtin.email", Name: "中英邮件改写", Description: "将口语草稿转为礼貌清晰的商务邮件", Builtin: true,
 		Prompt: "Rewrite the draft below as a polite, clear business email in the same language as the draft, with a subject line, a greeting, short paragraphs and a sign-off. Output only the email.\n\n{{text}}"},
 	{ID: "builtin.points", Name: "提炼核心要点", Description: "提取 3–5 条结构化要点摘要", Builtin: true,
@@ -185,7 +185,8 @@ var RewriteStyles = []RewriteStyle{
 func TranslatePrompt(target string) string {
 	return "You are a professional translator. Translate the user's text into " + target + ". " +
 		"If the text is already in " + target + ", translate it into English instead. " +
-		"Preserve the meaning, tone, formatting, Markdown, code, URLs and line breaks. " +
+		"Strictly preserve paragraph breaks, blank lines, list items, headings, and intentional line breaks — do not merge separate paragraphs or distinct lines into a single block. " +
+		"Also preserve the meaning, tone, formatting, Markdown, code, and URLs. " +
 		"Output only the translation, with no explanations or notes."
 }
 
@@ -193,12 +194,12 @@ func TranslatePrompt(target string) string {
 // style's, or the user's own.
 func RewritePrompt(instruction string) string {
 	return "You rewrite text. Rewrite the user's text as follows: " + instruction + " " +
-		"Keep its meaning, its facts and its original language unless told otherwise. " +
+		"Keep its meaning, its facts, its paragraph breaks and line breaks (unless the instruction asks to restructure), and its original language unless told otherwise. " +
 		"Keep Markdown, code, URLs and names unchanged. Output only the rewritten text, with no explanations."
 }
 
 // OCRPrompt asks a vision model for a verbatim transcription.
-const OCRPrompt = "Transcribe all the text in this image exactly as written, keeping its line breaks and reading order. Output only the text, with no comments. If there is no text, output nothing."
+const OCRPrompt = "Transcribe all the text in this image faithfully in reading order. Preserve paragraphs (separate distinct paragraphs with a blank line), headings, lists, code blocks, and intentional line breaks. Do not merge separate paragraphs into one block. Output only the text, with no comments. If there is no text, output nothing."
 
 // ErrTemplateDraft is the user-visible failure of AI template drafting.
 var ErrTemplateDraft = errors.New("AI 没有返回可用的模板，请换个说法再试")

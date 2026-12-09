@@ -34,6 +34,36 @@ func TestRecognizeText(t *testing.T) {
 	}
 }
 
+// Vision OCR preserves paragraph breaks (\n\n) between visually separated paragraphs.
+func TestRecognizeTextPreservesParagraphBreaks(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")), s.Padding(28), s.Gap(36)).Children(func() {
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text("First paragraph explains the local-first design").Style(s.FontSize(22), s.TextColor(s.Hex("#000000")))
+				ui.Text("and continues smoothly onto a second line.").Style(s.FontSize(22), s.TextColor(s.Hex("#000000")))
+			})
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text("Second paragraph starts after a clear gap").Style(s.FontSize(22), s.TextColor(s.Hex("#000000")))
+				ui.Text("so paragraph breaks stay readable.").Style(s.FontSize(22), s.TextColor(s.Hex("#000000")))
+			})
+		})
+	}, 720, 320)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, tt.Image()); err != nil {
+		t.Fatal(err)
+	}
+	text, err := newDesktop().recognizeText(context.Background(), buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "First paragraph") || !strings.Contains(text, "Second paragraph") {
+		t.Fatalf("missing paragraphs in OCR output: %q", text)
+	}
+	if !strings.Contains(text, "\n\n") {
+		t.Fatalf("expected paragraph break (\\n\\n) in OCR output, got: %q", text)
+	}
+}
+
 func TestFrontmostApp(t *testing.T) {
 	if a := newDesktop().frontmostApp(); a.ID == "" && a.Name == "" {
 		t.Error("no frontmost app")

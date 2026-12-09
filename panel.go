@@ -588,7 +588,7 @@ func (p *panel) loadSessionIntoActive(sl core.PanelSlot, forceRefresh bool) {
 		p.sourceOpen.Set(sess.sourceOpen)
 	case core.InputClipboard:
 		if p.readClip != nil {
-			clipText := strings.TrimSpace(p.readClip())
+			clipText := strings.TrimSpace(normalizeLineBreaks(p.readClip()))
 			if clipText != "" && (forceRefresh || clipText != sess.lastSyncedInput) {
 				sess.lastSyncedInput = clipText
 				sess.input = clipText

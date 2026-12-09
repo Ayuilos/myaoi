@@ -22,7 +22,7 @@ var BuiltinFlows = []Flow{
 			{ID: "cleanup", Steps: []FlowStep{{ID: "unwrap", Name: "修复硬换行", Block: "transform", Config: map[string]any{"op": "unwrap_lines"}}}},
 			{ID: "read", Steps: []FlowStep{
 				{ID: "translation", Name: "学术中文译文", Block: "prompt", Config: map[string]any{
-					"prompt": "Translate the text below into polished academic {{target_lang}}. Preserve citations, formulas, numbers and technical terminology. Output only the translation.\n\n{{prev}}",
+					"prompt": "Translate the text below into polished academic {{target_lang}}. Preserve paragraph breaks, line breaks, citations, formulas, numbers and technical terminology. Output only the translation.\n\n{{prev}}",
 				}},
 				{ID: "points", Name: "核心要点与术语", Block: "prompt", Config: map[string]any{
 					"prompt": "Read the text below and output 3 to 5 concise bullet points in {{target_lang}}, followed by a short glossary of important technical terms. Output only the notes.\n\n{{prev}}",

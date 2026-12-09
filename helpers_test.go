@@ -115,8 +115,11 @@ type fakeDesktop struct {
 	selection string
 	// axEmpty makes selectedText return ("", nil) to simulate an AX-capable
 	// control confirming that nothing is selected.
-	axEmpty  bool
-	selDelay time.Duration
+	axEmpty bool
+	// preferClipboard simulates a rich/web AX element (e.g. AXWebArea) whose
+	// AXSelectedText drops paragraph breaks and should be upgraded via Cmd+C.
+	preferClipboard bool
+	selDelay        time.Duration
 	// copied is what Cmd+C copies to clip.
 	copied  string
 	clip    *fakeClipboard
@@ -165,22 +168,28 @@ func (d *fakeDesktop) setUntrusted(v bool) {
 	d.mu.Unlock()
 }
 
-func (d *fakeDesktop) selectedText() (string, error) {
+func (d *fakeDesktop) selectedTextDetail() (string, bool, error) {
 	d.mu.Lock()
 	delay := d.selDelay
 	sel := d.selection
 	axEmpty := d.axEmpty
+	preferClip := d.preferClipboard
 	d.mu.Unlock()
 	if delay > 0 {
 		time.Sleep(delay)
 	}
 	if sel != "" {
-		return sel, nil
+		return sel, preferClip, nil
 	}
 	if axEmpty {
-		return "", nil
+		return "", false, nil
 	}
-	return "", errSelectionUnavailable
+	return "", false, errSelectionUnavailable
+}
+
+func (d *fakeDesktop) selectedText() (string, error) {
+	text, _, err := d.selectedTextDetail()
+	return text, err
 }
 func (d *fakeDesktop) pressCopy() error {
 	d.mu.Lock()

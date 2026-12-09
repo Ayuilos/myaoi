@@ -123,3 +123,75 @@ func TestCopySelectionDetectsIdenticalText(t *testing.T) {
 		t.Fatalf("got %q, err %v, clipboard %q", got, err, clip.ReadText())
 	}
 }
+
+func TestNormalizeLineBreaks(t *testing.T) {
+	in := "p1\r\np2\rp3\u2028p4\u2029p5"
+	want := "p1\np2\np3\np4\np5"
+	if got := normalizeLineBreaks(in); got != want {
+		t.Fatalf("normalizeLineBreaks(%q) = %q, want %q", in, got, want)
+	}
+}
+
+func TestReadSelectionUpgradesRichAXViaClipboard(t *testing.T) {
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{
+		clip:            clip,
+		selection:       "Para1Para2",
+		preferClipboard: true,
+		copied:          "Para1\r\n\r\nPara2",
+	}
+	got := readSelection(context.Background(), d, clip, true)
+	if got != "Para1\n\nPara2" {
+		t.Fatalf("got %q, want %q", got, "Para1\n\nPara2")
+	}
+	if clip.ReadText() != "mine" {
+		t.Fatalf("clipboard not restored: %q", clip.ReadText())
+	}
+	if len(d.presses) != 1 || d.presses[0] != "copy" {
+		t.Fatalf("presses = %v, want [copy]", d.presses)
+	}
+}
+
+func TestReadSelectionRichAXFallbackWhenCopyEmptyOrDisabled(t *testing.T) {
+	// Clipboard copy returns empty (e.g. copy blocked by page): falls back to normalized AX text.
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{
+		clip:            clip,
+		selection:       "Line1\rLine2",
+		preferClipboard: true,
+		copied:          "",
+	}
+	if got := readSelection(context.Background(), d, clip, true); got != "Line1\nLine2" {
+		t.Fatalf("fallback on empty copy = %q, want %q", got, "Line1\nLine2")
+	}
+
+	// ClipboardFallback disabled: skips Cmd+C and returns normalized AX text.
+	d2 := &fakeDesktop{
+		clip:            clip,
+		selection:       "Line1\u2028Line2",
+		preferClipboard: true,
+		copied:          "Line1\n\nLine2",
+	}
+	if got := readSelection(context.Background(), d2, clip, false); got != "Line1\nLine2" || len(d2.presses) != 0 {
+		t.Fatalf("useClipboard=false got %q, presses %v", got, d2.presses)
+	}
+}
+
+func TestReadSelectionRichAXConfirmedEmptySkipsCopy(t *testing.T) {
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{
+		clip:            clip,
+		axEmpty:         true,
+		preferClipboard: true,
+		copied:          "should not copy",
+	}
+	start := time.Now()
+	got := readSelection(context.Background(), d, clip, true)
+	elapsed := time.Since(start)
+	if got != "" || len(d.presses) != 0 || clip.writes != 0 {
+		t.Fatalf("got %q, presses %v, writes %d", got, d.presses, clip.writes)
+	}
+	if elapsed > 100*time.Millisecond {
+		t.Errorf("confirmed-empty rich AX took %v, want fast return", elapsed)
+	}
+}

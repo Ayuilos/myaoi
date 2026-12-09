@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -56,6 +57,25 @@ type clipboardCounter interface {
 // background pre-loading of platform libraries at startup.
 type warmer interface {
 	warmUp()
+}
+
+// richSelectionReader is an optional richer selection interface that also
+// reports whether the Accessibility result came from a web/document element
+// (such as AXWebArea, AXGroup, AXStaticText, or a DOM AXTextArea) whose
+// AXSelectedText is known to strip paragraph breaks and should be upgraded via
+// Cmd+C when clipboard fallback is allowed.
+type richSelectionReader interface {
+	selectedTextDetail() (text string, preferClipboard bool, err error)
+}
+
+// normalizeLineBreaks converts platform and Unicode line/paragraph separators
+// (\r\n, bare \r, U+2028, U+2029) into standard '\n' so MyGo text layout,
+// LLM prompts, and pipelines preserve every line and paragraph break.
+func normalizeLineBreaks(s string) string {
+	if !strings.ContainsAny(s, "\r\u2028\u2029") {
+		return s
+	}
+	return strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n").Replace(s)
 }
 
 // desktopApp describes a locally running or installed desktop application
@@ -187,17 +207,31 @@ func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error)
 }
 
 // readSelection returns the text selected in the app the user is in, by
-// asking the system and, if allowed and AX could not determine the selection,
-// by copying it.
+// asking the system and, if allowed and AX could not determine the selection
+// (or came from a rich web/document element whose AXSelectedText drops
+// paragraph breaks), by copying it.
 func readSelection(ctx context.Context, d desktop, cb clipboard, useClipboard bool) string {
-	if t, err := d.selectedText(); err == nil {
-		return t
+	if r, ok := d.(richSelectionReader); ok {
+		axText, preferClipboard, err := r.selectedTextDetail()
+		if err == nil {
+			if strings.TrimSpace(axText) == "" {
+				return ""
+			}
+			if preferClipboard && useClipboard && d.trusted() {
+				if clipText, cerr := copySelection(ctx, d, cb); cerr == nil && strings.TrimSpace(clipText) != "" {
+					return normalizeLineBreaks(clipText)
+				}
+			}
+			return normalizeLineBreaks(axText)
+		}
+	} else if t, err := d.selectedText(); err == nil {
+		return normalizeLineBreaks(t)
 	}
 	if !useClipboard || !d.trusted() {
 		return ""
 	}
 	t, _ := copySelection(ctx, d, cb)
-	return t
+	return normalizeLineBreaks(t)
 }
 
 // pasteText replaces the selection of the app the user is in with text,
