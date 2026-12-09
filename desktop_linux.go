@@ -47,7 +47,14 @@ func (d linuxDesktop) selectedText() (string, error) {
 	} else {
 		out, err = run(ctx, []string{"xclip", "-o", "-selection", "primary"}, []string{"xsel", "-o", "-p"})
 	}
-	return string(out), err
+	if err != nil {
+		return "", err
+	}
+	text := string(out)
+	if strings.TrimSpace(text) == "" {
+		return "", errSelectionUnavailable
+	}
+	return text, nil
 }
 
 func (d linuxDesktop) press(key string) error {

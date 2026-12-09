@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo/plugins/permissionflow"
@@ -398,6 +400,61 @@ func TestSummonBlockedApp(t *testing.T) {
 	h.a.summon()
 	if h.shown != 1 || h.a.panel.input.Peek() != "" {
 		t.Errorf("shown %d, input %q", h.shown, h.a.panel.input.Peek())
+	}
+}
+
+func TestSummonShowsInactiveImmediatelyAndCancelsOnRetoggle(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	h.desk.selDelay = 80 * time.Millisecond
+	h.desk.selection = "late"
+
+	h.a.summon()
+	h.mu.Lock()
+	inactive := h.shownInactive
+	h.mu.Unlock()
+	if inactive != 1 || h.shown != 0 {
+		t.Fatalf("immediately after summon: shownInactive=%d, shown=%d; want 1, 0", inactive, h.shown)
+	}
+
+	// Re-pressing the shortcut while still summoning hides and cancels the stale capture.
+	h.a.summon()
+	if h.hidden != 1 {
+		t.Fatalf("re-toggle hidden=%d, want 1", h.hidden)
+	}
+	time.Sleep(150 * time.Millisecond)
+	h.tt.Frame()
+	if h.shown != 0 || h.a.panel.input.Peek() != "" {
+		t.Errorf("canceled summon still completed: shown=%d, input=%q", h.shown, h.a.panel.input.Peek())
+	}
+}
+
+func TestFirstLineAndKeyForHugeInput(t *testing.T) {
+	cjk := firstLine(strings.Repeat("汉", 10000))
+	if !utf8.ValidString(cjk) {
+		t.Fatalf("firstLine produced invalid UTF-8")
+	}
+	if want := strings.Repeat("汉", maxPreviewRunes) + " …"; cjk != want {
+		t.Fatalf("cjk firstLine runes=%d, want %d", utf8.RuneCountInString(cjk), utf8.RuneCountInString(want))
+	}
+	ascii := firstLine(strings.Repeat("a", 5000))
+	if want := strings.Repeat("a", maxPreviewRunes) + " …"; ascii != want {
+		t.Fatalf("ascii firstLine len=%d, want %d", len(ascii), len(want))
+	}
+
+	p := newPanel(testConfig())
+	hugeA := strings.Repeat("x", 100_000) + "A"
+	hugeB := strings.Repeat("x", 100_000) + "B"
+	kA1 := p.keyFor("slot", "flow", "en", 0, "", hugeA, false)
+	kA2 := p.keyFor("slot", "flow", "en", 0, "", "  "+hugeA+"\n", false)
+	kB := p.keyFor("slot", "flow", "en", 0, "", hugeB, false)
+	if len(kA1) >= 160 || len(kB) >= 160 {
+		t.Fatalf("huge input key not hashed: len(kA1)=%d, len(kB)=%d", len(kA1), len(kB))
+	}
+	if kA1 != kA2 {
+		t.Errorf("trimmed equal huge inputs produced different keys")
+	}
+	if kA1 == kB {
+		t.Errorf("distinct huge inputs collided")
 	}
 }
 

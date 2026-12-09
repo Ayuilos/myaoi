@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -15,7 +14,12 @@ import (
 // desktop_linux.go) and tests fake.
 type desktop interface {
 	// selectedText returns the text selected in the app the user is in,
-	// without changing anything: "" when it does not tell.
+	// without changing anything:
+	//   - (nonEmpty, nil): selection read directly from OS/accessibility.
+	//   - ("", nil): OS/accessibility confirmed the focused control has no
+	//     selection (skip clipboard fallback).
+	//   - ("", errSelectionUnavailable) or any error: selection could not be
+	//     read via OS/accessibility (may fall back to Cmd/Ctrl+C).
 	selectedText() (string, error)
 	// pressCopy and pressPaste press Cmd/Ctrl+C and +V in that app.
 	pressCopy() error
@@ -36,7 +40,37 @@ type desktop interface {
 	watchMouse(fn func(gesture string)) (stop func(), err error)
 }
 
-var errCaptureCanceled = errors.New("capture canceled")
+var (
+	errCaptureCanceled      = errors.New("capture canceled")
+	errSelectionUnavailable = errors.New("selection unavailable")
+)
+
+// clipboardCounter is an optional interface implemented by desktops or
+// clipboards that can report a monotonic clipboard change counter without
+// reading or clearing clipboard payloads.
+type clipboardCounter interface {
+	clipboardChangeCount() (int64, bool)
+}
+
+// warmer is an optional interface implemented by desktops that benefit from
+// background pre-loading of platform libraries at startup.
+type warmer interface {
+	warmUp()
+}
+
+func clipboardCount(d desktop, cb clipboard) (int64, bool) {
+	if c, ok := d.(clipboardCounter); ok {
+		if n, ok := c.clipboardChangeCount(); ok {
+			return n, true
+		}
+	}
+	if c, ok := cb.(clipboardCounter); ok {
+		if n, ok := c.clipboardChangeCount(); ok {
+			return n, true
+		}
+	}
+	return 0, false
+}
 
 // clipboard is the system clipboard (systemClipboard).
 type clipboard interface {
@@ -70,6 +104,26 @@ func snapshotClipboard(cb clipboard) (transfer.Data, bool) {
 // what it copies, then puts back what the clipboard held.
 func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error) {
 	saved, hasSaved := snapshotClipboard(cb)
+	if before, ok := clipboardCount(d, cb); ok {
+		if err := d.pressCopy(); err != nil {
+			return "", err
+		}
+		for range 60 {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(5 * time.Millisecond):
+			}
+			if cur, ok := clipboardCount(d, cb); ok && cur != before {
+				t := cb.ReadText()
+				if hasSaved {
+					_ = cb.Write(saved)
+				}
+				return t, nil
+			}
+		}
+		return "", nil
+	}
 	if hasSaved || cb.ReadText() != "" {
 		if err := cb.Write(transfer.Data{}); err != nil {
 			return "", err
@@ -81,11 +135,11 @@ func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error)
 	if err := d.pressCopy(); err != nil {
 		return "", err
 	}
-	for range 20 {
+	for range 60 {
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
-		case <-time.After(25 * time.Millisecond):
+		case <-time.After(5 * time.Millisecond):
 		}
 		if t := cb.ReadText(); t != "" {
 			return t, nil
@@ -95,9 +149,10 @@ func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error)
 }
 
 // readSelection returns the text selected in the app the user is in, by
-// asking the system and, if allowed, by copying it.
+// asking the system and, if allowed and AX could not determine the selection,
+// by copying it.
 func readSelection(ctx context.Context, d desktop, cb clipboard, useClipboard bool) string {
-	if t, err := d.selectedText(); err == nil && strings.TrimSpace(t) != "" {
+	if t, err := d.selectedText(); err == nil {
 		return t
 	}
 	if !useClipboard || !d.trusted() {

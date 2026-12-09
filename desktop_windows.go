@@ -48,7 +48,12 @@ func newDesktop() desktop { return winDesktop{} }
 
 func (winDesktop) trusted() bool { return true }
 
-func (winDesktop) selectedText() (string, error) { return "", nil }
+func (winDesktop) selectedText() (string, error) { return "", errSelectionUnavailable }
+
+func (winDesktop) clipboardChangeCount() (int64, bool) {
+	seq, _, _ := procGetClipboardSequence.Call()
+	return int64(seq), true
+}
 
 // waitForModifiers waits a moment for the user to let go of the keys of
 // the shortcut, which would otherwise join the keys pressed.

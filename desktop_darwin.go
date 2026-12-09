@@ -141,6 +141,24 @@ type macDesktop struct{}
 
 func newDesktop() desktop { return macDesktop{} }
 
+func (macDesktop) warmUp() { _ = loadMac() }
+
+func (macDesktop) clipboardChangeCount() (int64, bool) {
+	if loadMac() != nil {
+		return 0, false
+	}
+	var count int64
+	var ok bool
+	withPool(func() {
+		pb := class("NSPasteboard").Send(sel("generalPasteboard"))
+		if pb != 0 {
+			count = objc.Send[int64](pb, sel("changeCount"))
+			ok = true
+		}
+	})
+	return count, ok
+}
+
 func (macDesktop) trusted() bool { return loadMac() == nil && axIsProcessTrusted() }
 
 func (d macDesktop) selectedText() (text string, err error) {
@@ -148,27 +166,28 @@ func (d macDesktop) selectedText() (text string, err error) {
 		return "", err
 	}
 	if !axIsProcessTrusted() {
-		return "", nil
+		return "", errSelectionUnavailable
 	}
 	system := axCreateSystemWide()
 	defer cfRelease(system)
 	// An app that hangs does not hang the shortcut.
-	axSetMessagingTimeout(system, 0.3)
+	axSetMessagingTimeout(system, 0.25)
 	var focused uintptr
 	if axCopyAttributeValue(system, kAXFocusedUIElement, &focused) != 0 || focused == 0 {
-		return "", nil
+		return "", errSelectionUnavailable
 	}
 	defer cfRelease(focused)
 	if cfGetTypeID(focused) != axUIElementGetTypeID() {
-		return "", nil
+		return "", errSelectionUnavailable
 	}
+	axSetMessagingTimeout(focused, 0.25)
 	var value uintptr
 	if axCopyAttributeValue(focused, kAXSelectedText, &value) != 0 || value == 0 {
-		return "", nil
+		return "", errSelectionUnavailable
 	}
 	defer cfRelease(value)
 	if cfGetTypeID(value) != cfStringGetTypeID() {
-		return "", nil
+		return "", errSelectionUnavailable
 	}
 	withPool(func() { text = goString(objc.ID(value)) })
 	return text, nil
@@ -194,7 +213,7 @@ func (macDesktop) press(code uint16) error {
 		cgEventPost(hidEventTap, ev)
 		cfRelease(ev)
 		if down {
-			time.Sleep(10 * time.Millisecond)
+			time.Sleep(4 * time.Millisecond)
 		}
 	}
 	return nil

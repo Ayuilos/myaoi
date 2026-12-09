@@ -55,8 +55,12 @@ type app struct {
 	// panelKeys and ocrKeys are the global shortcuts registered.
 	panelKeys, ocrKeys string
 	quitting           bool
-	stopMouse          func()
-	captureCancel      context.CancelFunc
+	stopMouse            func()
+	captureCancel        context.CancelFunc
+	summonMu             sync.Mutex
+	summonGen            uint64
+	summonActive         bool
+	summonCancel         context.CancelFunc
 	dataDir              string
 	ipcMu                sync.Mutex
 	ipcServer            *ipc.Server
@@ -66,6 +70,7 @@ type app struct {
 	// Seams, which tests replace.
 	hide            func()
 	show            func()
+	showInactive    func()
 	visible         func() bool
 	openSettings    func(tab int, template string)
 	registerKeys    func() []string
@@ -98,8 +103,12 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	snap := kernel.Snapshot()
 	a.panel = newPanel(snap.Config)
 	a.panel.sync(a, snap)
-	a.hide = func() { a.panelWin.Hide() }
+	a.hide = func() {
+		a.cancelSummon()
+		a.panelWin.Hide()
+	}
 	a.show = a.showPanel
+	a.showInactive = a.showPanelInactive
 	// A panel left behind another app shows again rather than hides.
 	a.visible = func() bool { return a.panelWin.IsVisible() && a.panelWin.IsFocused() }
 	a.openSettings = func(tab int, template string) {
@@ -331,9 +340,9 @@ func (a *app) applyPanelHeight(h int) {
 	}
 }
 
-// showPanel centers the panel on the display with the pointer, anchored near
+// positionPanel centers the panel on the display with the pointer, anchored near
 // the upper quarter using the expanded height so compact ↔ expanded never jumps.
-func (a *app) showPanel() {
+func (a *app) positionPanel() {
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
 	w, _ := a.panelWin.Size()
 	if w <= 0 {
@@ -341,9 +350,84 @@ func (a *app) showPanel() {
 	}
 	y := d.WorkArea.Y + max(56, (d.WorkArea.Height-panelHeight)/4)
 	a.panelWin.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, y)
-	a.panelWin.Show()
-	a.panelWin.Focus()
+}
+
+// showPanelInactive brings the panel on screen immediately without taking
+// keyboard focus from the frontmost app, so AX / Cmd+C selection capture can
+// finish in the background while the user already sees the panel.
+func (a *app) showPanelInactive() {
+	if a.panelWin == nil || a.panelWin.IsDestroyed() {
+		return
+	}
+	a.positionPanel()
+	a.panelWin.ShowInactive()
+}
+
+// showPanel centers and shows the panel, or focuses it in place if it is
+// already visible from showPanelInactive.
+func (a *app) showPanel() {
+	if a.panelWin == nil || a.panelWin.IsDestroyed() {
+		return
+	}
+	if !a.panelWin.IsVisible() {
+		a.positionPanel()
+		a.panelWin.Show()
+	} else {
+		a.panelWin.Focus()
+	}
 	a.panelWin.Update(a.panel.focus)
+}
+
+func (a *app) beginSummon() (uint64, context.Context) {
+	a.summonMu.Lock()
+	if a.summonCancel != nil {
+		a.summonCancel()
+	}
+	a.summonGen++
+	gen := a.summonGen
+	a.summonActive = true
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	a.summonCancel = cancel
+	a.summonMu.Unlock()
+	return gen, ctx
+}
+
+func (a *app) summonCurrent(gen uint64) bool {
+	a.summonMu.Lock()
+	defer a.summonMu.Unlock()
+	return a.summonActive && a.summonGen == gen
+}
+
+func (a *app) finishSummon(gen uint64) {
+	a.summonMu.Lock()
+	var cancel context.CancelFunc
+	if a.summonGen == gen {
+		a.summonActive = false
+		cancel = a.summonCancel
+		a.summonCancel = nil
+	}
+	a.summonMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (a *app) cancelSummon() {
+	a.summonMu.Lock()
+	a.summonGen++
+	a.summonActive = false
+	cancel := a.summonCancel
+	a.summonCancel = nil
+	a.summonMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (a *app) summoning() bool {
+	a.summonMu.Lock()
+	defer a.summonMu.Unlock()
+	return a.summonActive
 }
 
 // ownApp reports whether app is Myaoi itself.
@@ -354,26 +438,40 @@ func ownApp(app appInfo) bool {
 // summon toggles the panel: shown with the text selected in the app the
 // user is in, which it then translates.
 func (a *app) summon() {
-	if a.visible() {
+	if a.visible() || a.summoning() {
 		a.hide()
 		return
 	}
+	cfg := a.config()
 	app := a.desk.frontmostApp()
-	if ownApp(app) || a.config().Blocked(app) {
+	if ownApp(app) || cfg.Blocked(app) {
 		a.show()
 		return
 	}
-	useClipboard := a.config().ClipboardFallback
+	if !a.desk.trusted() {
+		a.onPanel(func() {
+			a.panel.axMissing.Set(true)
+			a.show()
+		})
+		return
+	}
+	gen, ctx := a.beginSummon()
+	if a.showInactive != nil {
+		a.showInactive()
+	}
+	useClipboard := cfg.ClipboardFallback
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
-		defer cancel()
-		trusted := a.desk.trusted()
-		var text string
-		if trusted {
-			text = readSelection(ctx, a.desk, a.clip, useClipboard)
+		text := readSelection(ctx, a.desk, a.clip, useClipboard)
+		if !a.summonCurrent(gen) {
+			a.finishSummon(gen)
+			return
 		}
 		a.onPanel(func() {
-			a.panel.axMissing.Set(!trusted)
+			if !a.summonCurrent(gen) {
+				return
+			}
+			a.finishSummon(gen)
+			a.panel.axMissing.Set(false)
 			if strings.TrimSpace(text) != "" {
 				// Compare against the selection-accepting slot (not an isolated screenshot tab).
 				cur, ok := a.panel.activeSlotPeek()
@@ -551,6 +649,12 @@ func (a *app) ready() {
 	a.setUpMouse()
 	a.setUpTray()
 	a.syncIPCServer()
+	go func() {
+		if w, ok := a.desk.(warmer); ok {
+			w.warmUp()
+		}
+		_ = mascot()
+	}()
 	mygo.App.OnLocaleChanged(func(string) { a.refreshLocaleChrome() })
 	if !a.config().Onboarded || !a.hasUsableProvider() {
 		a.showOnboarding()

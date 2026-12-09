@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/transfer"
 )
@@ -83,5 +84,42 @@ func TestPasteTextWhenClipboardReadFails(t *testing.T) {
 	}
 	if len(d.pasted) != 1 || d.pasted[0] != "result" {
 		t.Errorf("pasted %q", d.pasted)
+	}
+}
+
+func TestReadSelectionSkipsCopyWhenAXConfirmedEmpty(t *testing.T) {
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{clip: clip, axEmpty: true, copied: "should not copy"}
+	start := time.Now()
+	got := readSelection(context.Background(), d, clip, true)
+	elapsed := time.Since(start)
+	if got != "" || len(d.presses) != 0 || clip.writes != 0 {
+		t.Fatalf("got %q, presses %v, writes %d", got, d.presses, clip.writes)
+	}
+	if elapsed > 100*time.Millisecond {
+		t.Errorf("confirmed-empty AX took %v, want fast return", elapsed)
+	}
+}
+
+func TestCopySelectionZeroWritesWhenUnchanged(t *testing.T) {
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{clip: clip, copied: ""}
+	start := time.Now()
+	got, err := copySelection(context.Background(), d, clip)
+	elapsed := time.Since(start)
+	if err != nil || got != "" || clip.ReadText() != "mine" || clip.writes != 0 {
+		t.Fatalf("got %q, err %v, clipboard %q, writes %d", got, err, clip.ReadText(), clip.writes)
+	}
+	if elapsed > 650*time.Millisecond {
+		t.Errorf("unchanged copySelection took %v, want < 650ms", elapsed)
+	}
+}
+
+func TestCopySelectionDetectsIdenticalText(t *testing.T) {
+	clip := &fakeClipboard{text: "mine"}
+	d := &fakeDesktop{clip: clip, copied: "mine"}
+	got, err := copySelection(context.Background(), d, clip)
+	if err != nil || got != "mine" || clip.ReadText() != "mine" {
+		t.Fatalf("got %q, err %v, clipboard %q", got, err, clip.ReadText())
 	}
 }

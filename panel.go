@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -562,6 +564,10 @@ func (p *panel) listShownPeek() bool {
 
 func (p *panel) keyFor(slotID, flowID, target string, style int, custom, input string, usesRewrite bool) string {
 	in := strings.TrimSpace(input)
+	if len(in) > 256 {
+		sum := sha256.Sum256([]byte(in))
+		in = "sha256:" + hex.EncodeToString(sum[:])
+	}
 	if !usesRewrite {
 		style = 0
 		custom = ""
@@ -2150,10 +2156,30 @@ func (a *app) editTemplate(id string) {
 
 func (a *app) newTemplate() { a.editTemplate(newTemplateID) }
 
+const maxPreviewRunes = 240
+
 func firstLine(s string) string {
 	s = strings.TrimSpace(s)
+	truncated := false
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i] + " …"
+		s = s[:i]
+		truncated = true
+	}
+	// Cap rune length so huge single-line inputs (minified JSON, logs) never
+	// force the text shaper to lay out tens of thousands of glyphs.
+	if len(s) > maxPreviewRunes {
+		n := 0
+		for i := range s {
+			if n == maxPreviewRunes {
+				s = s[:i]
+				truncated = true
+				break
+			}
+			n++
+		}
+	}
+	if truncated {
+		return s + " …"
 	}
 	return s
 }

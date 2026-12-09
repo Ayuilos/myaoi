@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
@@ -55,6 +56,7 @@ func (m *memSecrets) Set(key string, v []byte) error {
 type fakeClipboard struct {
 	mu          sync.Mutex
 	text        string
+	seq         int64
 	readErr     error
 	readTextErr error
 	writes      int
@@ -82,6 +84,7 @@ func (c *fakeClipboard) Write(d transfer.Data) error {
 	}
 	c.mu.Lock()
 	c.writes++
+	c.seq++
 	c.text = string(b)
 	c.mu.Unlock()
 	return nil
@@ -93,12 +96,27 @@ func (c *fakeClipboard) ReadText() string {
 	return c.text
 }
 
-func (c *fakeClipboard) set(s string) { c.mu.Lock(); c.text = s; c.mu.Unlock() }
+func (c *fakeClipboard) set(s string) {
+	c.mu.Lock()
+	c.seq++
+	c.text = s
+	c.mu.Unlock()
+}
+
+func (c *fakeClipboard) clipboardChangeCount() (int64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.seq, true
+}
 
 // fakeDesktop is the desktop of the tests.
 type fakeDesktop struct {
 	mu        sync.Mutex
 	selection string
+	// axEmpty makes selectedText return ("", nil) to simulate an AX-capable
+	// control confirming that nothing is selected.
+	axEmpty  bool
+	selDelay time.Duration
 	// copied is what Cmd+C copies to clip.
 	copied  string
 	clip    *fakeClipboard
@@ -120,7 +138,23 @@ func (d *fakeDesktop) setUntrusted(v bool) {
 	d.mu.Unlock()
 }
 
-func (d *fakeDesktop) selectedText() (string, error) { return d.selection, nil }
+func (d *fakeDesktop) selectedText() (string, error) {
+	d.mu.Lock()
+	delay := d.selDelay
+	sel := d.selection
+	axEmpty := d.axEmpty
+	d.mu.Unlock()
+	if delay > 0 {
+		time.Sleep(delay)
+	}
+	if sel != "" {
+		return sel, nil
+	}
+	if axEmpty {
+		return "", nil
+	}
+	return "", errSelectionUnavailable
+}
 func (d *fakeDesktop) pressCopy() error {
 	d.mu.Lock()
 	d.presses = append(d.presses, "copy")
@@ -168,9 +202,10 @@ type harness struct {
 	reply      string
 	stream     core.StreamFunc
 	models     core.FetchModelsFunc
-	hidden     int
-	shown      int
-	visible    bool
+	hidden        int
+	shown         int
+	shownInactive int
+	visible       bool
 	opened     []string
 	screenOK   bool
 	guided     []permissionflow.Permission
@@ -225,8 +260,9 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 	a := newApp(kernel, h.desk, clip)
 	a.dataDir = dataDir
 	h.curLoc = "zh-Hans"
-	a.hide = func() { h.hidden++; h.visible = false }
+	a.hide = func() { a.cancelSummon(); h.hidden++; h.visible = false }
 	a.show = func() { h.shown++; h.visible = true }
+	a.showInactive = func() { h.mu.Lock(); h.shownInactive++; h.mu.Unlock() }
 	a.visible = func() bool { return h.visible }
 	a.openSettings = func(tab int, tpl string) { h.opened = append(h.opened, tabLabels()[tab]+":"+tpl) }
 	a.registerKeys = func() []string { return nil }
