@@ -249,6 +249,8 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		DataDir:           dataDir,
 		Secrets:           secrets,
 		WorkBuddyEndpoint: endpoint,
+		DisableDiscovery:  true,
+		DisableCatalog:    true,
 		SystemOCR:         h.desk.recognizeText,
 		Stream: func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
 			return h.stream(ctx, r, onDelta)

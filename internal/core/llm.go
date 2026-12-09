@@ -45,9 +45,24 @@ func endpoint(baseURL, path string) string {
 	return strings.TrimRight(strings.TrimSpace(baseURL), "/") + path
 }
 
+const (
+	// DefaultUserAgent identifies Myaoi to local gateways (such as Magpie) and
+	// upstream APIs cleanly.
+	DefaultUserAgent = "Myaoi"
+	// MagpieDefaultKey names Myaoi in Magpie's Usage, Requests log, and
+	// per-agent routing rules (see yetone/magpie docs/integrating.md).
+	MagpieDefaultKey = "magpie-myaoi"
+)
+
 func authorize(req *http.Request, kind, key string) {
-	req.Header.Set("Authorization", "Bearer "+key)
-	if kind == KindAnthropic {
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	if kind == KindMagpie && strings.TrimSpace(key) == "" {
+		key = MagpieDefaultKey
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	if kind == KindAnthropic && key != "" {
 		req.Header.Set("x-api-key", key)
 		req.Header.Set("anthropic-version", "2023-06-01")
 	}
@@ -160,8 +175,12 @@ func ListModels(ctx context.Context, client *http.Client, baseURL, kind, key str
 	}
 	var list struct {
 		Data []struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
+			ID          string `json:"id"`
+			Name        string `json:"name"`
+			DisplayName string `json:"display_name"`
+			Modalities  struct {
+				Input []string `json:"input"`
+			} `json:"modalities"`
 			Pricing struct {
 				Prompt     string `json:"prompt"`
 				Completion string `json:"completion"`
@@ -177,8 +196,14 @@ func ListModels(ctx context.Context, client *http.Client, baseURL, kind, key str
 		if id == "" {
 			continue
 		}
-		o := ModelOption{ID: id, Label: id}
-		if m.Name != "" && kind == KindOpenRouter {
+		o := ModelOption{
+			ID:     id,
+			Label:  id,
+			Images: slices.Contains(m.Modalities.Input, "image"),
+		}
+		if m.DisplayName != "" && kind == KindMagpie {
+			o.Label = m.DisplayName
+		} else if m.Name != "" && kind == KindOpenRouter {
 			o.Label = m.Name
 		}
 		if kind == KindOpenRouter {

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>欢迎使用喵译 - Myaoi</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-bright": "#faf9f7",
+            "primary-container": "#b75a39",
+            "secondary-fixed": "#ffdbd0",
+            "on-primary-fixed": "#390c00",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "tertiary-fixed": "#89f4f3",
+            "secondary": "#815343",
+            "surface-container-lowest": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "tertiary": "#006767",
+            "surface-container-low": "#f4f3f1",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-background": "#1a1c1b",
+            "surface-container-highest": "#e3e2e0",
+            "on-secondary-container": "#7a4c3d",
+            "surface-variant": "#e3e2e0",
+            "on-primary-container": "#fffbff",
+            "on-tertiary-container": "#f3fffe",
+            "on-error-container": "#93000a",
+            "outline": "#89726b",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary-fixed": "#ffdbd0",
+            "on-primary-fixed-variant": "#7c2e10",
+            "inverse-surface": "#2f3130",
+            "primary": "#984223",
+            "on-tertiary": "#ffffff",
+            "on-error": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "on-secondary-fixed": "#321207",
+            "inverse-on-surface": "#f1f1ef",
+            "surface-dim": "#dbdad8",
+            "background": "#faf9f7",
+            "on-tertiary-fixed": "#002020",
+            "surface-tint": "#9b4425",
+            "surface": "#faf9f7",
+            "primary-fixed-dim": "#ffb59c",
+            "inverse-primary": "#ffb59c",
+            "on-primary": "#ffffff",
+            "outline-variant": "#dcc1b9",
+            "on-surface": "#1a1c1b",
+            "error": "#ba1a1a",
+            "surface-container-high": "#e9e8e6",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-container": "#efeeec",
+            "tertiary-container": "#008282",
+            "on-surface-variant": "#55423c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .macos-window-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(26, 28, 27, 0.12),
+        0 8px 24px -6px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(220, 193, 185, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-screen flex items-center justify-center p-6 antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- macOS Onboarding Wizard Window (680x580 proportion) -->
+<main class="w-[680px] min-h-[580px] bg-surface-container-lowest/95 backdrop-blur-xl rounded-2xl macos-window-shadow flex flex-col justify-between overflow-hidden">
+<!-- Top Window Chrome & Progress Stepper -->
+<header class="pt-4 px-5 pb-2 flex flex-col gap-3">
+<!-- macOS Traffic Lights -->
+<div class="flex items-center justify-between">
+<div aria-label="Window controls" class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 border border-error/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-primary-fixed-dim border border-primary/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-fixed-dim border border-tertiary/20 inline-block"></span>
+</div>
+<span class="text-[11px] font-medium text-on-surface-variant/60 tracking-wide">Myaoi 喵译</span>
+<div class="w-12"></div>
+</div>
+<!-- 5-Step Horizontal Progress Stepper -->
+<nav aria-label="引导步骤" class="flex items-center justify-center w-full pt-1">
+<ol class="flex items-center gap-1.5 text-xs">
+<!-- Step 1: Active -->
+<li class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary text-on-primary font-medium shadow-sm">
+<span class="w-4 h-4 rounded-full bg-on-primary/20 text-on-primary text-[10px] font-semibold flex items-center justify-center">1</span>
+<span>欢迎</span>
+</li>
+<li aria-hidden="true" class="w-4 h-px bg-outline-variant/60"></li>
+<!-- Step 2 -->
+<li class="flex items-center gap-1.5 px-2 py-1 rounded-full text-on-surface-variant">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-medium flex items-center justify-center">2</span>
+<span>系统权限</span>
+</li>
+<li aria-hidden="true" class="w-4 h-px bg-outline-variant/60"></li>
+<!-- Step 3 -->
+<li class="flex items-center gap-1.5 px-2 py-1 rounded-full text-on-surface-variant">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-medium flex items-center justify-center">3</span>
+<span>连接 AI</span>
+</li>
+<li aria-hidden="true" class="w-4 h-px bg-outline-variant/60"></li>
+<!-- Step 4 -->
+<li class="flex items-center gap-1.5 px-2 py-1 rounded-full text-on-surface-variant">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-medium flex items-center justify-center">4</span>
+<span>快捷键与偏好</span>
+</li>
+<li aria-hidden="true" class="w-4 h-px bg-outline-variant/60"></li>
+<!-- Step 5 -->
+<li class="flex items-center gap-1.5 px-2 py-1 rounded-full text-on-surface-variant">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-medium flex items-center justify-center">5</span>
+<span>试译与就绪</span>
+</li>
+</ol>
+</nav>
+</header>
+<!-- Main Content Area -->
+<div class="px-8 py-4 flex-1 flex flex-col justify-center gap-6">
+<!-- Hero Section -->
+<section class="flex flex-col items-center text-center">
+<!-- Minimalist Book-Cat Mascot Badge -->
+<div class="w-16 h-16 rounded-2xl bg-surface-container-low border border-outline-variant/50 flex items-center justify-center mb-3.5 shadow-sm">
+<svg aria-label="喵译书猫图标" fill="none" height="42" viewbox="0 0 48 48" width="42" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears -->
+<path d="M12 17L15 8L21 14H27L33 8L36 17" fill="#b75a39" stroke="#984223" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"></path>
+<!-- Terracotta Book Cover -->
+<rect fill="#b75a39" height="24" rx="4" stroke="#984223" stroke-width="2" width="30" x="9" y="14"></rect>
+<!-- Cream Pages -->
+<path d="M13 17.5C13 16.6716 13.6716 16 14.5 16H23V34H14.5C13.6716 34 13 33.3284 13 32.5V17.5Z" fill="#ffdbd0"></path>
+<path d="M25 16H33.5C34.3284 16 35 16.6716 35 17.5V32.5C35 33.3284 34.3284 34 33.5 34H25V16Z" fill="#faf9f7"></path>
+<!-- Spine -->
+<line stroke="#984223" stroke-width="1.5" x1="24" x2="24" y1="16" y2="34"></line>
+<!-- Minimalist Cat Eyes & Whiskers on Pages -->
+<circle cx="18.5" cy="23.5" fill="#1a1c1b" r="1.4"></circle>
+<circle cx="29.5" cy="23.5" fill="#1a1c1b" r="1.4"></circle>
+<path d="M22.5 26.5C23.2 27.3 24.8 27.3 25.5 26.5" stroke="#984223" stroke-linecap="round" stroke-width="1.6"></path>
+</svg>
+</div>
+<h1 class="text-2xl font-semibold text-on-surface tracking-tight">欢迎使用喵译</h1>
+</section>
+<!-- 3-Column Value Highlights Row -->
+<section aria-label="核心功能亮点" class="grid gap-3 grid-cols-4"><div class="bg-surface-container-low/80 border border-outline-variant/40 rounded-xl p-3 flex flex-col items-center justify-center gap-2 text-center"><div class="w-8 h-8 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">bolt</span></div><span class="text-xs font-medium text-on-surface">划词翻译</span></div><div class="bg-surface-container-low/80 border border-outline-variant/40 rounded-xl p-3 flex flex-col items-center justify-center gap-2 text-center"><div class="w-8 h-8 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">crop_free</span></div><span class="text-xs font-medium text-on-surface">截图识字</span></div><div class="bg-surface-container-low/80 border border-outline-variant/40 rounded-xl p-3 flex flex-col items-center justify-center gap-2 text-center"><div class="w-8 h-8 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">format_align_left</span></div><span class="text-xs font-medium text-on-surface">文本重排</span></div><div class="bg-surface-container-low/80 border border-outline-variant/40 rounded-xl p-3 flex flex-col items-center justify-center gap-2 text-center"><div class="w-8 h-8 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">grid_view</span></div><span class="text-xs font-medium text-on-surface">自定义流水线</span></div></section>
+<!-- Live Preferences Preview Card -->
+<section aria-label="偏好设置预览" class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-4 grid grid-cols-2 gap-6 items-center">
+<!-- Left Column: Interface Language -->
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-medium text-on-surface" for="lang-select">界面语言</label>
+<div class="relative">
+<select class="w-full appearance-none bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 pr-8 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors cursor-pointer" id="lang-select">
+<option selected="" value="zh-CN">简体中文</option>
+<option value="zh-TW">繁體中文</option>
+<option value="en">English</option>
+</select>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Right Column: Appearance Theme -->
+<div class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-on-surface">外观主题</span>
+<div aria-label="外观主题" class="grid grid-cols-3 p-1 bg-surface-container-high/80 rounded-lg border border-outline-variant/30" id="theme-segmented" role="radiogroup">
+<button class="theme-btn px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-lowest text-primary shadow-sm transition-all" data-theme="light" type="button">
+              浅色
+            </button>
+<button class="theme-btn px-2.5 py-1 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-theme="dark" type="button">
+              深色
+            </button>
+<button class="theme-btn px-2.5 py-1 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" data-theme="system" type="button">
+              跟随系统
+            </button>
+</div>
+</div>
+</section>
+</div>
+<!-- Footer Action Bar -->
+<footer class="px-6 py-4 border-t border-outline-variant/40 bg-surface-container-lowest/80 flex items-center justify-between">
+<button class="text-xs font-medium text-on-surface-variant hover:text-on-surface px-2 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+        跳过引导
+      </button>
+<button class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-medium shadow-sm active:scale-[0.98] transition-all" type="button">
+<span>开始配置</span>
+<span class="text-sm leading-none">→</span>
+</button>
+</footer>
+</main>
+<script>
+    // Interactive 3-way segmented control for Appearance Theme preview
+    const themeButtons = document.querySelectorAll('.theme-btn');
+    themeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeButtons.forEach((b) => {
+          b.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-sm');
+          b.classList.add('text-on-surface-variant', 'hover:text-on-surface');
+        });
+        btn.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant', 'hover:text-on-surface');
+      });
+    });
+  </script>
+</body></html>

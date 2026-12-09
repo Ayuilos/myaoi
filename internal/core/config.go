@@ -21,7 +21,10 @@ const (
 	KindOpenAI     = "openai"
 	KindAnthropic  = "anthropic"
 	KindGemini     = "gemini"
+	KindMagpie     = "magpie"
 	KindCustom     = "custom"
+
+	MagpieDefaultBaseURL = "http://127.0.0.1:3425/v1"
 )
 
 // Provider groups of the onboarding and the settings: "cn" are the
@@ -45,6 +48,7 @@ var ProviderKinds = []ProviderKind{
 	{KindOpenAI, "OpenAI", "https://api.openai.com/v1", GroupGlobal},
 	{KindAnthropic, "Anthropic", "https://api.anthropic.com/v1", GroupGlobal},
 	{KindGemini, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", GroupGlobal},
+	{KindMagpie, "Magpie", MagpieDefaultBaseURL, GroupCustom},
 	{KindCustom, "OpenAI 兼容", "http://127.0.0.1:11434/v1", GroupCustom},
 }
 
@@ -83,7 +87,7 @@ func KindBaseURL(kind string) string {
 // may use an account sign-in instead, and a custom endpoint may be open.
 func KindUsesKey(kind string) bool {
 	switch kind {
-	case KindCustom, KindWorkbuddy:
+	case KindCustom, KindWorkbuddy, KindMagpie:
 		return false
 	}
 	return true
@@ -92,11 +96,12 @@ func KindUsesKey(kind string) bool {
 // Provider is a configured AI service. Its API key is kept in the secret
 // store under SecretKey, never in Config.
 type Provider struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind"`
-	Name    string `json:"name"`
-	BaseURL string `json:"baseURL"`
-	Model   string `json:"model"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	BaseURL   string `json:"baseURL"`
+	Model     string `json:"model"`
+	CatalogID string `json:"catalogID,omitempty"`
 }
 
 // SecretKey is the secret-store key of the provider's API key.

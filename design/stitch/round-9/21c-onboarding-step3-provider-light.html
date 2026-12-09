@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 连接你的 AI 服务</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-container": "#b75a39",
+            "on-surface-variant": "#55423c",
+            "background": "#faf9f7",
+            "inverse-surface": "#2f3130",
+            "surface-container": "#efeeec",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-surface": "#1a1c1b",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#f1f1ef",
+            "on-primary-container": "#fffbff",
+            "on-secondary": "#ffffff",
+            "on-background": "#1a1c1b",
+            "surface": "#faf9f7",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-container-high": "#e9e8e6",
+            "error": "#ba1a1a",
+            "surface-bright": "#faf9f7",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-secondary-container": "#7a4c3d",
+            "on-tertiary-fixed": "#002020",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed": "#321207",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary": "#ffffff",
+            "tertiary": "#006767",
+            "outline": "#89726b",
+            "surface-tint": "#9b4425",
+            "surface-variant": "#e3e2e0",
+            "on-tertiary-container": "#f3fffe",
+            "outline-variant": "#dcc1b9",
+            "primary": "#984223",
+            "primary-fixed": "#ffdbd0",
+            "primary-fixed-dim": "#ffb59c",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container-low": "#f4f3f1",
+            "secondary-container": "#fec1ad",
+            "on-primary-fixed": "#390c00",
+            "on-error-container": "#93000a",
+            "surface-container-highest": "#e3e2e0",
+            "surface-dim": "#dbdad8",
+            "tertiary-container": "#008282",
+            "secondary": "#815343"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", "Noto Sans SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .macos-window-shadow {
+      box-shadow:
+        0 28px 64px -16px rgba(26, 28, 27, 0.14),
+        0 8px 24px -6px rgba(26, 28, 27, 0.06),
+        0 0 0 1px rgba(26, 28, 27, 0.06);
+    }
+    .traffic-red { background-color: #ff5f57; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+    .traffic-yellow { background-color: #febc2e; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+    .traffic-green { background-color: #28c840; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+  </style>
+</head>
+<body class="min-h-screen bg-background text-on-surface flex items-center justify-center p-6 selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- macOS Native Onboarding Wizard Window (680x580 proportion) -->
+<main class="w-full max-w-[680px] min-h-[580px] bg-surface-container-lowest/90 backdrop-blur-xl rounded-xl macos-window-shadow flex flex-col overflow-hidden">
+<!-- macOS Window Titlebar -->
+<header class="h-10 px-4 flex items-center justify-between bg-surface-container-low/70 border-b border-outline-variant/40 select-none shrink-0">
+<!-- Traffic Lights -->
+<div class="flex items-center gap-2 w-20">
+<span class="w-3 h-3 rounded-full traffic-red inline-block"></span>
+<span class="w-3 h-3 rounded-full traffic-yellow inline-block"></span>
+<span class="w-3 h-3 rounded-full traffic-green inline-block"></span>
+</div>
+<!-- Centered Window Title -->
+<div class="text-[13px] font-semibold text-on-surface/85 tracking-tight">
+        Myaoi 喵译
+      </div>
+<!-- Right Spacer for Symmetry -->
+<div class="w-20"></div>
+</header>
+<!-- Wizard Content Body -->
+<div class="flex-1 px-7 pt-5 pb-4 flex flex-col justify-between gap-4">
+<!-- 1. Top Progress Stepper -->
+<nav aria-label="Onboarding Progress" class="flex items-center justify-center w-full">
+<ol class="flex items-center w-full max-w-[580px]">
+<!-- Step 1: 欢迎 (Completed) -->
+<li class="flex items-center shrink-0">
+<div class="flex items-center gap-1.5">
+<span class="w-4 h-4 rounded-full bg-primary-fixed text-primary flex items-center justify-center text-[10px] font-bold">
+<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'wght' 600;">check</span>
+</span>
+<span class="text-[11px] font-medium text-on-surface-variant">欢迎</span>
+</div>
+</li>
+<li class="flex-1 h-[1px] bg-primary/40 mx-2"></li>
+<!-- Step 2: 系统权限 (Completed) -->
+<li class="flex items-center shrink-0">
+<div class="flex items-center gap-1.5">
+<span class="w-4 h-4 rounded-full bg-primary-fixed text-primary flex items-center justify-center text-[10px] font-bold">
+<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'wght' 600;">check</span>
+</span>
+<span class="text-[11px] font-medium text-on-surface-variant">系统权限</span>
+</div>
+</li>
+<li class="flex-1 h-[1px] bg-primary/40 mx-2"></li>
+<!-- Step 3: 连接 AI (Active) -->
+<li class="flex items-center shrink-0">
+<div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary text-on-primary shadow-sm">
+<span class="text-[11px] font-semibold leading-none">3</span>
+<span class="text-[11px] font-medium leading-none">连接 AI</span>
+</div>
+</li>
+<li class="flex-1 h-[1px] bg-outline-variant/60 mx-2"></li>
+<!-- Step 4: 快捷键与偏好 (Upcoming) -->
+<li class="flex items-center shrink-0">
+<div class="flex items-center gap-1.5">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant/60 flex items-center justify-center text-[10px] font-medium">4</span>
+<span class="text-[11px] font-normal text-on-surface-variant/60">快捷键与偏好</span>
+</div>
+</li>
+<li class="flex-1 h-[1px] bg-outline-variant/60 mx-2"></li>
+<!-- Step 5: 试译与就绪 (Upcoming) -->
+<li class="flex items-center shrink-0">
+<div class="flex items-center gap-1.5">
+<span class="w-4 h-4 rounded-full bg-surface-container-high text-on-surface-variant/60 flex items-center justify-center text-[10px] font-medium">5</span>
+<span class="text-[11px] font-normal text-on-surface-variant/60">试译与就绪</span>
+</div>
+</li>
+</ol>
+</nav>
+<!-- 2. Header Section -->
+<section class="text-center space-y-1">
+<h1 class="text-[20px] font-semibold text-on-surface tracking-tight">连接你的 AI 服务</h1>
+<p class="text-[12px] text-on-surface-variant leading-relaxed">
+          API Key 经 <span class="font-mono text-[11px] text-on-surface/80 bg-surface-container-low px-1.5 py-0.5 rounded">AES-256-GCM</span> 加密存放于本机保险库，直连你选择的服务商
+        </p>
+</section>
+<!-- 3. Region & Provider Picker -->
+<section class="space-y-2.5">
+<!-- Region Segmented Control Row -->
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-on-surface-variant">地区</span>
+<div class="inline-flex items-center p-0.5 rounded-lg bg-surface-container-low border border-outline-variant/40" id="region-segmented" role="tablist">
+<button class="region-tab px-3 py-1 rounded-[6px] text-[11.5px] font-medium bg-surface-container-lowest text-on-surface shadow-sm transition-all" data-region="cn" type="button">
+              中国大陆
+            </button>
+<button class="region-tab px-3 py-1 rounded-[6px] text-[11.5px] font-medium text-on-surface-variant hover:text-on-surface transition-all" data-region="global" type="button">
+              海外服务
+            </button>
+<button class="region-tab px-3 py-1 rounded-[6px] text-[11.5px] font-medium text-on-surface-variant hover:text-on-surface transition-all" data-region="local" type="button">
+              本地 / 自定义
+            </button>
+</div>
+</div>
+<!-- 3-Column Provider Card Grid -->
+<div class="grid grid-cols-3 gap-2.5" id="provider-grid">
+<!-- Card 1: WorkBuddy -->
+<button class="provider-card group relative text-left p-3 rounded-xl bg-surface-container-low/70 border border-outline-variant/50 hover:border-outline/70 hover:bg-surface-container-low transition-all" data-provider="workbuddy" type="button">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[13px] font-semibold text-on-surface">WorkBuddy</span>
+</div>
+<p class="text-[11px] text-on-surface-variant">扫码登录 · 免填 Key</p>
+</button>
+<!-- Card 2: DeepSeek (Selected Active State) -->
+<button class="provider-card group relative text-left p-3 rounded-xl bg-primary-fixed/25 border-[1.5px] border-primary shadow-sm transition-all" data-provider="deepseek" type="button">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[13px] font-semibold text-on-surface">DeepSeek</span>
+<span class="provider-check w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'wght' 600;">check</span>
+</span>
+</div>
+<p class="text-[11px] text-on-surface-variant">高性价比 · 响应快</p>
+</button>
+<!-- Card 3: 通义千问 -->
+<button class="provider-card group relative text-left p-3 rounded-xl bg-surface-container-low/70 border border-outline-variant/50 hover:border-outline/70 hover:bg-surface-container-low transition-all" data-provider="qwen" type="button">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[13px] font-semibold text-on-surface">通义千问</span>
+</div>
+<p class="text-[11px] text-on-surface-variant">阿里云百炼平台</p>
+</button>
+</div>
+</section>
+<!-- 4. Credentials & Model Configuration Card -->
+<section class="rounded-xl bg-surface-container-low/65 border border-outline-variant/50 p-3.5 space-y-3">
+<!-- API Key Row -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<label class="text-[12px] font-medium text-on-surface" for="api-key-input">API Key</label>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-fixed/45 text-tertiary text-[10.5px] font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                已保存 sk-••••8f2a
+              </span>
+</div>
+<a class="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:text-primary-container transition-colors" href="#get-key" onclick="return false;">
+              去获取 Key ↗
+            </a>
+</div>
+<div class="relative">
+<input class="w-full h-8 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[12.5px] font-mono text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all" id="api-key-input" type="password" value="sk-1234567890abcdef1234567890ab8f2a"/>
+</div>
+</div>
+<!-- Model Row -->
+<div class="space-y-1.5">
+<label class="block text-[12px] font-medium text-on-surface" for="model-input">默认模型</label>
+<div class="flex items-center gap-2">
+<input class="flex-1 h-8 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[12.5px] font-mono text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all" id="model-input" type="text" value="deepseek-chat"/>
+<button class="h-8 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[11.5px] font-medium text-on-surface hover:bg-surface-container transition-colors shrink-0 active:scale-[0.98]" id="fetch-models-btn" type="button">
+              获取模型列表
+            </button>
+</div>
+<!-- Quick-pick recommended model chips -->
+<div class="flex items-center gap-2 pt-0.5">
+<button class="model-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-primary-fixed/45 text-on-primary-fixed-variant border border-primary/40 transition-all" data-model="deepseek-chat" type="button">
+              deepseek-chat · 推荐
+            </button>
+<button class="model-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container-lowest text-on-surface-variant border border-outline-variant/50 hover:border-outline/70 transition-all" data-model="deepseek-reasoner" type="button">
+              deepseek-reasoner
+            </button>
+</div>
+</div>
+<!-- Inline Connection Test Bar -->
+<div class="pt-2 border-t border-outline-variant/40 flex items-center justify-between">
+<button class="h-7 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[11.5px] font-medium text-on-surface hover:bg-surface-container transition-all active:scale-[0.98]" id="test-conn-btn" type="button">
+            测试连接
+          </button>
+<div class="flex items-center gap-1.5 text-[11.5px] font-medium text-tertiary" id="conn-status">
+<span>✓ 连接成功 · 延迟 380ms</span>
+</div>
+</div>
+</section>
+</div>
+<!-- 5. Footer Action Bar -->
+<footer class="px-7 py-3.5 bg-surface-container-low/50 border-t border-outline-variant/40 flex items-center justify-between shrink-0">
+<button class="h-8 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[12.5px] font-medium text-on-surface hover:bg-surface-container transition-all active:scale-[0.98]" type="button">
+        上一步
+      </button>
+<div class="flex items-center gap-3">
+<button class="h-8 px-3 rounded-lg text-[12.5px] font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 transition-all" type="button">
+          暂时跳过
+        </button>
+<button class="h-8 px-4 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-[12.5px] font-medium shadow-sm transition-all active:scale-[0.98]" type="button">
+          保存并继续 →
+        </button>
+</div>
+</footer>
+</main>
+<script>
+    // Region segmented control interaction
+    const regionTabs = document.querySelectorAll('.region-tab');
+    regionTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        regionTabs.forEach(t => {
+          t.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          t.classList.add('text-on-surface-variant');
+        });
+        tab.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        tab.classList.remove('text-on-surface-variant');
+      });
+    });
+
+    // Provider card selection interaction
+    const providerCards = document.querySelectorAll('.provider-card');
+    providerCards.forEach(card => {
+      card.addEventListener('click', () => {
+        providerCards.forEach(c => {
+          c.classList.remove('bg-primary-fixed/25', 'border-[1.5px]', 'border-primary', 'shadow-sm');
+          c.classList.add('bg-surface-container-low/70', 'border', 'border-outline-variant/50');
+          const existingCheck = c.querySelector('.provider-check');
+          if (existingCheck) existingCheck.remove();
+        });
+        card.classList.remove('bg-surface-container-low/70', 'border', 'border-outline-variant/50');
+        card.classList.add('bg-primary-fixed/25', 'border-[1.5px]', 'border-primary', 'shadow-sm');
+
+        const headerRow = card.querySelector('div');
+        const checkBadge = document.createElement('span');
+        checkBadge.className = 'provider-check w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center';
+        checkBadge.innerHTML = '<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: \'wght\' 600;">check</span>';
+        headerRow.appendChild(checkBadge);
+      });
+    });
+
+    // Model quick-pick chips interaction
+    const modelChips = document.querySelectorAll('.model-chip');
+    const modelInput = document.getElementById('model-input');
+    modelChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        modelChips.forEach(c => {
+          c.classList.remove('bg-primary-fixed/45', 'text-on-primary-fixed-variant', 'border-primary/40');
+          c.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant/50');
+        });
+        chip.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant/50');
+        chip.classList.add('bg-primary-fixed/45', 'text-on-primary-fixed-variant', 'border-primary/40');
+        modelInput.value = chip.dataset.model;
+      });
+    });
+
+    // Connection test micro-interaction
+    const testBtn = document.getElementById('test-conn-btn');
+    const connStatus = document.getElementById('conn-status');
+    testBtn.addEventListener('click', () => {
+      testBtn.disabled = true;
+      connStatus.innerHTML = '<span class="text-on-surface-variant">正在测试连接...</span>';
+      setTimeout(() => {
+        testBtn.disabled = false;
+        connStatus.innerHTML = '<span>✓ 连接成功 · 延迟 380ms</span>';
+      }, 450);
+    });
+  </script>
+</body></html>

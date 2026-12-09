@@ -1,0 +1,190 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestReadMagpiePort(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+
+	if got := readMagpiePort(path); got != 3425 {
+		t.Fatalf("missing settings.json: got %d, want 3425", got)
+	}
+	if err := os.WriteFile(path, []byte(`{"port": 4455}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readMagpiePort(path); got != 4455 {
+		t.Fatalf("numeric port: got %d, want 4455", got)
+	}
+	if err := os.WriteFile(path, []byte(`{"port": "5566"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readMagpiePort(path); got != 5566 {
+		t.Fatalf("string port: got %d, want 5566", got)
+	}
+}
+
+func TestDiscoverLocalGateways(t *testing.T) {
+	var magpieAuth, magpieUA string
+	magpieSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/hello":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"name":    "magpie",
+				"version": "1.2.3",
+			})
+		case "/v1/models":
+			magpieAuth = r.Header.Get("Authorization")
+			magpieUA = r.Header.Get("User-Agent")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{
+					{
+						"id":           "gemini-3.8-flash",
+						"display_name": "Gemini 3.8 Flash",
+						"modalities":   map[string]any{"input": []string{"text", "image"}},
+					},
+					{
+						"id": "gpt-6-luna",
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer magpieSrv.Close()
+
+	ollamaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{{"id": "qwen3:8b"}},
+			})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer ollamaSrv.Close()
+
+	gateways := discoverLocalGateways(context.Background(), magpieSrv.Client(), discoveryEndpoints{
+		magpieOrigin:    magpieSrv.URL,
+		ollamaBaseURL:   ollamaSrv.URL + "/v1",
+		lmStudioBaseURL: "http://127.0.0.1:1/v1", // unreachable
+	})
+
+	if len(gateways) != 2 {
+		t.Fatalf("got %d gateways, want 2: %+v", len(gateways), gateways)
+	}
+	// Magpie must come first.
+	mg := gateways[0]
+	if mg.Kind != KindMagpie || mg.Version != "1.2.3" || mg.BaseURL != magpieSrv.URL+"/v1" {
+		t.Fatalf("unexpected magpie gateway: %+v", mg)
+	}
+	if magpieAuth != "Bearer "+MagpieDefaultKey {
+		t.Fatalf("magpie Authorization = %q, want Bearer %s", magpieAuth, MagpieDefaultKey)
+	}
+	if magpieUA != DefaultUserAgent {
+		t.Fatalf("magpie User-Agent = %q, want %s", magpieUA, DefaultUserAgent)
+	}
+	if len(mg.Models) != 2 || !mg.Models[0].Images || mg.Models[0].Label != "Gemini 3.8 Flash" {
+		t.Fatalf("unexpected magpie models: %+v", mg.Models)
+	}
+
+	ol := gateways[1]
+	if ol.Kind != KindCustom || ol.CatalogID != "ollama" || len(ol.Models) != 1 || ol.Models[0].ID != "qwen3:8b" {
+		t.Fatalf("unexpected ollama gateway: %+v", ol)
+	}
+}
+
+func TestMagpieKeylessOnboardingAndAuth(t *testing.T) {
+	cfg := DefaultConfig()
+	c, err := NewWithConfig(cfg, Options{DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := c.SaveOnboardingProvider(Provider{
+		Kind:    KindMagpie,
+		Name:    "Magpie",
+		BaseURL: MagpieDefaultBaseURL,
+		Model:   "gpt-6-luna",
+	}, "")
+	if err != nil {
+		t.Fatalf("SaveOnboardingProvider(Magpie) failed: %v", err)
+	}
+	if saved.Kind != KindMagpie {
+		t.Fatalf("saved kind = %q, want %q", saved.Kind, KindMagpie)
+	}
+	snap := c.Snapshot()
+	idx := slices.IndexFunc(snap.Providers, func(ps ProviderStatus) bool { return ps.Provider.ID == saved.ID })
+	if idx < 0 {
+		t.Fatalf("saved magpie provider not in snapshot")
+	}
+	if snap.Providers[idx].AuthState != "keyless" || !snap.Providers[idx].Usable {
+		t.Fatalf("magpie provider status = %+v, want keyless+usable", snap.Providers[idx])
+	}
+}
+
+func TestModelCatalogRefreshCacheSearchAndFastModels(t *testing.T) {
+	payload := `{
+		"openai": {
+			"id": "openai",
+			"name": "OpenAI",
+			"api": "https://api.openai.com/v1",
+			"models": {
+				"gpt-6": {"id": "gpt-6", "name": "GPT-6", "release_date": "2026-10-01", "reasoning": true, "cost": {"input": 5.0, "output": 15.0}},
+				"gpt-6-mini": {"id": "gpt-6-mini", "name": "GPT-6 Mini", "release_date": "2026-11-01", "cost": {"input": 0.2, "output": 0.8}, "modalities": {"input": ["text", "image"]}}
+			}
+		},
+		"groq": {
+			"id": "groq",
+			"name": "Groq",
+			"api": "https://api.groq.com/openai/v1",
+			"models": {
+				"llama-3.3-70b-versatile": {"id": "llama-3.3-70b-versatile", "name": "Llama 3.3 70B", "release_date": "2025-12-01", "cost": {"input": 0.59, "output": 0.79}},
+				"llama-3.1-8b-instant": {"id": "llama-3.1-8b-instant", "name": "Llama 3.1 8B Instant", "release_date": "2026-01-15", "cost": {"input": 0.05, "output": 0.08}}
+			}
+		}
+	}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != DefaultUserAgent {
+			http.Error(w, "missing UA", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	mc := newModelCatalog(dir, srv.URL, srv.Client(), false)
+	if err := mc.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+
+	// Search should find Groq.
+	hits := mc.SearchProviders("groq", 10)
+	if len(hits) != 1 || hits[0].ID != "groq" || !strings.Contains(hits[0].API, "groq.com") {
+		t.Fatalf("SearchProviders(groq) = %+v", hits)
+	}
+
+	// Single-vendor fast model for Groq should pick the instant/cheap model.
+	fastGroq := mc.RecommendedFastModels(KindCustom, "groq")
+	if len(fastGroq) == 0 || fastGroq[0] != "llama-3.1-8b-instant" {
+		t.Fatalf("RecommendedFastModels(groq) = %v, want llama-3.1-8b-instant first", fastGroq)
+	}
+
+	// Reload from disk cache without hitting network.
+	mc2 := newModelCatalog(dir, "http://127.0.0.1:1", srv.Client(), false)
+	hits2 := mc2.SearchProviders("groq", 10)
+	if len(hits2) != 1 || hits2[0].ID != "groq" {
+		t.Fatalf("cached reload failed: %+v", hits2)
+	}
+}

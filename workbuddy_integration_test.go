@@ -42,6 +42,9 @@ func newWbUITestServer(t *testing.T) *wbUITestServer {
 }
 
 func TestOnboardingWorkbuddySignIn(t *testing.T) {
+	origLangs := onboardPreferredLanguages
+	onboardPreferredLanguages = func() []string { return []string{"zh-Hans-CN"} }
+	t.Cleanup(func() { onboardPreferredLanguages = origLangs })
 	f := newWbUITestServer(t)
 	h := newHarness(t, defaultConfig(), newSecrets(), f.srv.URL)
 	a := h.a
@@ -51,7 +54,7 @@ func TestOnboardingWorkbuddySignIn(t *testing.T) {
 	tt.SetLocale("")
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
-	o.step.Set(1)
+	o.step.Set(obStepProvider)
 	tt.Frame()
 	if err := tt.Click("中国大陆"); err != nil {
 		t.Fatal(err)

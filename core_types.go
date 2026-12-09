@@ -24,8 +24,10 @@ type (
 	flowStep      = core.FlowStep
 	flowEvent     = core.FlowEvent
 	stepResult    = core.StepResult
-	blockSpec     = core.BlockSpec
-	flowCondition = core.Condition
+	blockSpec       = core.BlockSpec
+	flowCondition   = core.Condition
+	localGateway    = core.LocalGateway
+	catalogProvider = core.CatalogProvider
 )
 
 const (
@@ -36,6 +38,7 @@ const (
 	kindOpenAI     = core.KindOpenAI
 	kindAnthropic  = core.KindAnthropic
 	kindGemini     = core.KindGemini
+	kindMagpie     = core.KindMagpie
 	kindCustom     = core.KindCustom
 
 	groupCN     = core.GroupCN

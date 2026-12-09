@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 快捷键与偏好</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#e3e2e0",
+            "on-error": "#ffffff",
+            "on-primary-fixed": "#390c00",
+            "inverse-on-surface": "#f1f1ef",
+            "tertiary-fixed": "#89f4f3",
+            "surface-container-high": "#e9e8e6",
+            "primary-fixed-dim": "#ffb59c",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-tint": "#9b4425",
+            "tertiary": "#006767",
+            "on-surface-variant": "#55423c",
+            "on-background": "#1a1c1b",
+            "secondary-fixed": "#ffdbd0",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed-variant": "#663c2d",
+            "primary": "#984223",
+            "surface-bright": "#faf9f7",
+            "on-secondary-container": "#7a4c3d",
+            "outline": "#89726b",
+            "on-primary-container": "#fffbff",
+            "inverse-surface": "#2f3130",
+            "primary-fixed": "#ffdbd0",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary-container": "#b75a39",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "surface-dim": "#dbdad8",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#fec1ad",
+            "outline-variant": "#dcc1b9",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#efeeec",
+            "error-container": "#ffdad6",
+            "surface": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#008282",
+            "on-surface": "#1a1c1b",
+            "on-tertiary-container": "#f3fffe",
+            "on-tertiary-fixed": "#002020",
+            "secondary": "#815343",
+            "on-secondary-fixed": "#321207",
+            "surface-container-highest": "#e3e2e0",
+            "background": "#faf9f7",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex items-center justify-center p-6 antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<main class="w-[680px] min-h-[580px] bg-surface-container-lowest/90 backdrop-blur-xl rounded-xl border border-outline-variant/60 shadow-2xl shadow-on-surface/5 flex flex-col justify-between overflow-hidden">
+<header class="h-11 px-4 flex items-center justify-between border-b border-outline-variant/30 bg-surface-container-low/60 select-none shrink-0">
+<div class="flex items-center gap-2 w-16">
+<span class="w-3 h-3 rounded-full bg-error/85 border border-error/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-primary-fixed-dim border border-primary/20 inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-fixed-dim border border-tertiary/20 inline-block"></span>
+</div>
+<div class="text-xs font-semibold text-on-surface-variant tracking-tight">Myaoi 喵译</div>
+<div class="w-16"></div>
+</header>
+<div class="flex-1 px-8 py-6 flex flex-col justify-between gap-5">
+<nav aria-label="Onboarding progress" class="flex items-center justify-center w-full">
+<div class="flex items-center">
+<div class="flex items-center gap-1.5">
+<span class="w-5 h-5 rounded-full bg-primary-fixed text-primary flex items-center justify-center text-xs font-bold">✓</span>
+<span class="text-xs font-medium text-on-surface-variant">欢迎</span>
+</div>
+<div class="w-5 h-px bg-primary-container/50 mx-2"></div>
+<div class="flex items-center gap-1.5">
+<span class="w-5 h-5 rounded-full bg-primary-fixed text-primary flex items-center justify-center text-xs font-bold">✓</span>
+<span class="text-xs font-medium text-on-surface-variant">系统权限</span>
+</div>
+<div class="w-5 h-px bg-primary-container/50 mx-2"></div>
+<div class="flex items-center gap-1.5">
+<span class="w-5 h-5 rounded-full bg-primary-fixed text-primary flex items-center justify-center text-xs font-bold">✓</span>
+<span class="text-xs font-medium text-on-surface-variant">连接 AI</span>
+</div>
+<div class="w-5 h-px bg-primary-container/50 mx-2"></div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container shadow-sm">
+<span class="text-xs font-semibold">4</span>
+<span class="text-xs font-semibold">快捷键与偏好</span>
+</div>
+<div class="w-5 h-px bg-outline-variant/60 mx-2"></div>
+<div class="flex items-center gap-1.5 opacity-60">
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center text-xs font-medium">5</span>
+<span class="text-xs font-medium text-on-surface-variant">试译与就绪</span>
+</div>
+</div>
+</nav>
+<section class="text-center space-y-1.5">
+<h1 class="text-xl font-semibold text-on-surface tracking-tight">顺手的快捷键与偏好</h1>
+<p class="text-xs text-on-surface-variant">现在即可点击录制修改快捷键并实时检测冲突，之后随时可在设置里调整</p>
+</section>
+<div class="space-y-3.5">
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 divide-y divide-outline-variant/35 shadow-sm shadow-on-surface/[0.02]">
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="text-sm font-medium text-on-surface">全局快捷键 1</div>
+<div class="text-xs text-on-surface-variant">唤出中央面板（有划词时自动翻译）</div>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="text-xs font-medium text-tertiary flex items-center gap-1">✓ 可用</span>
+<button class="group px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-xs font-mono font-semibold text-on-surface flex items-center gap-1.5 transition-all active:scale-[0.98]" data-default="⌥M" data-shortcut-btn="" type="button">
+<span data-shortcut-label="">⌥M</span>
+<span class="material-symbols-outlined text-on-surface-variant/70 group-hover:text-primary text-sm" style="font-size: 14px;">edit</span>
+</button>
+</div>
+</div>
+<div class="px-4 py-3 flex items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="text-sm font-medium text-on-surface">全局快捷键 2</div>
+<div class="text-xs text-on-surface-variant">启动品牌截图识别并翻译</div>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="text-xs font-medium text-tertiary flex items-center gap-1">✓ 可用</span>
+<button class="group px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-xs font-mono font-semibold text-on-surface flex items-center gap-1.5 transition-all active:scale-[0.98]" data-default="⌥⇧M" data-shortcut-btn="" type="button">
+<span data-shortcut-label="">⌥⇧M</span>
+<span class="material-symbols-outlined text-on-surface-variant/70 group-hover:text-primary text-sm" style="font-size: 14px;">edit</span>
+</button>
+</div>
+</div>
+</section>
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/50 divide-y divide-outline-variant/35 shadow-sm shadow-on-surface/[0.02]">
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<label class="text-sm font-medium text-on-surface" for="target-lang">默认翻译目标语言</label>
+<div class="relative">
+<select class="appearance-none bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 rounded-lg pl-3 pr-7 py-1 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer transition-colors" id="target-lang">
+<option selected="" value="zh-CN">简体中文</option>
+<option value="en">English</option>
+<option value="ja">日本語</option>
+<option value="ko">한국어</option>
+</select>
+<span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant">▾</span>
+</div>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="text-sm font-medium text-on-surface">选中文字时显示书猫悬浮图标</div>
+<div class="text-xs text-on-surface-variant">划词后在光标旁轻巧浮现，点击即唤出面板</div>
+</div>
+<button aria-checked="false" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/30" data-toggle="" role="switch" type="button">
+<span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+</button>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<div class="space-y-0.5">
+<div class="text-sm font-medium text-on-surface">登录系统时自动启动喵译</div>
+<div class="text-xs text-on-surface-variant">静驻菜单栏，随时按快捷键呼出</div>
+</div>
+<button aria-checked="true" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/30" data-toggle="" role="switch" type="button">
+<span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-surface-container-lowest shadow-sm ring-0 transition duration-200 ease-in-out translate-x-4"></span>
+</button>
+</div>
+</section>
+</div>
+<footer class="pt-1 flex items-center justify-between">
+<button class="px-4 py-2 rounded-lg border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-medium text-on-surface-variant transition-all active:scale-[0.98]" type="button">
+          上一步
+        </button>
+<button class="px-5 py-2 rounded-lg bg-primary-container hover:bg-primary text-xs font-semibold text-on-primary-container shadow-sm transition-all active:scale-[0.98] flex items-center gap-1.5" type="button">
+<span>去试译一下</span>
+<span>→</span>
+</button>
+</footer>
+</div>
+</main>
+<script>
+    document.querySelectorAll('[data-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isChecked = btn.getAttribute('aria-checked') === 'true';
+        const nextState = !isChecked;
+        btn.setAttribute('aria-checked', String(nextState));
+        const knob = btn.querySelector('span');
+        if (nextState) {
+          btn.classList.remove('bg-surface-container-highest');
+          btn.classList.add('bg-primary-container');
+          knob.classList.remove('translate-x-0');
+          knob.classList.add('translate-x-4');
+        } else {
+          btn.classList.remove('bg-primary-container');
+          btn.classList.add('bg-surface-container-highest');
+          knob.classList.remove('translate-x-4');
+          knob.classList.add('translate-x-0');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-shortcut-btn]').forEach(btn => {
+      let recording = false;
+      const label = btn.querySelector('[data-shortcut-label]');
+      const defaultVal = btn.getAttribute('data-default');
+
+      btn.addEventListener('click', () => {
+        recording = !recording;
+        if (recording) {
+          label.textContent = '请按下快捷键...';
+          btn.classList.add('ring-2', 'ring-primary/40', 'border-primary');
+        } else {
+          label.textContent = defaultVal;
+          btn.classList.remove('ring-2', 'ring-primary/40', 'border-primary');
+        }
+      });
+    });
+  </script>
+</body></html>

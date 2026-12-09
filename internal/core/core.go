@@ -40,6 +40,9 @@ type Options struct {
 	Stream            StreamFunc
 	FetchModels       FetchModelsFunc
 	WorkBuddyEndpoint string
+	DisableDiscovery  bool
+	DisableCatalog    bool
+	CatalogURL        string
 }
 
 // AuthState: "key" | "session" | "keyless" | "none".
@@ -135,6 +138,10 @@ type Admin interface {
 
 	ListDraftModels(ctx context.Context, draft Provider, tempAPIKey string) ([]ModelOption, error)
 	TestProvider(ctx context.Context, draft Provider, tempAPIKey string) (RunResult, error)
+	DiscoverLocalGateways(ctx context.Context) []LocalGateway
+	RefreshCatalog(ctx context.Context) error
+	SearchCatalogProviders(query string, limit int) []CatalogProvider
+	RecommendedFastModels(kind, catalogID string) []string
 
 	SignInWorkBuddy(ctx context.Context, p Provider, openURL func(string)) (accountName string, err error)
 	SignOutWorkBuddy(providerID string) error
@@ -161,10 +168,13 @@ type Admin interface {
 // Core is the in-process headless kernel. It implements both Workspace and
 // Admin; callers choose the narrower interface they are allowed to see.
 type Core struct {
-	store      *Store
-	engine     *engine
-	registry   *BlockRegistry
-	flowEngine *FlowEngine
+	store            *Store
+	engine           *engine
+	registry         *BlockRegistry
+	flowEngine       *FlowEngine
+	catalog          *modelCatalog
+	disableDiscovery bool
+	discoveryClient  *http.Client
 }
 
 var _ Admin = (*Core)(nil)
@@ -192,7 +202,16 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 	store := newStore(cfg, opts.DataDir, opts.Secrets)
 	store.blocks = registry.Blocks
 	engine := newEngine(store, opts)
-	return &Core{store: store, engine: engine, registry: registry, flowEngine: newFlowEngine(store, engine, registry)}, nil
+	catalog := newModelCatalog(opts.DataDir, opts.CatalogURL, opts.HTTPClient, opts.DisableCatalog)
+	return &Core{
+		store:            store,
+		engine:           engine,
+		registry:         registry,
+		flowEngine:       newFlowEngine(store, engine, registry),
+		catalog:          catalog,
+		disableDiscovery: opts.DisableDiscovery,
+		discoveryClient:  opts.HTTPClient,
+	}, nil
 }
 
 // OpenDataDir opens the production core rooted at dir, preserving the
@@ -735,6 +754,7 @@ func normalizeProvider(cfg *Config, p Provider, excludeID string) (Provider, err
 	p.Name = strings.TrimSpace(p.Name)
 	p.BaseURL = strings.TrimSpace(p.BaseURL)
 	p.Model = strings.TrimSpace(p.Model)
+	p.CatalogID = strings.TrimSpace(p.CatalogID)
 	if p.ID == "" {
 		p.ID = cfg.NewProviderID(p.Kind)
 	}
@@ -1164,4 +1184,40 @@ func (c *Core) SetOnboarded(done bool) error {
 		cfg.Onboarded = done
 		return true, nil
 	})
+}
+
+// DiscoverLocalGateways probes localhost for running AI gateways (Magpie,
+// Ollama, LM Studio). Returns nil when discovery is disabled (e.g. in tests).
+func (c *Core) DiscoverLocalGateways(ctx context.Context) []LocalGateway {
+	if c.disableDiscovery {
+		return nil
+	}
+	return DiscoverLocalGateways(ctx, c.discoveryClient)
+}
+
+// RefreshCatalog refreshes the cached models.dev provider/model catalog if
+// stale or missing.
+func (c *Core) RefreshCatalog(ctx context.Context) error {
+	if c.catalog == nil {
+		return nil
+	}
+	return c.catalog.Refresh(ctx)
+}
+
+// SearchCatalogProviders searches cached models.dev OpenAI-compatible
+// providers by name or ID.
+func (c *Core) SearchCatalogProviders(query string, limit int) []CatalogProvider {
+	if c.catalog == nil {
+		return nil
+	}
+	return c.catalog.SearchProviders(query, limit)
+}
+
+// RecommendedFastModels returns curated or models.dev-derived fast everyday
+// translation/OCR model IDs for a provider kind or models.dev catalog ID.
+func (c *Core) RecommendedFastModels(kind, catalogID string) []string {
+	if c.catalog == nil {
+		return nil
+	}
+	return c.catalog.RecommendedFastModels(kind, catalogID)
 }

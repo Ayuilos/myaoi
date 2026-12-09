@@ -209,7 +209,10 @@ func (s *Store) moveSession(from, to Provider) error {
 // saved, "session" a WorkBuddy sign-in, "none" neither, "keyless" the kind
 // needs none.
 func (s *Store) authState(p Provider) string {
-	if p.Kind == KindCustom {
+	if p.Kind == KindCustom || p.Kind == KindMagpie {
+		if s.apiKey(p) != "" {
+			return "key"
+		}
 		return "keyless"
 	}
 	if p.Kind == KindWorkbuddy && s.loadSession(p) != nil {
@@ -278,7 +281,7 @@ func providerBadge(p Provider, key string, sess *wbSession) string {
 	if key != "" {
 		return "已保存密钥 " + MaskKey(key)
 	}
-	if p.Kind == KindCustom {
+	if p.Kind == KindCustom || p.Kind == KindMagpie {
 		return "无需密钥"
 	}
 	return "未填写密钥"

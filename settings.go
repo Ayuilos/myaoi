@@ -149,9 +149,12 @@ type settingsState struct {
 	editing                                *ui.Signal[string]
 	editingNew                             *ui.Signal[bool]
 	pKind                                  *ui.Signal[string]
-	pName, pBase, pModel, pKey             *ui.Signal[string]
+	pName, pBase, pModel, pKey, pCatalogID *ui.Signal[string]
 	origKind, origName, origBase, origMod  *ui.Signal[string]
+	origCatalogID                          *ui.Signal[string]
 	pHasKey                                *ui.Signal[bool]
+	localGateways                          *ui.Signal[[]localGateway]
+	providersDiscoveryStarted              bool
 	modelList                              *ui.Signal[[]modelOption]
 	providerModels                         *ui.Signal[map[string][]modelOption]
 	pStatus                                *ui.Signal[string]
@@ -284,11 +287,24 @@ func newSettingsState(a *app) *settingsState {
 		pBase:           ui.NewSignal(""),
 		pModel:          ui.NewSignal(""),
 		pKey:            ui.NewSignal(""),
+		pCatalogID:      ui.NewSignal(""),
 		origKind:        ui.NewSignal(""),
 		origName:        ui.NewSignal(""),
 		origBase:        ui.NewSignal(""),
 		origMod:         ui.NewSignal(""),
+		origCatalogID:   ui.NewSignal(""),
 		pHasKey:         ui.NewSignal(false),
+		localGateways: ui.NewSignalFunc[[]localGateway](nil, func(x, y []localGateway) bool {
+			if len(x) != len(y) {
+				return false
+			}
+			for i := range x {
+				if x[i].ID != y[i].ID || x[i].BaseURL != y[i].BaseURL || len(x[i].Models) != len(y[i].Models) {
+					return false
+				}
+			}
+			return true
+		}),
 		modelList:       ui.NewSignalFunc[[]modelOption](nil, slices.Equal),
 		providerModels:  ui.NewSignalFunc(map[string][]modelOption{}, nil),
 		pStatus:         ui.NewSignal(""),
@@ -1880,6 +1896,24 @@ const (
 )
 
 func (a *app) providersTab(st *settingsState) {
+	c := ui.Current()
+	if !st.providersDiscoveryStarted {
+		st.providersDiscoveryStarted = true
+		dCtx, dCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ui.OnCleanup(dCancel)
+		post := c.Post
+		go func() {
+			defer dCancel()
+			gws := a.kernel.DiscoverLocalGateways(dCtx)
+			if dCtx.Err() != nil || len(gws) == 0 {
+				return
+			}
+			post(func() {
+				st.localGateways.Set(gws)
+			})
+		}()
+	}
+
 	pDirty := ui.NewMemo(func() bool {
 		if st.editing.Get() == "" {
 			return false
@@ -2064,11 +2098,64 @@ func (a *app) providersTab(st *settingsState) {
 		})
 	})
 
+	// Compact local gateway auto-discovery banner (Magpie / Ollama / LM Studio)
+	// shown only for gateways not yet configured.
+	ui.Dynamic(func() {
+		_ = c.Locale()
+		gws := st.localGateways.Get()
+		if len(gws) == 0 {
+			return
+		}
+		existing := st.providers.Get()
+		var missing []localGateway
+		for _, gw := range gws {
+			already := false
+			for _, ps := range existing {
+				if gw.Kind == kindMagpie && ps.Provider.Kind == kindMagpie {
+					already = true
+					break
+				}
+				if strings.EqualFold(strings.TrimRight(ps.Provider.BaseURL, "/"), strings.TrimRight(gw.BaseURL, "/")) {
+					already = true
+					break
+				}
+			}
+			if !already {
+				missing = append(missing, gw)
+			}
+		}
+		if len(missing) == 0 {
+			return
+		}
+		ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+			for _, gw := range missing {
+				gw := gw
+				ui.Row().Style(obGatewayBanner).Children(func() {
+					ui.Icon(providerIcon(gw.Kind, gw.CatalogID)).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+					ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+						ui.Text(locales.OnboardLocalDetectedTitle(gw.Name)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
+						meta := locales.OnboardLocalDetectedMetaNoCount()
+						if len(gw.Models) > 0 {
+							meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
+						}
+						ui.Text(meta).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+					})
+					ui.PrimaryButton(locales.OnboardLocalOneClick).Style(smallButton).OnClick(func() {
+						a.startNewProviderFromGateway(st, gw)
+					})
+				})
+			}
+		})
+	})
+
 	// New unsaved provider draft card (only exists in memory until Saved).
 	ui.Show(st.editingNew, func() {
 		ui.Column().Style(cardOn).Children(func() {
 			ui.Row().Style(settingRow).Children(func() {
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Grow(1)).Children(func() {
+					ui.Icon(func() *ui.SVG {
+						return providerIcon(kindOfLocalized(st.pKind.Get()), st.pCatalogID.Get())
+					}).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Text), s.NoShrink(true))
 					ui.Text(func() string {
 						if n := strings.TrimSpace(st.pName.Get()); n != "" {
 							return locales.ProvidersNewNamed(n)
@@ -2096,6 +2183,12 @@ func (a *app) providersTab(st *settingsState) {
 			ui.Row().Style(settingRow).Children(func() {
 				ui.Column().Style(rowLabel).Children(func() {
 					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+						ui.Icon(func() *ui.SVG {
+							if ps, ok := st.providerStatus(pid); ok {
+								return providerIcon(ps.Provider.Kind, ps.Provider.CatalogID)
+							}
+							return brandIconGeneric
+						}).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Text), s.NoShrink(true))
 						ui.Text(func() string {
 							if ps, ok := st.providerStatus(pid); ok {
 								return ps.Provider.Name
@@ -2218,10 +2311,12 @@ func (st *settingsState) editProvider(a *app, id string) {
 	st.pName.Set(p.Name)
 	st.pBase.Set(p.BaseURL)
 	st.pModel.Set(p.Model)
+	st.pCatalogID.Set(p.CatalogID)
 	st.origKind.Set(kname)
 	st.origName.Set(p.Name)
 	st.origBase.Set(p.BaseURL)
 	st.origMod.Set(p.Model)
+	st.origCatalogID.Set(p.CatalogID)
 	st.pKey.Set("")
 	st.pHasKey.Set(ps.HasKey)
 	st.modelList.Set(append([]modelOption(nil), st.providerModels.Peek()[id]...))
@@ -2254,13 +2349,50 @@ func (a *app) startNewProvider(st *settingsState) {
 	st.pName.Set(name)
 	st.pBase.Set(base)
 	st.pModel.Set("")
+	st.pCatalogID.Set("")
 	st.origKind.Set("")
 	st.origName.Set("")
 	st.origBase.Set("")
 	st.origMod.Set("")
+	st.origCatalogID.Set("")
 	st.pKey.Set("")
 	st.pHasKey.Set(false)
 	st.modelList.Set(nil)
+	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
+	st.providersNotice.Set("")
+	st.confirmDelete.Set(false)
+	st.pendingSwitchID.Set("")
+	st.wbAccount.Set("")
+	st.loggingIn.Set(false)
+	st.testingProvider.Set(false)
+}
+
+func (a *app) startNewProviderFromGateway(st *settingsState, gw localGateway) {
+	cfg := a.config()
+	draftID := cfg.NewProviderID(gw.Kind)
+	kname := localizedKindName(gw.Kind)
+	name := a.uniqueName(gw.Name, draftID)
+	st.pLoadingEditor = true
+	st.editingNew.Set(true)
+	st.editing.Set(draftID)
+	st.pKind.Set(kname)
+	st.pName.Set(name)
+	st.pBase.Set(gw.BaseURL)
+	st.pCatalogID.Set(gw.CatalogID)
+	if len(gw.Models) > 0 {
+		st.pModel.Set(gw.Models[0].ID)
+	} else {
+		st.pModel.Set("")
+	}
+	st.origKind.Set("")
+	st.origName.Set("")
+	st.origBase.Set("")
+	st.origMod.Set("")
+	st.origCatalogID.Set("")
+	st.pKey.Set("")
+	st.pHasKey.Set(false)
+	st.modelList.Set(append([]modelOption(nil), gw.Models...))
 	st.pStatus.Set("")
 	st.pStatusErr.Set(false)
 	st.providersNotice.Set("")
@@ -2323,6 +2455,7 @@ func (a *app) revertProviderEdits(st *settingsState) {
 	st.pName.Set(st.origName.Peek())
 	st.pBase.Set(st.origBase.Peek())
 	st.pModel.Set(st.origMod.Peek())
+	st.pCatalogID.Set(st.origCatalogID.Peek())
 	st.pKey.Set("")
 	st.pStatus.Set("")
 	st.confirmDelete.Set(false)
@@ -2540,6 +2673,9 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		})
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindWorkbuddy }, func() { a.wbSignInEditor(st) })
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindOpenRouter }, func() { a.orConnectEditor(st) })
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindMagpie }, func() {
+			ui.Text(locales.OnboardBlurbMagpie).Style(caption)
+		})
 		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
 			ui.Text(func() string {
 				if !st.editingNew.Get() {
@@ -2552,6 +2688,9 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 			ui.TextInput(st.pKey).Password(true).Placeholder(func() string {
 				if kindOfLocalized(st.pKind.Get()) == kindWorkbuddy {
 					return locales.ProvidersKeyWBPlaceholder()
+				}
+				if kindOfLocalized(st.pKind.Get()) == kindMagpie {
+					return locales.ProvidersKeyOptionalPlaceholder()
 				}
 				if st.pHasKey.Get() {
 					return locales.ProvidersKeySavedPlaceholder()
@@ -2637,6 +2776,9 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == kindBaseURL(kindOfLocalized(prev)) {
 			st.pBase.Set(kindBaseURL(kindOfLocalized(k)))
 		}
+		if kindOfLocalized(k) != kindCustom {
+			st.pCatalogID.Set("")
+		}
 		if n := st.pName.Peek(); n == "" || strings.HasPrefix(n, prev) {
 			st.pName.Set(a.uniqueName(k, st.editing.Peek()))
 		}
@@ -2645,8 +2787,14 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 
 // formProvider returns the provider the editor shows and the unsaved key typed in it.
 func (a *app) formProvider(st *settingsState) (provider, string, error) {
-	p := provider{ID: st.editing.Peek(), Kind: kindOfLocalized(st.pKind.Peek()), Name: strings.TrimSpace(st.pName.Peek()),
-		BaseURL: strings.TrimSpace(st.pBase.Peek()), Model: strings.TrimSpace(st.pModel.Peek())}
+	p := provider{
+		ID:        st.editing.Peek(),
+		Kind:      kindOfLocalized(st.pKind.Peek()),
+		CatalogID: strings.TrimSpace(st.pCatalogID.Peek()),
+		Name:      strings.TrimSpace(st.pName.Peek()),
+		BaseURL:   strings.TrimSpace(st.pBase.Peek()),
+		Model:     strings.TrimSpace(st.pModel.Peek()),
+	}
 	if p.Name == "" {
 		p.Name = localizedKindName(p.Kind)
 	}
@@ -2680,6 +2828,7 @@ func (a *app) saveProvider(st *settingsState) {
 	st.origName.Set(p.Name)
 	st.origBase.Set(p.BaseURL)
 	st.origMod.Set(p.Model)
+	st.origCatalogID.Set(p.CatalogID)
 	st.editingNew.Set(false)
 	st.editing.Set("")
 	st.confirmDelete.Set(false)

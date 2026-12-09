@@ -7388,6 +7388,18 @@ func (msgs Messages) OnboardWindowTitle(app string) string {
 	return Catalog.Format(msgs.locale, "onboardWindowTitle", map[string]any{"app": app})
 }
 
+// OnboardStepWelcome says "Welcome"
+// in the language the app shows.
+func OnboardStepWelcome() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStepWelcome() })
+}
+
+// OnboardStepWelcome says "Welcome"
+// in the language of msgs.
+func (msgs Messages) OnboardStepWelcome() string {
+	return Catalog.Format(msgs.locale, "onboardStepWelcome", nil)
+}
+
 // OnboardStepPermissions says "Permissions"
 // in the language the app shows.
 func OnboardStepPermissions() string {
@@ -7400,13 +7412,13 @@ func (msgs Messages) OnboardStepPermissions() string {
 	return Catalog.Format(msgs.locale, "onboardStepPermissions", nil)
 }
 
-// OnboardStepModel says "Configure Model"
+// OnboardStepModel says "Connect AI"
 // in the language the app shows.
 func OnboardStepModel() string {
 	return i18n.Say(func(l string) string { return In(l).OnboardStepModel() })
 }
 
-// OnboardStepModel says "Configure Model"
+// OnboardStepModel says "Connect AI"
 // in the language of msgs.
 func (msgs Messages) OnboardStepModel() string {
 	return Catalog.Format(msgs.locale, "onboardStepModel", nil)
@@ -7424,28 +7436,148 @@ func (msgs Messages) OnboardStepShortcuts() string {
 	return Catalog.Format(msgs.locale, "onboardStepShortcuts", nil)
 }
 
-// OnboardStepDone says "Done"
+// OnboardStepDone says "Try & Ready"
 // in the language the app shows.
 func OnboardStepDone() string {
 	return i18n.Say(func(l string) string { return In(l).OnboardStepDone() })
 }
 
-// OnboardStepDone says "Done"
+// OnboardStepDone says "Try & Ready"
 // in the language of msgs.
 func (msgs Messages) OnboardStepDone() string {
 	return Catalog.Format(msgs.locale, "onboardStepDone", nil)
 }
 
-// OnboardPermTitle says "Grant Required System Permissions"
+// OnboardWelcomeTitle says "Welcome to {app}"
+// in the language the app shows.
+func OnboardWelcomeTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardWelcomeTitle(app) })
+}
+
+// OnboardWelcomeTitle says "Welcome to {app}"
+// in the language of msgs.
+func (msgs Messages) OnboardWelcomeTitle(app string) string {
+	return Catalog.Format(msgs.locale, "onboardWelcomeTitle", map[string]any{"app": app})
+}
+
+// OnboardCapTranslate says "Selection Translate"
+// in the language the app shows.
+func OnboardCapTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCapTranslate() })
+}
+
+// OnboardCapTranslate says "Selection Translate"
+// in the language of msgs.
+func (msgs Messages) OnboardCapTranslate() string {
+	return Catalog.Format(msgs.locale, "onboardCapTranslate", nil)
+}
+
+// OnboardCapOCR says "Screenshot OCR"
+// in the language the app shows.
+func OnboardCapOCR() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCapOCR() })
+}
+
+// OnboardCapOCR says "Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) OnboardCapOCR() string {
+	return Catalog.Format(msgs.locale, "onboardCapOCR", nil)
+}
+
+// OnboardCapRewrite says "Text Rewrite"
+// in the language the app shows.
+func OnboardCapRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCapRewrite() })
+}
+
+// OnboardCapRewrite says "Text Rewrite"
+// in the language of msgs.
+func (msgs Messages) OnboardCapRewrite() string {
+	return Catalog.Format(msgs.locale, "onboardCapRewrite", nil)
+}
+
+// OnboardCapPipeline says "Custom Pipelines"
+// in the language the app shows.
+func OnboardCapPipeline() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCapPipeline() })
+}
+
+// OnboardCapPipeline says "Custom Pipelines"
+// in the language of msgs.
+func (msgs Messages) OnboardCapPipeline() string {
+	return Catalog.Format(msgs.locale, "onboardCapPipeline", nil)
+}
+
+// OnboardSkipGuide says "Skip Setup"
+// in the language the app shows.
+func OnboardSkipGuide() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSkipGuide() })
+}
+
+// OnboardSkipGuide says "Skip Setup"
+// in the language of msgs.
+func (msgs Messages) OnboardSkipGuide() string {
+	return Catalog.Format(msgs.locale, "onboardSkipGuide", nil)
+}
+
+// OnboardStartSetup says "Get Started"
+// in the language the app shows.
+func OnboardStartSetup() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardStartSetup() })
+}
+
+// OnboardStartSetup says "Get Started"
+// in the language of msgs.
+func (msgs Messages) OnboardStartSetup() string {
+	return Catalog.Format(msgs.locale, "onboardStartSetup", nil)
+}
+
+// OnboardAILocaleHint says "Using another language? After connecting AI, generate a full UI translation in Settings › Appearance."
+// in the language the app shows.
+func OnboardAILocaleHint() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardAILocaleHint() })
+}
+
+// OnboardAILocaleHint says "Using another language? After connecting AI, generate a full UI translation in Settings › Appearance."
+// in the language of msgs.
+func (msgs Messages) OnboardAILocaleHint() string {
+	return Catalog.Format(msgs.locale, "onboardAILocaleHint", nil)
+}
+
+// OnboardLocalizeWithAIBtn says "Localize UI with AI"
+// in the language the app shows.
+func OnboardLocalizeWithAIBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalizeWithAIBtn() })
+}
+
+// OnboardLocalizeWithAIBtn says "Localize UI with AI"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalizeWithAIBtn() string {
+	return Catalog.Format(msgs.locale, "onboardLocalizeWithAIBtn", nil)
+}
+
+// OnboardPermTitle says "Grant System Permissions"
 // in the language the app shows.
 func OnboardPermTitle() string {
 	return i18n.Say(func(l string) string { return In(l).OnboardPermTitle() })
 }
 
-// OnboardPermTitle says "Grant Required System Permissions"
+// OnboardPermTitle says "Grant System Permissions"
 // in the language of msgs.
 func (msgs Messages) OnboardPermTitle() string {
 	return Catalog.Format(msgs.locale, "onboardPermTitle", nil)
+}
+
+// OnboardPermPrivacyBadge says "Local Privacy"
+// in the language the app shows.
+func OnboardPermPrivacyBadge() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermPrivacyBadge() })
+}
+
+// OnboardPermPrivacyBadge says "Local Privacy"
+// in the language of msgs.
+func (msgs Messages) OnboardPermPrivacyBadge() string {
+	return Catalog.Format(msgs.locale, "onboardPermPrivacyBadge", nil)
 }
 
 // OnboardPermDesc says "{app} reads selected text and captured regions locally and never uploads your history."
@@ -7458,6 +7590,30 @@ func OnboardPermDesc(app string) string {
 // in the language of msgs.
 func (msgs Messages) OnboardPermDesc(app string) string {
 	return Catalog.Format(msgs.locale, "onboardPermDesc", map[string]any{"app": app})
+}
+
+// OnboardPermRequired says "Required"
+// in the language the app shows.
+func OnboardPermRequired() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermRequired() })
+}
+
+// OnboardPermRequired says "Required"
+// in the language of msgs.
+func (msgs Messages) OnboardPermRequired() string {
+	return Catalog.Format(msgs.locale, "onboardPermRequired", nil)
+}
+
+// OnboardPermOptional says "Optional"
+// in the language the app shows.
+func OnboardPermOptional() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermOptional() })
+}
+
+// OnboardPermOptional says "Optional"
+// in the language of msgs.
+func (msgs Messages) OnboardPermOptional() string {
+	return Catalog.Format(msgs.locale, "onboardPermOptional", nil)
 }
 
 // OnboardPermBtn says "Open System Settings"
@@ -7482,6 +7638,54 @@ func OnboardPermScrRestart(app string) string {
 // in the language of msgs.
 func (msgs Messages) OnboardPermScrRestart(app string) string {
 	return Catalog.Format(msgs.locale, "onboardPermScrRestart", map[string]any{"app": app})
+}
+
+// OnboardPermStatusAllReady says "All permissions granted — selection and screenshot OCR are ready."
+// in the language the app shows.
+func OnboardPermStatusAllReady() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermStatusAllReady() })
+}
+
+// OnboardPermStatusAllReady says "All permissions granted — selection and screenshot OCR are ready."
+// in the language of msgs.
+func (msgs Messages) OnboardPermStatusAllReady() string {
+	return Catalog.Format(msgs.locale, "onboardPermStatusAllReady", nil)
+}
+
+// OnboardPermStatusAxReady says "Selection permission is ready; you can enable Screen Recording anytime."
+// in the language the app shows.
+func OnboardPermStatusAxReady() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermStatusAxReady() })
+}
+
+// OnboardPermStatusAxReady says "Selection permission is ready; you can enable Screen Recording anytime."
+// in the language of msgs.
+func (msgs Messages) OnboardPermStatusAxReady() string {
+	return Catalog.Format(msgs.locale, "onboardPermStatusAxReady", nil)
+}
+
+// OnboardPermStatusPending says "Grant Accessibility to translate selected text in any app."
+// in the language the app shows.
+func OnboardPermStatusPending() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermStatusPending() })
+}
+
+// OnboardPermStatusPending says "Grant Accessibility to translate selected text in any app."
+// in the language of msgs.
+func (msgs Messages) OnboardPermStatusPending() string {
+	return Catalog.Format(msgs.locale, "onboardPermStatusPending", nil)
+}
+
+// OnboardPermContinueReady says "All Set, Continue"
+// in the language the app shows.
+func OnboardPermContinueReady() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPermContinueReady() })
+}
+
+// OnboardPermContinueReady says "All Set, Continue"
+// in the language of msgs.
+func (msgs Messages) OnboardPermContinueReady() string {
+	return Catalog.Format(msgs.locale, "onboardPermContinueReady", nil)
 }
 
 // OnboardLater says "Later"
@@ -7532,6 +7736,30 @@ func (msgs Messages) OnboardSkip() string {
 	return Catalog.Format(msgs.locale, "onboardSkip", nil)
 }
 
+// OnboardModelTitle says "Connect Your AI Provider"
+// in the language the app shows.
+func OnboardModelTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardModelTitle() })
+}
+
+// OnboardModelTitle says "Connect Your AI Provider"
+// in the language of msgs.
+func (msgs Messages) OnboardModelTitle() string {
+	return Catalog.Format(msgs.locale, "onboardModelTitle", nil)
+}
+
+// OnboardModelVaultDesc says "API keys are sealed with AES-256-GCM in your local vault and sent directly to your provider."
+// in the language the app shows.
+func OnboardModelVaultDesc() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardModelVaultDesc() })
+}
+
+// OnboardModelVaultDesc says "API keys are sealed with AES-256-GCM in your local vault and sent directly to your provider."
+// in the language of msgs.
+func (msgs Messages) OnboardModelVaultDesc() string {
+	return Catalog.Format(msgs.locale, "onboardModelVaultDesc", nil)
+}
+
 // OnboardModelDesc says "{app} uses your own AI service. Keys are stored only in the system keychain."
 // in the language the app shows.
 func OnboardModelDesc(app string) string {
@@ -7542,6 +7770,258 @@ func OnboardModelDesc(app string) string {
 // in the language of msgs.
 func (msgs Messages) OnboardModelDesc(app string) string {
 	return Catalog.Format(msgs.locale, "onboardModelDesc", map[string]any{"app": app})
+}
+
+// OnboardGetKeyLink says "Get API Key ↗"
+// in the language the app shows.
+func OnboardGetKeyLink() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardGetKeyLink() })
+}
+
+// OnboardGetKeyLink says "Get API Key ↗"
+// in the language of msgs.
+func (msgs Messages) OnboardGetKeyLink() string {
+	return Catalog.Format(msgs.locale, "onboardGetKeyLink", nil)
+}
+
+// OnboardRecommendedModels says "Recommended"
+// in the language the app shows.
+func OnboardRecommendedModels() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardRecommendedModels() })
+}
+
+// OnboardRecommendedModels says "Recommended"
+// in the language of msgs.
+func (msgs Messages) OnboardRecommendedModels() string {
+	return Catalog.Format(msgs.locale, "onboardRecommendedModels", nil)
+}
+
+// OnboardSaveAndContinue says "Save & Continue"
+// in the language the app shows.
+func OnboardSaveAndContinue() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSaveAndContinue() })
+}
+
+// OnboardSaveAndContinue says "Save & Continue"
+// in the language of msgs.
+func (msgs Messages) OnboardSaveAndContinue() string {
+	return Catalog.Format(msgs.locale, "onboardSaveAndContinue", nil)
+}
+
+// OnboardTagWorkbuddy says "QR Sign-In · No Key"
+// in the language the app shows.
+func OnboardTagWorkbuddy() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagWorkbuddy() })
+}
+
+// OnboardTagWorkbuddy says "QR Sign-In · No Key"
+// in the language of msgs.
+func (msgs Messages) OnboardTagWorkbuddy() string {
+	return Catalog.Format(msgs.locale, "onboardTagWorkbuddy", nil)
+}
+
+// OnboardTagDeepseek says "Fast · Great Value"
+// in the language the app shows.
+func OnboardTagDeepseek() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagDeepseek() })
+}
+
+// OnboardTagDeepseek says "Fast · Great Value"
+// in the language of msgs.
+func (msgs Messages) OnboardTagDeepseek() string {
+	return Catalog.Format(msgs.locale, "onboardTagDeepseek", nil)
+}
+
+// OnboardTagQwen says "Alibaba Bailian"
+// in the language the app shows.
+func OnboardTagQwen() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagQwen() })
+}
+
+// OnboardTagQwen says "Alibaba Bailian"
+// in the language of msgs.
+func (msgs Messages) OnboardTagQwen() string {
+	return Catalog.Format(msgs.locale, "onboardTagQwen", nil)
+}
+
+// OnboardTagOpenRouter says "Multi-Model · Free Tier"
+// in the language the app shows.
+func OnboardTagOpenRouter() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagOpenRouter() })
+}
+
+// OnboardTagOpenRouter says "Multi-Model · Free Tier"
+// in the language of msgs.
+func (msgs Messages) OnboardTagOpenRouter() string {
+	return Catalog.Format(msgs.locale, "onboardTagOpenRouter", nil)
+}
+
+// OnboardTagOpenAI says "GPT Official API"
+// in the language the app shows.
+func OnboardTagOpenAI() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagOpenAI() })
+}
+
+// OnboardTagOpenAI says "GPT Official API"
+// in the language of msgs.
+func (msgs Messages) OnboardTagOpenAI() string {
+	return Catalog.Format(msgs.locale, "onboardTagOpenAI", nil)
+}
+
+// OnboardTagAnthropic says "Claude Official API"
+// in the language the app shows.
+func OnboardTagAnthropic() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagAnthropic() })
+}
+
+// OnboardTagAnthropic says "Claude Official API"
+// in the language of msgs.
+func (msgs Messages) OnboardTagAnthropic() string {
+	return Catalog.Format(msgs.locale, "onboardTagAnthropic", nil)
+}
+
+// OnboardTagGemini says "Google AI Studio"
+// in the language the app shows.
+func OnboardTagGemini() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagGemini() })
+}
+
+// OnboardTagGemini says "Google AI Studio"
+// in the language of msgs.
+func (msgs Messages) OnboardTagGemini() string {
+	return Catalog.Format(msgs.locale, "onboardTagGemini", nil)
+}
+
+// OnboardTagCustom says "Ollama / Local Endpoint"
+// in the language the app shows.
+func OnboardTagCustom() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagCustom() })
+}
+
+// OnboardTagCustom says "Ollama / Local Endpoint"
+// in the language of msgs.
+func (msgs Messages) OnboardTagCustom() string {
+	return Catalog.Format(msgs.locale, "onboardTagCustom", nil)
+}
+
+// OnboardTagMagpie says "Local AI Gateway · No Key"
+// in the language the app shows.
+func OnboardTagMagpie() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardTagMagpie() })
+}
+
+// OnboardTagMagpie says "Local AI Gateway · No Key"
+// in the language of msgs.
+func (msgs Messages) OnboardTagMagpie() string {
+	return Catalog.Format(msgs.locale, "onboardTagMagpie", nil)
+}
+
+// OnboardLocalDetectedTitle says "Local {name} Detected"
+// in the language the app shows.
+func OnboardLocalDetectedTitle(name string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalDetectedTitle(name) })
+}
+
+// OnboardLocalDetectedTitle says "Local {name} Detected"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalDetectedTitle(name string) string {
+	return Catalog.Format(msgs.locale, "onboardLocalDetectedTitle", map[string]any{"name": name})
+}
+
+// OnboardLocalDetectedMeta says "{count} models ready · No API Key required"
+// in the language the app shows.
+func OnboardLocalDetectedMeta(count int) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalDetectedMeta(count) })
+}
+
+// OnboardLocalDetectedMeta says "{count} models ready · No API Key required"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalDetectedMeta(count int) string {
+	return Catalog.Format(msgs.locale, "onboardLocalDetectedMeta", map[string]any{"count": count})
+}
+
+// OnboardLocalDetectedMetaNoCount says "Running locally · No API Key required"
+// in the language the app shows.
+func OnboardLocalDetectedMetaNoCount() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalDetectedMetaNoCount() })
+}
+
+// OnboardLocalDetectedMetaNoCount says "Running locally · No API Key required"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalDetectedMetaNoCount() string {
+	return Catalog.Format(msgs.locale, "onboardLocalDetectedMetaNoCount", nil)
+}
+
+// OnboardLocalOneClick says "Connect"
+// in the language the app shows.
+func OnboardLocalOneClick() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalOneClick() })
+}
+
+// OnboardLocalOneClick says "Connect"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalOneClick() string {
+	return Catalog.Format(msgs.locale, "onboardLocalOneClick", nil)
+}
+
+// OnboardMoreProvidersToggle says "More providers (300+ via models.dev)"
+// in the language the app shows.
+func OnboardMoreProvidersToggle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardMoreProvidersToggle() })
+}
+
+// OnboardMoreProvidersToggle says "More providers (300+ via models.dev)"
+// in the language of msgs.
+func (msgs Messages) OnboardMoreProvidersToggle() string {
+	return Catalog.Format(msgs.locale, "onboardMoreProvidersToggle", nil)
+}
+
+// OnboardMoreProvidersSearch says "Search Groq, xAI, Mistral, Moonshot, Zhipu…"
+// in the language the app shows.
+func OnboardMoreProvidersSearch() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardMoreProvidersSearch() })
+}
+
+// OnboardMoreProvidersSearch says "Search Groq, xAI, Mistral, Moonshot, Zhipu…"
+// in the language of msgs.
+func (msgs Messages) OnboardMoreProvidersSearch() string {
+	return Catalog.Format(msgs.locale, "onboardMoreProvidersSearch", nil)
+}
+
+// OnboardCatalogLoading says "Loading provider catalog…"
+// in the language the app shows.
+func OnboardCatalogLoading() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCatalogLoading() })
+}
+
+// OnboardCatalogLoading says "Loading provider catalog…"
+// in the language of msgs.
+func (msgs Messages) OnboardCatalogLoading() string {
+	return Catalog.Format(msgs.locale, "onboardCatalogLoading", nil)
+}
+
+// OnboardCatalogEmpty says "No matching providers found"
+// in the language the app shows.
+func OnboardCatalogEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardCatalogEmpty() })
+}
+
+// OnboardCatalogEmpty says "No matching providers found"
+// in the language of msgs.
+func (msgs Messages) OnboardCatalogEmpty() string {
+	return Catalog.Format(msgs.locale, "onboardCatalogEmpty", nil)
+}
+
+// OnboardBlurbMagpie says "Connect to your local Magpie AI gateway — zero API key needed"
+// in the language the app shows.
+func OnboardBlurbMagpie() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardBlurbMagpie() })
+}
+
+// OnboardBlurbMagpie says "Connect to your local Magpie AI gateway — zero API key needed"
+// in the language of msgs.
+func (msgs Messages) OnboardBlurbMagpie() string {
+	return Catalog.Format(msgs.locale, "onboardBlurbMagpie", nil)
 }
 
 // OnboardRegion says "Region"
@@ -7712,6 +8192,54 @@ func (msgs Messages) OnboardBlurbCustom() string {
 	return Catalog.Format(msgs.locale, "onboardBlurbCustom", nil)
 }
 
+// OnboardShortcutsTitle says "Shortcuts & Preferences"
+// in the language the app shows.
+func OnboardShortcutsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardShortcutsTitle() })
+}
+
+// OnboardShortcutsTitle says "Shortcuts & Preferences"
+// in the language of msgs.
+func (msgs Messages) OnboardShortcutsTitle() string {
+	return Catalog.Format(msgs.locale, "onboardShortcutsTitle", nil)
+}
+
+// OnboardShortcutsSubtitle says "Record custom shortcuts now with live conflict checks, or adjust anytime in Settings."
+// in the language the app shows.
+func OnboardShortcutsSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardShortcutsSubtitle() })
+}
+
+// OnboardShortcutsSubtitle says "Record custom shortcuts now with live conflict checks, or adjust anytime in Settings."
+// in the language of msgs.
+func (msgs Messages) OnboardShortcutsSubtitle() string {
+	return Catalog.Format(msgs.locale, "onboardShortcutsSubtitle", nil)
+}
+
+// OnboardShortcutAvailable says "Ready"
+// in the language the app shows.
+func OnboardShortcutAvailable() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardShortcutAvailable() })
+}
+
+// OnboardShortcutAvailable says "Ready"
+// in the language of msgs.
+func (msgs Messages) OnboardShortcutAvailable() string {
+	return Catalog.Format(msgs.locale, "onboardShortcutAvailable", nil)
+}
+
+// OnboardGoSandbox says "Try It Live"
+// in the language the app shows.
+func OnboardGoSandbox() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardGoSandbox() })
+}
+
+// OnboardGoSandbox says "Try It Live"
+// in the language of msgs.
+func (msgs Messages) OnboardGoSandbox() string {
+	return Catalog.Format(msgs.locale, "onboardGoSandbox", nil)
+}
+
 // OnboardKeysTitle says "Keyboard Shortcuts"
 // in the language the app shows.
 func OnboardKeysTitle() string {
@@ -7806,6 +8334,162 @@ func OnboardTryIt() string {
 // in the language of msgs.
 func (msgs Messages) OnboardTryIt() string {
 	return Catalog.Format(msgs.locale, "onboardTryIt", nil)
+}
+
+// OnboardReadyTitle says "All Set — Give It a Try"
+// in the language the app shows.
+func OnboardReadyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardReadyTitle() })
+}
+
+// OnboardReadyTitle says "All Set — Give It a Try"
+// in the language of msgs.
+func (msgs Messages) OnboardReadyTitle() string {
+	return Catalog.Format(msgs.locale, "onboardReadyTitle", nil)
+}
+
+// OnboardSandboxHeader says "Live Translation Sandbox"
+// in the language the app shows.
+func OnboardSandboxHeader() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxHeader() })
+}
+
+// OnboardSandboxHeader says "Live Translation Sandbox"
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxHeader() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxHeader", nil)
+}
+
+// OnboardPresetTech says "Tech"
+// in the language the app shows.
+func OnboardPresetTech() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPresetTech() })
+}
+
+// OnboardPresetTech says "Tech"
+// in the language of msgs.
+func (msgs Messages) OnboardPresetTech() string {
+	return Catalog.Format(msgs.locale, "onboardPresetTech", nil)
+}
+
+// OnboardPresetEmail says "Email"
+// in the language the app shows.
+func OnboardPresetEmail() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPresetEmail() })
+}
+
+// OnboardPresetEmail says "Email"
+// in the language of msgs.
+func (msgs Messages) OnboardPresetEmail() string {
+	return Catalog.Format(msgs.locale, "onboardPresetEmail", nil)
+}
+
+// OnboardPresetCode says "Code"
+// in the language the app shows.
+func OnboardPresetCode() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardPresetCode() })
+}
+
+// OnboardPresetCode says "Code"
+// in the language of msgs.
+func (msgs Messages) OnboardPresetCode() string {
+	return Catalog.Format(msgs.locale, "onboardPresetCode", nil)
+}
+
+// OnboardSandboxRun says "Translate Now"
+// in the language the app shows.
+func OnboardSandboxRun() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxRun() })
+}
+
+// OnboardSandboxRun says "Translate Now"
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxRun() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxRun", nil)
+}
+
+// OnboardSandboxPlaceholder says "Click \"Translate Now\" to preview live streaming translation."
+// in the language the app shows.
+func OnboardSandboxPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxPlaceholder() })
+}
+
+// OnboardSandboxPlaceholder says "Click \"Translate Now\" to preview live streaming translation."
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxPlaceholder() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxPlaceholder", nil)
+}
+
+// OnboardSandboxNeedProvider says "No AI provider configured yet — go back to Connect AI to try live translation."
+// in the language the app shows.
+func OnboardSandboxNeedProvider() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxNeedProvider() })
+}
+
+// OnboardSandboxNeedProvider says "No AI provider configured yet — go back to Connect AI to try live translation."
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxNeedProvider() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxNeedProvider", nil)
+}
+
+// OnboardSandboxGoProvider says "Configure AI"
+// in the language the app shows.
+func OnboardSandboxGoProvider() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxGoProvider() })
+}
+
+// OnboardSandboxGoProvider says "Configure AI"
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxGoProvider() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxGoProvider", nil)
+}
+
+// OnboardSandboxNextSample says "Next Sample"
+// in the language the app shows.
+func OnboardSandboxNextSample() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardSandboxNextSample() })
+}
+
+// OnboardSandboxNextSample says "Next Sample"
+// in the language of msgs.
+func (msgs Messages) OnboardSandboxNextSample() string {
+	return Catalog.Format(msgs.locale, "onboardSandboxNextSample", nil)
+}
+
+// OnboardOpenSettings says "Open Settings"
+// in the language the app shows.
+func OnboardOpenSettings() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardOpenSettings() })
+}
+
+// OnboardOpenSettings says "Open Settings"
+// in the language of msgs.
+func (msgs Messages) OnboardOpenSettings() string {
+	return Catalog.Format(msgs.locale, "onboardOpenSettings", nil)
+}
+
+// OnboardFinishStart says "Finish & Start Using {app}"
+// in the language the app shows.
+func OnboardFinishStart(app string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardFinishStart(app) })
+}
+
+// OnboardFinishStart says "Finish & Start Using {app}"
+// in the language of msgs.
+func (msgs Messages) OnboardFinishStart(app string) string {
+	return Catalog.Format(msgs.locale, "onboardFinishStart", map[string]any{"app": app})
+}
+
+// OnboardNoModelBadge says "No model yet"
+// in the language the app shows.
+func OnboardNoModelBadge() string {
+	return i18n.Say(func(l string) string { return In(l).OnboardNoModelBadge() })
+}
+
+// OnboardNoModelBadge says "No model yet"
+// in the language of msgs.
+func (msgs Messages) OnboardNoModelBadge() string {
+	return Catalog.Format(msgs.locale, "onboardNoModelBadge", nil)
 }
 
 // OnboardDoneTitle says "All Set"

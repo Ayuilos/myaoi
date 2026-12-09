@@ -69,7 +69,10 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 	req := ChatRequest{BaseURL: p.BaseURL, Kind: p.Kind, Model: strings.TrimSpace(p.Model)}
 	if p.Kind != KindWorkbuddy {
 		req.APIKey = key
-		if req.APIKey == "" && p.Kind != KindCustom {
+		if req.APIKey == "" && p.Kind == KindMagpie {
+			req.APIKey = MagpieDefaultKey
+		}
+		if req.APIKey == "" && p.Kind != KindCustom && p.Kind != KindMagpie {
 			return req, ErrNoAPIKey
 		}
 		return req, nil

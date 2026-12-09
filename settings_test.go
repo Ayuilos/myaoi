@@ -444,6 +444,7 @@ func TestSettingsAdvancedTabAndDangerZone(t *testing.T) {
 func TestOnboardingSavesProvider(t *testing.T) {
 	cfg := defaultConfig()
 	h := newHarness(t, cfg, newSecrets())
+	h.reply = "好的工具会在你进入心流时悄然隐退。"
 	a := h.a
 	o := newOnboarding(a)
 	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
@@ -451,38 +452,178 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	tt.SetLocale("")
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
-	o.step.Set(1)
+
+	// Step 0: Minimal Welcome with 4 capability labels, AI localization hint, and live theme switch.
+	for _, capLbl := range []string{"欢迎使用喵译", "划词翻译", "截图识字", "文本重排", "自定义流水线", "一键本地化界面"} {
+		if !tt.HasText(capLbl) {
+			t.Fatalf("welcome step missing %q in %q", capLbl, tt.Texts())
+		}
+	}
+	o.theme.Set(1)
+	tt.Frame()
+	if a.config().Theme != 1 {
+		t.Fatalf("live theme switch did not persist: theme=%d", a.config().Theme)
+	}
+	if err := tt.Click("开始配置 →"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// Jump to Step 2 (Connect AI): verify provider switch clears stale model, recommended chip fills, and TestProvider works.
+	o.step.Set(obStepProvider)
 	tt.Frame()
 	if err := tt.Click("海外"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	// OpenRouter (aggregator) offers fast models across major labs.
+	if err := tt.Click("openai/gpt-6-luna"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := o.model.Peek(); got != "openai/gpt-6-luna" {
+		t.Fatalf("aggregator model chip did not update o.model: %q", got)
+	}
+	// Single-vendor Gemini recommends only its fast model and clears previous OpenRouter model.
 	if err := tt.Click("Gemini"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tt.Focus("API Key")
-	tt.Type("g-key")
-	tt.Focus("模型")
-	tt.Type("gemini-flash")
-	if err := tt.Click("继续"); err != nil {
+	if got := o.model.Peek(); got != "gemini-3.8-flash" {
+		t.Fatalf("expected recommended Gemini fast model, got %q", got)
+	}
+	o.key.Set("g-key")
+	tt.Frame()
+	if err := tt.Click("测试连接"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle(func() bool { tt.Frame(); return !o.testing.Peek() })
+	if !o.testOK.Peek() || !strings.HasPrefix(o.status.Peek(), "连接成功") {
+		t.Fatalf("expected 连接成功 after test, got ok=%v status=%q key=%q", o.testOK.Peek(), o.status.Peek(), o.key.Peek())
+	}
+	if err := tt.Click("保存并继续 →"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if o.step.Peek() != 2 {
+	if o.step.Peek() != obStepShortcuts {
 		t.Fatalf("step %d, status %q", o.step.Peek(), o.status.Peek())
 	}
 	p, _ := a.config().Provider(a.config().TextProvider)
-	if p.Kind != kindGemini || p.Model != "gemini-flash" || p.BaseURL != kindBaseURL(kindGemini) || a.config().OCRProvider != p.ID {
+	if p.Kind != kindGemini || p.Model != "gemini-3.8-flash" || p.BaseURL != kindBaseURL(kindGemini) || a.config().OCRProvider != p.ID {
 		t.Errorf("provider %+v", p)
 	}
 	if k, _ := h.secrets.Get(p.SecretKey()); string(k) != "g-key" {
 		t.Errorf("key %q", k)
 	}
-	o.step.Set(3)
+
+	// Step 3 (Shortcuts & Preferences): changing target language persists.
+	o.targetLang.Set("English")
 	tt.Frame()
-	if !tt.HasText("一切就绪") {
-		t.Errorf("texts %q", tt.Texts())
+	if a.config().TargetLang != "English" {
+		t.Fatalf("target lang = %q, want English", a.config().TargetLang)
+	}
+	if err := tt.Click("去试译一下 →"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// Step 4 (Live Sandbox & Ready): switch preset, stream translation, copy result.
+	if o.step.Peek() != obStepReady || !tt.HasText("一切就绪，马上试试手感") {
+		t.Fatalf("ready step texts: %q", tt.Texts())
+	}
+	if err := tt.Click("商务邮件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !strings.Contains(o.sampleInput.Peek(), "release timeline") {
+		t.Fatalf("preset switch failed: %q", o.sampleInput.Peek())
+	}
+	if err := tt.Click("✦ 立即试译"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle(func() bool { tt.Frame(); return !o.sampleBusy.Peek() && o.sampleOutput.Peek() != "" })
+	if o.sampleOutput.Peek() != h.reply {
+		t.Fatalf("sandbox output = %q, want %q", o.sampleOutput.Peek(), h.reply)
+	}
+	if err := tt.Click("复制"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if h.clip.text != h.reply {
+		t.Fatalf("clipboard = %q, want %q", h.clip.text, h.reply)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("onboarding untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("onboarding static effects: %q", e)
+	}
+}
+
+func TestOnboardingRegionalProvidersAndAILocaleHint(t *testing.T) {
+	cases := []struct {
+		langs []string
+		want  bool
+	}{
+		{[]string{"zh-Hans-CN", "en-US"}, true},
+		{[]string{"zh-CN"}, true},
+		{[]string{"zh-SG"}, true},
+		{[]string{"zh-Hant-TW", "en-US"}, false},
+		{[]string{"zh-HK", "en-US"}, false},
+		{[]string{"en-US"}, false},
+		{[]string{"ja-JP", "en-US"}, false},
+	}
+	for _, tc := range cases {
+		if got := isSimplifiedChineseSystem(tc.langs); got != tc.want {
+			t.Errorf("isSimplifiedChineseSystem(%v) = %v, want %v", tc.langs, got, tc.want)
+		}
+	}
+
+	origLangs := onboardPreferredLanguages
+	onboardPreferredLanguages = func() []string { return []string{"ja-JP", "en-US"} }
+	t.Cleanup(func() { onboardPreferredLanguages = origLangs })
+
+	cfg := testConfig()
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	o := newOnboarding(a)
+	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// Step 1 shows AI localization guidance.
+	if !tt.HasText("一键本地化界面") {
+		t.Fatalf("expected AI locale hint on welcome step: %q", tt.Texts())
+	}
+
+	// Step 3 hides Mainland China region and defaults to Global providers.
+	o.step.Set(obStepProvider)
+	tt.Frame()
+	if slices.Contains(o.regionGroups, groupCN) {
+		t.Fatalf("expected groupCN hidden for ja-JP system, got %v", o.regionGroups)
+	}
+	for _, forbidden := range []string{"中国大陆", "WorkBuddy", "通义千问"} {
+		if tt.HasText(forbidden) {
+			t.Fatalf("non-Simplified-Chinese system should not show %q: %q", forbidden, tt.Texts())
+		}
+	}
+	if !tt.HasText("海外") || !tt.HasText("OpenRouter") || !tt.HasText("Gemini") {
+		t.Fatalf("expected global providers visible: %q", tt.Texts())
+	}
+
+	// Step 5 shows 1-click AI UI localization shortcut when system language is non-built-in and AI is configured.
+	o.step.Set(obStepReady)
+	tt.Frame()
+	if !tt.HasText("用 AI 本地化界面") {
+		t.Fatalf("expected 1-click AI UI localization button on ready step for ja-JP: %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("onboarding untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("onboarding static effects: %q", e)
 	}
 }
 
@@ -519,8 +660,8 @@ func TestViewsTrackSignals(t *testing.T) {
 	ot.SetLocale("")
 	ot.SetLocale("zh-Hans")
 	ot.Frame()
-	for i := range onboardSteps() {
-		o.step.Set(i)
+	for _, stepID := range visibleOnboardSteps() {
+		o.step.Set(stepID)
 		ot.Frame()
 	}
 	h.a.panel.input.Set("x")
