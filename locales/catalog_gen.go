@@ -3044,6 +3044,174 @@ func (msgs Messages) AdvancedBlocklistAddBtn() string {
 	return Catalog.Format(msgs.locale, "advancedBlocklistAddBtn", nil)
 }
 
+// AdvancedBlocklistClosePickerBtn says "Done"
+// in the language the app shows.
+func AdvancedBlocklistClosePickerBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistClosePickerBtn() })
+}
+
+// AdvancedBlocklistClosePickerBtn says "Done"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistClosePickerBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistClosePickerBtn", nil)
+}
+
+// AdvancedBlocklistPickFinderBtn says "Choose from Finder…"
+// in the language the app shows.
+func AdvancedBlocklistPickFinderBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistPickFinderBtn() })
+}
+
+// AdvancedBlocklistPickFinderBtn says "Choose from Finder…"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistPickFinderBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistPickFinderBtn", nil)
+}
+
+// AdvancedBlocklistPickTitle says "Choose Applications to Block"
+// in the language the app shows.
+func AdvancedBlocklistPickTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistPickTitle() })
+}
+
+// AdvancedBlocklistPickTitle says "Choose Applications to Block"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistPickTitle() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistPickTitle", nil)
+}
+
+// AdvancedBlocklistSearchPlaceholder says "Search running or installed apps…"
+// in the language the app shows.
+func AdvancedBlocklistSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistSearchPlaceholder() })
+}
+
+// AdvancedBlocklistSearchPlaceholder says "Search running or installed apps…"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistSearchPlaceholder", nil)
+}
+
+// AdvancedBlocklistRunningGroup says "Running ({count})"
+// in the language the app shows.
+func AdvancedBlocklistRunningGroup(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistRunningGroup(count) })
+}
+
+// AdvancedBlocklistRunningGroup says "Running ({count})"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistRunningGroup(count int) string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistRunningGroup", map[string]any{"count": count})
+}
+
+// AdvancedBlocklistInstalledGroup says "Installed Apps"
+// in the language the app shows.
+func AdvancedBlocklistInstalledGroup() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistInstalledGroup() })
+}
+
+// AdvancedBlocklistInstalledGroup says "Installed Apps"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistInstalledGroup() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistInstalledGroup", nil)
+}
+
+// AdvancedBlocklistPrivacySuggest says "Privacy Suggestions"
+// in the language the app shows.
+func AdvancedBlocklistPrivacySuggest() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistPrivacySuggest() })
+}
+
+// AdvancedBlocklistPrivacySuggest says "Privacy Suggestions"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistPrivacySuggest() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistPrivacySuggest", nil)
+}
+
+// AdvancedBlocklistDetectedPrivacy says "Privacy apps detected:"
+// in the language the app shows.
+func AdvancedBlocklistDetectedPrivacy() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistDetectedPrivacy() })
+}
+
+// AdvancedBlocklistDetectedPrivacy says "Privacy apps detected:"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistDetectedPrivacy() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistDetectedPrivacy", nil)
+}
+
+// AdvancedBlocklistBlockedBadge says "✓ Blocked"
+// in the language the app shows.
+func AdvancedBlocklistBlockedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistBlockedBadge() })
+}
+
+// AdvancedBlocklistBlockedBadge says "✓ Blocked"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistBlockedBadge() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistBlockedBadge", nil)
+}
+
+// AdvancedBlocklistAddItemBtn says "+ Add"
+// in the language the app shows.
+func AdvancedBlocklistAddItemBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistAddItemBtn() })
+}
+
+// AdvancedBlocklistAddItemBtn says "+ Add"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistAddItemBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistAddItemBtn", nil)
+}
+
+// AdvancedBlocklistRemoveBtn says "Remove"
+// in the language the app shows.
+func AdvancedBlocklistRemoveBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistRemoveBtn() })
+}
+
+// AdvancedBlocklistRemoveBtn says "Remove"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistRemoveBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistRemoveBtn", nil)
+}
+
+// AdvancedBlocklistManualToggle says "Manual input"
+// in the language the app shows.
+func AdvancedBlocklistManualToggle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistManualToggle() })
+}
+
+// AdvancedBlocklistManualToggle says "Manual input"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistManualToggle() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistManualToggle", nil)
+}
+
+// AdvancedBlocklistEmptyNote says "No blocked apps yet — click \"+ Add App\" to pick one."
+// in the language the app shows.
+func AdvancedBlocklistEmptyNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistEmptyNote() })
+}
+
+// AdvancedBlocklistEmptyNote says "No blocked apps yet — click \"+ Add App\" to pick one."
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistEmptyNote() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistEmptyNote", nil)
+}
+
+// AdvancedBlocklistNoMatch says "No matching apps found"
+// in the language the app shows.
+func AdvancedBlocklistNoMatch() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistNoMatch() })
+}
+
+// AdvancedBlocklistNoMatch says "No matching apps found"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistNoMatch() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistNoMatch", nil)
+}
+
 // AdvancedExternalTitle says "External CLI / Agent Integration"
 // in the language the app shows.
 func AdvancedExternalTitle() string {

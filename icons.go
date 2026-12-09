@@ -139,6 +139,12 @@ var (
 			`<line x1="3" y1="9" x2="21" y2="9"/>` +
 			`<line x1="10" y1="4" x2="10" y2="9"/>`,
 	)
+	iconAppWindow = svgIcon(
+		`<rect x="3" y="4" width="18" height="16" rx="3"/>` +
+			`<line x1="3" y1="9" x2="21" y2="9"/>` +
+			`<circle cx="6.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>` +
+			`<circle cx="9.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>`,
+	)
 )
 
 var allIcons = map[string]*ui.SVG{
@@ -165,6 +171,7 @@ var allIcons = map[string]*ui.SVG{
 	"pin":         iconPin,
 	"columns":     iconColumns,
 	"tabs":        iconTabs,
+	"appWindow":   iconAppWindow,
 }
 
 func navIcon(svg *ui.SVG) {

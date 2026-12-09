@@ -39,3 +39,27 @@ func TestFrontmostApp(t *testing.T) {
 		t.Error("no frontmost app")
 	}
 }
+
+func TestMacDesktopListAppsAndIcon(t *testing.T) {
+	d := newDesktop()
+	apps := listDesktopApps(d)
+	if len(apps) == 0 {
+		t.Fatal("listDesktopApps returned no apps on macOS")
+	}
+	termPath := "/System/Applications/Utilities/Terminal.app"
+	info, ok := inspectDesktopApp(d, termPath)
+	if !ok || info.ID != "com.apple.Terminal" || info.Name == "" {
+		t.Fatalf("inspectDesktopApp(Terminal) = (%+v, %v), want com.apple.Terminal", info, ok)
+	}
+	iconBytes := desktopAppIconPNG(d, termPath)
+	if len(iconBytes) == 0 {
+		t.Fatal("desktopAppIconPNG(Terminal) returned empty bytes")
+	}
+	img, err := png.Decode(bytes.NewReader(iconBytes))
+	if err != nil {
+		t.Fatalf("png.Decode(Terminal icon): %v", err)
+	}
+	if img.Bounds().Dx() < 16 || img.Bounds().Dy() < 16 {
+		t.Fatalf("unexpected Terminal icon size: %v", img.Bounds())
+	}
+}

@@ -130,7 +130,34 @@ type fakeDesktop struct {
 	ocrErr    error
 	untrusted bool
 	watched   func(string)
+	apps      []desktopApp
+	bundles   map[string]desktopApp
 }
+
+func (d *fakeDesktop) listApps() []desktopApp {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.apps) == 0 {
+		return nil
+	}
+	return append([]desktopApp(nil), d.apps...)
+}
+
+func (d *fakeDesktop) inspectAppBundle(path string) (desktopApp, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if app, ok := d.bundles[path]; ok {
+		return app, true
+	}
+	for _, app := range d.apps {
+		if app.Path == path {
+			return app, true
+		}
+	}
+	return desktopApp{}, false
+}
+
+func (d *fakeDesktop) appIconPNG(string) []byte { return nil }
 
 func (d *fakeDesktop) setUntrusted(v bool) {
 	d.mu.Lock()
@@ -212,9 +239,10 @@ type harness struct {
 	opened     []string
 	screenOK   bool
 	guided     []permissionflow.Permission
-	chosenLoc  string
-	curLoc     string
-	relaunched int
+	chosenLoc   string
+	curLoc      string
+	relaunched  int
+	pickedPaths []string
 }
 
 func testConfig() config {
@@ -335,6 +363,11 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		h.mu.Lock()
 		h.relaunched++
 		h.mu.Unlock()
+	}
+	a.pickAppPaths = func(*mygo.Window) []string {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return append([]string(nil), h.pickedPaths...)
 	}
 	h.a = a
 	h.tt = ui.NewTester(a.panelView, panelWidth, panelHeight)

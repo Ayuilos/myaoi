@@ -58,6 +58,44 @@ type warmer interface {
 	warmUp()
 }
 
+// desktopApp describes a locally running or installed desktop application
+// surfaced in the interactive blocklist picker.
+type desktopApp struct {
+	ID      string // canonical bundle ID on macOS (e.g. "com.apple.Terminal")
+	Name    string // localized display name (e.g. "终端")
+	Path    string // .app bundle path
+	Running bool
+}
+
+// appEnumerator is an optional interface implemented by desktops that can
+// enumerate running/installed applications and extract their icons.
+type appEnumerator interface {
+	listApps() []desktopApp
+	inspectAppBundle(path string) (desktopApp, bool)
+	appIconPNG(path string) []byte
+}
+
+func listDesktopApps(d desktop) []desktopApp {
+	if e, ok := d.(appEnumerator); ok {
+		return e.listApps()
+	}
+	return nil
+}
+
+func inspectDesktopApp(d desktop, path string) (desktopApp, bool) {
+	if e, ok := d.(appEnumerator); ok {
+		return e.inspectAppBundle(path)
+	}
+	return desktopApp{}, false
+}
+
+func desktopAppIconPNG(d desktop, path string) []byte {
+	if e, ok := d.(appEnumerator); ok {
+		return e.appIconPNG(path)
+	}
+	return nil
+}
+
 func clipboardCount(d desktop, cb clipboard) (int64, bool) {
 	if c, ok := d.(clipboardCounter); ok {
 		if n, ok := c.clipboardChangeCount(); ok {

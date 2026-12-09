@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -339,4 +341,215 @@ func (macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error) {
 			down, up, blocks = 0, 0, nil
 		})
 	}, nil
+}
+
+func (d macDesktop) listApps() []desktopApp {
+	if loadMac() != nil {
+		return nil
+	}
+	myPID := int32(os.Getpid())
+	byKey := make(map[string]desktopApp)
+	upsert := func(item desktopApp) {
+		item.ID = strings.TrimSpace(item.ID)
+		item.Name = strings.TrimSpace(item.Name)
+		item.Path = strings.TrimSpace(item.Path)
+		if item.ID == "" && item.Name == "" {
+			return
+		}
+		if strings.EqualFold(item.ID, "com.ayuilos.myaoi") {
+			return
+		}
+		key := strings.ToLower(item.ID)
+		if key == "" {
+			key = strings.ToLower(item.Name)
+		}
+		if prev, ok := byKey[key]; ok {
+			if item.Running {
+				prev.Running = true
+			}
+			if prev.Name == "" && item.Name != "" {
+				prev.Name = item.Name
+			}
+			if prev.Path == "" && item.Path != "" {
+				prev.Path = item.Path
+			}
+			if prev.ID == "" && item.ID != "" {
+				prev.ID = item.ID
+			}
+			byKey[key] = prev
+			return
+		}
+		byKey[key] = item
+	}
+
+	// 1. Running regular GUI applications from NSWorkspace.
+	withPool(func() {
+		ws := class("NSWorkspace").Send(sel("sharedWorkspace"))
+		if ws == 0 {
+			return
+		}
+		arr := ws.Send(sel("runningApplications"))
+		if arr == 0 {
+			return
+		}
+		n := objc.Send[uint](arr, sel("count"))
+		for i := range n {
+			ra := arr.Send(sel("objectAtIndex:"), i)
+			if ra == 0 {
+				continue
+			}
+			// NSApplicationActivationPolicyRegular == 0 (Dock/GUI apps only).
+			if objc.Send[int64](ra, sel("activationPolicy")) != 0 {
+				continue
+			}
+			if objc.Send[int32](ra, sel("processIdentifier")) == myPID {
+				continue
+			}
+			id := goString(ra.Send(sel("bundleIdentifier")))
+			name := goString(ra.Send(sel("localizedName")))
+			var path string
+			if u := ra.Send(sel("bundleURL")); u != 0 {
+				path = goString(u.Send(sel("path")))
+			}
+			upsert(desktopApp{ID: id, Name: name, Path: path, Running: true})
+		}
+	})
+
+	// 2. Installed .app bundles in standard macOS application folders.
+	dirs := []string{
+		"/Applications",
+		"/Applications/Utilities",
+		"/System/Applications",
+		"/System/Applications/Utilities",
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		dirs = append(dirs, filepath.Join(home, "Applications"))
+	}
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, ent := range entries {
+			if !strings.HasSuffix(ent.Name(), ".app") {
+				continue
+			}
+			full := filepath.Join(dir, ent.Name())
+			if item, ok := d.inspectAppBundle(full); ok {
+				upsert(item)
+			}
+		}
+	}
+
+	out := make([]desktopApp, 0, len(byKey))
+	for _, item := range byKey {
+		if item.Name == "" {
+			item.Name = item.ID
+		}
+		out = append(out, item)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Running != out[j].Running {
+			return out[i].Running
+		}
+		li, lj := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+		if li != lj {
+			return li < lj
+		}
+		return strings.ToLower(out[i].ID) < strings.ToLower(out[j].ID)
+	})
+	return out
+}
+
+func (macDesktop) inspectAppBundle(path string) (item desktopApp, ok bool) {
+	path = strings.TrimSpace(path)
+	if path == "" || loadMac() != nil {
+		return item, false
+	}
+	withPool(func() {
+		nsPath := nsString(path)
+		var id, name string
+		if b := class("NSBundle").Send(sel("bundleWithPath:"), nsPath); b != 0 {
+			id = goString(b.Send(sel("bundleIdentifier")))
+		}
+		if fm := class("NSFileManager").Send(sel("defaultManager")); fm != 0 {
+			name = goString(fm.Send(sel("displayNameAtPath:"), nsPath))
+		}
+		name = strings.TrimSuffix(strings.TrimSpace(name), ".app")
+		if name == "" {
+			name = strings.TrimSuffix(filepath.Base(path), ".app")
+		}
+		if id != "" || name != "" {
+			item = desktopApp{ID: id, Name: name, Path: path}
+			ok = true
+		}
+	})
+	return item, ok
+}
+
+func (macDesktop) appIconPNG(path string) []byte {
+	path = strings.TrimSpace(path)
+	if path == "" || loadMac() != nil {
+		return nil
+	}
+	var out []byte
+	withPool(func() {
+		ws := class("NSWorkspace").Send(sel("sharedWorkspace"))
+		if ws == 0 {
+			return
+		}
+		img := ws.Send(sel("iconForFile:"), nsString(path))
+		if img == 0 {
+			return
+		}
+		tiff := img.Send(sel("TIFFRepresentation"))
+		if tiff == 0 {
+			return
+		}
+		reps := class("NSBitmapImageRep").Send(sel("imageRepsWithData:"), tiff)
+		if reps == 0 {
+			return
+		}
+		n := objc.Send[uint](reps, sel("count"))
+		if n == 0 {
+			return
+		}
+		var best, fallback objc.ID
+		bestW := int64(1 << 30)
+		fallbackW := int64(0)
+		for i := range n {
+			rep := reps.Send(sel("objectAtIndex:"), i)
+			if rep == 0 {
+				continue
+			}
+			w := objc.Send[int64](rep, sel("pixelsWide"))
+			if w >= 48 && w < bestW {
+				best = rep
+				bestW = w
+			}
+			if w > fallbackW {
+				fallback = rep
+				fallbackW = w
+			}
+		}
+		if best == 0 {
+			best = fallback
+		}
+		if best == 0 {
+			return
+		}
+		// NSBitmapImageFileTypePNG == 4
+		pngData := best.Send(sel("representationUsingType:properties:"), uintptr(4), objc.ID(0))
+		if pngData == 0 {
+			return
+		}
+		length := objc.Send[uint](pngData, sel("length"))
+		ptr := objc.Send[unsafe.Pointer](pngData, sel("bytes"))
+		if length == 0 || ptr == nil {
+			return
+		}
+		out = make([]byte, length)
+		copy(out, unsafe.Slice((*byte)(ptr), length))
+	})
+	return out
 }

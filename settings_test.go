@@ -1240,6 +1240,87 @@ func TestSettingsBackgroundTaskSidebarAndDeferredLocaleSwitch(t *testing.T) {
 	}
 }
 
+func TestSettingsInteractiveBlocklistPicker(t *testing.T) {
+	cfg := testConfig()
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	h.desk.mu.Lock()
+	h.desk.apps = []desktopApp{
+		{ID: "com.apple.Safari", Name: "Safari 浏览器", Path: "/Applications/Safari.app", Running: true},
+		{ID: "com.microsoft.VSCode", Name: "Visual Studio Code", Path: "/Applications/Visual Studio Code.app", Running: true},
+		{ID: "com.apple.Terminal", Name: "终端", Path: "/System/Applications/Utilities/Terminal.app", Running: true},
+		{ID: "com.1password.1password", Name: "1Password", Path: "/Applications/1Password.app", Running: false},
+		{ID: "com.bitwarden.desktop", Name: "Bitwarden", Path: "/Applications/Bitwarden.app", Running: false},
+		{ID: "com.tencent.xinWeChat", Name: "微信", Path: "/Applications/WeChat.app", Running: false},
+	}
+	h.desk.bundles = map[string]desktopApp{
+		"/Applications/CustomTool.app": {ID: "dev.example.custom", Name: "CustomTool", Path: "/Applications/CustomTool.app"},
+	}
+	h.desk.mu.Unlock()
+	h.mu.Lock()
+	h.pickedPaths = []string{"/Applications/CustomTool.app"}
+	h.mu.Unlock()
+
+	if err := tt.Click("高级"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle(func() bool { tt.Frame(); return len(a.settings.discoveredApps.Peek()) == 6 })
+	tt.Frame()
+
+	// Privacy quick-suggestions should surface installed password managers & Terminal.
+	if !tt.HasText("+ 1Password") || !tt.HasText("+ Bitwarden") {
+		t.Fatalf("expected privacy suggestions, got %q", tt.Texts())
+	}
+	if err := tt.Click("+ 1Password"); err != nil {
+		t.Fatalf("click + 1Password: %v", err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.config().Blocklist, "com.1password.1password") {
+		t.Fatalf("expected com.1password.1password in blocklist, got %q", a.config().Blocklist)
+	}
+	if !tt.HasText("1Password") {
+		t.Fatalf("expected friendly name 1Password in blocklist rows: %q", tt.Texts())
+	}
+
+	// Open interactive picker, search for "Code", add VS Code, then toggle it off.
+	if err := tt.Click("+ 添加应用"); err != nil {
+		t.Fatalf("click + 添加应用: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("正在运行 (3)") || !tt.HasText("已安装应用") {
+		t.Fatalf("expected Running and Installed groups in picker: %q", tt.Texts())
+	}
+	a.settings.blockSearch.Set("Code")
+	tt.Frame()
+	if !tt.HasText("Visual Studio Code") || tt.HasText("Safari 浏览器") {
+		t.Fatalf("search filter did not narrow to Visual Studio Code: %q", tt.Texts())
+	}
+	if err := tt.Click("Visual Studio Code"); err != nil {
+		t.Fatalf("click Visual Studio Code in picker: %v", err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.config().Blocklist, "com.microsoft.VSCode") {
+		t.Fatalf("expected com.microsoft.VSCode in blocklist, got %q", a.config().Blocklist)
+	}
+	// Clicking again toggles removal.
+	if err := tt.Click("Visual Studio Code"); err != nil {
+		t.Fatalf("toggle off Visual Studio Code: %v", err)
+	}
+	tt.Frame()
+	if slices.Contains(a.config().Blocklist, "com.microsoft.VSCode") {
+		t.Fatalf("expected com.microsoft.VSCode removed after toggle, got %q", a.config().Blocklist)
+	}
+
+	// Finder picker adds the inspected .app bundle ID.
+	if err := tt.Click("从访达选择…"); err != nil {
+		t.Fatalf("click 从访达选择…: %v", err)
+	}
+	h.settle(func() bool { tt.Frame(); return slices.Contains(a.config().Blocklist, "dev.example.custom") })
+	if !tt.HasText("CustomTool") {
+		t.Fatalf("expected Finder-picked CustomTool in blocklist: %q", tt.Texts())
+	}
+}
+
 func TestSettingsPanelSlots(t *testing.T) {
 	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 	a := h.a

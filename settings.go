@@ -138,6 +138,12 @@ type settingsState struct {
 	slotUndoBackup    []core.PanelSlot
 	blockEntry               *ui.Signal[string]
 	blocklist                *ui.Signal[[]string]
+	blockPickerOpen          *ui.Signal[bool]
+	blockManualOpen          *ui.Signal[bool]
+	blockSearch              *ui.Signal[string]
+	discoveredApps           *ui.Signal[[]desktopApp]
+	appIconTick              *ui.Signal[int]
+	appsLoaded               bool
 	ocrEngine, theme, fontSz *ui.Signal[int]
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
@@ -279,6 +285,11 @@ func newSettingsState(a *app) *settingsState {
 		slotConfirmReset:  ui.NewSignal(false),
 		slotCanUndo:       ui.NewSignal(false),
 		blockEntry:        ui.NewSignal(""), blocklist: ui.NewSignalFunc(cfg.Blocklist, slices.Equal),
+		blockPickerOpen:   ui.NewSignal(false),
+		blockManualOpen:   ui.NewSignal(false),
+		blockSearch:       ui.NewSignal(""),
+		discoveredApps:    ui.NewSignalFunc[[]desktopApp](nil, slices.Equal),
+		appIconTick:       ui.NewSignal(0),
 		ocrEngine:         ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
 		uiChosenLocale:    ui.NewSignal(chosenLoc),
@@ -904,26 +915,233 @@ func (a *app) advancedTab(st *settingsState) {
 	})
 
 	// Tier 1: Privacy / Exclusion (low risk, neutral surface)
+	c := ui.Current()
+	if !st.appsLoaded {
+		st.appsLoaded = true
+		a.refreshDiscoveredApps(st, c.Post)
+	}
+
 	ui.Row().Style(sectionHeadRow).Children(func() {
 		ui.Text(locales.AdvancedBlocklistTitle).Style(sectionHeadText)
 		ui.Text(locales.AdvancedBlocklistBadge).Style(badge)
+		ui.Spacer()
+		if a.pickAppPaths != nil {
+			ui.Button(locales.AdvancedBlocklistPickFinderBtn).Style(smallButton).OnClick(func() {
+				a.pickBlockedAppsFromFinder(st, c.Post)
+			})
+		}
+		ui.Show(func() bool { return len(st.discoveredApps.Get()) > 0 }, func() {
+			ui.Button(func() string {
+				if st.blockPickerOpen.Get() {
+					return locales.AdvancedBlocklistClosePickerBtn()
+				}
+				return locales.AdvancedBlocklistAddBtn()
+			}).Style(s.Dynamic(func() s.Attr {
+				if st.blockPickerOpen.Get() {
+					return smallButton
+				}
+				return primaryBtnStyle
+			})).OnClick(func() {
+				next := !st.blockPickerOpen.Peek()
+				st.blockPickerOpen.Set(next)
+				if next {
+					a.refreshDiscoveredApps(st, c.Post)
+				}
+			})
+		})
 	})
 	ui.Column().Style(group).Children(func() {
 		ui.Text(locales.AdvancedBlocklistNote).Style(caption)
+
+		// Populated blocked apps list (icon + localized name + Bundle ID + remove).
 		ui.Show(func() bool { return len(st.blocklist.Get()) > 0 }, func() {
-			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 				ui.For(st.blocklist, func(b string) string { return b }, func(b string) {
-					ui.Row().Style(tag).Children(func() {
-						ui.Text(b).Style(s.FontSize(12))
-						ui.Button("×").Label(func() string { return locales.GeneralTargetLangRemoveLabel(b) }).Style(linkButton).OnClick(func() { a.unblock(st, b) })
+					ui.Column().Style(s.Width(s.Fill)).Children(func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Padding(7, 2), s.Width(s.Fill)).Children(func() {
+							a.renderBlocklistAppIcon(st, func() string {
+								if da, ok := findDiscoveredApp(st.discoveredApps.Get(), b); ok {
+									return da.Path
+								}
+								return ""
+							}, 24)
+							ui.Column().Style(s.Grow(1), s.Gap(1)).Children(func() {
+								ui.Text(func() string {
+									if da, ok := findDiscoveredApp(st.discoveredApps.Get(), b); ok && da.Name != "" {
+										return da.Name
+									}
+									return b
+								}).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+								ui.Show(func() bool {
+									da, ok := findDiscoveredApp(st.discoveredApps.Get(), b)
+									return ok && da.ID != "" && !strings.EqualFold(da.Name, da.ID)
+								}, func() {
+									ui.Text(func() string {
+										if da, ok := findDiscoveredApp(st.discoveredApps.Get(), b); ok {
+											return da.ID
+										}
+										return ""
+									}).Style(caption, s.SingleLine(true))
+								})
+							})
+							ui.Button(locales.AdvancedBlocklistRemoveBtn).Label(func() string { return locales.GeneralTargetLangRemoveLabel(b) }).Style(linkButton).OnClick(func() {
+								a.unblock(st, b)
+							})
+						})
+						ui.Divider()
 					})
 				})
 			})
 		})
-		ui.Row().Style(settingRow).Children(func() {
-			ui.TextInput(st.blockEntry).Placeholder(locales.AdvancedBlocklistPlaceholder).OnSubmit(func() { a.block(st) }).
-				Label(locales.AdvancedBlocklistAddLabel).Style(s.Grow(1))
-			ui.Button(locales.AdvancedBlocklistAddBtn).Style(smallButton).OnClick(func() { a.block(st) })
+		ui.Show(func() bool { return len(st.blocklist.Get()) == 0 && len(st.discoveredApps.Get()) > 0 && !st.blockPickerOpen.Get() }, func() {
+			ui.Text(locales.AdvancedBlocklistEmptyNote).Style(caption)
+		})
+
+		// Expanded interactive app picker (Stitch Round 10 22a).
+		ui.Show(st.blockPickerOpen, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Radius(10), s.Gap(8), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1)).Children(func() {
+				ui.TextInput(st.blockSearch).Placeholder(locales.AdvancedBlocklistSearchPlaceholder).Label(locales.AdvancedBlocklistSearchPlaceholder).Style(fieldStyle)
+
+				// Privacy suggestions strip inside picker.
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					recs := privacySuggestedApps(st.discoveredApps.Get(), st.blocklist.Get())
+					if len(recs) == 0 {
+						return
+					}
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+						ui.Text(locales.AdvancedBlocklistPrivacySuggest).Style(caption)
+						for _, app := range recs {
+							app := app
+							ui.Button("+ "+app.Name).Style(chip).OnClick(func() {
+								a.blockApp(app)
+							})
+						}
+					})
+				})
+
+				// Scrollable grouped app list (Running + Installed).
+				ui.ScrollView().Style(s.Width(s.Fill), s.Height(210)).Children(func() {
+					ui.Dynamic(func() {
+						_ = c.Locale()
+						_ = st.appIconTick.Get()
+						bl := st.blocklist.Get()
+						q := strings.ToLower(strings.TrimSpace(st.blockSearch.Get()))
+						var running, installed []desktopApp
+						for _, app := range st.discoveredApps.Get() {
+							if q != "" && !strings.Contains(strings.ToLower(app.Name), q) && !strings.Contains(strings.ToLower(app.ID), q) {
+								continue
+							}
+							if app.Running {
+								running = append(running, app)
+							} else {
+								installed = append(installed, app)
+							}
+						}
+						if len(running) == 0 && len(installed) == 0 {
+							ui.Text(locales.AdvancedBlocklistNoMatch).Style(caption, s.Padding(12, 4))
+							return
+						}
+						renderGroup := func(header string, list []desktopApp) {
+							if len(list) == 0 {
+								return
+							}
+							ui.Text(header).Style(caption, s.FontWeight(s.Semibold), s.Padding(4, 2, 2, 2))
+							for _, app := range list {
+								app := app
+								_, blocked := matchBlockedEntry(bl, app)
+								ui.Button("").Label(app.Name).Style(s.Of(
+									s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
+									s.Width(s.Fill), s.Padding(6, 8), s.Radius(8),
+									s.Background(s.Transparent), s.BorderWidth(0),
+									s.Hover(s.Background(s.Palette.SurfaceHover)),
+								)).OnClick(func() {
+									a.toggleBlockApp(app)
+								}).Children(func() {
+									a.renderBlocklistAppIconStatic(app.Path, 22)
+									ui.Text(app.Name).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.NoWrap(true))
+									if app.ID != "" && !strings.EqualFold(app.ID, app.Name) {
+										ui.Text(app.ID).Style(caption, s.SingleLine(true), s.MinWidth(0), s.Grow(1))
+									} else {
+										ui.Spacer()
+									}
+									if blocked {
+										ui.Text(locales.AdvancedBlocklistBlockedBadge).Style(badge)
+									} else {
+										ui.Text(locales.AdvancedBlocklistAddItemBtn).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+									}
+								})
+							}
+						}
+						ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+							renderGroup(locales.AdvancedBlocklistRunningGroup(len(running)), running)
+							renderGroup(locales.AdvancedBlocklistInstalledGroup(), installed)
+						})
+					})
+				})
+
+				// Picker footer bar.
+				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Width(s.Fill), s.Padding(4, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
+					if a.pickAppPaths != nil {
+						ui.Button(locales.AdvancedBlocklistPickFinderBtn).Style(smallButton).OnClick(func() {
+							a.pickBlockedAppsFromFinder(st, c.Post)
+						})
+					}
+					ui.Button(func() string {
+						if st.blockManualOpen.Get() {
+							return locales.AdvancedBlocklistManualToggle() + " ▾"
+						}
+						return locales.AdvancedBlocklistManualToggle() + " ▸"
+					}).Style(linkButton).OnClick(func() {
+						st.blockManualOpen.Set(!st.blockManualOpen.Peek())
+					})
+					ui.Spacer()
+					ui.Button(locales.AdvancedBlocklistClosePickerBtn).Style(smallButton).OnClick(func() {
+						st.blockPickerOpen.Set(false)
+					})
+				})
+			})
+		})
+
+		// Collapsed footer strip: privacy quick-suggestions + subtle manual input toggle (Stitch Round 10 22b).
+		ui.Show(func() bool { return !st.blockPickerOpen.Get() && len(st.discoveredApps.Get()) > 0 }, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Width(s.Fill)).Children(func() {
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					recs := privacySuggestedApps(st.discoveredApps.Get(), st.blocklist.Get())
+					if len(recs) == 0 {
+						return
+					}
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true), s.Grow(1)).Children(func() {
+						ui.Text(locales.AdvancedBlocklistDetectedPrivacy).Style(caption)
+						for _, app := range recs {
+							app := app
+							ui.Button("+ "+app.Name).Style(chip).OnClick(func() {
+								a.blockApp(app)
+							})
+						}
+					})
+				})
+				ui.Spacer()
+				ui.Button(func() string {
+					if st.blockManualOpen.Get() {
+						return locales.AdvancedBlocklistManualToggle() + " ▾"
+					}
+					return locales.AdvancedBlocklistManualToggle() + " ▸"
+				}).Style(linkButton).OnClick(func() {
+					st.blockManualOpen.Set(!st.blockManualOpen.Peek())
+				})
+			})
+		})
+
+		// Manual input fallback (always visible when no discovered apps e.g. Windows/Linux/tests,
+		// or toggled open via "手动输入 ▸" on macOS).
+		ui.Show(func() bool { return st.blockManualOpen.Get() || len(st.discoveredApps.Get()) == 0 }, func() {
+			ui.Row().Style(settingRow).Children(func() {
+				ui.TextInput(st.blockEntry).Placeholder(locales.AdvancedBlocklistPlaceholder).OnSubmit(func() { a.block(st) }).
+					Label(locales.AdvancedBlocklistAddLabel).Style(s.Grow(1))
+				ui.Button(locales.AdvancedBlocklistAddBtn).Style(smallButton).OnClick(func() { a.block(st) })
+			})
 		})
 	})
 
@@ -1073,19 +1291,224 @@ func sameKeys(x, y string) bool {
 
 func (a *app) block(st *settingsState) {
 	b := strings.TrimSpace(st.blockEntry.Peek())
+	a.blockValue(b)
+	st.blockEntry.Set("")
+}
+
+func (a *app) blockValue(b string) {
+	b = strings.TrimSpace(b)
 	if b == "" || slices.ContainsFunc(a.config().Blocklist, func(x string) bool { return strings.EqualFold(x, b) }) {
-		st.blockEntry.Set("")
 		return
 	}
 	apps := append([]string(nil), a.config().Blocklist...)
 	apps = append(apps, b)
 	_ = a.kernel.SetBlocklist(apps)
-	st.blockEntry.Set("")
+}
+
+func (a *app) blockApp(app desktopApp) {
+	key := strings.TrimSpace(app.ID)
+	if key == "" {
+		key = strings.TrimSpace(app.Name)
+	}
+	a.blockValue(key)
+}
+
+func (a *app) toggleBlockApp(app desktopApp) {
+	if matched, ok := matchBlockedEntry(a.config().Blocklist, app); ok {
+		a.unblock(nil, matched)
+		return
+	}
+	a.blockApp(app)
 }
 
 func (a *app) unblock(st *settingsState, b string) {
 	apps := slices.DeleteFunc(append([]string(nil), a.config().Blocklist...), func(x string) bool { return x == b })
 	_ = a.kernel.SetBlocklist(apps)
+}
+
+var privacySensitiveBundleIDs = []string{
+	"com.1password.1password",
+	"com.agilebits.onepassword7",
+	"com.bitwarden.desktop",
+	"com.apple.Passwords",
+	"com.apple.keychainaccess",
+	"com.apple.Terminal",
+	"com.googlecode.iterm2",
+	"com.mitchellh.ghostty",
+	"net.kovidgoyal.kitty",
+	"com.github.wez.wezterm",
+}
+
+func matchBlockedEntry(bl []string, app desktopApp) (string, bool) {
+	for _, b := range bl {
+		if app.ID != "" && strings.EqualFold(b, app.ID) {
+			return b, true
+		}
+		if app.Name != "" && strings.EqualFold(b, app.Name) {
+			return b, true
+		}
+	}
+	return "", false
+}
+
+func findDiscoveredApp(apps []desktopApp, entry string) (desktopApp, bool) {
+	for _, app := range apps {
+		if app.ID != "" && strings.EqualFold(app.ID, entry) {
+			return app, true
+		}
+	}
+	for _, app := range apps {
+		if app.Name != "" && strings.EqualFold(app.Name, entry) {
+			return app, true
+		}
+	}
+	return desktopApp{}, false
+}
+
+func privacySuggestedApps(apps []desktopApp, bl []string) []desktopApp {
+	var out []desktopApp
+	for _, wantID := range privacySensitiveBundleIDs {
+		for _, app := range apps {
+			if !strings.EqualFold(app.ID, wantID) {
+				continue
+			}
+			if _, blocked := matchBlockedEntry(bl, app); blocked {
+				break
+			}
+			out = append(out, app)
+			break
+		}
+		if len(out) >= 3 {
+			break
+		}
+	}
+	return out
+}
+
+func (a *app) cachedAppIcon(path string) *ui.Bitmap {
+	if path == "" {
+		return nil
+	}
+	a.appIconMu.RLock()
+	defer a.appIconMu.RUnlock()
+	return a.appIconCache[path]
+}
+
+func (a *app) warmAppIcons(apps []desktopApp, post func(func())) {
+	var todo []string
+	a.appIconMu.RLock()
+	for _, app := range apps {
+		if app.Path == "" {
+			continue
+		}
+		if _, exists := a.appIconCache[app.Path]; !exists {
+			todo = append(todo, app.Path)
+		}
+	}
+	a.appIconMu.RUnlock()
+	if len(todo) == 0 {
+		return
+	}
+	go func() {
+		changed := false
+		for _, path := range todo {
+			pngBytes := desktopAppIconPNG(a.desk, path)
+			if len(pngBytes) == 0 {
+				continue
+			}
+			src, err := ui.DecodeBitmap(pngBytes)
+			if err != nil {
+				continue
+			}
+			a.appIconMu.Lock()
+			if a.appIconCache == nil {
+				a.appIconCache = make(map[string]*ui.Bitmap)
+			}
+			a.appIconCache[path] = src
+			a.appIconMu.Unlock()
+			changed = true
+		}
+		if changed && post != nil {
+			post(func() {
+				if a.settings != nil && a.settings.appIconTick != nil {
+					a.settings.appIconTick.Set(a.settings.appIconTick.Peek() + 1)
+				}
+			})
+		}
+	}()
+}
+
+func (a *app) refreshDiscoveredApps(st *settingsState, post func(func())) {
+	go func() {
+		apps := listDesktopApps(a.desk)
+		if post != nil {
+			post(func() {
+				st.discoveredApps.Set(apps)
+			})
+		}
+		a.warmAppIcons(apps, post)
+	}()
+}
+
+func (a *app) pickBlockedAppsFromFinder(st *settingsState, post func(func())) {
+	if a.pickAppPaths == nil {
+		return
+	}
+	parent := a.settingsWin
+	go func() {
+		paths := a.pickAppPaths(parent)
+		if len(paths) == 0 {
+			return
+		}
+		var picked []desktopApp
+		for _, p := range paths {
+			p = strings.TrimSpace(p)
+			if !strings.HasSuffix(strings.ToLower(p), ".app") {
+				continue
+			}
+			if info, ok := inspectDesktopApp(a.desk, p); ok {
+				picked = append(picked, info)
+			} else if base := strings.TrimSuffix(p, ".app"); base != "" {
+				picked = append(picked, desktopApp{Name: base, Path: p})
+			}
+		}
+		if len(picked) == 0 {
+			return
+		}
+		if post != nil {
+			post(func() {
+				for _, app := range picked {
+					a.blockApp(app)
+				}
+				// Merge newly picked apps into discoveredApps so their name/icon render immediately.
+				cur := append([]desktopApp(nil), st.discoveredApps.Peek()...)
+				for _, app := range picked {
+					if _, exists := findDiscoveredApp(cur, app.ID); !exists {
+						cur = append(cur, app)
+					}
+				}
+				st.discoveredApps.Set(cur)
+			})
+		}
+		a.warmAppIcons(picked, post)
+	}()
+}
+
+func (a *app) renderBlocklistAppIcon(st *settingsState, pathFn func() string, size float32) {
+	ui.Dynamic(func() {
+		_ = st.appIconTick.Get()
+		a.renderBlocklistAppIconStatic(pathFn(), size)
+	})
+}
+
+func (a *app) renderBlocklistAppIconStatic(path string, size float32) {
+	if src := a.cachedAppIcon(path); src != nil {
+		ui.Image(src).Style(s.Width(size), s.Height(size), s.Radius(5), s.NoShrink(true))
+		return
+	}
+	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(6), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Icon(iconAppWindow).Style(s.Width(size*0.58), s.Height(size*0.58), s.TextColor(s.Palette.TextMuted))
+	})
 }
 
 func (a *app) toggleExternalProvider(id string) {

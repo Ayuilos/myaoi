@@ -87,6 +87,8 @@ type app struct {
 	localeJobCancel      context.CancelFunc
 	localeJobSubs        map[int]func(aiLocaleJobState, bool)
 	localeJobNextSub     int
+	appIconMu            sync.RWMutex
+	appIconCache         map[string]*ui.Bitmap
 
 	// Seams, which tests replace.
 	hide            func()
@@ -105,6 +107,7 @@ type app struct {
 	chosenLocale    func() string
 	setLocale       func(string)
 	relaunch        func()
+	pickAppPaths    func(parent *mygo.Window) []string
 	lastPanelHeight int
 	setPanelHeight  func(int)
 	checkUpdates    func()
@@ -156,6 +159,23 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	a.chosenLocale = mygo.App.ChosenLocale
 	a.setLocale = mygo.App.SetLocale
 	a.relaunch = func() { mygo.App.Relaunch() }
+	if runtime.GOOS == "darwin" {
+		a.pickAppPaths = func(parent *mygo.Window) []string {
+			// Omit Filters: macOS UTType.typeWithFilenameExtension("app") defaults
+			// to conformingTo: UTTypeData, which mismatches .app packages
+			// (com.apple.application-bundle / public.directory) and grays out every app.
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Parent:      parent,
+				Title:       locales.AdvancedBlocklistPickTitle(),
+				DefaultPath: "/Applications",
+				Multiple:    true,
+			})
+			if err != nil {
+				return nil
+			}
+			return paths
+		}
+	}
 	a.copyItem = a.newCopyItem()
 	a.unsubscribe = kernel.Subscribe(a.coreChanged)
 	return a
