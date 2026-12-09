@@ -325,6 +325,50 @@ func (macDesktop) captureRegion(ctx context.Context) ([]byte, error) {
 	return data, err
 }
 
+func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error) {
+	if bounds.Width <= 0 || bounds.Height <= 0 {
+		return nil, errors.New("invalid display bounds")
+	}
+	dir, err := os.MkdirTemp("", "myaoi-freeze")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "screen.png")
+	rectArg := fmt.Sprintf("-R%d,%d,%d,%d", bounds.X, bounds.Y, bounds.Width, bounds.Height)
+	if err := exec.CommandContext(ctx, "/usr/sbin/screencapture", "-x", "-t", "png", rectArg, path).Run(); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, errCaptureCanceled
+	}
+	return data, err
+}
+
+// elevateCaptureOverlayWindow raises the frozen-screen capture overlay above
+// the macOS menu bar and Dock (NSScreenSaverWindowLevel = 1000) so it covers
+// the exact full display bounds without AppKit menu-bar clamping.
+func elevateCaptureOverlayWindow(win *mygo.Window, bounds mygo.Rectangle) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	mygo.RunOnMain(func() {
+		if win.IsDestroyed() {
+			return
+		}
+		if h := win.NativeHandle(); h != 0 && loadMac() == nil {
+			withPool(func() {
+				const nsScreenSaverWindowLevel int64 = 1000
+				objc.ID(h).Send(sel("setLevel:"), nsScreenSaverWindowLevel)
+				objc.ID(h).Send(sel("setHidesOnDeactivate:"), false)
+			})
+		}
+	})
+	win.SetPosition(bounds.X, bounds.Y)
+	win.SetSize(bounds.Width, bounds.Height)
+}
+
 func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {
 	if err := loadMac(); err != nil {
 		return "", err

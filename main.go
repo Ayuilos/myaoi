@@ -66,9 +66,10 @@ type app struct {
 	historyWin  *mygo.Window
 	history     *historyState
 	onboardWin  *mygo.Window
-	trigger     *trigger
-	captureHUD  *captureHUD
-	tray        *mygo.Tray
+	trigger        *trigger
+	captureHUD     *captureHUD
+	captureOverlay *captureOverlay
+	tray           *mygo.Tray
 
 	// panelKeys and ocrKeys are the global shortcuts registered.
 	panelKeys, ocrKeys string
@@ -725,16 +726,31 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 	}
 	initialSlot, _, _ := resolveSlot()
 	resolvedFlow := a.resolveCaptureFlow(initialSlot, flowID)
-	if a.showCaptureHUD != nil {
-		a.showCaptureHUD(resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+	dc, useFreezeOverlay := a.desk.(displayCapturer)
+	if !useFreezeOverlay || a.captureOverlay == nil {
+		if a.showCaptureHUD != nil {
+			a.showCaptureHUD(resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+		}
 	}
 
 	go func() {
 		if wasVisible {
-			// Let the panel go before the screen is captured.
-			time.Sleep(120 * time.Millisecond)
+			// Let the panel finish hiding before freezing or capturing the screen.
+			time.Sleep(140 * time.Millisecond)
 		}
-		img, err := a.desk.captureRegion(ctx)
+		var (
+			img          []byte
+			chosenFlowID = resolvedFlow.ID
+			err          error
+		)
+		if useFreezeOverlay && a.captureOverlay != nil {
+			img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+		} else {
+			img, err = a.desk.captureRegion(ctx)
+		}
+		if chosenFlowID == "" {
+			chosenFlowID = resolvedFlow.ID
+		}
 		if err != nil {
 			a.onPanel(func() {
 				if a.hideCaptureHUD != nil {
@@ -743,7 +759,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 				if err != errCaptureCanceled {
 					_, targetID, ephemeral := resolveSlot()
 					if ephemeral {
-						a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+						a.panel.enterEphemeral(chosenFlowID, shortcutKeys)
 					} else if targetID != "" {
 						a.panel.activateSlotState(targetID, false)
 					}
@@ -762,7 +778,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 				}
 				_, targetID, ephemeral := resolveSlot()
 				if ephemeral {
-					a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+					a.panel.enterEphemeral(chosenFlowID, shortcutKeys)
 				} else if targetID != "" {
 					a.panel.activateSlotState(targetID, false)
 				}
@@ -777,21 +793,21 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 			}
 			_, targetID, ephemeral := resolveSlot()
 			if ephemeral {
-				a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+				a.panel.enterEphemeral(chosenFlowID, shortcutKeys)
 				targetID = ephemeralSlotID
 			}
 			a.panel.startOCRForSlot(targetID)
 			a.panel.lastImage = append([]byte(nil), img...)
 			a.panel.lastOCRText = ""
-			if flowID != "" {
-				a.panel.ocrFlowID.Set(flowID)
-				if name := flowNameByID(a.panel.flows.Peek(), flowID); name != "" {
+			if chosenFlowID != "" && (flowID != "" || chosenFlowID != resolvedFlow.ID) {
+				a.panel.ocrFlowID.Set(chosenFlowID)
+				if name := flowNameByID(a.panel.flows.Peek(), chosenFlowID); name != "" {
 					a.panel.ocrFlowName.Set(name)
 				}
 			}
 			a.panel.saveActiveSession()
 			a.show()
-			a.runCaptureFlowForSlot(targetID, resolvedFlow.ID, img)
+			a.runCaptureFlowForSlot(targetID, chosenFlowID, img)
 		})
 	}()
 }
@@ -858,6 +874,7 @@ func (a *app) ready() {
 	a.registerKeys()
 	a.trigger = newTrigger(a)
 	a.captureHUD = newCaptureHUD(a)
+	a.captureOverlay = newCaptureOverlay(a)
 	a.showCaptureHUD = a.captureHUD.show
 	a.hideCaptureHUD = a.captureHUD.hide
 	a.setUpMouse()
@@ -1105,6 +1122,9 @@ func main() {
 		a.cancelLocaleJob()
 		if a.captureHUD != nil {
 			a.captureHUD.hide()
+		}
+		if a.captureOverlay != nil {
+			a.captureOverlay.cancelActive()
 		}
 		a.stopIPCServer()
 		if a.unsubscribe != nil {

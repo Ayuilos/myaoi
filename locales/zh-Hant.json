@@ -880,5 +880,11 @@
   "advancedHistoryClearCount": "目前本機已儲存 {count} 筆記錄",
   "advancedHistoryClearBtn": "清空全部記錄",
   "advancedHistoryClearConfirm": "確認清空全部",
-  "advancedHistoryCleared": "已清空全部歷史記錄"
+  "advancedHistoryCleared": "已清空全部歷史記錄",
+
+  "captureOverlayHintDraw": "拖曳框選區域 · Esc 取消",
+  "captureOverlayHintAdjust": "拖曳邊緣可調整區域 · 方向鍵微調 · ↵ 確認辨識",
+  "captureOverlayReset": "重選",
+  "captureOverlayConfirm": "確認辨識",
+  "captureOverlayCancel": "取消"
 }

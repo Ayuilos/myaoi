@@ -59,6 +59,13 @@ type warmer interface {
 	warmUp()
 }
 
+// displayCapturer is an optional interface implemented by desktops that can
+// snapshot one display rectangle into a lossless PNG for Myaoi's frozen-screen
+// interactive region capture overlay.
+type displayCapturer interface {
+	captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error)
+}
+
 // richSelectionReader is an optional richer selection interface that also
 // reports whether the Accessibility result came from a web/document element
 // (such as AXWebArea, AXGroup, AXStaticText, or a DOM AXTextArea) whose

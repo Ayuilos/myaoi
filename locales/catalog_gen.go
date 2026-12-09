@@ -10255,3 +10255,63 @@ func AdvancedHistoryCleared() string {
 func (msgs Messages) AdvancedHistoryCleared() string {
 	return Catalog.Format(msgs.locale, "advancedHistoryCleared", nil)
 }
+
+// CaptureOverlayHintDraw says "Drag to select region · Esc to cancel"
+// in the language the app shows.
+func CaptureOverlayHintDraw() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureOverlayHintDraw() })
+}
+
+// CaptureOverlayHintDraw says "Drag to select region · Esc to cancel"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayHintDraw() string {
+	return Catalog.Format(msgs.locale, "captureOverlayHintDraw", nil)
+}
+
+// CaptureOverlayHintAdjust says "Drag handles to adjust · Arrows nudge · ↵ Confirm"
+// in the language the app shows.
+func CaptureOverlayHintAdjust() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureOverlayHintAdjust() })
+}
+
+// CaptureOverlayHintAdjust says "Drag handles to adjust · Arrows nudge · ↵ Confirm"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayHintAdjust() string {
+	return Catalog.Format(msgs.locale, "captureOverlayHintAdjust", nil)
+}
+
+// CaptureOverlayReset says "Reselect"
+// in the language the app shows.
+func CaptureOverlayReset() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureOverlayReset() })
+}
+
+// CaptureOverlayReset says "Reselect"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayReset() string {
+	return Catalog.Format(msgs.locale, "captureOverlayReset", nil)
+}
+
+// CaptureOverlayConfirm says "Confirm OCR"
+// in the language the app shows.
+func CaptureOverlayConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureOverlayConfirm() })
+}
+
+// CaptureOverlayConfirm says "Confirm OCR"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayConfirm() string {
+	return Catalog.Format(msgs.locale, "captureOverlayConfirm", nil)
+}
+
+// CaptureOverlayCancel says "Cancel"
+// in the language the app shows.
+func CaptureOverlayCancel() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureOverlayCancel() })
+}
+
+// CaptureOverlayCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayCancel() string {
+	return Catalog.Format(msgs.locale, "captureOverlayCancel", nil)
+}

@@ -988,5 +988,11 @@
   "advancedHistoryClearCount": "Currently storing {count} records locally",
   "advancedHistoryClearBtn": "Clear All History",
   "advancedHistoryClearConfirm": "Confirm Clear All",
-  "advancedHistoryCleared": "All history records cleared"
+  "advancedHistoryCleared": "All history records cleared",
+
+  "captureOverlayHintDraw": "Drag to select region · Esc to cancel",
+  "captureOverlayHintAdjust": "Drag handles to adjust · Arrows nudge · ↵ Confirm",
+  "captureOverlayReset": "Reselect",
+  "captureOverlayConfirm": "Confirm OCR",
+  "captureOverlayCancel": "Cancel"
 }

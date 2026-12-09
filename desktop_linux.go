@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
 )
 
 type linuxDesktop struct{ wayland bool }
@@ -129,3 +131,5 @@ func (linuxDesktop) recognizeText(context.Context, []byte) (string, error) {
 }
 
 func (linuxDesktop) watchMouse(func(string)) (func(), error) { return nil, errors.ErrUnsupported }
+
+func elevateCaptureOverlayWindow(*mygo.Window, mygo.Rectangle) {}

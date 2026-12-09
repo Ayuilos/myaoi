@@ -137,3 +137,5 @@ func (winDesktop) recognizeText(context.Context, []byte) (string, error) {
 }
 
 func (winDesktop) watchMouse(func(string)) (func(), error) { return nil, errors.ErrUnsupported }
+
+func elevateCaptureOverlayWindow(*mygo.Window, mygo.Rectangle) {}
