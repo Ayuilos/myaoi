@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
+	"sync"
 )
 
 // LocaleEntry is one source message to translate into a UI language pack.
@@ -22,6 +24,7 @@ type LocaleGenProgress struct {
 	TotalBatches int
 	DoneKeys     int
 	TotalKeys    int
+	Messages     map[string]string
 }
 
 // LocaleGenRequest configures AI generation of a dynamic UI language pack.
@@ -42,7 +45,10 @@ type LocaleGenResult struct {
 	Model           string
 }
 
-const localeBatchSize = 35
+const (
+	localeBatchSize      = 35
+	localeMaxConcurrency = 2
+)
 
 // GenerateLocalePack translates UI source entries into a target language in
 // validated batches. Existing valid translations are preserved so callers can
@@ -101,46 +107,107 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 	totalBatches := (totalKeys + localeBatchSize - 1) / localeBatchSize
 	system := localeGenSystemPrompt(tag, targetName)
 
-	doneKeys := 0
-	for batchIdx := range totalBatches {
-		if err := ctx.Err(); err != nil {
-			return res, err
-		}
-		start := batchIdx * localeBatchSize
-		end := min(start+localeBatchSize, totalKeys)
-		batch := pending[start:end]
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
 
-		userPrompt, err := buildLocaleBatchPrompt(batch)
-		if err != nil {
-			return res, err
-		}
+	jobs := make(chan int, totalBatches)
+	for i := range totalBatches {
+		jobs <- i
+	}
+	close(jobs)
 
-		parsed, runRes, err := c.runLocaleBatch(ctx, p, system, userPrompt)
-		if err != nil {
-			return res, err
-		}
-		if runRes.ProviderID != "" {
-			res.ProviderID = runRes.ProviderID
-		}
+	var (
+		mu          sync.Mutex
+		progressMu  sync.Mutex
+		doneBatches int
+		doneKeys    int
+		firstErr    error
+	)
 
-		for _, entry := range batch {
-			val, ok := parsed[entry.Key]
-			if !ok || !validLocaleTranslation(entry, val) {
-				res.SkippedCount++
-				continue
+	workers := min(localeMaxConcurrency, totalBatches)
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			for batchIdx := range jobs {
+				if runCtx.Err() != nil {
+					return
+				}
+				start := batchIdx * localeBatchSize
+				end := min(start+localeBatchSize, totalKeys)
+				batch := pending[start:end]
+
+				userPrompt, err := buildLocaleBatchPrompt(batch)
+				if err != nil {
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					mu.Unlock()
+					cancelRun()
+					return
+				}
+
+				parsed, runRes, err := c.runLocaleBatch(runCtx, p, system, userPrompt)
+				if err != nil {
+					mu.Lock()
+					if firstErr == nil {
+						if ctxErr := ctx.Err(); ctxErr != nil {
+							firstErr = ctxErr
+						} else {
+							firstErr = err
+						}
+					}
+					mu.Unlock()
+					cancelRun()
+					return
+				}
+
+				mu.Lock()
+				if runRes.ProviderID != "" {
+					res.ProviderID = runRes.ProviderID
+				}
+				for _, entry := range batch {
+					val, ok := parsed[entry.Key]
+					if !ok || !validLocaleTranslation(entry, val) {
+						res.SkippedCount++
+						continue
+					}
+					out[entry.Key] = val
+					res.TranslatedCount++
+				}
+				doneBatches++
+				doneKeys += len(batch)
+				mu.Unlock()
+
+				if onProgress != nil {
+					progressMu.Lock()
+					mu.Lock()
+					pr := LocaleGenProgress{
+						Batch:        doneBatches,
+						TotalBatches: totalBatches,
+						DoneKeys:     doneKeys,
+						TotalKeys:    totalKeys,
+						Messages:     maps.Clone(out),
+					}
+					mu.Unlock()
+					onProgress(pr)
+					progressMu.Unlock()
+				}
 			}
-			out[entry.Key] = val
-			res.TranslatedCount++
+		}()
+	}
+	wg.Wait()
+
+	if firstErr != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return res, ctxErr
 		}
-		doneKeys += len(batch)
-		if onProgress != nil {
-			onProgress(LocaleGenProgress{
-				Batch:        batchIdx + 1,
-				TotalBatches: totalBatches,
-				DoneKeys:     doneKeys,
-				TotalKeys:    totalKeys,
-			})
-		}
+		return res, firstErr
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return res, ctxErr
 	}
 	return res, nil
 }

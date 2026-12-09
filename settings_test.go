@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -899,6 +900,343 @@ func TestSettingsLocaleSwitchAndAIGenerate(t *testing.T) {
 	}
 	if got := a.settings.uiChosenLocale.Peek(); got != "" {
 		t.Fatalf("expected chosen locale reset to system after delete, got %q", got)
+	}
+}
+
+func TestSettingsLocaleGenSurvivesCloseAndReopen(t *testing.T) {
+	cfg := testConfig()
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+
+	tt1 := ui.NewTester(a.settingsView, settingsWidth, 1800)
+	h.mu.Lock()
+	h.settingsTT = tt1
+	h.mu.Unlock()
+	tt1.SetLocale("zh-Hans")
+	tt1.Frame()
+	a.settings.sync(a, a.kernel.Snapshot())
+	tt1.Frame()
+
+	batchStarted := make(chan int, 64)
+	batchRelease := make(chan struct{}, 64)
+	var batchNum int
+	var batchMu sync.Mutex
+
+	h.stream = func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
+		batchMu.Lock()
+		batchNum++
+		n := batchNum
+		batchMu.Unlock()
+		batchStarted <- n
+		select {
+		case <-batchRelease:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		var batch []struct {
+			Key    string `json:"key"`
+			Source string `json:"source"`
+		}
+		if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+			return err
+		}
+		out := make(map[string]string, len(batch))
+		for _, item := range batch {
+			out[item.Key] = "[DE] " + item.Source
+		}
+		raw, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		onDelta(string(raw))
+		return nil
+	}
+
+	// Open Appearance tab in Settings #1 and start generating "de".
+	a.settings.tab.Set(4)
+	tt1.Frame()
+	a.settings.aiLocaleInput.Set("de")
+	a.startGenerateLocaleFromInput(a.settings)
+
+	// 2-way bounded concurrency: two batches start concurrently right away.
+	<-batchStarted
+	<-batchStarted
+
+	// Let 1 batch finish while Settings #1 is open; worker picks up batch 3.
+	batchRelease <- struct{}{}
+	<-batchStarted
+	tt1.Frame()
+
+	dePath := filepath.Join(a.dataDir, "locales", "de.json")
+	dePartialPath := dePath + ".partial"
+	if _, err := os.Stat(dePartialPath); err != nil {
+		t.Fatalf("expected incremental checkpoint %s after first completed batch: %v", dePartialPath, err)
+	}
+	if _, err := os.Stat(dePath); !os.IsNotExist(err) {
+		t.Fatalf("incomplete pack must not write final %s before completion, stat err=%v", dePath, err)
+	}
+	if slices.Contains(locales.Catalog.Languages(), "de") {
+		t.Fatalf("incomplete pack 'de' should not be prematurely registered in locales.Catalog")
+	}
+
+	// Close Settings #1 cleanly (simulating settingsWin.OnClosed).
+	h.mu.Lock()
+	h.settingsTT = nil
+	h.mu.Unlock()
+	tt1.Close()
+	a.settings = nil
+
+	// Let another batch finish while Settings is CLOSED: job must keep running!
+	batchRelease <- struct{}{}
+	<-batchStarted
+	job := a.snapshotLocaleJob()
+	if !job.Busy || job.Batch < 2 {
+		t.Fatalf("expected background job busy at batch >= 2, got %+v", job)
+	}
+
+	// Reopen Settings #2 and verify live progress is immediately attached.
+	a.settings = newSettingsState(a)
+	a.settings.tab.Set(4)
+	tt2 := ui.NewTester(a.settingsView, settingsWidth, 1800)
+	h.mu.Lock()
+	h.settingsTT = tt2
+	h.mu.Unlock()
+	t.Cleanup(func() {
+		h.mu.Lock()
+		h.settingsTT = nil
+		h.mu.Unlock()
+		tt2.SetLocale("")
+		tt2.Close()
+	})
+	tt2.SetLocale("zh-Hans")
+	tt2.Frame()
+	if !a.settings.aiLocaleBusy.Peek() {
+		t.Fatalf("reopened settings should show aiLocaleBusy=true")
+	}
+	if got := a.settings.aiLocaleStatus.Peek(); !strings.Contains(got, "2/") {
+		t.Fatalf("reopened settings should display live batch 2 progress, got %q", got)
+	}
+
+	// Release all remaining batches and confirm completion + hot-load.
+	close(batchRelease)
+	h.settle(func() bool { tt2.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt2.Frame()
+	if !slices.Contains(locales.Catalog.Languages(), "de") {
+		t.Fatalf("completed 'de' pack not hot-loaded into locales.Catalog: %v", locales.Catalog.Languages())
+	}
+	if got := a.settings.uiChosenLocale.Peek(); got != "de" {
+		t.Fatalf("expected reopened settings to switch to 'de', got %q", got)
+	}
+	if _, err := os.Stat(dePartialPath); !os.IsNotExist(err) {
+		t.Fatalf("expected %s to be cleaned up after completion, stat err=%v", dePartialPath, err)
+	}
+}
+
+func TestSettingsLocaleCancelResumeAndRestartBanner(t *testing.T) {
+	cfg := testConfig()
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	a.settings.tab.Set(tabAppearance)
+	tt.Frame()
+
+	batchStarted := make(chan struct{}, 64)
+	batchRelease := make(chan struct{}, 64)
+	var totalCalls int
+	var callMu sync.Mutex
+
+	h.stream = func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
+		callMu.Lock()
+		totalCalls++
+		callMu.Unlock()
+		batchStarted <- struct{}{}
+		select {
+		case <-batchRelease:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		var batch []struct {
+			Key    string `json:"key"`
+			Source string `json:"source"`
+		}
+		if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+			return err
+		}
+		out := make(map[string]string, len(batch))
+		for _, item := range batch {
+			out[item.Key] = "[ES] " + item.Source
+		}
+		raw, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		onDelta(string(raw))
+		return nil
+	}
+
+	// Start generating "es", complete 1 batch, then cancel.
+	a.settings.aiLocaleInput.Set("es")
+	a.startGenerateLocaleFromInput(a.settings)
+	<-batchStarted
+	<-batchStarted
+	batchRelease <- struct{}{}
+	<-batchStarted
+	a.cancelLocaleJob()
+	h.settle(func() bool { tt.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt.Frame()
+
+	esPartial := filepath.Join(a.dataDir, "locales", "es.json.partial")
+	if _, err := os.Stat(esPartial); err != nil {
+		t.Fatalf("expected partial checkpoint %s after cancel: %v", esPartial, err)
+	}
+	if slices.Contains(locales.Catalog.Languages(), "es") {
+		t.Fatalf("canceled 'es' must not be registered in locales.Catalog")
+	}
+
+	// Resume with onlyMissing=true: skips already-translated keys and hot-loads cleanly.
+	callMu.Lock()
+	callsBeforeResume := totalCalls
+	callMu.Unlock()
+	close(batchRelease)
+	a.startGenerateLocalePack(a.settings, "es", true)
+	h.settle(func() bool { tt.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt.Frame()
+	if !slices.Contains(locales.Catalog.Languages(), "es") {
+		t.Fatalf("resumed 'es' should hot-load cleanly into locales.Catalog")
+	}
+	callMu.Lock()
+	resumeCalls := totalCalls - callsBeforeResume
+	callMu.Unlock()
+	fullBatches := (len(locales.SourceEntries()) + 34) / 35
+	if resumeCalls >= fullBatches {
+		t.Fatalf("resume made %d batch calls, expected fewer than full %d (should reuse partial checkpoint)", resumeCalls, fullBatches)
+	}
+
+	// Re-translating an already-loaded pack marks NeedsRestart and shows Restart Now / Later banner.
+	a.startGenerateLocalePack(a.settings, "es", false)
+	h.settle(func() bool { tt.Frame(); return !a.settings.aiLocaleBusy.Peek() })
+	tt.Frame()
+	if !tt.HasText(locales.AppearanceRestartNowBtn()) || !tt.HasText(locales.AppearanceRestartLaterBtn()) {
+		t.Fatalf("expected Restart Now / Later buttons in appearance tab: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.AppearanceRestartNowBtn()); err != nil {
+		t.Fatalf("click Restart Now: %v", err)
+	}
+	h.mu.Lock()
+	relaunched := h.relaunched
+	h.mu.Unlock()
+	if relaunched != 1 {
+		t.Fatalf("relaunched = %d, want 1", relaunched)
+	}
+	if err := tt.Click(locales.AppearanceRestartLaterBtn()); err != nil {
+		t.Fatalf("click Later: %v", err)
+	}
+	tt.Frame()
+	if tt.HasText(locales.AppearanceRestartLaterBtn()) {
+		t.Fatalf("expected restart banner to hide after clicking Later")
+	}
+}
+
+func TestSettingsBackgroundTaskSidebarAndDeferredLocaleSwitch(t *testing.T) {
+	cfg := testConfig()
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+
+	tt1 := ui.NewTester(a.settingsView, settingsWidth, 1800)
+	h.mu.Lock()
+	h.settingsTT = tt1
+	h.mu.Unlock()
+	tt1.SetLocale("zh-Hans")
+	tt1.Frame()
+	a.settings.sync(a, a.kernel.Snapshot())
+	tt1.Frame()
+
+	batchStarted := make(chan struct{}, 64)
+	batchRelease := make(chan struct{}, 64)
+	h.stream = func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
+		batchStarted <- struct{}{}
+		select {
+		case <-batchRelease:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		var batch []struct {
+			Key    string `json:"key"`
+			Source string `json:"source"`
+		}
+		if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+			return err
+		}
+		out := make(map[string]string, len(batch))
+		for _, item := range batch {
+			out[item.Key] = "[IT] " + item.Source
+		}
+		raw, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		onDelta(string(raw))
+		return nil
+	}
+
+	// Start generating "it" on Appearance tab, complete 1 batch, then switch to General tab (Tab 0).
+	a.settings.tab.Set(tabAppearance)
+	tt1.Frame()
+	a.settings.aiLocaleInput.Set("it")
+	a.startGenerateLocaleFromInput(a.settings)
+	<-batchStarted
+	<-batchStarted
+	batchRelease <- struct{}{}
+	<-batchStarted
+	tt1.Frame()
+
+	a.settings.tab.Set(tabGeneral)
+	tt1.Frame()
+	expectedTitle := locales.SettingsBgTaskLocale("italiano")
+	if !tt1.HasText(expectedTitle) {
+		t.Fatalf("expected sidebar background task card %q while on General tab, texts=%q", expectedTitle, tt1.Texts())
+	}
+	if err := tt1.Click(expectedTitle); err != nil {
+		t.Fatalf("click sidebar background task card: %v", err)
+	}
+	tt1.Frame()
+	if got := a.settings.tab.Peek(); got != tabAppearance {
+		t.Fatalf("clicking sidebar task card switched to tab %d, want %d", got, tabAppearance)
+	}
+
+	// Close Settings #1 and let generation finish in the background while Settings is CLOSED.
+	h.mu.Lock()
+	h.settingsTT = nil
+	h.mu.Unlock()
+	tt1.Close()
+	a.settings = nil
+	close(batchRelease)
+
+	h.settle(func() bool { return !a.snapshotLocaleJob().Busy })
+	if !slices.Contains(locales.Catalog.Languages(), "it") {
+		t.Fatalf("expected 'it' to be hot-loaded into locales.Catalog")
+	}
+	// UI language must NOT have switched abruptly while Settings was closed!
+	if got := a.chosenLocale(); got != "" {
+		t.Fatalf("expected deferred locale switch while Settings closed, but chosenLocale = %q", got)
+	}
+
+	// Reopen Settings #2 (landing on default tabGeneral): should smoothly apply queued 'it'.
+	a.settings = newSettingsState(a)
+	tt2 := ui.NewTester(a.settingsView, settingsWidth, 1800)
+	h.mu.Lock()
+	h.settingsTT = tt2
+	h.mu.Unlock()
+	t.Cleanup(func() {
+		h.mu.Lock()
+		h.settingsTT = nil
+		h.mu.Unlock()
+		tt2.SetLocale("")
+		tt2.Close()
+	})
+	tt2.SetLocale("zh-Hans")
+	tt2.Frame()
+	if got := a.chosenLocale(); got != "it" {
+		t.Fatalf("expected reopening Settings to apply queued locale 'it', got %q", got)
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"runtime"
 	"slices"
 	"strconv"
@@ -20,7 +21,7 @@ import (
 )
 
 const (
-	settingsWidth  = 760
+	settingsWidth  = 800
 	settingsHeight = 540
 )
 
@@ -61,10 +62,16 @@ var tabIcons = []*ui.SVG{
 }
 
 var (
-	sidebar         = s.Of(s.Width(190), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border))
+	sidebar         = s.Of(s.MinWidth(190), s.MaxWidth(240), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border))
 	sideBrand       = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(4, 8, 14, 8))
 	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Gap(8), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	sideItemOn      = s.Of(sideItem, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.FontWeight(s.Semibold), s.Hover(s.Background(s.Palette.AccentHover), s.TextColor(s.Palette.AccentText)), pillShadow)
+	sideDot         = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.Accent), s.NoShrink(true))
+	sideDotOn       = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.AccentText), s.NoShrink(true))
+	sideDotWarn     = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.Warning), s.NoShrink(true))
+	sideTaskPill    = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+	sideTaskPillOn  = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.RGB(255, 255, 255).Alpha(0.22)), s.TextColor(s.Palette.AccentText), s.NoShrink(true))
+	sideBgTaskCard  = s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Radius(10), s.Gap(5), s.Align(s.Start), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Accent.Alpha(0.35)), s.BorderWidth(1), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	content         = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
 	contentInner    = s.Of(s.Padding(22, 26), s.Gap(14), s.Width(s.Fill))
 	pageTitle       = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
@@ -135,10 +142,12 @@ type settingsState struct {
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
 	aiLocaleInput            *ui.Signal[string]
+	aiLocaleTargetName       *ui.Signal[string]
 	aiLocaleBusy             *ui.Signal[bool]
 	aiLocaleStatus           *ui.Signal[string]
 	aiLocaleStatusErr        *ui.Signal[bool]
-	aiLocaleCancel           context.CancelFunc
+	aiLocaleProgress         *ui.Signal[float32]
+	restartBannerDismissed   *ui.Signal[bool]
 	autoCheckUpdates         *ui.Signal[bool]
 	autoDownloadUpdates      *ui.Signal[bool]
 	betaUpdates              *ui.Signal[bool]
@@ -240,6 +249,11 @@ func newSettingsState(a *app) *settingsState {
 	if a.availableUpdate != nil {
 		availVer = a.availableUpdate()
 	}
+	job := a.snapshotLocaleJob()
+	initInput := ""
+	if job.Busy && job.Tag != "" {
+		initInput = job.Tag
+	}
 	st := &settingsState{
 		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""), statusErr: ui.NewSignal(false), loginStatus: ui.NewSignal(""),
 		panelKeys: ui.NewSignal(ks(cfg.PanelShortcut)), ocrKeys: ui.NewSignal(ks(cfg.OCRShortcut)),
@@ -269,10 +283,13 @@ func newSettingsState(a *app) *settingsState {
 		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
 		uiChosenLocale:    ui.NewSignal(chosenLoc),
 		userLocalePacks:   ui.NewSignalFunc(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()), slices.Equal),
-		aiLocaleInput:     ui.NewSignal(""),
-		aiLocaleBusy:      ui.NewSignal(false),
-		aiLocaleStatus:    ui.NewSignal(""),
-		aiLocaleStatusErr: ui.NewSignal(false),
+		aiLocaleInput:          ui.NewSignal(initInput),
+		aiLocaleTargetName:     ui.NewSignal(job.Name),
+		aiLocaleBusy:           ui.NewSignal(job.Busy),
+		aiLocaleStatus:    ui.NewSignal(job.Status),
+		aiLocaleStatusErr:      ui.NewSignal(job.StatusErr),
+		aiLocaleProgress:       ui.NewSignal(localeJobRatio(job)),
+		restartBannerDismissed: ui.NewSignal(false),
 		autoCheckUpdates:    ui.NewSignal(autoChk),
 		autoDownloadUpdates: ui.NewSignal(autoDl),
 		betaUpdates:         ui.NewSignal(cfg.BetaUpdates),
@@ -412,9 +429,6 @@ func (a *app) showSettingsWith(tab int, id string) {
 		if st.tryCancel != nil {
 			st.tryCancel()
 		}
-		if st.aiLocaleCancel != nil {
-			st.aiLocaleCancel()
-		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
 			a.panelBeforeSettings = false
@@ -471,6 +485,15 @@ func (a *app) settingsView() {
 			ui.OnCleanup(off)
 		}
 	}
+	offLocaleJob := a.subscribeLocaleJob(func(job aiLocaleJobState, refreshPacks bool) {
+		c.Post(func() {
+			st.applyLocaleJob(a, job, refreshPacks)
+		})
+	})
+	ui.OnCleanup(offLocaleJob)
+	c.Post(func() {
+		st.applyLocaleJob(a, a.snapshotLocaleJob(), true)
+	})
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if a.settingsWin != nil {
 			a.settingsWin.Close()
@@ -500,8 +523,8 @@ func (a *app) settingsView() {
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(sidebar).Children(func() {
 			ui.Row().Style(sideBrand).Children(func() {
-				ui.Image(mascot()).Style(s.Width(26), s.Height(26))
-				ui.Text(appName).Style(s.FontSize(16), s.FontWeight(s.Bold))
+				ui.Image(mascot()).Style(s.Width(26), s.Height(26), s.NoShrink(true))
+				ui.Text(appName).Style(s.FontSize(16), s.FontWeight(s.Bold), s.SingleLine(true), s.MinWidth(0), s.Grow(1))
 			})
 			for i := range len(tabLabels()) {
 				i := i
@@ -512,7 +535,7 @@ func (a *app) settingsView() {
 					return sideItem
 				})).Children(func() {
 					navIcon(tabIcons[i])
-					ui.Text(func() string { return tabLabels()[i] }).Style(s.NoWrap(true), s.MaxLines(1), s.Grow(1))
+					ui.Text(func() string { return tabLabels()[i] }).Style(s.SingleLine(true), s.MinWidth(0), s.Grow(1))
 					ui.Show(func() bool { return cmdHeld(c) }, func() {
 						ui.Text(ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(i))).Style(s.Dynamic(func() s.Attr {
 							if st.tab.Get() == i {
@@ -520,16 +543,111 @@ func (a *app) settingsView() {
 							}
 							return kbdBadge
 						}))
+					}, func() {
+						ui.Show(func() bool {
+							busy, badgeTxt, _ := st.tabActivity(i)
+							return busy && badgeTxt != ""
+						}, func() {
+							ui.Text(func() string {
+								_, badgeTxt, _ := st.tabActivity(i)
+								return badgeTxt
+							}).Style(s.Dynamic(func() s.Attr {
+								if st.tab.Get() == i {
+									return sideTaskPillOn
+								}
+								return sideTaskPill
+							}))
+						}, func() {
+							ui.Show(func() bool {
+								busy, _, attn := st.tabActivity(i)
+								return busy || attn
+							}, func() {
+								ui.Box().Style(s.Dynamic(func() s.Attr {
+									busy, _, _ := st.tabActivity(i)
+									if st.tab.Get() == i {
+										return sideDotOn
+									}
+									if busy {
+										return sideDot
+									}
+									return sideDotWarn
+								}))
+							})
+						})
 					})
 				}).OnClick(func() { st.tab.Set(i) })
 			}
 			ui.Spacer()
+			ui.Show(func() bool {
+				tab, _, _, _ := st.otherTabActiveTask()
+				return tab >= 0
+			}, func() {
+				ui.Button("").Label(func() string {
+					_, title, _, _ := st.otherTabActiveTask()
+					return title
+				}).Style(sideBgTaskCard).OnClick(func() {
+					if tab, _, _, _ := st.otherTabActiveTask(); tab >= 0 {
+						st.tab.Set(tab)
+					}
+				}).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(5)).Children(func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill)).Children(func() {
+							ui.Box().Style(sideDot)
+							ui.Text(func() string {
+								_, title, _, _ := st.otherTabActiveTask()
+								return title
+							}).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true), s.MinWidth(0), s.Grow(1))
+							ui.Show(func() bool {
+								_, _, _, hasProg := st.otherTabActiveTask()
+								return hasProg
+							}, func() {
+								ui.Text(func() string {
+									_, _, pct, _ := st.otherTabActiveTask()
+									n := int(pct*100 + 0.5)
+									if n <= 0 {
+										return "…"
+									}
+									return strconv.Itoa(n) + "%"
+								}).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+							})
+						})
+						ui.Show(func() bool {
+							_, _, _, hasProg := st.otherTabActiveTask()
+							return hasProg
+						}, func() {
+							ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(3), s.Radius(999), s.Background(s.Palette.Border), s.Gap(0)).Children(func() {
+								ui.Box().Style(s.Dynamic(func() s.Attr {
+									_, _, pct, _ := st.otherTabActiveTask()
+									if pct < 0.05 {
+										pct = 0.05
+									}
+									if pct > 1 {
+										pct = 1
+									}
+									return s.Of(s.Height(3), s.Radius(999), s.Background(s.Palette.Accent), s.Grow(pct))
+								}))
+								ui.Box().Style(s.Dynamic(func() s.Attr {
+									_, _, pct, _ := st.otherTabActiveTask()
+									if pct < 0.05 {
+										pct = 0.05
+									}
+									rem := 1 - pct
+									if rem < 0 {
+										rem = 0
+									}
+									return s.Of(s.Height(3), s.Grow(rem))
+								}))
+							})
+						})
+					})
+				})
+			})
 			ui.Show(func() bool { return cmdHeld(c) }, func() {
 				ui.Text(func() string {
 					return locales.SettingsCmdHintClose(ui.ShortcutText(ui.Cmd, ui.KeyW))
 				}).Style(kbdBadge, s.Margin(0, 10, 4, 10))
 			})
-			ui.Text("v"+version+" · "+platformName()).Style(caption, s.Padding(0, 10))
+			ui.Text("v"+version+" · "+platformName()).Style(caption, s.SingleLine(true), s.Padding(0, 10))
 		})
 		ui.ScrollView().Style(content).Children(func() {
 			ui.Column().Style(contentInner).Children(func() {
@@ -1084,6 +1202,16 @@ func (a *app) appearanceTab(st *settingsState) {
 						})
 						ui.Show(func() bool {
 							pk, ok := st.packByTag(tag)
+							return ok && pk.NeedsRestart
+						}, func() {
+							ui.Button(locales.AppearanceRestartNowBtn).Label(func() string { return locales.AppearanceRestartNowBtn() + " " + tag }).Style(primaryBtnStyle).OnClick(func() {
+								if a.relaunch != nil {
+									a.relaunch()
+								}
+							})
+						})
+						ui.Show(func() bool {
+							pk, ok := st.packByTag(tag)
 							return ok && pk.Missing > 0
 						}, func() {
 							ui.Button(locales.AppearanceLangFillMissing).Label(func() string { return locales.AppearanceLangFillMissing() + " " + tag }).Style(smallButton).Disabled(st.aiLocaleBusy).OnClick(func() {
@@ -1098,6 +1226,31 @@ func (a *app) appearanceTab(st *settingsState) {
 						})
 					})
 				})
+			})
+		})
+	})
+
+	// Actionable restart banner whenever any updated language pack requires relaunch.
+	ui.Show(func() bool {
+		if st.restartBannerDismissed.Get() {
+			return false
+		}
+		for _, pk := range st.userLocalePacks.Get() {
+			if pk.NeedsRestart {
+				return true
+			}
+		}
+		return false
+	}, func() {
+		ui.Row().Style(cautionGroup, s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(func() string { return locales.AppearanceRestartBannerPrompt(appName()) }).Style(caption, s.TextColor(s.Palette.Text), s.Grow(1))
+			ui.Button(locales.AppearanceRestartLaterBtn).Style(smallButton).OnClick(func() {
+				st.restartBannerDismissed.Set(true)
+			})
+			ui.PrimaryButton(locales.AppearanceRestartNowBtn).Style(smallButton).OnClick(func() {
+				if a.relaunch != nil {
+					a.relaunch()
+				}
 			})
 		})
 	})
@@ -1120,14 +1273,37 @@ func (a *app) appearanceTab(st *settingsState) {
 				Label(locales.AppearanceAIGenInputLabel).Disabled(st.aiLocaleBusy).Style(s.Grow(1))
 			ui.Show(st.aiLocaleBusy, func() {
 				ui.Button(locales.AppearanceAIGenCancel).Style(smallButton).OnClick(func() {
-					if st.aiLocaleCancel != nil {
-						st.aiLocaleCancel()
-					}
+					a.cancelLocaleJob()
 				})
 			}, func() {
 				ui.PrimaryButton(locales.AppearanceAIGenStart).Style(smallButton).OnClick(func() {
 					a.startGenerateLocaleFromInput(st)
 				})
+			})
+		})
+		ui.Show(st.aiLocaleBusy, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(5), s.Radius(999), s.Background(s.Palette.Border), s.Gap(0)).Children(func() {
+				ui.Box().Style(s.Dynamic(func() s.Attr {
+					pct := st.aiLocaleProgress.Get()
+					if pct < 0.04 {
+						pct = 0.04
+					}
+					if pct > 1 {
+						pct = 1
+					}
+					return s.Of(s.Height(5), s.Radius(999), s.Background(s.Palette.Accent), s.Grow(pct))
+				}))
+				ui.Box().Style(s.Dynamic(func() s.Attr {
+					pct := st.aiLocaleProgress.Get()
+					if pct < 0.04 {
+						pct = 0.04
+					}
+					rem := 1 - pct
+					if rem < 0 {
+						rem = 0
+					}
+					return s.Of(s.Height(5), s.Grow(rem))
+				}))
 			})
 		})
 		ui.Show(func() bool { return st.aiLocaleStatus.Get() != "" }, func() {
@@ -1443,17 +1619,157 @@ func (a *app) refreshUserLocalePacks(st *settingsState) {
 	st.userLocalePacks.Set(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()))
 }
 
+func localeJobRatio(job aiLocaleJobState) float32 {
+	if job.TotalKeys <= 0 {
+		return 0
+	}
+	r := float32(job.DoneKeys) / float32(job.TotalKeys)
+	if r < 0 {
+		return 0
+	}
+	if r > 1 {
+		return 1
+	}
+	return r
+}
+
+func (a *app) snapshotLocaleJob() aiLocaleJobState {
+	a.localeMu.Lock()
+	defer a.localeMu.Unlock()
+	return a.localeJob
+}
+
+func (a *app) subscribeLocaleJob(fn func(aiLocaleJobState, bool)) func() {
+	a.localeMu.Lock()
+	if a.localeJobSubs == nil {
+		a.localeJobSubs = make(map[int]func(aiLocaleJobState, bool))
+	}
+	id := a.localeJobNextSub
+	a.localeJobNextSub++
+	a.localeJobSubs[id] = fn
+	a.localeMu.Unlock()
+	return func() {
+		a.localeMu.Lock()
+		delete(a.localeJobSubs, id)
+		a.localeMu.Unlock()
+	}
+}
+
+func (a *app) publishLocaleJob(job aiLocaleJobState, refreshPacks bool) int {
+	a.localeMu.Lock()
+	a.localeJob = job
+	subs := make([]func(aiLocaleJobState, bool), 0, len(a.localeJobSubs))
+	for _, fn := range a.localeJobSubs {
+		subs = append(subs, fn)
+	}
+	a.localeMu.Unlock()
+	for _, fn := range subs {
+		fn(job, refreshPacks)
+	}
+	return len(subs)
+}
+
+func (a *app) consumeLocaleApplyTag() string {
+	a.localeMu.Lock()
+	defer a.localeMu.Unlock()
+	tag := a.localeJob.ApplyTag
+	a.localeJob.ApplyTag = ""
+	return tag
+}
+
+func (a *app) cancelLocaleJob() {
+	a.localeMu.Lock()
+	cancel := a.localeJobCancel
+	a.localeMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (st *settingsState) tabActivity(tab int) (busy bool, badgeText string, attention bool) {
+	switch tab {
+	case tabProviders:
+		busy = st.fetchingModels.Get() || st.sceneFetching.Get() != "" || st.testingProvider.Get() || st.loggingIn.Get() || st.orConnecting.Get()
+	case tabTemplates:
+		busy = st.aiBusy.Get() || st.tryBusy.Get()
+	case tabAppearance:
+		if st.aiLocaleBusy.Get() {
+			busy = true
+			pct := int(st.aiLocaleProgress.Get()*100 + 0.5)
+			if pct > 0 {
+				badgeText = strconv.Itoa(pct) + "%"
+			} else {
+				badgeText = "…"
+			}
+			return
+		}
+		for _, pk := range st.userLocalePacks.Get() {
+			if pk.NeedsRestart {
+				attention = true
+				break
+			}
+		}
+	case tabAbout:
+		attention = st.availableUpdate.Get() != ""
+	}
+	return
+}
+
+func (st *settingsState) otherTabActiveTask() (tab int, title string, pct float32, hasProgress bool) {
+	cur := st.tab.Get()
+	if cur != tabAppearance && st.aiLocaleBusy.Get() {
+		name := strings.TrimSpace(st.aiLocaleTargetName.Get())
+		if name == "" {
+			name = strings.TrimSpace(st.aiLocaleInput.Get())
+		}
+		return tabAppearance, locales.SettingsBgTaskLocale(name), st.aiLocaleProgress.Get(), true
+	}
+	if cur != tabTemplates && (st.aiBusy.Get() || st.tryBusy.Get()) {
+		return tabTemplates, locales.SettingsBgTaskFlow(), 0, false
+	}
+	if cur != tabProviders && (st.loggingIn.Get() || st.orConnecting.Get() || st.testingProvider.Get()) {
+		return tabProviders, locales.SettingsBgTaskProvider(), 0, false
+	}
+	return -1, "", 0, false
+}
+
+func (st *settingsState) applyLocaleJob(a *app, job aiLocaleJobState, refreshPacks bool) {
+	st.aiLocaleBusy.Set(job.Busy)
+	st.aiLocaleTargetName.Set(job.Name)
+	st.aiLocaleStatus.Set(job.Status)
+	st.aiLocaleStatusErr.Set(job.StatusErr)
+	st.aiLocaleProgress.Set(localeJobRatio(job))
+	if job.Busy && job.Tag != "" {
+		st.aiLocaleInput.Set(job.Tag)
+	} else if !job.Busy && job.Completed && !job.StatusErr {
+		st.aiLocaleInput.Set("")
+	}
+	if !job.Busy && job.NeedsRestart {
+		st.restartBannerDismissed.Set(false)
+	}
+	if refreshPacks {
+		a.refreshUserLocalePacks(st)
+		if applyTag := a.consumeLocaleApplyTag(); applyTag != "" {
+			a.applyLocale(st, applyTag)
+		} else if a.chosenLocale != nil {
+			st.uiChosenLocale.Set(a.chosenLocale())
+		}
+	}
+}
+
 func (a *app) startGenerateLocaleFromInput(st *settingsState) {
-	if st.aiLocaleBusy.Peek() {
+	if a.snapshotLocaleJob().Busy {
 		return
 	}
 	tag, _, err := resolveUserLocaleTag(st.aiLocaleInput.Peek())
 	if err != nil {
-		st.aiLocaleStatusErr.Set(true)
+		msg := locales.AppearanceAIGenInvalidTag()
 		if errors.Is(err, errBuiltinLocaleTag) {
-			st.aiLocaleStatus.Set(locales.AppearanceAIGenBuiltinTag())
-		} else {
-			st.aiLocaleStatus.Set(locales.AppearanceAIGenInvalidTag())
+			msg = locales.AppearanceAIGenBuiltinTag()
+		}
+		if st != nil {
+			st.aiLocaleStatusErr.Set(true)
+			st.aiLocaleStatus.Set(msg)
 		}
 		return
 	}
@@ -1461,13 +1777,34 @@ func (a *app) startGenerateLocaleFromInput(st *settingsState) {
 }
 
 func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing bool) {
-	if st.aiLocaleBusy.Peek() {
+	a.localeMu.Lock()
+	if a.localeJob.Busy {
+		a.localeMu.Unlock()
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	a.localeJobGen++
+	myGen := a.localeJobGen
+	a.localeJobCancel = cancel
 	name := i18n.Autonym(tag)
 	if name == "" {
 		name = tag
 	}
+	initial := aiLocaleJobState{
+		Busy:      true,
+		Tag:       tag,
+		Name:      name,
+		Status:    locales.AppearanceAIGenStarting(name, tag),
+		StatusErr: false,
+	}
+	a.localeJob = initial
+	a.localeMu.Unlock()
+
+	if st != nil {
+		st.applyLocaleJob(a, initial, false)
+	}
+	a.publishLocaleJob(initial, false)
+
 	entries := locales.SourceEntries()
 	items := make([]core.LocaleEntry, len(entries))
 	for i, e := range entries {
@@ -1480,79 +1817,135 @@ func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing
 	}
 	var existing map[string]string
 	if onlyMissing {
-		existing = readUserLocaleMessages(a.dataDir, tag)
+		existing = readUserLocaleCheckpoint(a.dataDir, tag)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	st.aiLocaleCancel = cancel
-	st.aiLocaleBusy.Set(true)
-	st.aiLocaleStatusErr.Set(false)
-	st.aiLocaleStatus.Set(locales.AppearanceAIGenStarting(name, tag))
-	post := st.post
 	req := core.LocaleGenRequest{
 		TargetTag:  tag,
 		TargetName: name,
 		Entries:    items,
 		Existing:   existing,
 	}
+	clearCancel := func() {
+		a.localeMu.Lock()
+		if a.localeJobGen == myGen {
+			a.localeJobCancel = nil
+		}
+		a.localeMu.Unlock()
+	}
 	go func() {
-		defer cancel()
+		defer func() {
+			cancel()
+			clearCancel()
+		}()
+		loggedCheckpointErr := false
 		res, err := a.kernel.GenerateLocalePack(ctx, req, func(pr core.LocaleGenProgress) {
-			post(func() {
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenProgress(name, tag, pr.Batch, pr.TotalBatches, pr.DoneKeys, pr.TotalKeys))
-			})
+			// Checkpoint completed batches atomically to <tag>.json.partial without
+			// touching <tag>.json or locales.Catalog.
+			if len(pr.Messages) > 0 {
+				if _, cpErr := saveUserLocalePartial(a.dataDir, tag, entries, pr.Messages); cpErr != nil && !loggedCheckpointErr {
+					loggedCheckpointErr = true
+					log.Printf("checkpoint locale %s: %v", tag, cpErr)
+				}
+			}
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:         true,
+				Tag:          tag,
+				Name:         name,
+				Batch:        pr.Batch,
+				TotalBatches: pr.TotalBatches,
+				DoneKeys:     pr.DoneKeys,
+				TotalKeys:    pr.TotalKeys,
+				Status:       locales.AppearanceAIGenProgress(name, tag, pr.Batch, pr.TotalBatches, pr.DoneKeys, pr.TotalKeys),
+			}, false)
 		})
-		post(func() {
-			st.aiLocaleBusy.Set(false)
-			st.aiLocaleCancel = nil
-			if errors.Is(err, context.Canceled) {
-				st.aiLocaleStatusErr.Set(false)
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenCanceled())
-				return
-			}
-			if err != nil {
-				st.aiLocaleStatusErr.Set(true)
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenFailed(localizeCoreError(err)))
-				return
-			}
-			hotLoaded, validCount, saveErr := saveUserLocalePack(a.dataDir, tag, entries, res.Messages)
-			if saveErr != nil {
-				st.aiLocaleStatusErr.Set(true)
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenFailed(saveErr.Error()))
-				return
-			}
-			if hotLoaded {
-				a.clearLocalePendingRestart(tag)
-				a.refreshUserLocalePacks(st)
-				a.applyLocale(st, tag)
-				st.aiLocaleInput.Set("")
-				st.aiLocaleStatusErr.Set(false)
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenDoneLive(name, tag, validCount))
-			} else {
-				a.markLocalePendingRestart(tag)
-				a.refreshUserLocalePacks(st)
-				st.aiLocaleStatusErr.Set(false)
-				st.aiLocaleStatus.Set(locales.AppearanceAIGenDoneRestart(name, tag, validCount, appName()))
-			}
-		})
+		// Clear cancel handle before publishing Busy=false so a rapid next job
+		// cannot have its cancel handle clobbered by our defer.
+		clearCancel()
+		if errors.Is(err, context.Canceled) {
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:      false,
+				Tag:       tag,
+				Name:      name,
+				Status:    locales.AppearanceAIGenCanceled(),
+				StatusErr: false,
+			}, true)
+			return
+		}
+		if err != nil {
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:      false,
+				Tag:       tag,
+				Name:      name,
+				Status:    locales.AppearanceAIGenFailed(localizeCoreError(err)),
+				StatusErr: true,
+			}, true)
+			return
+		}
+		hotLoaded, validCount, saveErr := saveUserLocalePack(a.dataDir, tag, entries, res.Messages)
+		if saveErr != nil {
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:      false,
+				Tag:       tag,
+				Name:      name,
+				Status:    locales.AppearanceAIGenFailed(saveErr.Error()),
+				StatusErr: true,
+			}, true)
+			return
+		}
+		if hotLoaded {
+			a.clearLocalePendingRestart(tag)
+			// When Settings is open, the subscriber applies ApplyTag immediately on
+			// the UI thread. When Settings is closed, ApplyTag stays queued so the
+			// UI language does not abruptly mutate mid-work in another app and
+			// switches smoothly the next time Settings opens.
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:      false,
+				Tag:       tag,
+				Name:      name,
+				DoneKeys:  validCount,
+				TotalKeys: len(entries),
+				Completed: true,
+				Status:    locales.AppearanceAIGenDoneLive(name, tag, validCount),
+				StatusErr: false,
+				ApplyTag:  tag,
+			}, true)
+		} else {
+			a.markLocalePendingRestart(tag)
+			a.publishLocaleJob(aiLocaleJobState{
+				Busy:         false,
+				Tag:          tag,
+				Name:         name,
+				DoneKeys:     validCount,
+				TotalKeys:    len(entries),
+				Completed:    true,
+				NeedsRestart: true,
+				Status:       locales.AppearanceAIGenDoneRestart(name, tag, validCount, appName()),
+				StatusErr:    false,
+			}, true)
+		}
 	}()
 }
 
 func (a *app) deleteLocalePack(st *settingsState, tag string) {
-	if st.aiLocaleBusy.Peek() {
+	if a.snapshotLocaleJob().Busy {
 		return
 	}
 	if err := deleteUserLocalePack(a.dataDir, tag); err != nil {
-		st.aiLocaleStatusErr.Set(true)
-		st.aiLocaleStatus.Set(err.Error())
+		if st != nil {
+			st.aiLocaleStatusErr.Set(true)
+			st.aiLocaleStatus.Set(err.Error())
+		}
 		return
 	}
 	a.clearLocalePendingRestart(tag)
-	if st.uiChosenLocale.Peek() == tag {
-		a.applyLocale(st, "")
+	if st != nil {
+		if st.uiChosenLocale.Peek() == tag {
+			a.applyLocale(st, "")
+		}
+		a.refreshUserLocalePacks(st)
+		st.aiLocaleStatusErr.Set(false)
+		st.aiLocaleStatus.Set(locales.AppearanceLangDeleted(tag))
 	}
-	a.refreshUserLocalePacks(st)
-	st.aiLocaleStatusErr.Set(false)
-	st.aiLocaleStatus.Set(locales.AppearanceLangDeleted(tag))
 }
 
 func (a *app) aboutTab(st *settingsState) {

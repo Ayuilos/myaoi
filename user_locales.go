@@ -217,14 +217,8 @@ func loadUserLocalesInto(cat *i18n.Catalog, dataDir string) {
 	}
 }
 
-// readUserLocaleMessages loads the translated key->string pairs from a user
-// language pack on disk, skipping metadata keys ("@*").
-func readUserLocaleMessages(dataDir, tag string) map[string]string {
-	dir := userLocalesDir(dataDir)
-	if dir == "" || tag == "" {
-		return nil
-	}
-	data, err := os.ReadFile(filepath.Join(dir, tag+".json"))
+func readUserLocaleMessagesFromFile(path string) map[string]string {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
@@ -245,22 +239,41 @@ func readUserLocaleMessages(dataDir, tag string) map[string]string {
 	return out
 }
 
-// saveUserLocalePack validates every entry with MyGo's ICU parser, writes the
-// ARB JSON file atomically to $PathUserData/locales/<tag>.json, and hot-loads
-// it into locales.Catalog if tag is not already loaded in this process.
-// When hotLoaded is false, the updated file will be loaded on next restart.
-func saveUserLocalePack(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (hotLoaded bool, validCount int, err error) {
-	return saveUserLocalePackTo(locales.Catalog, dataDir, tag, entries, msgs)
+// readUserLocaleMessages loads the translated key->string pairs from an
+// installed user language pack (<tag>.json), skipping metadata keys ("@*").
+func readUserLocaleMessages(dataDir, tag string) map[string]string {
+	dir := userLocalesDir(dataDir)
+	if dir == "" || tag == "" {
+		return nil
+	}
+	return readUserLocaleMessagesFromFile(filepath.Join(dir, tag+".json"))
 }
 
-func saveUserLocalePackTo(cat *i18n.Catalog, dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (hotLoaded bool, validCount int, err error) {
+// readUserLocaleCheckpoint loads an installed pack (<tag>.json) and overlays
+// any valid keys from an in-progress checkpoint (<tag>.json.partial).
+func readUserLocaleCheckpoint(dataDir, tag string) map[string]string {
 	dir := userLocalesDir(dataDir)
-	if dir == "" {
-		return false, 0, errors.New("no user data directory")
+	if dir == "" || tag == "" {
+		return nil
 	}
-	norm := i18n.Normalize(tag)
+	out := readUserLocaleMessagesFromFile(filepath.Join(dir, tag+".json"))
+	partial := readUserLocaleMessagesFromFile(filepath.Join(dir, tag+".json.partial"))
+	if len(partial) == 0 {
+		return out
+	}
+	if out == nil {
+		return partial
+	}
+	for k, v := range partial {
+		out[k] = v
+	}
+	return out
+}
+
+func marshalUserLocalePack(tag string, entries []locales.SourceEntry, msgs map[string]string) (norm string, data []byte, validCount int, err error) {
+	norm = i18n.Normalize(tag)
 	if norm == "" || norm != tag || i18n.IsPseudo(norm) || locales.IsBuiltinLanguage(norm) {
-		return false, 0, errInvalidLocaleTag
+		return "", nil, 0, errInvalidLocaleTag
 	}
 	allowed := make(map[string]bool, len(entries))
 	for _, e := range entries {
@@ -282,24 +295,70 @@ func saveUserLocalePackTo(cat *i18n.Catalog, dataDir, tag string, entries []loca
 		validCount++
 	}
 	if validCount == 0 {
-		return false, 0, fmt.Errorf("no valid translated entries for %s", norm)
+		return "", nil, 0, fmt.Errorf("no valid translated entries for %s", norm)
 	}
-	data, err := json.MarshalIndent(payload, "", "  ")
+	data, err = json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		return false, 0, err
+		return "", nil, 0, err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return false, 0, err
+	return norm, data, validCount, nil
+}
+
+func writeAtomicFile(targetPath string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(targetPath), 0o700); err != nil {
+		return err
 	}
-	targetPath := filepath.Join(dir, norm+".json")
 	tmpPath := targetPath + ".tmp"
 	if err := os.WriteFile(tmpPath, data, 0o600); err != nil {
-		return false, 0, err
+		return err
 	}
 	if err := os.Rename(tmpPath, targetPath); err != nil {
 		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
+}
+
+// saveUserLocalePartial writes an incremental checkpoint atomically to
+// $PathUserData/locales/<tag>.json.partial without touching <tag>.json or
+// locales.Catalog, so startup never registers half-translated packs and
+// regenerating an existing pack never degrades the installed file.
+func saveUserLocalePartial(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (validCount int, err error) {
+	dir := userLocalesDir(dataDir)
+	if dir == "" {
+		return 0, errors.New("no user data directory")
+	}
+	norm, data, validCount, err := marshalUserLocalePack(tag, entries, msgs)
+	if err != nil {
+		return 0, err
+	}
+	if err := writeAtomicFile(filepath.Join(dir, norm+".json.partial"), data); err != nil {
+		return 0, err
+	}
+	return validCount, nil
+}
+
+// saveUserLocalePack validates every entry with MyGo's ICU parser, writes the
+// ARB JSON file atomically to $PathUserData/locales/<tag>.json, and hot-loads
+// it into locales.Catalog if tag is not already loaded in this process.
+// When hotLoaded is false, the updated file will be loaded on next restart.
+func saveUserLocalePack(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (hotLoaded bool, validCount int, err error) {
+	return saveUserLocalePackTo(locales.Catalog, dataDir, tag, entries, msgs)
+}
+
+func saveUserLocalePackTo(cat *i18n.Catalog, dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (hotLoaded bool, validCount int, err error) {
+	dir := userLocalesDir(dataDir)
+	if dir == "" {
+		return false, 0, errors.New("no user data directory")
+	}
+	norm, data, validCount, err := marshalUserLocalePack(tag, entries, msgs)
+	if err != nil {
 		return false, 0, err
 	}
+	if err := writeAtomicFile(filepath.Join(dir, norm+".json"), data); err != nil {
+		return false, 0, err
+	}
+	_ = os.Remove(filepath.Join(dir, norm+".json.partial"))
 	if cat != nil && !slices.Contains(cat.Languages(), norm) {
 		if err := cat.Add(fstest.MapFS{norm + ".json": &fstest.MapFile{Data: data}}); err != nil {
 			return false, validCount, err
@@ -314,6 +373,7 @@ func deleteUserLocalePack(dataDir, tag string) error {
 	if dir == "" || tag == "" {
 		return nil
 	}
+	_ = os.Remove(filepath.Join(dir, tag+".json.partial"))
 	err := os.Remove(filepath.Join(dir, tag+".json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -344,16 +404,8 @@ func listUserLocalePacksFor(cat *i18n.Catalog, dataDir string, entries []locales
 		loaded = cat.Languages()
 	}
 	var out []userLocalePackInfo
-	for _, de := range dirEntries {
-		if de.IsDir() || !strings.HasSuffix(de.Name(), ".json") {
-			continue
-		}
-		tag := strings.TrimSuffix(de.Name(), ".json")
-		norm := i18n.Normalize(tag)
-		if norm == "" || norm != tag || i18n.IsPseudo(norm) || locales.IsBuiltinLanguage(norm) {
-			continue
-		}
-		msgs := readUserLocaleMessages(dataDir, norm)
+	seen := make(map[string]bool)
+	addPack := func(norm string, msgs map[string]string, isPartialOnly bool) {
 		translated := 0
 		for k := range msgs {
 			if entrySet[k] {
@@ -370,9 +422,33 @@ func listUserLocalePacksFor(cat *i18n.Catalog, dataDir string, entries []locales
 			Translated:   translated,
 			Total:        total,
 			Missing:      max(total-translated, 0),
-			Loaded:       slices.Contains(loaded, norm),
-			NeedsRestart: pendingRestart[norm],
+			Loaded:       !isPartialOnly && slices.Contains(loaded, norm),
+			NeedsRestart: !isPartialOnly && pendingRestart[norm],
 		})
+	}
+	for _, de := range dirEntries {
+		if de.IsDir() || !strings.HasSuffix(de.Name(), ".json") {
+			continue
+		}
+		tag := strings.TrimSuffix(de.Name(), ".json")
+		norm := i18n.Normalize(tag)
+		if norm == "" || norm != tag || i18n.IsPseudo(norm) || locales.IsBuiltinLanguage(norm) || seen[norm] {
+			continue
+		}
+		seen[norm] = true
+		addPack(norm, readUserLocaleMessages(dataDir, norm), false)
+	}
+	for _, de := range dirEntries {
+		if de.IsDir() || !strings.HasSuffix(de.Name(), ".json.partial") {
+			continue
+		}
+		tag := strings.TrimSuffix(de.Name(), ".json.partial")
+		norm := i18n.Normalize(tag)
+		if norm == "" || norm != tag || i18n.IsPseudo(norm) || locales.IsBuiltinLanguage(norm) || seen[norm] {
+			continue
+		}
+		seen[norm] = true
+		addPack(norm, readUserLocaleMessagesFromFile(filepath.Join(dir, de.Name())), true)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Tag < out[j].Tag })
 	return out

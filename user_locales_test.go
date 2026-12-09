@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -87,5 +89,55 @@ func TestUserLocalePackLifecycle(t *testing.T) {
 	}
 	if packs := listUserLocalePacksFor(catRestart, dir, entries, nil); len(packs) != 0 {
 		t.Errorf("packs after delete = %+v", packs)
+	}
+}
+
+func TestUserLocalePartialIsolationAndResume(t *testing.T) {
+	dir := t.TempDir()
+	entries := []locales.SourceEntry{
+		{Key: "hello", Source: "Hello"},
+		{Key: "bye", Source: "Goodbye"},
+	}
+
+	// Partial checkpoint writes <tag>.json.partial only.
+	validCount, err := saveUserLocalePartial(dir, "ko", entries, map[string]string{"hello": "안녕하세요"})
+	if err != nil || validCount != 1 {
+		t.Fatalf("saveUserLocalePartial = (%d, %v), want (1, nil)", validCount, err)
+	}
+
+	// Simulated app restart: loadUserLocalesInto MUST ignore .json.partial.
+	cat, err := i18n.NewCatalog(fstest.MapFS{
+		"en.json": &fstest.MapFile{Data: []byte(`{"@@locale":"en","hello":"Hello","bye":"Goodbye"}`)},
+	}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loadUserLocalesInto(cat, dir)
+	if slices.Contains(cat.Languages(), "ko") {
+		t.Fatalf("partial checkpoint 'ko' must not be loaded into catalog on startup")
+	}
+
+	// UI list still surfaces the partial-only pack as Loaded=false with Missing=1 so user can resume.
+	packs := listUserLocalePacksFor(cat, dir, entries, nil)
+	if len(packs) != 1 || packs[0].Tag != "ko" || packs[0].Loaded || packs[0].Translated != 1 || packs[0].Missing != 1 {
+		t.Fatalf("unexpected partial pack listing: %+v", packs)
+	}
+
+	// Checkpoint reader returns the saved partial entry for resume.
+	cp := readUserLocaleCheckpoint(dir, "ko")
+	if cp["hello"] != "안녕하세요" || len(cp) != 1 {
+		t.Fatalf("readUserLocaleCheckpoint = %+v", cp)
+	}
+
+	// Final save promotes to ko.json, hot-loads cleanly (hotLoaded=true), and deletes ko.json.partial.
+	hotLoaded, validCount, err := saveUserLocalePackTo(cat, dir, "ko", entries, map[string]string{
+		"hello": "안녕하세요",
+		"bye":   "안녕히 가세요",
+	})
+	if err != nil || !hotLoaded || validCount != 2 {
+		t.Fatalf("final save = (hot=%v, count=%d, err=%v), want (true, 2, nil)", hotLoaded, validCount, err)
+	}
+	if _, err := os.Stat(filepath.Join(userLocalesDir(dir), "ko.json.partial")); !os.IsNotExist(err) {
+		t.Fatalf("expected ko.json.partial to be cleaned up, stat err=%v", err)
 	}
 }

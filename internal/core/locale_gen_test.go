@@ -102,3 +102,86 @@ func TestGenerateLocalePack(t *testing.T) {
 		t.Errorf("translated=%d skipped=%d, want 38/1", res.TranslatedCount, res.SkippedCount)
 	}
 }
+
+func TestGenerateLocalePackBoundedConcurrency(t *testing.T) {
+	// 140 entries -> 4 batches of 35.
+	entries := make([]LocaleEntry, 0, 140)
+	for i := range 140 {
+		entries = append(entries, LocaleEntry{
+			Key:    fmt.Sprintf("k%03d", i),
+			Source: fmt.Sprintf("Text %d", i),
+		})
+	}
+
+	var inFlight atomic.Int32
+	var maxInFlight atomic.Int32
+	bothEntered := make(chan struct{})
+	var entered atomic.Int32
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.openai", []byte("sk-test"))
+	c, err := NewWithConfig(testCoreConfig(), Options{
+		Secrets: sec,
+		Stream: func(ctx context.Context, r ChatRequest, onDelta func(string)) error {
+			cur := inFlight.Add(1)
+			defer inFlight.Add(-1)
+			for {
+				prev := maxInFlight.Load()
+				if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+					break
+				}
+			}
+			// Deterministic barrier: hold the first worker until the second worker
+			// also enters, proving true 2-way concurrency without time.Sleep.
+			if n := entered.Add(1); n == 1 {
+				select {
+				case <-bothEntered:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			} else if n == 2 {
+				close(bothEntered)
+			}
+
+			var batch []localeBatchItem
+			if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+				return err
+			}
+			resp := make(map[string]string, len(batch))
+			for _, it := range batch {
+				resp[it.Key] = "JA:" + it.Source
+			}
+			b, _ := json.Marshal(resp)
+			onDelta(string(b))
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var batches []int
+	var lastDone int
+	res, err := c.GenerateLocalePack(context.Background(), LocaleGenRequest{
+		TargetTag:  "ja",
+		TargetName: "日本語",
+		Entries:    entries,
+	}, func(p LocaleGenProgress) {
+		batches = append(batches, p.Batch)
+		if p.DoneKeys < lastDone {
+			t.Errorf("DoneKeys went backwards: %d -> %d", lastDone, p.DoneKeys)
+		}
+		lastDone = p.DoneKeys
+	})
+	if err != nil {
+		t.Fatalf("GenerateLocalePack: %v", err)
+	}
+	if got := maxInFlight.Load(); got != localeMaxConcurrency {
+		t.Fatalf("maxInFlight = %d, want %d", got, localeMaxConcurrency)
+	}
+	if res.TranslatedCount != 140 || len(res.Messages) != 140 {
+		t.Fatalf("translated=%d len=%d, want 140/140", res.TranslatedCount, len(res.Messages))
+	}
+	if len(batches) != 4 || batches[0] != 1 || batches[1] != 2 || batches[2] != 3 || batches[3] != 4 {
+		t.Fatalf("expected strictly monotonic batches [1 2 3 4], got %v", batches)
+	}
+}

@@ -1602,6 +1602,42 @@ func (msgs Messages) SettingsCmdHintClose(key string) string {
 	return Catalog.Format(msgs.locale, "settingsCmdHintClose", map[string]any{"key": key})
 }
 
+// SettingsBgTaskLocale says "Translating {name}"
+// in the language the app shows.
+func SettingsBgTaskLocale(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBgTaskLocale(name) })
+}
+
+// SettingsBgTaskLocale says "Translating {name}"
+// in the language of msgs.
+func (msgs Messages) SettingsBgTaskLocale(name string) string {
+	return Catalog.Format(msgs.locale, "settingsBgTaskLocale", map[string]any{"name": name})
+}
+
+// SettingsBgTaskFlow says "Pipeline running…"
+// in the language the app shows.
+func SettingsBgTaskFlow() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBgTaskFlow() })
+}
+
+// SettingsBgTaskFlow says "Pipeline running…"
+// in the language of msgs.
+func (msgs Messages) SettingsBgTaskFlow() string {
+	return Catalog.Format(msgs.locale, "settingsBgTaskFlow", nil)
+}
+
+// SettingsBgTaskProvider says "Connecting provider…"
+// in the language the app shows.
+func SettingsBgTaskProvider() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBgTaskProvider() })
+}
+
+// SettingsBgTaskProvider says "Connecting provider…"
+// in the language of msgs.
+func (msgs Messages) SettingsBgTaskProvider() string {
+	return Catalog.Format(msgs.locale, "settingsBgTaskProvider", nil)
+}
+
 // GeneralShortcutsTitle says "Global Shortcuts"
 // in the language the app shows.
 func GeneralShortcutsTitle() string {
@@ -2248,6 +2284,42 @@ func AppearanceLangRestartBadge() string {
 // in the language of msgs.
 func (msgs Messages) AppearanceLangRestartBadge() string {
 	return Catalog.Format(msgs.locale, "appearanceLangRestartBadge", nil)
+}
+
+// AppearanceRestartBannerPrompt says "Language pack updated. Restart {app} so all new translations take full effect."
+// in the language the app shows.
+func AppearanceRestartBannerPrompt(app string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRestartBannerPrompt(app) })
+}
+
+// AppearanceRestartBannerPrompt says "Language pack updated. Restart {app} so all new translations take full effect."
+// in the language of msgs.
+func (msgs Messages) AppearanceRestartBannerPrompt(app string) string {
+	return Catalog.Format(msgs.locale, "appearanceRestartBannerPrompt", map[string]any{"app": app})
+}
+
+// AppearanceRestartNowBtn says "Restart Now"
+// in the language the app shows.
+func AppearanceRestartNowBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRestartNowBtn() })
+}
+
+// AppearanceRestartNowBtn says "Restart Now"
+// in the language of msgs.
+func (msgs Messages) AppearanceRestartNowBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceRestartNowBtn", nil)
+}
+
+// AppearanceRestartLaterBtn says "Later"
+// in the language the app shows.
+func AppearanceRestartLaterBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRestartLaterBtn() })
+}
+
+// AppearanceRestartLaterBtn says "Later"
+// in the language of msgs.
+func (msgs Messages) AppearanceRestartLaterBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceRestartLaterBtn", nil)
 }
 
 // AppearanceLangFillMissing says "Fill Missing"

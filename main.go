@@ -36,6 +36,21 @@ var trayTemplatePNG []byte
 //go:embed resources/tray-color.png
 var trayColorPNG []byte
 
+type aiLocaleJobState struct {
+	Busy         bool
+	Tag          string
+	Name         string
+	Status       string
+	StatusErr    bool
+	DoneKeys     int
+	TotalKeys    int
+	Batch        int
+	TotalBatches int
+	ApplyTag     string
+	Completed    bool
+	NeedsRestart bool
+}
+
 type app struct {
 	kernel              core.Admin
 	unsubscribe         func()
@@ -67,6 +82,11 @@ type app struct {
 	ipcServer            *ipc.Server
 	localeMu             sync.Mutex
 	pendingLocaleRestart map[string]bool
+	localeJob            aiLocaleJobState
+	localeJobGen         uint64
+	localeJobCancel      context.CancelFunc
+	localeJobSubs        map[int]func(aiLocaleJobState, bool)
+	localeJobNextSub     int
 
 	// Seams, which tests replace.
 	hide            func()
@@ -84,6 +104,7 @@ type app struct {
 	localeState     func() string
 	chosenLocale    func() string
 	setLocale       func(string)
+	relaunch        func()
 	lastPanelHeight int
 	setPanelHeight  func(int)
 	checkUpdates    func()
@@ -134,6 +155,7 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	a.localeState = mygo.App.Locale
 	a.chosenLocale = mygo.App.ChosenLocale
 	a.setLocale = mygo.App.SetLocale
+	a.relaunch = func() { mygo.App.Relaunch() }
 	a.copyItem = a.newCopyItem()
 	a.unsubscribe = kernel.Subscribe(a.coreChanged)
 	return a
@@ -1049,6 +1071,7 @@ func main() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.cancelLocaleJob()
 		if a.captureHUD != nil {
 			a.captureHUD.hide()
 		}

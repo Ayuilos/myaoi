@@ -214,6 +214,7 @@ type harness struct {
 	guided     []permissionflow.Permission
 	chosenLoc  string
 	curLoc     string
+	relaunched int
 }
 
 func testConfig() config {
@@ -329,6 +330,11 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		if stt != nil {
 			stt.Frame()
 		}
+	}
+	a.relaunch = func() {
+		h.mu.Lock()
+		h.relaunched++
+		h.mu.Unlock()
 	}
 	h.a = a
 	h.tt = ui.NewTester(a.panelView, panelWidth, panelHeight)
