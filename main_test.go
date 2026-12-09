@@ -271,7 +271,7 @@ func TestMissingSettings(t *testing.T) {
 	h.a.panel.input.Set("hi")
 	h.a.run()
 	h.idle()
-	if !h.tt.HasText(errNoAPIKey.Error()) || len(h.requests()) != 0 {
+	if !h.tt.HasText(localizeCoreError(errNoAPIKey)) || len(h.requests()) != 0 {
 		t.Errorf("texts %q", h.tt.Texts())
 	}
 	cfg := testConfig()
@@ -280,7 +280,7 @@ func TestMissingSettings(t *testing.T) {
 	h.a.panel.input.Set("hi")
 	h.a.run()
 	h.idle()
-	if !h.tt.HasText(errNoModel.Error()) {
+	if !h.tt.HasText(localizeCoreError(errNoModel)) {
 		t.Errorf("texts %q", h.tt.Texts())
 	}
 	// A local OpenAI-compatible server needs no key.
@@ -351,7 +351,7 @@ func TestSummonAndReplace(t *testing.T) {
 	if p.input.Peek() != "Good tools disappear." || !p.fromSelection.Peek() || len(h.requests()) != 1 {
 		t.Fatalf("input %q, from selection %v, requests %d", p.input.Peek(), p.fromSelection.Peek(), len(h.requests()))
 	}
-	if !h.tt.HasText("原文 · 来自选区") || !h.tt.HasText("替换原文 ⌘↵") {
+	if !h.tt.HasText("原文 · 来自选区") || !h.tt.HasText("替换原文 "+ui.ShortcutText(ui.Cmd, ui.KeyEnter)) {
 		t.Fatalf("texts %q", h.tt.Texts())
 	}
 	h.tt.Key(ui.Cmd, ui.KeyEnter)
@@ -1093,6 +1093,61 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	tt.Frame()
 	if a.lastPanelHeight != panelHeightCompact {
 		t.Fatalf("cleared input height = %d, want %d (transitions=%v)", a.lastPanelHeight, panelHeightCompact, heights)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestPanelFooterOCRShortcutReflectsBoundFlow(t *testing.T) {
+	cfg := testConfig()
+	cfg.OCRShortcut = "Alt+Shift+A"
+	cfg.OCRShortcutFlowID = "builtin.email"
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	tt.Frame()
+
+	wantKey := keysText("Alt+Shift+A")
+	if !tt.HasText(wantKey) || !tt.HasText("中英邮件改写") {
+		t.Fatalf("expected footer to show %q + 中英邮件改写, got %q", wantKey, tt.Texts())
+	}
+	if slices.Contains(tt.Texts(), "截图") {
+		t.Fatalf("footer should not hardcode 截图 when Shortcut 2 is bound to builtin.email: %q", tt.Texts())
+	}
+
+	// Clearing Shortcut 2 hides the keycap pair cleanly.
+	if err := h.a.kernel.SetShortcuts(cfg.PanelShortcut, ""); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText(wantKey) || tt.HasText("中英邮件改写") {
+		t.Fatalf("cleared Shortcut 2 should not render in footer: %q", tt.Texts())
+	}
+
+	// Restore Shortcut 2 and remove pinned screenshot slot: panel-initiated
+	// startCapture() must NOT falsely claim Shortcut 2 triggered ephemeral mode.
+	if err := h.a.kernel.SetShortcuts(cfg.PanelShortcut, "Alt+Shift+A"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.a.kernel.SetPanelSlots([]core.PanelSlot{
+		{ID: "slot.translate", Name: "翻译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.desk.capture = []byte("png")
+	h.desk.ocr = "Captured from panel button"
+	h.a.startCapture()
+	h.settle(func() bool { return h.a.panel.input.Peek() != "" && !h.a.panel.busy.Peek() })
+	tt.Frame()
+	if h.a.panel.ephemeralKeys.Peek() != "" {
+		t.Fatalf("panel-initiated capture should not carry Shortcut 2 key, got %q", h.a.panel.ephemeralKeys.Peek())
+	}
+	if tt.HasText("由快捷键 " + wantKey) {
+		t.Fatalf("ephemeral strip falsely attributed panel capture to %q: %q", wantKey, tt.Texts())
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {

@@ -16,9 +16,9 @@ import (
 // User-visible error sentinels. Their Chinese text is part of the UI's
 // compatibility contract and must not change casually.
 var (
-	ErrNoAPIKey   = errors.New("还没有填写 API Key，请先打开设置（⌘,）")
-	ErrNoModel    = errors.New("还没有选择模型，请先打开设置（⌘,）")
-	ErrNoProvider = errors.New("还没有配置 AI 服务商，请先打开设置（⌘,）")
+	ErrNoAPIKey   = errors.New("还没有填写 API Key，请先打开设置")
+	ErrNoModel    = errors.New("还没有选择模型，请先打开设置")
+	ErrNoProvider = errors.New("还没有配置 AI 服务商，请先打开设置")
 	ErrEmptyOCR   = errors.New("没有在截图里找到文字")
 )
 

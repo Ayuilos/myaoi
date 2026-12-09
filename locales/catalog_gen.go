@@ -786,18 +786,6 @@ func (msgs Messages) PanelReadyTitle(app string) string {
 	return Catalog.Format(msgs.locale, "panelReadyTitle", map[string]any{"app": app})
 }
 
-// PanelReadyHint says "Select text and press {panelKeys} to fill & run · {ocrKeys} for screenshot OCR"
-// in the language the app shows.
-func PanelReadyHint(panelKeys string, ocrKeys string) string {
-	return i18n.Say(func(l string) string { return In(l).PanelReadyHint(panelKeys, ocrKeys) })
-}
-
-// PanelReadyHint says "Select text and press {panelKeys} to fill & run · {ocrKeys} for screenshot OCR"
-// in the language of msgs.
-func (msgs Messages) PanelReadyHint(panelKeys string, ocrKeys string) string {
-	return Catalog.Format(msgs.locale, "panelReadyHint", map[string]any{"panelKeys": panelKeys, "ocrKeys": ocrKeys})
-}
-
 // PanelStop says "Stop"
 // in the language the app shows.
 func PanelStop() string {
@@ -1050,16 +1038,16 @@ func (msgs Messages) PanelBadgeCustom() string {
 	return Catalog.Format(msgs.locale, "panelBadgeCustom", nil)
 }
 
-// PanelFooterList says "↑↓ Select   ↵ Run   ⌘E Edit   ⌘N Compose with AI   Esc Back"
+// PanelFooterList says "↑↓ Select   ↵ Run   {edit} Edit   {newFlow} Compose with AI   Esc Back"
 // in the language the app shows.
-func PanelFooterList() string {
-	return i18n.Say(func(l string) string { return In(l).PanelFooterList() })
+func PanelFooterList(edit string, newFlow string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterList(edit, newFlow) })
 }
 
-// PanelFooterList says "↑↓ Select   ↵ Run   ⌘E Edit   ⌘N Compose with AI   Esc Back"
+// PanelFooterList says "↑↓ Select   ↵ Run   {edit} Edit   {newFlow} Compose with AI   Esc Back"
 // in the language of msgs.
-func (msgs Messages) PanelFooterList() string {
-	return Catalog.Format(msgs.locale, "panelFooterList", nil)
+func (msgs Messages) PanelFooterList(edit string, newFlow string) string {
+	return Catalog.Format(msgs.locale, "panelFooterList", map[string]any{"edit": edit, "newFlow": newFlow})
 }
 
 // PanelFooterBusy says "{provider} · Esc Stop"
@@ -1110,40 +1098,40 @@ func (msgs Messages) PanelCopied() string {
 	return Catalog.Format(msgs.locale, "panelCopied", nil)
 }
 
-// PanelCopyShortcut says "Copy ⌘C"
+// PanelCopyShortcut says "Copy {key}"
 // in the language the app shows.
-func PanelCopyShortcut() string {
-	return i18n.Say(func(l string) string { return In(l).PanelCopyShortcut() })
+func PanelCopyShortcut(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelCopyShortcut(key) })
 }
 
-// PanelCopyShortcut says "Copy ⌘C"
+// PanelCopyShortcut says "Copy {key}"
 // in the language of msgs.
-func (msgs Messages) PanelCopyShortcut() string {
-	return Catalog.Format(msgs.locale, "panelCopyShortcut", nil)
+func (msgs Messages) PanelCopyShortcut(key string) string {
+	return Catalog.Format(msgs.locale, "panelCopyShortcut", map[string]any{"key": key})
 }
 
-// PanelReplaceShortcut says "Replace ⌘↵"
+// PanelReplaceShortcut says "Replace {key}"
 // in the language the app shows.
-func PanelReplaceShortcut() string {
-	return i18n.Say(func(l string) string { return In(l).PanelReplaceShortcut() })
+func PanelReplaceShortcut(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelReplaceShortcut(key) })
 }
 
-// PanelReplaceShortcut says "Replace ⌘↵"
+// PanelReplaceShortcut says "Replace {key}"
 // in the language of msgs.
-func (msgs Messages) PanelReplaceShortcut() string {
-	return Catalog.Format(msgs.locale, "panelReplaceShortcut", nil)
+func (msgs Messages) PanelReplaceShortcut(key string) string {
+	return Catalog.Format(msgs.locale, "panelReplaceShortcut", map[string]any{"key": key})
 }
 
-// PanelRegenerateShortcut says "Regenerate ⌘R"
+// PanelRegenerateShortcut says "Regenerate {key}"
 // in the language the app shows.
-func PanelRegenerateShortcut() string {
-	return i18n.Say(func(l string) string { return In(l).PanelRegenerateShortcut() })
+func PanelRegenerateShortcut(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelRegenerateShortcut(key) })
 }
 
-// PanelRegenerateShortcut says "Regenerate ⌘R"
+// PanelRegenerateShortcut says "Regenerate {key}"
 // in the language of msgs.
-func (msgs Messages) PanelRegenerateShortcut() string {
-	return Catalog.Format(msgs.locale, "panelRegenerateShortcut", nil)
+func (msgs Messages) PanelRegenerateShortcut(key string) string {
+	return Catalog.Format(msgs.locale, "panelRegenerateShortcut", map[string]any{"key": key})
 }
 
 // PanelKeyEdit says "{key} Edit"
@@ -1624,54 +1612,6 @@ func GeneralShortcutsTitle() string {
 // in the language of msgs.
 func (msgs Messages) GeneralShortcutsTitle() string {
 	return Catalog.Format(msgs.locale, "generalShortcutsTitle", nil)
-}
-
-// GeneralPanelShortcut says "Summon Translation Panel"
-// in the language the app shows.
-func GeneralPanelShortcut() string {
-	return i18n.Say(func(l string) string { return In(l).GeneralPanelShortcut() })
-}
-
-// GeneralPanelShortcut says "Summon Translation Panel"
-// in the language of msgs.
-func (msgs Messages) GeneralPanelShortcut() string {
-	return Catalog.Format(msgs.locale, "generalPanelShortcut", nil)
-}
-
-// GeneralPanelShortcutNote says "Auto-fills and translates selected text when available"
-// in the language the app shows.
-func GeneralPanelShortcutNote() string {
-	return i18n.Say(func(l string) string { return In(l).GeneralPanelShortcutNote() })
-}
-
-// GeneralPanelShortcutNote says "Auto-fills and translates selected text when available"
-// in the language of msgs.
-func (msgs Messages) GeneralPanelShortcutNote() string {
-	return Catalog.Format(msgs.locale, "generalPanelShortcutNote", nil)
-}
-
-// GeneralOCRShortcut says "Screenshot OCR & Translate"
-// in the language the app shows.
-func GeneralOCRShortcut() string {
-	return i18n.Say(func(l string) string { return In(l).GeneralOCRShortcut() })
-}
-
-// GeneralOCRShortcut says "Screenshot OCR & Translate"
-// in the language of msgs.
-func (msgs Messages) GeneralOCRShortcut() string {
-	return Catalog.Format(msgs.locale, "generalOCRShortcut", nil)
-}
-
-// GeneralOCRShortcutNote says "Capture a screen region, recognize text and translate in the panel"
-// in the language the app shows.
-func GeneralOCRShortcutNote() string {
-	return i18n.Say(func(l string) string { return In(l).GeneralOCRShortcutNote() })
-}
-
-// GeneralOCRShortcutNote says "Capture a screen region, recognize text and translate in the panel"
-// in the language of msgs.
-func (msgs Messages) GeneralOCRShortcutNote() string {
-	return Catalog.Format(msgs.locale, "generalOCRShortcutNote", nil)
 }
 
 // GeneralShortcutConflict says "The two shortcuts cannot be the same"
@@ -2706,30 +2646,6 @@ func ShortcutsSettingsTitle() string {
 // in the language of msgs.
 func (msgs Messages) ShortcutsSettingsTitle() string {
 	return Catalog.Format(msgs.locale, "shortcutsSettingsTitle", nil)
-}
-
-// ShortcutSummon says "Summon panel"
-// in the language the app shows.
-func ShortcutSummon() string {
-	return i18n.Say(func(l string) string { return In(l).ShortcutSummon() })
-}
-
-// ShortcutSummon says "Summon panel"
-// in the language of msgs.
-func (msgs Messages) ShortcutSummon() string {
-	return Catalog.Format(msgs.locale, "shortcutSummon", nil)
-}
-
-// ShortcutCapture says "Screenshot OCR"
-// in the language the app shows.
-func ShortcutCapture() string {
-	return i18n.Say(func(l string) string { return In(l).ShortcutCapture() })
-}
-
-// ShortcutCapture says "Screenshot OCR"
-// in the language of msgs.
-func (msgs Messages) ShortcutCapture() string {
-	return Catalog.Format(msgs.locale, "shortcutCapture", nil)
 }
 
 // ShortcutSwitchMode says "Switch mode"
@@ -6092,16 +6008,28 @@ func (msgs Messages) FlowsBranchDefaultName(num int) string {
 	return Catalog.Format(msgs.locale, "flowsBranchDefaultName", map[string]any{"num": num})
 }
 
-// FlowsSavedNotice says "Saved — press ⌘4 in the panel to use"
+// FlowsSavedNotice says "Saved — press {key} in the panel to use"
 // in the language the app shows.
-func FlowsSavedNotice() string {
-	return i18n.Say(func(l string) string { return In(l).FlowsSavedNotice() })
+func FlowsSavedNotice(key string) string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSavedNotice(key) })
 }
 
-// FlowsSavedNotice says "Saved — press ⌘4 in the panel to use"
+// FlowsSavedNotice says "Saved — press {key} in the panel to use"
 // in the language of msgs.
-func (msgs Messages) FlowsSavedNotice() string {
-	return Catalog.Format(msgs.locale, "flowsSavedNotice", nil)
+func (msgs Messages) FlowsSavedNotice(key string) string {
+	return Catalog.Format(msgs.locale, "flowsSavedNotice", map[string]any{"key": key})
+}
+
+// FlowsSavedNoticeUnpinned says "Saved — bind it in Panel Tabs or Shortcuts to use"
+// in the language the app shows.
+func FlowsSavedNoticeUnpinned() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsSavedNoticeUnpinned() })
+}
+
+// FlowsSavedNoticeUnpinned says "Saved — bind it in Panel Tabs or Shortcuts to use"
+// in the language of msgs.
+func (msgs Messages) FlowsSavedNoticeUnpinned() string {
+	return Catalog.Format(msgs.locale, "flowsSavedNoticeUnpinned", nil)
 }
 
 // FlowsCopySuffix says "{name} (Copy)"
@@ -6644,13 +6572,13 @@ func (msgs Messages) SlotsTitle() string {
 	return Catalog.Format(msgs.locale, "slotsTitle", nil)
 }
 
-// SlotsPreviewHint says "Panel top-bar preview · click a tab to edit"
+// SlotsPreviewHint says "Panel top-bar preview · click to edit, drag left or right to reorder"
 // in the language the app shows.
 func SlotsPreviewHint() string {
 	return i18n.Say(func(l string) string { return In(l).SlotsPreviewHint() })
 }
 
-// SlotsPreviewHint says "Panel top-bar preview · click a tab to edit"
+// SlotsPreviewHint says "Panel top-bar preview · click to edit, drag left or right to reorder"
 // in the language of msgs.
 func (msgs Messages) SlotsPreviewHint() string {
 	return Catalog.Format(msgs.locale, "slotsPreviewHint", nil)
@@ -7856,40 +7784,40 @@ func (msgs Messages) OnboardStartUsing() string {
 	return Catalog.Format(msgs.locale, "onboardStartUsing", nil)
 }
 
-// ErrNoAPIKey says "Add an API Key in Settings › Providers & Models first"
+// ErrNoAPIKey says "Add an API Key in Settings ({key}) › Providers & Models first"
 // in the language the app shows.
-func ErrNoAPIKey() string {
-	return i18n.Say(func(l string) string { return In(l).ErrNoAPIKey() })
+func ErrNoAPIKey(key string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoAPIKey(key) })
 }
 
-// ErrNoAPIKey says "Add an API Key in Settings › Providers & Models first"
+// ErrNoAPIKey says "Add an API Key in Settings ({key}) › Providers & Models first"
 // in the language of msgs.
-func (msgs Messages) ErrNoAPIKey() string {
-	return Catalog.Format(msgs.locale, "errNoAPIKey", nil)
+func (msgs Messages) ErrNoAPIKey(key string) string {
+	return Catalog.Format(msgs.locale, "errNoAPIKey", map[string]any{"key": key})
 }
 
-// ErrNoModel says "No model selected — choose one in Settings › Providers & Models"
+// ErrNoModel says "No model selected — choose one in Settings ({key}) › Providers & Models"
 // in the language the app shows.
-func ErrNoModel() string {
-	return i18n.Say(func(l string) string { return In(l).ErrNoModel() })
+func ErrNoModel(key string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoModel(key) })
 }
 
-// ErrNoModel says "No model selected — choose one in Settings › Providers & Models"
+// ErrNoModel says "No model selected — choose one in Settings ({key}) › Providers & Models"
 // in the language of msgs.
-func (msgs Messages) ErrNoModel() string {
-	return Catalog.Format(msgs.locale, "errNoModel", nil)
+func (msgs Messages) ErrNoModel(key string) string {
+	return Catalog.Format(msgs.locale, "errNoModel", map[string]any{"key": key})
 }
 
-// ErrNoProvider says "Configure an AI provider in Settings first"
+// ErrNoProvider says "Configure an AI provider in Settings ({key}) first"
 // in the language the app shows.
-func ErrNoProvider() string {
-	return i18n.Say(func(l string) string { return In(l).ErrNoProvider() })
+func ErrNoProvider(key string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoProvider(key) })
 }
 
-// ErrNoProvider says "Configure an AI provider in Settings first"
+// ErrNoProvider says "Configure an AI provider in Settings ({key}) first"
 // in the language of msgs.
-func (msgs Messages) ErrNoProvider() string {
-	return Catalog.Format(msgs.locale, "errNoProvider", nil)
+func (msgs Messages) ErrNoProvider(key string) string {
+	return Catalog.Format(msgs.locale, "errNoProvider", map[string]any{"key": key})
 }
 
 // ErrEmptyOCR says "No text found in screenshot"

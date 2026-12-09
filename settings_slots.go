@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
@@ -29,6 +31,7 @@ var (
 		s.Direction(s.Horizontal),
 		s.Align(s.Center),
 		s.Gap(6),
+		s.Padding(4, 2),
 		s.Grow(1),
 		s.Width(0),
 		s.Overflow(s.ScrollX),
@@ -40,6 +43,7 @@ var (
 		s.Background(s.Palette.Background),
 		s.BorderColor(s.Palette.Border),
 		s.BorderWidth(1),
+		s.Cursor(s.CursorGrab),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 	slotPillOn = s.Of(
@@ -50,6 +54,16 @@ var (
 		pillShadow,
 		s.Hover(s.Background(s.Palette.Accent.Alpha(0.14))),
 	)
+	slotPillDragging = s.Of(
+		slotPillOn,
+		s.Y(-2),
+		s.Scale(1.04),
+		s.ZIndex(20),
+		s.Cursor(s.CursorGrabbing),
+		s.Shadow(s.BoxShadow{Y: 8, Blur: 20, Color: s.RGBA(28, 24, 20, 0.22)}),
+	)
+	slotPillTransition     = ui.Animate(&ui.Transition{Animation: ui.Snappy, Position: true, Pose: true, Colors: true, Shadow: true})
+	slotPillDragTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true, Shadow: true})
 	slotAddBtn = s.Of(
 		s.NoShrink(true),
 		s.Width(30),
@@ -238,6 +252,111 @@ func slotMicroTag(sl core.PanelSlot, slots []core.PanelSlot, flows []core.Flow) 
 	}
 }
 
+func slotPillWidth(st *settingsState, id string) float32 {
+	if el, ok := st.slotEls[id]; ok && el.Valid() {
+		if w := el.Bounds().W; w > 10 {
+			return w
+		}
+	}
+	return 88
+}
+
+func (a *app) handleSlotDragPointer(st *settingsState, slotID string, ev ui.PointerEvent) {
+	const (
+		dragThreshold = 4
+		stripGap      = 6
+		edgeClamp     = 40
+	)
+	switch ev.Kind {
+	case ui.PointerPress:
+		if ev.Button != 0 {
+			return
+		}
+		st.selectSlot(slotID)
+		if len(st.panelSlots.Peek()) < 2 {
+			return
+		}
+		st.slotPressID = slotID
+		st.slotPressStartX = ev.Window.X
+		st.slotDragAnchorX = ev.Window.X
+		st.slotDragDirty = false
+	case ui.PointerMove:
+		if st.slotPressID != slotID {
+			return
+		}
+		if st.slotDragID.Peek() == "" {
+			if math.Abs(float64(ev.Window.X-st.slotPressStartX)) < dragThreshold {
+				return
+			}
+			st.slotDragID.Set(slotID)
+		}
+		if st.slotDragID.Peek() != slotID {
+			return
+		}
+		dx := ev.Window.X - st.slotDragAnchorX
+		for {
+			cur := st.panelSlots.Peek()
+			idx := slices.IndexFunc(cur, func(sl core.PanelSlot) bool { return sl.ID == slotID })
+			if idx < 0 {
+				break
+			}
+			if dx > 0 && idx < len(cur)-1 {
+				step := slotPillWidth(st, cur[idx+1].ID) + stripGap
+				if dx > step*0.55 {
+					next := append([]core.PanelSlot(nil), cur...)
+					next[idx], next[idx+1] = next[idx+1], next[idx]
+					st.panelSlots.Set(next)
+					st.slotDragAnchorX += step
+					dx -= step
+					st.slotDragDirty = true
+					continue
+				}
+			} else if dx < 0 && idx > 0 {
+				step := slotPillWidth(st, cur[idx-1].ID) + stripGap
+				if dx < -step*0.55 {
+					next := append([]core.PanelSlot(nil), cur...)
+					next[idx], next[idx-1] = next[idx-1], next[idx]
+					st.panelSlots.Set(next)
+					st.slotDragAnchorX -= step
+					dx += step
+					st.slotDragDirty = true
+					continue
+				}
+			}
+			break
+		}
+		// Gently clamp visual overscroll at strip edges.
+		cur := st.panelSlots.Peek()
+		idx := slices.IndexFunc(cur, func(sl core.PanelSlot) bool { return sl.ID == slotID })
+		if idx == 0 && dx < -edgeClamp {
+			dx = -edgeClamp
+		}
+		if idx == len(cur)-1 && dx > edgeClamp {
+			dx = edgeClamp
+		}
+		st.slotDragDX.Set(dx)
+	case ui.PointerRelease, ui.PointerCancel:
+		if st.slotPressID != slotID {
+			return
+		}
+		dirty := st.slotDragDirty
+		st.slotPressID = ""
+		st.slotDragDirty = false
+		st.slotDragID.Set("")
+		st.slotDragDX.Set(0)
+		if dirty {
+			next := append([]core.PanelSlot(nil), st.panelSlots.Peek()...)
+			if err := a.kernel.SetPanelSlots(next); err != nil {
+				st.slotsStatusErr.Set(true)
+				st.slotsStatus.Set(err.Error())
+			} else {
+				st.slotsStatusErr.Set(false)
+				st.slotsStatus.Set("")
+			}
+		}
+	}
+}
+
 func (a *app) panelSlotsTab(st *settingsState) {
 	c := ui.Current()
 	if st.slotSelected.Peek() == "" {
@@ -367,54 +486,92 @@ func (a *app) panelSlotsTab(st *settingsState) {
 			ui.Row().Style(slotPreviewStrip).Scrollbars(false).Children(func() {
 				ui.For(st.panelSlots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
 					slotID := sl.ID
-					ui.Button("").Label(func() string {
+					var pillEl ui.Element
+					ui.OnCleanup(func() {
+						delete(st.slotEls, slotID)
+					})
+					ui.Button("").Ref(&pillEl).Label(func() string {
 						cur, _, ok := st.slotByID(slotID)
 						if !ok {
 							cur = sl
 						}
 						return locales.SlotsEditLabel(slotDisplayName(cur, st.flows.Get()))
-					}).Style(s.Dynamic(func() s.Attr {
-						if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
-							return slotPillOn
-						}
-						return slotPill
-					})).Children(func() {
-						ui.Column().Style(s.Gap(2), s.Align(s.Start)).Children(func() {
-							ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+					}).Style(
+						s.Dynamic(func() s.Attr {
+							if st.slotDragID.Get() == slotID {
+								return slotPillDragging
+							}
+							if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
+								return slotPillOn
+							}
+							return slotPill
+						}),
+						s.Dynamic(func() s.Attr {
+							if st.slotDragID.Get() == slotID {
+								return slotPillDragTransition
+							}
+							return slotPillTransition
+						}),
+						s.X(func() float32 {
+							if st.slotDragID.Get() == slotID {
+								return st.slotDragDX.Get()
+							}
+							return 0
+						}),
+					).Children(func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center)).Children(func() {
+							ui.Icon(iconGrip).Style(s.Width(11), s.Height(11), s.NoShrink(true), s.TextColor(func() s.Color {
+								if st.slotDragID.Get() == slotID {
+									return s.Palette.Accent
+								}
+								if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
+									return s.Palette.Accent.Alpha(0.75)
+								}
+								return s.Palette.TextMuted.Alpha(0.55)
+							}))
+							ui.Column().Style(s.Gap(2), s.Align(s.Start)).Children(func() {
+								ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+									ui.Text(func() string {
+										cur, _, ok := st.slotByID(slotID)
+										if !ok {
+											cur = sl
+										}
+										return slotDisplayName(cur, st.flows.Get())
+									}).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1))
+									ui.Text(func() string {
+										_, idx, ok := st.slotByID(slotID)
+										if !ok || idx < 0 || idx >= core.MaxPanelSlotsCap {
+											return ""
+										}
+										return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
+									}).Style(s.FontSize(10), s.NoWrap(true), s.TextColor(func() s.Color {
+										if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
+											return s.Palette.Accent
+										}
+										return s.Palette.TextMuted
+									}))
+								})
 								ui.Text(func() string {
 									cur, _, ok := st.slotByID(slotID)
 									if !ok {
 										cur = sl
 									}
-									return slotDisplayName(cur, st.flows.Get())
-								}).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1))
-								ui.Text(func() string {
-									_, idx, ok := st.slotByID(slotID)
-									if !ok || idx < 0 || idx >= core.MaxPanelSlotsCap {
-										return ""
-									}
-									return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
-								}).Style(s.FontSize(10), s.NoWrap(true), s.TextColor(func() s.Color {
+									return slotMicroTag(cur, st.panelSlots.Get(), st.flows.Get())
+								}).Style(s.FontSize(10), s.NoWrap(true), s.MaxLines(1), s.TextColor(func() s.Color {
 									if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
 										return s.Palette.Accent
 									}
 									return s.Palette.TextMuted
 								}))
 							})
-							ui.Text(func() string {
-								cur, _, ok := st.slotByID(slotID)
-								if !ok {
-									cur = sl
-								}
-								return slotMicroTag(cur, st.panelSlots.Get(), st.flows.Get())
-							}).Style(s.FontSize(10), s.NoWrap(true), s.MaxLines(1), s.TextColor(func() s.Color {
-								if cur, _, ok := st.activeSlot(); ok && cur.ID == slotID {
-									return s.Palette.Accent
-								}
-								return s.Palette.TextMuted
-							}))
 						})
+					}).OnPointer(func(ev ui.PointerEvent) {
+						a.handleSlotDragPointer(st, slotID, ev)
 					}).OnClick(func() { st.selectSlot(slotID) })
+					if st.slotEls == nil {
+						st.slotEls = map[string]ui.Element{}
+					}
+					st.slotEls[slotID] = pillEl
 				})
 			})
 			ui.Button("").Label(locales.SlotsAddBtn).Style(slotAddBtn).Disabled(func() bool {

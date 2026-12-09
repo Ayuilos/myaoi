@@ -113,6 +113,13 @@ type settingsState struct {
 	syncingShortcuts  bool
 	slotSelected      *ui.Signal[string]
 	slotLoadedID      string
+	slotDragID        *ui.Signal[string]
+	slotDragDX        *ui.Signal[float32]
+	slotEls           map[string]ui.Element
+	slotPressID       string
+	slotPressStartX   float32
+	slotDragAnchorX   float32
+	slotDragDirty     bool
 	slotName          *ui.Signal[string]
 	slotKind          *ui.Signal[int]
 	slotFlow          *ui.Signal[string]
@@ -240,6 +247,9 @@ func newSettingsState(a *app) *settingsState {
 		customTargetErr:   ui.NewSignal(""),
 		panelSlots:        ui.NewSignalFunc(append([]core.PanelSlot(nil), cfg.PanelSlots...), slices.Equal),
 		slotSelected:      ui.NewSignal(""),
+		slotDragID:        ui.NewSignal(""),
+		slotDragDX:        ui.NewSignal[float32](0),
+		slotEls:           map[string]ui.Element{},
 		slotName:          ui.NewSignal(""),
 		slotKind:          ui.NewSignal(0),
 		slotFlow:          ui.NewSignal(""),
@@ -910,6 +920,7 @@ func (a *app) setShortcuts(st *settingsState) {
 		_ = a.kernel.SetShortcuts(a.panelKeys, a.ocrKeys)
 		return
 	}
+	a.updateTray()
 	st.statusErr.Set(false)
 	st.status.Set(locales.GeneralShortcutUpdated())
 }
@@ -1304,9 +1315,9 @@ func (a *app) shortcutsTab(st *settingsState) {
 	}
 
 	ui.Column().Style(group).Children(func() {
-		renderShortcutBindingRow(locales.ShortcutsSlot1Label, false, st.panelTarget, st.panelTargetLabel, st.panelKeys, locales.GeneralPanelShortcut)
+		renderShortcutBindingRow(locales.ShortcutsSlot1Label, false, st.panelTarget, st.panelTargetLabel, st.panelKeys, locales.ShortcutsSlot1Label)
 		ui.Divider()
-		renderShortcutBindingRow(locales.ShortcutsSlot2Label, true, st.ocrTarget, st.ocrTargetLabel, st.ocrKeys, locales.GeneralOCRShortcut)
+		renderShortcutBindingRow(locales.ShortcutsSlot2Label, true, st.ocrTarget, st.ocrTargetLabel, st.ocrKeys, locales.ShortcutsSlot2Label)
 		ui.Show(func() bool { return st.status.Get() != "" }, func() {
 			ui.Text(st.status).Style(caption, s.TextColor(func() s.Color {
 				if st.statusErr.Get() {
@@ -1393,7 +1404,7 @@ func (a *app) shortcutsTab(st *settingsState) {
 	})
 
 	renderGroup(locales.ShortcutsSettingsTitle, []scRow{
-		{locales.ShortcutSwitchTab, staticKey(ui.ShortcutText(ui.Cmd, ui.Key1) + "–8")},
+		{locales.ShortcutSwitchTab, func() string { return cmdModeRangeText(len(tabLabels())) }},
 		{locales.ShortcutSaveEditor, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyS))},
 		{locales.ShortcutNewFlow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyN))},
 		{locales.ShortcutCloseWindow, staticKey(ui.ShortcutText(ui.Cmd, ui.KeyW))},

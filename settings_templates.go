@@ -1402,7 +1402,11 @@ func (a *app) saveFlow(st *settingsState) {
 	st.draftID = ""
 	st.tplEditing.Set(saved.ID)
 	st.tBuiltin.Set(false)
-	st.tStatus.Set(locales.FlowsSavedNotice())
+	if idx := slices.IndexFunc(a.config().PanelSlots, func(sl core.PanelSlot) bool { return sl.Kind == core.SlotKindLibrary }); idx >= 0 && idx < core.MaxPanelSlotsCap {
+		st.tStatus.Set(locales.FlowsSavedNotice(ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))))
+	} else {
+		st.tStatus.Set(locales.FlowsSavedNoticeUnpinned())
+	}
 }
 
 func (a *app) deleteFlow(st *settingsState) {

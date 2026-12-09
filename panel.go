@@ -200,8 +200,9 @@ type panel struct {
 	parallelLayout *ui.Signal[int]
 	inspectStep    *ui.Signal[string]
 	providerLabel  *ui.Signal[string]
-	fontSize       *ui.Signal[int]
-	keys, ocrKeys  *ui.Signal[string]
+	fontSize          *ui.Signal[int]
+	ocrKeys           *ui.Signal[string]
+	ocrShortcutFlowID *ui.Signal[string]
 
 	// sharedInput is the common text buffer shared across all InputShared slots.
 	sharedInput         string
@@ -263,7 +264,9 @@ func newPanel(cfg config) *panel {
 		parallelLayout: ui.NewSignal(0),
 		inspectStep:    ui.NewSignal(""),
 		providerLabel:  ui.NewSignal(""),
-		fontSize:       ui.NewSignal(cfg.FontSize), keys: ui.NewSignal(""), ocrKeys: ui.NewSignal(""),
+		fontSize:          ui.NewSignal(cfg.FontSize),
+		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
+		ocrShortcutFlowID: ui.NewSignal(cfg.OCRShortcutFlowID),
 		sessions: map[string]*slotSession{},
 	}
 	p.post = func(fn func()) { fn() }
@@ -289,8 +292,8 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	p.targetLangs.Set(cfg.AllTargetLanguages())
 	p.target.Set(cfg.TargetLang)
 	p.fontSize.Set(cfg.FontSize)
-	p.keys.Set(keysText(cfg.PanelShortcut))
 	p.ocrKeys.Set(keysText(cfg.OCRShortcut))
+	p.ocrShortcutFlowID.Set(cfg.OCRShortcutFlowID)
 	ocrID := cfg.OCRFlowID
 	if ocrID == "" {
 		ocrID = core.DefaultConfig().OCRFlowID
@@ -2230,7 +2233,10 @@ func (a *app) footerView() {
 				}
 				switch {
 				case p.listShown():
-					return locales.PanelFooterList()
+					return locales.PanelFooterList(
+						ui.ShortcutText(ui.Cmd, ui.KeyE),
+						ui.ShortcutText(ui.Cmd, ui.KeyN),
+					)
 				case p.busy.Get():
 					return locales.PanelFooterBusy(p.providerLabel.Get())
 				case len(p.branchIDs.Get()) > 1:
@@ -2256,17 +2262,33 @@ func (a *app) footerView() {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				keycapPair("Tab", locales.PanelKeySwitch)
 				keycapPair("↵", locales.ShortcutRun)
-				keycapPair(p.ocrKeys.Get, locales.PanelKeyCapture)
+				ui.Show(func() bool { return p.ocrKeys.Get() != "" }, func() {
+					keycapPair(p.ocrKeys.Get, func() string {
+						if fid := p.ocrShortcutFlowID.Get(); fid != "" {
+							if name := flowNameByID(p.flows.Get(), fid); name != "" {
+								return name
+							}
+						}
+						return locales.PanelKeyCapture()
+					})
+				})
 				keycapPair("Esc", locales.ShortcutClose)
 			})
 		})
 		ui.Show(func() bool { return p.result.Get() != "" && !p.listShown() }, func() {
-			ui.Button("").Label(func() string {
+			copyLabel := func() string {
 				if p.copied.Get() {
 					return locales.PanelCopied()
 				}
-				return locales.PanelCopyShortcut()
-			}).Style(s.Dynamic(func() s.Attr {
+				return locales.PanelCopyShortcut(ui.ShortcutText(ui.Cmd, ui.KeyC))
+			}
+			replaceLabel := func() string {
+				return locales.PanelReplaceShortcut(ui.ShortcutText(ui.Cmd, ui.KeyEnter))
+			}
+			regenLabel := func() string {
+				return locales.PanelRegenerateShortcut(ui.ShortcutText(ui.Cmd, ui.KeyR))
+			}
+			ui.Button("").Label(copyLabel).Style(s.Dynamic(func() s.Attr {
 				if p.copied.Get() {
 					return s.Of(copiedStyle, s.Gap(5))
 				}
@@ -2281,32 +2303,27 @@ func (a *app) footerView() {
 					}
 					return iconCopy
 				}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
-				ui.Text(func() string {
-					if p.copied.Get() {
-						return locales.PanelCopied()
-					}
-					return locales.PanelCopyShortcut()
-				}).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Text(copyLabel).Style(s.NoWrap(true), s.MaxLines(1))
 			}).OnClick(a.copyResult)
 			ui.Show(p.fromSelection, func() {
-				ui.Button("").Label(locales.PanelReplaceShortcut).Style(s.Dynamic(func() s.Attr {
+				ui.Button("").Label(replaceLabel).Style(s.Dynamic(func() s.Attr {
 					if cmdHeld(c) {
 						return s.Of(kbdBtnLit, s.Gap(5))
 					}
 					return s.Of(s.FontSize(12), s.Gap(5))
 				})).Children(func() {
 					btnIcon(iconReplace)
-					ui.Text(locales.PanelReplaceShortcut).Style(s.NoWrap(true), s.MaxLines(1))
+					ui.Text(replaceLabel).Style(s.NoWrap(true), s.MaxLines(1))
 				}).OnClick(a.replaceSource)
 			})
-			ui.Button("").Label(locales.PanelRegenerateShortcut).Style(s.Dynamic(func() s.Attr {
+			ui.Button("").Label(regenLabel).Style(s.Dynamic(func() s.Attr {
 				if cmdHeld(c) {
 					return s.Of(kbdBtnLit, s.Gap(5))
 				}
 				return s.Of(s.FontSize(12), s.Gap(5))
 			})).Children(func() {
 				btnIcon(iconRefresh)
-				ui.Text(locales.PanelRegenerateShortcut).Style(s.NoWrap(true), s.MaxLines(1))
+				ui.Text(regenLabel).Style(s.NoWrap(true), s.MaxLines(1))
 			}).OnClick(a.regenerate)
 		})
 	})

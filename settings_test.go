@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
@@ -938,5 +939,86 @@ func TestSettingsAboutUpdatesAndAIManual(t *testing.T) {
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("settings static effects: %q", e)
+	}
+}
+
+func TestSettingsPanelSlotsDragReorder(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	st.tab.Set(tabPanelSlots)
+	tt.Frame()
+
+	// Initial order: [slot.translate, slot.rewrite, slot.ocr, slot.flow]
+	if got := a.config().PanelSlots; len(got) < 3 || got[0].ID != "slot.translate" || got[2].ID != "slot.ocr" {
+		t.Fatalf("unexpected initial slots: %+v", got)
+	}
+
+	r0, ok := tt.Find("配置功能区 翻译")
+	if !ok {
+		t.Fatalf("could not find pill 翻译: %q", tt.Texts())
+	}
+	r2, ok := tt.Find("配置功能区 截图识别")
+	if !ok {
+		t.Fatalf("could not find pill 截图识别: %q", tt.Texts())
+	}
+
+	from := ui.Point{X: r0.X + r0.W/2, Y: r0.Y + r0.H/2}
+	to := ui.Point{X: r2.X + r2.W/2, Y: r2.Y + r2.H/2}
+	tt.Drag(from, to)
+	tt.Advance(400 * time.Millisecond)
+
+	got := a.config().PanelSlots
+	if got[0].ID == "slot.translate" {
+		t.Fatalf("expected slot.translate to move right after drag, still at index 0: %+v", got)
+	}
+	if st.slotDragID.Peek() != "" {
+		t.Errorf("slotDragID not cleared after drag: %q", st.slotDragID.Peek())
+	}
+	if st.slotDragDX.Peek() != 0 {
+		t.Errorf("slotDragDX not cleared after drag: %v", st.slotDragDX.Peek())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("settings untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("settings static effects: %q", e)
+	}
+}
+
+func TestSettingsFlowSavedNoticeUsesDynamicFlowListSlot(t *testing.T) {
+	cfg := testConfig()
+	// Put the flow-list slot at index 0 (⌘1) instead of index 3 (⌘4).
+	cfg.PanelSlots = []core.PanelSlot{
+		{ID: "slot.flows", Name: "流水线", Kind: core.SlotKindLibrary, InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.translate", Name: "翻译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	a.settings.open(a, tabTemplates, newTemplateID)
+	tt.Frame()
+	st.tName.Set("动态提示测试")
+	st.fStages.Peek()[0].steps.Peek()[0].prompt.Set("Translate:\n{{prev}}")
+	a.saveFlow(st)
+	tt.Frame()
+	wantKey := ui.ShortcutText(ui.Cmd, ui.Key1)
+	if got := st.tStatus.Peek(); got != locales.FlowsSavedNotice(wantKey) {
+		t.Fatalf("tStatus = %q, want %q", got, locales.FlowsSavedNotice(wantKey))
+	}
+
+	// Remove the flow-list slot from the top bar: saving shows the unpinned notice.
+	if err := a.kernel.SetPanelSlots([]core.PanelSlot{
+		{ID: "slot.translate", Name: "翻译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.saveFlow(st)
+	tt.Frame()
+	if got := st.tStatus.Peek(); got != locales.FlowsSavedNoticeUnpinned() {
+		t.Fatalf("tStatus unpinned = %q, want %q", got, locales.FlowsSavedNoticeUnpinned())
 	}
 }

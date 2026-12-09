@@ -213,13 +213,14 @@ func localizeCoreError(err error) string {
 	if err == nil {
 		return ""
 	}
+	settingsKey := ui.ShortcutText(ui.Cmd, ui.KeyComma)
 	switch {
 	case errors.Is(err, core.ErrNoAPIKey):
-		return locales.ErrNoAPIKey()
+		return locales.ErrNoAPIKey(settingsKey)
 	case errors.Is(err, core.ErrNoModel):
-		return locales.ErrNoModel()
+		return locales.ErrNoModel(settingsKey)
 	case errors.Is(err, core.ErrNoProvider):
-		return locales.ErrNoProvider()
+		return locales.ErrNoProvider(settingsKey)
 	case errors.Is(err, core.ErrEmptyOCR):
 		return locales.ErrEmptyOCR()
 	case errors.Is(err, core.ErrTemplateDraft):

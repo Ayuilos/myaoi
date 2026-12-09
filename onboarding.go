@@ -552,11 +552,29 @@ func (a *app) saveOnboardingProvider(o *onboarding) error {
 
 func (a *app) keysStep(o *onboarding) {
 	ui.Text(locales.OnboardKeysTitle).Style(obTitle)
+	cfg := a.config()
+	flows := localizeFlows(core.AllFlows(cfg.Flows, cfg.Templates))
+	panelLabel := locales.OnboardKeySummon()
+	if cfg.PanelShortcutFlowID != "" {
+		if n := flowNameByID(flows, cfg.PanelShortcutFlowID); n != "" {
+			panelLabel = n
+		}
+	}
+	ocrLabel := locales.TrayScreenshotOCR()
+	if cfg.OCRShortcutFlowID != "" {
+		if n := flowNameByID(flows, cfg.OCRShortcutFlowID); n != "" {
+			ocrLabel = n
+		}
+	}
+	slotCount := len(cfg.PanelSlots)
+	if slotCount == 0 {
+		slotCount = len(core.DefaultPanelSlots())
+	}
 	ui.Column().Style(group).Children(func() {
 		for _, r := range [][2]string{
-			{locales.OnboardKeySummon(), keysText(a.config().PanelShortcut)},
-			{locales.TrayScreenshotOCR(), keysText(a.config().OCRShortcut)},
-			{locales.OnboardKeySwitch(), "Tab · " + ui.ShortcutText(ui.Cmd, ui.Key1) + "–4"},
+			{panelLabel, keysText(cfg.PanelShortcut)},
+			{ocrLabel, keysText(cfg.OCRShortcut)},
+			{locales.OnboardKeySwitch(), "Tab · " + cmdModeRangeText(slotCount)},
 			{locales.OnboardKeyRunNewline(), "↵ · ⇧↵"},
 			{locales.OnboardKeyReplace(), ui.ShortcutText(ui.Cmd, ui.KeyEnter)},
 			{locales.OnboardKeyClose(), "Esc"},

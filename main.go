@@ -631,14 +631,14 @@ func (a *app) onPanel(fn func()) {
 // startCapture lets the user select an area of the screen and runs the active
 // screenshot OCR flow in the target screenshot slot (or ephemeral mode if no
 // screenshot slot is pinned to the top bar).
-func (a *app) startCapture() { a.startCaptureWithKey("", "", keysText(a.config().OCRShortcut)) }
+func (a *app) startCapture() { a.startCaptureWithKey("", "", "") }
 
 func (a *app) startCaptureWithFlow(flowID string) {
-	a.startCaptureWithKey("", flowID, keysText(a.config().OCRShortcut))
+	a.startCaptureWithKey("", flowID, "")
 }
 
 func (a *app) startCaptureForSlot(slotID, flowID string) {
-	a.startCaptureWithKey(slotID, flowID, keysText(a.config().OCRShortcut))
+	a.startCaptureWithKey(slotID, flowID, "")
 }
 
 func (a *app) startCaptureForEphemeral(flowID, shortcutKeys string) {
