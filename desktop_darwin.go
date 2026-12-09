@@ -346,9 +346,10 @@ func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]
 	return data, err
 }
 
-// elevateCaptureOverlayWindow raises the frozen-screen capture overlay above
-// the macOS menu bar and Dock (NSScreenSaverWindowLevel = 1000) so it covers
-// the exact full display bounds without AppKit menu-bar clamping.
+// elevateCaptureOverlayWindow strips the titled style mask so AppKit's
+// constrainFrameRect:toScreen: does not clamp the overlay below the macOS top
+// menu bar, raises it to NSScreenSaverWindowLevel (1000), and sets the exact
+// full display bounds in a single atomic call.
 func elevateCaptureOverlayWindow(win *mygo.Window, bounds mygo.Rectangle) {
 	if win == nil || win.IsDestroyed() {
 		return
@@ -359,14 +360,28 @@ func elevateCaptureOverlayWindow(win *mygo.Window, bounds mygo.Rectangle) {
 		}
 		if h := win.NativeHandle(); h != 0 && loadMac() == nil {
 			withPool(func() {
-				const nsScreenSaverWindowLevel int64 = 1000
-				objc.ID(h).Send(sel("setLevel:"), nsScreenSaverWindowLevel)
-				objc.ID(h).Send(sel("setHidesOnDeactivate:"), false)
+				const (
+					nsWindowStyleMaskTitled              uint  = 1 << 0
+					nsWindowStyleMaskFullSizeContentView uint  = 1 << 15
+					nsScreenSaverWindowLevel             int64 = 1000
+				)
+				nsWin := objc.ID(h)
+				fr := nsWin.Send(sel("firstResponder"))
+				mask := objc.Send[uint](nsWin, sel("styleMask"))
+				newMask := mask &^ (nsWindowStyleMaskTitled | nsWindowStyleMaskFullSizeContentView)
+				if newMask != mask {
+					nsWin.Send(sel("setStyleMask:"), newMask)
+				}
+				nsWin.Send(sel("setLevel:"), nsScreenSaverWindowLevel)
+				nsWin.Send(sel("setHidesOnDeactivate:"), false)
+				nsWin.Send(sel("setHasShadow:"), false)
+				if fr != 0 {
+					nsWin.Send(sel("makeFirstResponder:"), fr)
+				}
 			})
 		}
 	})
-	win.SetPosition(bounds.X, bounds.Y)
-	win.SetSize(bounds.Width, bounds.Height)
+	win.SetBounds(bounds)
 }
 
 func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {

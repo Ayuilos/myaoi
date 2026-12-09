@@ -499,8 +499,9 @@ func (p *captureDisplayPane) view() {
 		ui.Show(func() bool { return !p.dragging.Get() }, func() {
 			hudW := min(float32(680), max(float32(420), maxW-32))
 			hudX := (maxW - hudW) / 2
+			hudTop := max(float32(16), float32(p.display.WorkArea.Y-p.display.Bounds.Y)+12)
 			ui.Row().Style(
-				s.Position(s.Absolute), s.Top(16), s.Left(hudX), s.Width(hudW), s.Height(44),
+				s.Position(s.Absolute), s.Top(hudTop), s.Left(hudX), s.Width(hudW), s.Height(44),
 				s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
 				s.Radius(22),
 				s.Background(s.RGB(24, 24, 26).Alpha(0.88)),
@@ -793,6 +794,9 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 					p.win.Show()
 				} else {
 					p.win.ShowInactive()
+				}
+				if p.win.Bounds() != p.display.Bounds {
+					p.win.SetBounds(p.display.Bounds)
 				}
 			}
 		}
