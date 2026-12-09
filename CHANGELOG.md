@@ -3,6 +3,20 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.3] - 2026-12-09
+
+### Added
+- **Frozen-Screen Interactive Capture Overlay**: captures an instant lossless full-screen freeze ("time-freeze") across displays with a 4-rect dark scrim cutout, terracotta selection border with 8 resize handles and arrow-key nudging, live physical Retina pixel dimensions, notch-safe top branded HUD with inline OCR flow switching, two-step confirmation toolbar (`Reset` / `Cancel` / `Confirm`), full macOS top menu bar coverage, background Retina cropping, and `CGPreflightScreenCaptureAccess` fallback.
+- **AI Execution History & Log Visualization**: records all AI and pipeline calls (including OCR, Flow Composer, UI locale generation, and external CLI/MCP) in owner-only (`0600`) UTC monthly JSONL files strictly isolated behind `core.Admin`. Includes dual entry points — inline Quick History (`⌘Y`) in the panel and the standalone History & Logs Workbench (`⌘⇧Y`) with collapsible 7-day activity stats, Master-Detail reader, execution trace waterfall & step inspector, Markdown export, automatic secret redaction, starred-entry retention exemption, and a user-controlled toggle for saving original screenshot PNGs.
+- **Quick `⌘<digit>` Screenshot Recapture**: pressing `⌘<digit>` while already on a screenshot tab immediately triggers a fresh capture, while clicking the active tab keeps the current result.
+- **Redesigned Onboarding, Magpie Discovery & `models.dev` Catalog**: refreshed first-run onboarding with clean feature spot illustrations, AI localization hint for non-Chinese users, region-aware provider choices, Magpie agent discovery, `models.dev` fast-model recommendations, and provider brand SVG icons (including Magpie and WorkBuddy).
+- **Interactive App Blocklist Picker**: visual macOS running/installed app picker with app icons and Finder `.app` bundle selection in Settings › Advanced.
+- **Background 2-Way Locale Generation**: concurrent 2-worker AI UI locale generation that continues in the background after closing Settings, persists partial checkpoints, displays live sidebar activity indicators, adapts sidebar width to longer translated labels, and offers an inline restart prompt.
+
+### Fixed
+- **Multi-Line & Paragraph Preservation**: preserves line and paragraph breaks in browser/Electron/PDF selection translation (upgrading AX web/document selections via `Cmd+C`) and reconstructs paragraph layout from macOS Vision OCR bounding boxes.
+- **Capture Overlay & History Hardening**: eliminated potential main-thread deadlocks and orphan frozen windows under rapid `⌥⇧M` / concurrent cancellation, enforced minimum selection sizing, switched Settings history retention dropdowns to locale-safe integer signals, added unbounded JSONL reading with corrupt-file `.bak` backup and unknown-filter validation, and fixed cross-goroutine UI signal reads.
+
 ## [0.2.2] - 2026-12-09
 
 ### Added
