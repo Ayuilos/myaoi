@@ -695,3 +695,36 @@ func TestSetBetaUpdates(t *testing.T) {
 		t.Fatal("BetaUpdates did not survive reopen")
 	}
 }
+
+func TestSetShortcutTargetsPersistsAndSanitizesOnDelete(t *testing.T) {
+	dir := t.TempDir()
+	c, err := OpenDataDir(dir, newMemorySecrets(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	custom := Flow{
+		ID: "custom.reader", Name: "论文精读", Input: MediaText, Enabled: true,
+		Stages: []FlowStage{{ID: "s1", Steps: []FlowStep{{ID: "st1", Name: "译", Block: "translate"}}}},
+	}
+	if _, err := c.SaveFlow(custom); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetShortcutTargets(custom.ID, "builtin.ocr_academic"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetShortcutTargets("nonexistent.flow", ""); err == nil {
+		t.Fatal("expected error for unknown shortcut target flow")
+	}
+	cfg := c.Snapshot().Config
+	if cfg.PanelShortcutFlowID != custom.ID || cfg.OCRShortcutFlowID != "builtin.ocr_academic" {
+		t.Fatalf("targets = (%q, %q)", cfg.PanelShortcutFlowID, cfg.OCRShortcutFlowID)
+	}
+	// Deleting the bound custom flow resets its shortcut binding cleanly.
+	if err := c.DeleteFlow(custom.ID); err != nil {
+		t.Fatal(err)
+	}
+	cfg = c.Snapshot().Config
+	if cfg.PanelShortcutFlowID != "" || cfg.OCRShortcutFlowID != "builtin.ocr_academic" {
+		t.Fatalf("after delete targets = (%q, %q)", cfg.PanelShortcutFlowID, cfg.OCRShortcutFlowID)
+	}
+}

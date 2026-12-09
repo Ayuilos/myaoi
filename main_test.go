@@ -515,6 +515,124 @@ func TestCapture(t *testing.T) {
 	}
 }
 
+func TestCaptureFallsBackToOCRFlowWhenNoScreenshotSlot(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom_summary", Name: "自定义总结", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "st1", Steps: []core.FlowStep{{ID: "s1", Name: "总结", Block: "translate"}}}},
+		},
+		{
+			ID: "custom_polish", Name: "自定义润色", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "st1", Steps: []core.FlowStep{{ID: "s1", Name: "润色", Block: "rewrite"}}}},
+		},
+	}
+	// Replace all built-in tabs (translate + screenshot) with custom text-only pipelines.
+	cfg.PanelSlots = []core.PanelSlot{
+		{ID: "slot_a", Name: "总结", Kind: core.SlotKindFlow, FlowID: "custom_summary", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot_b", Name: "润色", Kind: core.SlotKindFlow, FlowID: "custom_polish", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.capture = []byte("png")
+	h.desk.ocr = "Recognized text"
+
+	h.a.startCapture()
+	h.settle(func() bool { return h.a.panel.input.Peek() != "" && !h.a.panel.busy.Peek() })
+
+	h.mu.Lock()
+	hudShown, hudHidden, hudFlowID := h.hudShown, h.hudHidden, h.hudFlowID
+	h.mu.Unlock()
+	if hudShown != 1 || hudHidden != 1 {
+		t.Errorf("HUD lifecycle shown=%d, hidden=%d; want 1, 1", hudShown, hudHidden)
+	}
+	if hudFlowID != core.DefaultConfig().OCRFlowID {
+		t.Errorf("HUD flowID = %q, want %q", hudFlowID, core.DefaultConfig().OCRFlowID)
+	}
+	if h.a.panel.input.Peek() != "Recognized text" {
+		t.Errorf("OCR text = %q, want %q", h.a.panel.input.Peek(), "Recognized text")
+	}
+	if h.a.panel.ephemeralFlowID.Peek() != core.DefaultConfig().OCRFlowID {
+		t.Errorf("expected ephemeralFlowID=%q when no screenshot tab pinned, got %q", core.DefaultConfig().OCRFlowID, h.a.panel.ephemeralFlowID.Peek())
+	}
+	h.tt.Frame()
+	if !h.tt.HasText("固定到顶栏") || !h.tt.HasText("未固定到顶栏") {
+		t.Errorf("ephemeral strip missing in %q", h.tt.Texts())
+	}
+	if len(h.requests()) != 1 {
+		t.Errorf("expected 1 LLM request after OCR fallback, got %d", len(h.requests()))
+	}
+	// Clicking "固定到顶栏" pins the OCR flow to the top bar and exits ephemeral mode.
+	if err := h.tt.Click("固定到顶栏"); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	if h.a.panel.ephemeralFlowID.Peek() != "" {
+		t.Errorf("ephemeralFlowID still %q after pinning", h.a.panel.ephemeralFlowID.Peek())
+	}
+	if got := len(h.a.config().PanelSlots); got != 3 {
+		t.Errorf("PanelSlots len = %d after pinning, want 3", got)
+	}
+}
+
+func TestShortcutTriggersUnpinnedTextFlowAndDismisses(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom.unpinned_reader", Name: "论文精读", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "st1", Steps: []core.FlowStep{{ID: "s1", Name: "精读", Block: "translate"}}}},
+		},
+	}
+	cfg.PanelShortcutFlowID = "custom.unpinned_reader"
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.selection = "Attention is all you need."
+
+	h.a.summon()
+	h.settle(func() bool { return h.shown == 1 && !h.a.panel.busy.Peek() })
+	h.tt.Frame()
+
+	if h.a.panel.ephemeralFlowID.Peek() != "custom.unpinned_reader" {
+		t.Fatalf("ephemeralFlowID = %q, want custom.unpinned_reader", h.a.panel.ephemeralFlowID.Peek())
+	}
+	for _, want := range []string{"论文精读", "未固定到顶栏", "固定到顶栏"} {
+		if !h.tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, h.tt.Texts())
+		}
+	}
+	if len(h.requests()) != 1 {
+		t.Errorf("expected 1 request for unpinned bound flow, got %d", len(h.requests()))
+	}
+	// Dismissing ephemeral mode returns cleanly to pinned tabs.
+	if err := h.tt.Click("退出临时快捷态"); err != nil {
+		t.Fatal(err)
+	}
+	h.tt.Frame()
+	if h.a.panel.ephemeralFlowID.Peek() != "" {
+		t.Errorf("ephemeralFlowID = %q after dismiss, want empty", h.a.panel.ephemeralFlowID.Peek())
+	}
+}
+
+func TestTrayMenuFollowsShortcutTargets(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom.tray_flow", Name: "论文精读", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "st1", Steps: []core.FlowStep{{ID: "s1", Name: "精读", Block: "translate"}}}},
+		},
+	}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	pLbl, _, oLbl, _ := h.a.trayShortcutItems()
+	if pLbl != "打开翻译面板" || oLbl != "截图识别并翻译" {
+		t.Fatalf("default tray labels = (%q, %q)", pLbl, oLbl)
+	}
+	if err := h.a.kernel.SetShortcutTargets("custom.tray_flow", "builtin.ocr_academic"); err != nil {
+		t.Fatal(err)
+	}
+	pLbl, _, oLbl, _ = h.a.trayShortcutItems()
+	if pLbl != "论文精读" || oLbl == "截图识别并翻译" || oLbl == "" {
+		t.Fatalf("bound tray labels = (%q, %q)", pLbl, oLbl)
+	}
+}
+
 func TestOCRHeaderNoOverflow(t *testing.T) {
 	cfg := testConfig()
 	cfg.Flows = []core.Flow{{

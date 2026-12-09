@@ -1,0 +1,260 @@
+package main
+
+import (
+	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	captureHUDWidth  = 740
+	captureHUDHeight = 46
+)
+
+var (
+	captureHUDMascotBox = s.Of(
+		s.Padding(3),
+		s.Radius(7),
+		s.BorderWidth(1),
+		s.BorderColor(s.Palette.Accent.Alpha(0.5)),
+		s.Background(s.Palette.Accent.Alpha(0.10)),
+		s.NoShrink(true),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+	)
+	captureHUDTitle = s.Of(
+		s.FontSize(13),
+		s.FontWeight(s.Bold),
+		s.TextColor(s.Palette.Text),
+		s.NoWrap(true),
+		s.NoShrink(true),
+	)
+	captureHUDDot = s.Of(
+		s.Width(6),
+		s.Height(6),
+		s.Radius(999),
+		s.Background(s.Palette.Accent),
+		s.NoShrink(true),
+	)
+	captureHUDHint = s.Of(
+		s.FontSize(11),
+		s.TextColor(s.Palette.TextMuted),
+		s.NoWrap(true),
+		s.NoShrink(true),
+	)
+	captureHUDDivider = s.Of(
+		s.Width(1),
+		s.Height(16),
+		s.Background(s.Palette.Border),
+		s.NoShrink(true),
+	)
+	captureHUDPill = s.Of(
+		s.Padding(3, 9),
+		s.Radius(999),
+		s.FontSize(11),
+		s.Background(s.Palette.Surface),
+		s.TextColor(s.Palette.TextMuted),
+		s.SingleLine(true),
+		s.MaxWidth(116),
+		s.NoShrink(true),
+	)
+	captureHUDPillOn = s.Of(
+		captureHUDPill,
+		s.Padding(3, 10),
+		s.FontWeight(s.Bold),
+		s.Background(s.Palette.Accent),
+		s.TextColor(s.Palette.AccentText),
+	)
+	captureHUDKeycap = s.Of(
+		s.Padding(2, 6),
+		s.Radius(5),
+		s.FontSize(10),
+		s.FontWeight(s.Bold),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border),
+		s.TextColor(s.Palette.Text),
+		s.NoWrap(true),
+		s.NoShrink(true),
+	)
+)
+
+// captureHUD displays a lightweight click-through, capture-excluded brand HUD
+// and subtle screen-edge viewfinder frame while the OS interactive region
+// capture is active, so screenshot OCR feels unmistakably like Myaoi without
+// sacrificing native multi-monitor / HiDPI capture speed.
+type captureHUD struct {
+	a            *app
+	hudWin       *mygo.Window
+	frameWin     *mygo.Window
+	activeFlowID *ui.Signal[string]
+	flows        *ui.Signal[[]core.Flow]
+}
+
+func newCaptureHUD(a *app) *captureHUD {
+	return &captureHUD{
+		a:            a,
+		activeFlowID: ui.NewSignal(""),
+		flows:        ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
+	}
+}
+
+func (h *captureHUD) ensureWindows() {
+	if h.frameWin == nil {
+		h.frameWin = mygo.NewWindow(mygo.WindowOptions{
+			Title:             appName(),
+			Panel:             true,
+			Hidden:            true,
+			Frameless:         true,
+			Transparent:       true,
+			DisableShadow:     true,
+			DisableFocus:      true,
+			AlwaysOnTop:       true,
+			IgnoreMouseEvents: true,
+			DisableResize:     true,
+			Width:             800,
+			Height:            600,
+			Content:           ui.View(h.frameView),
+		})
+		h.frameWin.SetContentProtection(true)
+	}
+	if h.hudWin == nil {
+		h.hudWin = mygo.NewWindow(mygo.WindowOptions{
+			Title:             appName(),
+			Panel:             true,
+			Hidden:            true,
+			Frameless:         true,
+			Transparent:       true,
+			Vibrancy:          mygo.VibrancyGlass,
+			DisableFocus:      true,
+			AlwaysOnTop:       true,
+			IgnoreMouseEvents: true,
+			DisableResize:     true,
+			CornerRadius:      captureHUDHeight / 2,
+			Width:             captureHUDWidth,
+			Height:            captureHUDHeight,
+			Content:           ui.View(h.hudView),
+		})
+		h.hudWin.SetContentProtection(true)
+	}
+}
+
+func (h *captureHUD) show(activeFlowID string, flows []core.Flow) {
+	h.ensureWindows()
+	copied := append([]core.Flow(nil), flows...)
+	h.hudWin.Update(func() {
+		h.activeFlowID.Set(activeFlowID)
+		h.flows.Set(copied)
+	})
+	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	if d.WorkArea.Width > 0 && d.WorkArea.Height > 0 {
+		h.frameWin.SetPosition(d.WorkArea.X, d.WorkArea.Y)
+		h.frameWin.SetSize(d.WorkArea.Width, d.WorkArea.Height)
+		h.frameWin.ShowInactive()
+
+		w := min(captureHUDWidth, max(480, d.WorkArea.Width-32))
+		x := d.WorkArea.X + (d.WorkArea.Width-w)/2
+		y := d.WorkArea.Y + 12
+		h.hudWin.SetSize(w, captureHUDHeight)
+		h.hudWin.SetPosition(x, y)
+		h.hudWin.ShowInactive()
+		return
+	}
+	h.hudWin.ShowInactive()
+}
+
+func (h *captureHUD) hide() {
+	if h.hudWin != nil && !h.hudWin.IsDestroyed() && h.hudWin.IsVisible() {
+		h.hudWin.Hide()
+	}
+	if h.frameWin != nil && !h.frameWin.IsDestroyed() && h.frameWin.IsVisible() {
+		h.frameWin.Hide()
+	}
+}
+
+func (h *captureHUD) hudView() {
+	c := ui.Current()
+	applyTheme(h.a.config().Theme)
+	c.Root().Style(s.Background(s.Transparent))
+	vibrant := c.Vibrancy()
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Padding(0, 14),
+		s.Gap(10),
+		s.Align(s.Center),
+		s.Radius(captureHUDHeight/2),
+		s.Background(s.Palette.Background),
+		s.When(vibrant.Get, s.Background(s.Palette.Background.Alpha(0.88))),
+		s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border),
+	).Children(func() {
+		// Left: Myaoi book-cat brand anchor + drag status.
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Box().Style(captureHUDMascotBox).Children(func() {
+				ui.Image(mascot()).Style(s.Width(18), s.Height(18))
+			})
+			ui.Text(func() string { return locales.CaptureHUDTitle(appName()) }).Style(captureHUDTitle)
+			ui.Row().Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Box().Style(captureHUDDot)
+				ui.Text(locales.CaptureHUDDragHint).Style(captureHUDHint)
+			})
+		})
+
+		ui.Box().Style(captureHUDDivider)
+
+		// Center: Active OCR pipeline pill + sibling OCR pipelines.
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Justify(s.Center)).Children(func() {
+			ui.For(h.flows.Get, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
+				flowID := f.ID
+				flowName := f.Name
+				ui.Text(flowName).Style(
+					captureHUDPill,
+					s.When(func() bool { return h.activeFlowID.Get() == flowID }, captureHUDPillOn),
+				)
+			})
+		})
+
+		ui.Box().Style(captureHUDDivider)
+
+		// Right: Compact macOS keycap hints.
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Text("Space").Style(captureHUDKeycap)
+				ui.Text(locales.CaptureHUDSpaceWindow).Style(captureHUDHint)
+			})
+			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Text("Esc").Style(captureHUDKeycap)
+				ui.Text(locales.CaptureHUDEscCancel).Style(captureHUDHint)
+			})
+		})
+	})
+}
+
+func (h *captureHUD) frameView() {
+	c := ui.Current()
+	applyTheme(h.a.config().Theme)
+	c.Root().Style(s.Background(s.Transparent))
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(6), s.Background(s.Transparent)).Children(func() {
+		ui.Box().Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.Radius(12),
+			s.BorderWidth(1),
+			s.BorderColor(s.Palette.Accent.Alpha(0.32)),
+			s.Background(s.Transparent),
+		).Children(func() {
+			const corner = 22
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(corner), s.Height(corner),
+				s.Radius(10), s.BorderWidth(2.5, 0, 0, 2.5), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Width(corner), s.Height(corner),
+				s.Radius(10), s.BorderWidth(2.5, 2.5, 0, 0), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
+			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Width(corner), s.Height(corner),
+				s.Radius(10), s.BorderWidth(0, 0, 2.5, 2.5), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
+			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Right(0), s.Width(corner), s.Height(corner),
+				s.Radius(10), s.BorderWidth(0, 2.5, 2.5, 0), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
+		})
+	})
+}

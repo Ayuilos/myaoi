@@ -106,6 +106,11 @@ type settingsState struct {
 	customTargetEntry        *ui.Signal[string]
 	customTargetErr          *ui.Signal[string]
 	panelSlots        *ui.Signal[[]core.PanelSlot]
+	panelTarget       *ui.Signal[string]
+	ocrTarget         *ui.Signal[string]
+	panelTargetLabel  *ui.Signal[string]
+	ocrTargetLabel    *ui.Signal[string]
+	syncingShortcuts  bool
 	slotSelected      *ui.Signal[string]
 	slotLoadedID      string
 	slotName          *ui.Signal[string]
@@ -225,6 +230,9 @@ func newSettingsState(a *app) *settingsState {
 	st := &settingsState{
 		tab: ui.NewSignal(tabGeneral), status: ui.NewSignal(""), statusErr: ui.NewSignal(false), loginStatus: ui.NewSignal(""),
 		panelKeys: ui.NewSignal(ks(cfg.PanelShortcut)), ocrKeys: ui.NewSignal(ks(cfg.OCRShortcut)),
+		panelTarget: ui.NewSignal(cfg.PanelShortcutFlowID), ocrTarget: ui.NewSignal(cfg.OCRShortcutFlowID),
+		panelTargetLabel: ui.NewSignal(shortcutTargetDisplayLabel(cfg.PanelShortcutFlowID, flows, cfg.PanelSlots, false)),
+		ocrTargetLabel:   ui.NewSignal(shortcutTargetDisplayLabel(cfg.OCRShortcutFlowID, flows, cfg.PanelSlots, true)),
 		trigger: ui.NewSignal(cfg.SelectionTrigger), clip: ui.NewSignal(cfg.ClipboardFallback), login: ui.NewSignal(a.openAtLogin()),
 		axGranted: ui.NewSignal(a.desk.trusted()), scrGranted: ui.NewSignal(a.screenAllowed()),
 		customTargetLangs: ui.NewSignalFunc(append([]string(nil), cfg.CustomTargetLanguages...), slices.Equal),
@@ -1129,25 +1137,176 @@ func (a *app) appearanceTab(st *settingsState) {
 	})
 }
 
+func isFlowPinnedInSlots(flowID string, flows []core.Flow, slots []core.PanelSlot) bool {
+	if flowID == "" {
+		return true
+	}
+	for _, sl := range slots {
+		if sl.Kind == core.SlotKindFlow && sl.FlowID == flowID {
+			return true
+		}
+	}
+	if flowIsImage(flows, flowID) {
+		for _, sl := range slots {
+			if sl.InputSource.Kind == core.InputScreenshot && sl.AllowOCRSwap {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func shortcutTargetDisplayLabel(flowID string, flows []core.Flow, slots []core.PanelSlot, isOCR bool) string {
+	if flowID == "" {
+		if isOCR {
+			return locales.ShortcutsTargetOCRDefault()
+		}
+		return locales.ShortcutsTargetPanelDefault()
+	}
+	name := flowNameByID(flows, flowID)
+	if name == "" {
+		if isOCR {
+			return locales.ShortcutsTargetOCRDefault()
+		}
+		return locales.ShortcutsTargetPanelDefault()
+	}
+	if isFlowPinnedInSlots(flowID, flows, slots) {
+		return name + " · " + locales.ShortcutsBadgePinned()
+	}
+	return name + " · " + locales.ShortcutsBadgeUnpinned()
+}
+
+func shortcutTargetChoices(flows []core.Flow, slots []core.PanelSlot, isOCR bool) ([]string, map[string]string) {
+	defaultLbl := locales.ShortcutsTargetPanelDefault()
+	if isOCR {
+		defaultLbl = locales.ShortcutsTargetOCRDefault()
+	}
+	labels := []string{defaultLbl}
+	byLabel := map[string]string{defaultLbl: ""}
+	var pinned, unpinned []core.Flow
+	for _, f := range flows {
+		if !f.Enabled {
+			continue
+		}
+		if isFlowPinnedInSlots(f.ID, flows, slots) {
+			pinned = append(pinned, f)
+		} else {
+			unpinned = append(unpinned, f)
+		}
+	}
+	addGroup := func(list []core.Flow, suffix string) {
+		for _, f := range list {
+			lbl := f.Name + " · " + suffix
+			if _, exists := byLabel[lbl]; exists {
+				lbl = lbl + " (" + f.ID + ")"
+			}
+			labels = append(labels, lbl)
+			byLabel[lbl] = f.ID
+		}
+	}
+	addGroup(pinned, locales.ShortcutsBadgePinned())
+	addGroup(unpinned, locales.ShortcutsBadgeUnpinned())
+	return labels, byLabel
+}
+
 func (a *app) shortcutsTab(st *settingsState) {
 	c := ui.Current()
 	ui.Text(locales.SettingsTabShortcuts).Style(pageTitle)
-	ui.Text(func() string { return locales.ShortcutsLiveHintNote(cmdModSymbol(), altModSymbol()) }).Style(caption)
+	ui.Text(locales.ShortcutsBindingSubtitle).Style(caption)
 
-	ui.Text(locales.GeneralShortcutsTitle).Style(sectionTitle)
+	ui.Text(locales.ShortcutsBindingTitle).Style(sectionTitle)
+	renderShortcutBindingRow := func(titleFn func() string, isOCR bool, targetID *ui.Signal[string], targetLabel *ui.Signal[string], keysSig *ui.Signal[ui.KeyShortcut], recorderLabel func() string) {
+		effectiveFlow := func() (core.Flow, bool) {
+			fs := st.flows.Get()
+			tid := targetID.Get()
+			if tid == "" && isOCR {
+				tid = st.ocrFlowID.Get()
+				if tid == "" {
+					tid = core.DefaultConfig().OCRFlowID
+				}
+			}
+			if tid == "" {
+				return core.Flow{}, false
+			}
+			return flowByID(fs, tid)
+		}
+		isPinned := func() bool {
+			tid := targetID.Get()
+			fs := st.flows.Get()
+			sls := st.panelSlots.Get()
+			if tid == "" {
+				if !isOCR {
+					return true
+				}
+				oid := st.ocrFlowID.Get()
+				if oid == "" {
+					oid = core.DefaultConfig().OCRFlowID
+				}
+				return isFlowPinnedInSlots(oid, fs, sls)
+			}
+			return isFlowPinnedInSlots(tid, fs, sls)
+		}
+		isImage := func() bool {
+			if f, ok := effectiveFlow(); ok {
+				return core.FlowIsImageInput(f)
+			}
+			return isOCR
+		}
+		optionsFn := func() []string {
+			_ = c.Locale()
+			opts, _ := shortcutTargetChoices(st.flows.Get(), st.panelSlots.Get(), isOCR)
+			return opts
+		}
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(titleFn).Style(s.FontSize(13), s.FontWeight(s.Bold), s.NoShrink(true))
+					ui.Select(targetLabel, optionsFn).Label(titleFn).Style(s.MinWidth(180), s.MaxWidth(280), s.FontSize(12))
+					ui.Text(func() string {
+						if isPinned() {
+							return locales.ShortcutsBadgePinned()
+						}
+						return locales.ShortcutsBadgeUnpinned()
+					}).Style(s.Dynamic(func() s.Attr {
+						if isPinned() {
+							return badge
+						}
+						return badgeAccent
+					}))
+					ui.Text(func() string {
+						if isImage() {
+							return locales.ShortcutsBadgeImage()
+						}
+						return locales.ShortcutsBadgeText()
+					}).Style(badge)
+				})
+				ui.Text(func() string {
+					if !isOCR && targetID.Get() == "" {
+						return locales.ShortcutsDescPanelDefault()
+					}
+					if isImage() {
+						if isPinned() {
+							return locales.ShortcutsDescImagePinned()
+						}
+						return locales.ShortcutsDescImageUnpinned()
+					}
+					if isPinned() {
+						return locales.ShortcutsDescTextPinned()
+					}
+					return locales.ShortcutsDescTextUnpinned()
+				}).Style(caption)
+			})
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.ShortcutRecorder(keysSig).Label(recorderLabel())
+			})
+		})
+	}
+
 	ui.Column().Style(group).Children(func() {
-		settingRowView(locales.GeneralPanelShortcut, locales.GeneralPanelShortcutNote, func() {
-			ui.Dynamic(func() {
-				_ = c.Locale()
-				ui.ShortcutRecorder(st.panelKeys).Label(locales.GeneralPanelShortcut())
-			})
-		})
-		settingRowView(locales.GeneralOCRShortcut, locales.GeneralOCRShortcutNote, func() {
-			ui.Dynamic(func() {
-				_ = c.Locale()
-				ui.ShortcutRecorder(st.ocrKeys).Label(locales.GeneralOCRShortcut())
-			})
-		})
+		renderShortcutBindingRow(locales.ShortcutsSlot1Label, false, st.panelTarget, st.panelTargetLabel, st.panelKeys, locales.GeneralPanelShortcut)
+		ui.Divider()
+		renderShortcutBindingRow(locales.ShortcutsSlot2Label, true, st.ocrTarget, st.ocrTargetLabel, st.ocrKeys, locales.GeneralOCRShortcut)
 		ui.Show(func() bool { return st.status.Get() != "" }, func() {
 			ui.Text(st.status).Style(caption, s.TextColor(func() s.Color {
 				if st.statusErr.Get() {
@@ -1159,6 +1318,42 @@ func (a *app) shortcutsTab(st *settingsState) {
 	})
 	ui.Watch(func() string { return st.panelKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
 	ui.Watch(func() string { return st.ocrKeys.Get().Accelerator() }, func(k, prev string) { a.setShortcuts(st) })
+	ui.Watch(st.panelTargetLabel.Get, func(lbl, prev string) {
+		if st.syncingShortcuts || lbl == "" {
+			return
+		}
+		_, byLabel := shortcutTargetChoices(st.flows.Peek(), st.panelSlots.Peek(), false)
+		fid, ok := byLabel[lbl]
+		if !ok || fid == st.panelTarget.Peek() {
+			return
+		}
+		st.panelTarget.Set(fid)
+		if err := a.kernel.SetShortcutTargets(fid, st.ocrTarget.Peek()); err != nil {
+			st.statusErr.Set(true)
+			st.status.Set(err.Error())
+		} else {
+			st.statusErr.Set(false)
+			st.status.Set(locales.GeneralShortcutUpdated())
+		}
+	})
+	ui.Watch(st.ocrTargetLabel.Get, func(lbl, prev string) {
+		if st.syncingShortcuts || lbl == "" {
+			return
+		}
+		_, byLabel := shortcutTargetChoices(st.flows.Peek(), st.panelSlots.Peek(), true)
+		fid, ok := byLabel[lbl]
+		if !ok || fid == st.ocrTarget.Peek() {
+			return
+		}
+		st.ocrTarget.Set(fid)
+		if err := a.kernel.SetShortcutTargets(st.panelTarget.Peek(), fid); err != nil {
+			st.statusErr.Set(true)
+			st.status.Set(err.Error())
+		} else {
+			st.statusErr.Set(false)
+			st.status.Set(locales.GeneralShortcutUpdated())
+		}
+	})
 
 	type scRow struct {
 		label func() string
@@ -1507,6 +1702,18 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		if n := flowNameByID(flows, cfg.OCRFlowID); n != "" {
 			st.ocrFlowName.Set(n)
 		}
+	}
+	if st.panelTarget != nil && st.ocrTarget != nil {
+		st.syncingShortcuts = true
+		st.panelTarget.Set(cfg.PanelShortcutFlowID)
+		st.ocrTarget.Set(cfg.OCRShortcutFlowID)
+		if st.panelTargetLabel != nil {
+			st.panelTargetLabel.Set(shortcutTargetDisplayLabel(cfg.PanelShortcutFlowID, flows, cfg.PanelSlots, false))
+		}
+		if st.ocrTargetLabel != nil {
+			st.ocrTargetLabel.Set(shortcutTargetDisplayLabel(cfg.OCRShortcutFlowID, flows, cfg.PanelSlots, true))
+		}
+		st.syncingShortcuts = false
 	}
 	if st.allowExternal != nil {
 		st.allowExternal.Set(cfg.AllowExternalBlocks)

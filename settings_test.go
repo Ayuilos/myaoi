@@ -344,6 +344,23 @@ func TestSettingsShortcutsTabAndLiveHints(t *testing.T) {
 	if !strings.EqualFold(a.config().PanelShortcut, "Alt+T") || registered != 1 || !tt.HasText("快捷键已更新") {
 		t.Errorf("shortcut %q, registered %d", a.config().PanelShortcut, registered)
 	}
+	// Changing Shortcut 2's target flow persists OCRShortcutFlowID.
+	_, byLabel := shortcutTargetChoices(st.flows.Peek(), st.panelSlots.Peek(), true)
+	var academicLbl string
+	for lbl, id := range byLabel {
+		if id == "builtin.ocr_academic" {
+			academicLbl = lbl
+			break
+		}
+	}
+	if academicLbl == "" {
+		t.Fatalf("missing builtin.ocr_academic choice in %v", byLabel)
+	}
+	st.ocrTargetLabel.Set(academicLbl)
+	tt.Frame()
+	if got := a.config().OCRShortcutFlowID; got != "builtin.ocr_academic" {
+		t.Errorf("OCRShortcutFlowID = %q, want builtin.ocr_academic", got)
+	}
 
 	// Cmd+2 switches to Panel Tabs; Cmd+3 switches to Providers; Cmd+4 switches to Flows; Cmd+N creates a new flow; Cmd+S saves it.
 	tt.Key(ui.Cmd, ui.Key2)
@@ -781,7 +798,7 @@ func TestSettingsPanelSlots(t *testing.T) {
 	st.slotName.Set("译文精修")
 	tt.Frame()
 	h.tt.Frame()
-	if err := tt.Click("引用其他区输出"); err != nil {
+	if err := tt.Click("接着处理结果"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -793,7 +810,7 @@ func TestSettingsPanelSlots(t *testing.T) {
 	if !h.tt.HasText("译文精修") {
 		t.Fatalf("panel header did not sync renamed slot: %q", h.tt.Texts())
 	}
-	if !tt.HasText("自动承接「翻译」的最新输出") {
+	if !tt.HasText("自动拿「翻译」最新生成的结果继续加工") {
 		t.Fatalf("missing dynamic chaining description: %q", tt.Texts())
 	}
 

@@ -50,6 +50,7 @@ type app struct {
 	settings    *settingsState
 	onboardWin  *mygo.Window
 	trigger     *trigger
+	captureHUD  *captureHUD
 	tray        *mygo.Tray
 
 	// panelKeys and ocrKeys are the global shortcuts registered.
@@ -71,6 +72,8 @@ type app struct {
 	hide            func()
 	show            func()
 	showInactive    func()
+	showCaptureHUD  func(activeFlowID string, flows []core.Flow)
+	hideCaptureHUD  func()
 	visible         func() bool
 	openSettings    func(tab int, template string)
 	registerKeys    func() []string
@@ -253,7 +256,11 @@ func (a *app) coreChanged(snap core.Snapshot) {
 // applyTheme is safe there; a window closed before the update runs is left
 // alone.
 func (a *app) syncWindowThemes(theme int) {
-	for _, w := range []*mygo.Window{a.panelWin, a.settingsWin, a.onboardWin} {
+	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.onboardWin}
+	if a.captureHUD != nil {
+		wins = append(wins, a.captureHUD.hudWin, a.captureHUD.frameWin)
+	}
+	for _, w := range wins {
 		if w == nil {
 			continue
 		}
@@ -436,13 +443,22 @@ func ownApp(app appInfo) bool {
 }
 
 // summon toggles the panel: shown with the text selected in the app the
-// user is in, which it then translates.
+// user is in, which it then translates. When PanelShortcutFlowID is configured,
+// it dispatches directly to that flow (pinned or unpinned ephemeral mode).
 func (a *app) summon() {
+	cfg := a.config()
+	if cfg.PanelShortcutFlowID != "" {
+		a.triggerBoundFlow(cfg.PanelShortcutFlowID, keysText(cfg.PanelShortcut))
+		return
+	}
+	a.summonPanelDefault(cfg)
+}
+
+func (a *app) summonPanelDefault(cfg config) {
 	if a.visible() || a.summoning() {
 		a.hide()
 		return
 	}
-	cfg := a.config()
 	app := a.desk.frontmostApp()
 	if ownApp(app) || cfg.Blocked(app) {
 		a.show()
@@ -500,6 +516,109 @@ func (a *app) summon() {
 	}()
 }
 
+// triggerOCRShortcut is the global handler for Shortcut 2 (default ⌥⇧M).
+// When OCRShortcutFlowID is configured, it dispatches to that flow (image or
+// text, pinned or unpinned); otherwise it launches screenshot capture using
+// the default OCR flow.
+func (a *app) triggerOCRShortcut() {
+	cfg := a.config()
+	keys := keysText(cfg.OCRShortcut)
+	if cfg.OCRShortcutFlowID != "" {
+		a.triggerBoundFlow(cfg.OCRShortcutFlowID, keys)
+		return
+	}
+	a.startCaptureWithKey("", "", keys)
+}
+
+// triggerBoundFlow runs a flow bound to a global shortcut. Image-input flows
+// launch branded screenshot capture; text flows capture selected text with
+// instant ShowInactive() summon. Unpinned flows open in the ephemeral shortcut
+// pill tab (Option 1A, leftmost in the top bar) without hijacking pinned tabs.
+func (a *app) triggerBoundFlow(flowID, shortcutKeys string) {
+	cfg := a.config()
+	f, ok := flowByID(a.panel.flows.Peek(), flowID)
+	if !ok {
+		a.summonPanelDefault(cfg)
+		return
+	}
+	pinned, hasPinned := a.panel.findPinnedSlotForFlow(f.ID)
+	if core.FlowIsImageInput(f) {
+		if hasPinned {
+			a.startCaptureWithKey(pinned.ID, f.ID, shortcutKeys)
+			return
+		}
+		a.startCaptureForEphemeral(f.ID, shortcutKeys)
+		return
+	}
+
+	// Text-input bound flow: toggle hide if already showing this exact target.
+	if a.visible() || a.summoning() {
+		alreadyThere := (hasPinned && a.panel.ephemeralFlowID.Peek() == "" && a.panel.activeSlotID.Peek() == pinned.ID) ||
+			(!hasPinned && a.panel.ephemeralFlowID.Peek() == f.ID)
+		if alreadyThere {
+			a.hide()
+			return
+		}
+	}
+
+	activateTarget := func(app appInfo, text string) {
+		if hasPinned {
+			a.panel.activateSlotState(pinned.ID, false)
+		} else {
+			a.panel.enterEphemeral(f.ID, shortcutKeys)
+		}
+		if strings.TrimSpace(text) != "" {
+			if text != a.panel.input.Peek() {
+				a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
+				a.panel.input.Set(text)
+				a.panel.fromSelection.Set(true)
+				a.panel.err.Set("")
+				a.panel.sourceOpen.Set(false)
+				a.panel.saveActiveSession()
+				a.panel.sourceAppName.Set(app.Name)
+				a.panel.suggestedFlows.Set(a.workspace().SuggestedFlows(a.panel.source, core.MediaText))
+			}
+			if _, ok := a.panel.outputHere(); !ok {
+				a.run()
+			}
+		}
+		a.show()
+	}
+
+	app := a.desk.frontmostApp()
+	if ownApp(app) || cfg.Blocked(app) {
+		a.onPanel(func() { activateTarget(app, "") })
+		return
+	}
+	if !a.desk.trusted() {
+		a.onPanel(func() {
+			a.panel.axMissing.Set(true)
+			activateTarget(app, "")
+		})
+		return
+	}
+	gen, ctx := a.beginSummon()
+	if a.showInactive != nil {
+		a.showInactive()
+	}
+	useClipboard := cfg.ClipboardFallback
+	go func() {
+		text := readSelection(ctx, a.desk, a.clip, useClipboard)
+		if !a.summonCurrent(gen) {
+			a.finishSummon(gen)
+			return
+		}
+		a.onPanel(func() {
+			if !a.summonCurrent(gen) {
+				return
+			}
+			a.finishSummon(gen)
+			a.panel.axMissing.Set(false)
+			activateTarget(app, text)
+		})
+	}()
+}
+
 // onPanel runs fn on the main thread with the panel's context current.
 func (a *app) onPanel(fn func()) {
 	if a.panelWin != nil {
@@ -510,12 +629,23 @@ func (a *app) onPanel(fn func()) {
 }
 
 // startCapture lets the user select an area of the screen and runs the active
-// screenshot OCR flow in the target screenshot slot.
-func (a *app) startCapture() { a.startCaptureForSlot("", "") }
+// screenshot OCR flow in the target screenshot slot (or ephemeral mode if no
+// screenshot slot is pinned to the top bar).
+func (a *app) startCapture() { a.startCaptureWithKey("", "", keysText(a.config().OCRShortcut)) }
 
-func (a *app) startCaptureWithFlow(flowID string) { a.startCaptureForSlot("", flowID) }
+func (a *app) startCaptureWithFlow(flowID string) {
+	a.startCaptureWithKey("", flowID, keysText(a.config().OCRShortcut))
+}
 
 func (a *app) startCaptureForSlot(slotID, flowID string) {
+	a.startCaptureWithKey(slotID, flowID, keysText(a.config().OCRShortcut))
+}
+
+func (a *app) startCaptureForEphemeral(flowID, shortcutKeys string) {
+	a.startCaptureWithKey(ephemeralSlotID, flowID, shortcutKeys)
+}
+
+func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 	if a.captureCancel != nil {
 		a.captureCancel()
 	}
@@ -523,29 +653,46 @@ func (a *app) startCaptureForSlot(slotID, flowID string) {
 	a.captureCancel = cancel
 	wasVisible := a.visible()
 	a.hide()
-	go func() {
-		// Let the panel go before the screen is captured.
-		time.Sleep(150 * time.Millisecond)
-		img, err := a.desk.captureRegion(ctx)
-		resolveSlot := func() string {
-			if slotID != "" {
-				if _, _, ok := a.panel.slotByIDPeek(slotID); ok {
-					return slotID
-				}
-			}
-			if sl, _, ok := a.panel.findScreenshotSlot(); ok {
-				return sl.ID
-			}
-			if cur, ok := a.panel.activeSlotPeek(); ok {
-				return cur.ID
-			}
-			return ""
+
+	useEphemeral := slotID == ephemeralSlotID
+	resolveSlot := func() (core.PanelSlot, string, bool) {
+		if useEphemeral {
+			return core.PanelSlot{}, ephemeralSlotID, true
 		}
+		if slotID != "" {
+			if sl, _, ok := a.panel.slotByIDPeek(slotID); ok {
+				return sl, slotID, false
+			}
+		}
+		if sl, _, ok := a.panel.findScreenshotSlot(); ok {
+			return sl, sl.ID, false
+		}
+		// No screenshot slot is pinned on the panel: use ephemeral shortcut
+		// mode instead of falsely highlighting a pinned text tab.
+		return core.PanelSlot{}, ephemeralSlotID, true
+	}
+	initialSlot, _, _ := resolveSlot()
+	resolvedFlow := a.resolveCaptureFlow(initialSlot, flowID)
+	if a.showCaptureHUD != nil {
+		a.showCaptureHUD(resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+	}
+
+	go func() {
+		if wasVisible {
+			// Let the panel go before the screen is captured.
+			time.Sleep(120 * time.Millisecond)
+		}
+		img, err := a.desk.captureRegion(ctx)
 		if err != nil {
 			a.onPanel(func() {
+				if a.hideCaptureHUD != nil {
+					a.hideCaptureHUD()
+				}
 				if err != errCaptureCanceled {
-					targetID := resolveSlot()
-					if targetID != "" {
+					_, targetID, ephemeral := resolveSlot()
+					if ephemeral {
+						a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+					} else if targetID != "" {
 						a.panel.activateSlotState(targetID, false)
 					}
 					a.panel.err.Set(locales.PanelErrCaptureFailed(err.Error()))
@@ -558,8 +705,13 @@ func (a *app) startCaptureForSlot(slotID, flowID string) {
 		}
 		if len(img) == 0 {
 			a.onPanel(func() {
-				targetID := resolveSlot()
-				if targetID != "" {
+				if a.hideCaptureHUD != nil {
+					a.hideCaptureHUD()
+				}
+				_, targetID, ephemeral := resolveSlot()
+				if ephemeral {
+					a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+				} else if targetID != "" {
 					a.panel.activateSlotState(targetID, false)
 				}
 				a.panel.err.Set(localizeCoreError(core.ErrEmptyOCR))
@@ -568,7 +720,14 @@ func (a *app) startCaptureForSlot(slotID, flowID string) {
 			return
 		}
 		a.onPanel(func() {
-			targetID := resolveSlot()
+			if a.hideCaptureHUD != nil {
+				a.hideCaptureHUD()
+			}
+			_, targetID, ephemeral := resolveSlot()
+			if ephemeral {
+				a.panel.enterEphemeral(resolvedFlow.ID, shortcutKeys)
+				targetID = ephemeralSlotID
+			}
 			a.panel.startOCRForSlot(targetID)
 			a.panel.lastImage = append([]byte(nil), img...)
 			a.panel.lastOCRText = ""
@@ -580,7 +739,7 @@ func (a *app) startCaptureForSlot(slotID, flowID string) {
 			}
 			a.panel.saveActiveSession()
 			a.show()
-			a.runCaptureFlowForSlot(targetID, flowID, img)
+			a.runCaptureFlowForSlot(targetID, resolvedFlow.ID, img)
 		})
 	}()
 }
@@ -597,7 +756,7 @@ func (a *app) registerShortcuts() (errs []string) {
 		want string
 		have *string
 		fn   func()
-	}{{a.config().PanelShortcut, &a.panelKeys, a.summon}, {a.config().OCRShortcut, &a.ocrKeys, a.startCapture}} {
+	}{{a.config().PanelShortcut, &a.panelKeys, a.summon}, {a.config().OCRShortcut, &a.ocrKeys, a.triggerOCRShortcut}} {
 		if sameKeys(s.want, *s.have) && (s.want == "") == (*s.have == "") {
 			continue
 		}
@@ -646,6 +805,9 @@ func (a *app) ready() {
 	a.setUpAppMenu()
 	a.registerKeys()
 	a.trigger = newTrigger(a)
+	a.captureHUD = newCaptureHUD(a)
+	a.showCaptureHUD = a.captureHUD.show
+	a.hideCaptureHUD = a.captureHUD.hide
 	a.setUpMouse()
 	a.setUpTray()
 	a.syncIPCServer()
@@ -736,17 +898,39 @@ func (a *app) smartCopy() {
 	a.copyResult()
 }
 
+func (a *app) trayShortcutItems() (panelLabel string, panelAction func(), ocrLabel string, ocrAction func()) {
+	cfg := a.config()
+	flows := localizeFlows(core.AllFlows(cfg.Flows, cfg.Templates))
+	panelLabel = locales.TrayOpenPanel()
+	panelAction = func() { a.show() }
+	if cfg.PanelShortcutFlowID != "" {
+		if n := flowNameByID(flows, cfg.PanelShortcutFlowID); n != "" {
+			panelLabel = n
+			panelAction = a.summon
+		}
+	}
+	ocrLabel = locales.TrayScreenshotOCR()
+	ocrAction = a.triggerOCRShortcut
+	if cfg.OCRShortcutFlowID != "" {
+		if n := flowNameByID(flows, cfg.OCRShortcutFlowID); n != "" {
+			ocrLabel = n
+		}
+	}
+	return panelLabel, panelAction, ocrLabel, ocrAction
+}
+
 func (a *app) trayMenu() *mygo.Menu {
 	label := locales.TrayNoModel()
 	if p, ok := a.config().SceneProvider("text"); ok {
 		label = p.Label()
 	}
 	name := appName()
+	panelLabel, panelAction, ocrLabel, ocrAction := a.trayShortcutItems()
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Label: locales.TrayReady(name), Disabled: true},
 		mygo.Separator(),
-		{Label: locales.TrayOpenPanel(), Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
-		{Label: locales.TrayScreenshotOCR(), Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.startCapture() }},
+		{Label: panelLabel, Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { panelAction() }},
+		{Label: ocrLabel, Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { ocrAction() }},
 		{Label: locales.TraySelectionTrigger(), Type: mygo.MenuItemCheckbox, Checked: a.config().SelectionTrigger,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 				_ = a.kernel.SetSelectionBehavior(it.Checked, a.config().ClipboardFallback)
@@ -865,6 +1049,9 @@ func main() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		if a.captureHUD != nil {
+			a.captureHUD.hide()
+		}
 		a.stopIPCServer()
 		if a.unsubscribe != nil {
 			a.unsubscribe()

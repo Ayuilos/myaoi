@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi (喵译) — Active Screenshot OCR Capture</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#e4e1e7",
+            "tertiary-container": "#1aa598",
+            "on-tertiary-fixed": "#00201d",
+            "tertiary-fixed": "#80f6e7",
+            "on-secondary-fixed-variant": "#643d2f",
+            "surface-container-low": "#1b1b1f",
+            "background": "#131317",
+            "surface-container": "#1f1f23",
+            "on-error-container": "#ffdad6",
+            "outline-variant": "#55433d",
+            "on-primary-fixed": "#380d00",
+            "on-secondary-container": "#e3ac99",
+            "secondary-fixed-dim": "#f2baa6",
+            "inverse-surface": "#e4e1e7",
+            "error": "#ffb4ab",
+            "primary": "#ffb59b",
+            "on-background": "#e4e1e7",
+            "secondary-container": "#673f31",
+            "on-primary-fixed-variant": "#793013",
+            "primary-container": "#d97a57",
+            "inverse-primary": "#974728",
+            "error-container": "#93000a",
+            "surface-container-highest": "#353439",
+            "tertiary": "#62d9cb",
+            "surface-container-lowest": "#0e0e12",
+            "surface": "#131317",
+            "on-tertiary-container": "#00332e",
+            "on-surface-variant": "#dbc1b9",
+            "surface-container-high": "#2a2a2e",
+            "on-tertiary-fixed-variant": "#005049",
+            "tertiary-fixed-dim": "#62d9cb",
+            "on-error": "#690005",
+            "surface-dim": "#131317",
+            "on-tertiary": "#003732",
+            "surface-tint": "#ffb59b",
+            "outline": "#a38c84",
+            "secondary-fixed": "#ffdbcf",
+            "inverse-on-surface": "#303034",
+            "on-secondary": "#4a271a",
+            "primary-fixed": "#ffdbcf",
+            "surface-variant": "#353439",
+            "on-primary-container": "#551700",
+            "primary-fixed-dim": "#ffb59b",
+            "on-secondary-fixed": "#311307",
+            "surface-bright": "#39393d",
+            "secondary": "#f2baa6",
+            "on-primary": "#5b1b01"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans SC",
+              "Noto Sans",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans SC",
+              "Noto Sans",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans SC",
+              "Noto Sans",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans SC",
+              "Noto Sans",
+              "sans-serif"
+            ],
+            "mono": [
+              "JetBrains Mono",
+              "ui-monospace",
+              "SFMono-Regular",
+              "Menlo",
+              "monospace"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .code-font {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
+    }
+    /* Spotlight cutout dimming effect */
+    .marquee-cutout {
+      box-shadow: 0 0 0 9999px rgba(14, 14, 18, 0.62);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface h-screen w-screen relative overflow-hidden flex flex-col">
+<!-- 1. macOS Dark Menu Bar -->
+<header class="h-7 w-full bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/25 px-4 flex items-center justify-between text-xs z-50 shrink-0">
+<!-- Left Menu Items -->
+<div class="flex items-center gap-4 text-on-surface/90">
+<!-- Apple Icon -->
+<svg class="w-3.5 h-3.5 fill-current text-on-surface" viewbox="0 0 170 170" xmlns="http://www.w3.org/2000/svg">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.19-8.17-9.47-17.61-12.82-28.32-3.35-10.72-5.03-20.98-5.03-30.78 0-11.53 2.86-21.14 8.58-28.84 5.72-7.7 12.95-11.71 21.69-12.04 4.48 0 9.68 1.38 15.6 4.14 5.91 2.76 9.73 4.19 11.44 4.3 1.45 0 5.78-1.66 12.99-4.97 7.21-3.31 13.28-4.7 18.21-4.18 13.53 1.09 23.69 6.36 30.48 15.81-12.1 7.36-18.04 17.63-17.81 30.82.22 10.28 4.02 18.84 11.4 25.67 3.69 3.42 7.82 6.02 12.39 7.8-.99 3.09-2.06 6.08-3.22 8.98zM119.22 31.01c0 7.93-2.9 15.32-8.7 22.17-6.98 8.15-15.43 12.86-24.6 12.12-.11-.95-.17-1.96-.17-3.02 0-7.61 3.31-15.76 9.21-22.46 2.95-3.39 6.72-6.21 11.31-8.46 4.59-2.24 8.95-3.48 13.08-3.71.11 1.12.17 2.24.17 3.36z"></path>
+</svg>
+<span class="font-semibold text-on-surface">Code</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">File</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Edit</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Selection</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">View</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Go</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Run</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Terminal</span>
+<span class="text-on-surface/80 hover:text-on-surface cursor-default">Help</span>
+</div>
+<!-- Right Status Icons -->
+<div class="flex items-center gap-3.5 text-on-surface/90">
+<span class="material-symbols-outlined text-[15px]">wifi</span>
+<span class="material-symbols-outlined text-[15px]">search</span>
+<span class="material-symbols-outlined text-[15px]">tune</span>
+<span class="font-medium tracking-tight">Tue 10:42 PM</span>
+</div>
+</header>
+<!-- Desktop Workspace Area -->
+<main class="relative flex-1 w-full bg-surface-container-lowest flex items-center justify-center p-6 overflow-hidden">
+<!-- Subtle Desktop Wallpaper Ambient Glow -->
+<div class="absolute inset-0 bg-gradient-to-br from-surface-container-low via-surface-container-lowest to-surface-container pointer-events-none"></div>
+<!-- Background Dark-Mode Code Editor / IDE Window -->
+<div class="relative w-full max-w-6xl h-[880px] bg-surface-container-low rounded-xl border border-outline-variant/40 shadow-2xl flex flex-col overflow-hidden">
+<!-- IDE Titlebar & Tabs -->
+<div class="h-10 bg-surface-container border-b border-outline-variant/30 px-4 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-5">
+<!-- macOS Traffic Lights -->
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80"></span>
+<span class="w-3 h-3 rounded-full bg-secondary/80"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary/80"></span>
+</div>
+<!-- Active File Tab -->
+<div class="flex items-center gap-2 bg-surface-container-low px-3.5 py-1.5 rounded-t-lg border-t border-x border-outline-variant/30 text-xs text-on-surface font-medium -mb-2.5">
+<span class="text-tertiary font-bold text-[11px]">GO</span>
+<span>pipeline_executor.go</span>
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant/60 ml-1">close</span>
+</div>
+<div class="flex items-center gap-2 px-3 py-1 text-xs text-on-surface-variant/60">
+<span class="text-tertiary/60 font-bold text-[11px]">GO</span>
+<span>ocr_engine.go</span>
+</div>
+</div>
+<div class="text-[11px] text-on-surface-variant/50 font-mono">
+          myaoi-core / internal / pipeline
+        </div>
+</div>
+<!-- IDE Body: Sidebar + Code Area -->
+<div class="flex flex-1 overflow-hidden">
+<!-- Minimalist File Explorer Sidebar -->
+<aside class="w-56 bg-surface-container/60 border-r border-outline-variant/25 p-3 hidden md:flex flex-col gap-1.5 text-xs text-on-surface-variant/80 shrink-0">
+<div class="text-[10px] font-semibold tracking-wider text-on-surface-variant/50 uppercase px-2 mb-1">Explorer</div>
+<div class="flex items-center gap-1.5 px-2 py-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px]">keyboard_arrow_down</span>
+<span class="font-medium">internal/pipeline</span>
+</div>
+<div class="flex items-center gap-2 pl-6 pr-2 py-1 rounded bg-surface-container-high/70 text-on-surface font-medium">
+<span class="text-tertiary text-[10px] font-bold">GO</span>
+<span>pipeline_executor.go</span>
+</div>
+<div class="flex items-center gap-2 pl-6 pr-2 py-1 rounded hover:bg-surface-container-high/40">
+<span class="text-tertiary/70 text-[10px] font-bold">GO</span>
+<span>ocr_engine.go</span>
+</div>
+<div class="flex items-center gap-2 pl-6 pr-2 py-1 rounded hover:bg-surface-container-high/40">
+<span class="text-tertiary/70 text-[10px] font-bold">GO</span>
+<span>llm_stream.go</span>
+</div>
+<div class="flex items-center gap-2 pl-6 pr-2 py-1 rounded hover:bg-surface-container-high/40">
+<span class="text-primary/70 text-[10px] font-bold">MD</span>
+<span>README.md</span>
+</div>
+</aside>
+<!-- Go Source Code Editor Canvas -->
+<div class="flex-1 bg-surface-container-low p-6 code-font text-[13px] leading-[1.65] overflow-hidden relative">
+<div class="flex gap-5">
+<!-- Line Numbers -->
+<div class="flex flex-col text-right text-on-surface-variant/35 select-none w-7 shrink-0">
+<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+<span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+<span>11</span><span>12</span><span>13</span><span>14</span><span>15</span>
+<span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+<span>21</span><span>22</span><span>23</span><span>24</span><span>25</span>
+</div>
+<!-- Syntax Highlighted Go Code -->
+<div class="flex-1 text-on-surface/90 whitespace-pre">
+<div><span class="text-primary">package</span> pipeline</div>
+<div class="h-4"></div>
+<div><span class="text-primary">import</span> (</div>
+<div> <span class="text-tertiary">"context"</span></div>
+<div> <span class="text-tertiary">"fmt"</span></div>
+<div> <span class="text-tertiary">"time"</span></div>
+<div>)</div>
+<div class="h-4"></div>
+<div class="text-on-surface-variant/75 italic">// ExecutePipeline runs the OCR extraction followed by the selected</div>
+<div class="text-on-surface-variant/75 italic">// AI transformation stage (Explain, Translate, or PlainText).</div>
+<div><span class="text-primary">func</span> (<span class="text-secondary">e</span> *<span class="text-tertiary">Executor</span>) <span class="text-primary-fixed">ExecutePipeline</span>(<span class="text-secondary">ctx</span> context.<span class="text-tertiary">Context</span>, <span class="text-secondary">req</span> <span class="text-tertiary">CaptureRequest</span>) (*<span class="text-tertiary">Result</span>, <span class="text-tertiary">error</span>) {</div>
+<div> <span class="text-secondary">start</span> := time.<span class="text-primary-fixed">Now</span>()</div>
+<div class="h-3"></div>
+<div> <span class="text-secondary">rawText</span>, <span class="text-secondary">err</span> := <span class="text-secondary">e</span>.<span class="text-primary-fixed">ocrEngine</span>.<span class="text-primary-fixed">RecognizeRegion</span>(<span class="text-secondary">ctx</span>, <span class="text-secondary">req</span>.<span class="text-primary">ImageBytes</span>)</div>
+<div> <span class="text-primary">if</span> <span class="text-secondary">err</span> != <span class="text-primary">nil</span> {</div>
+<div> <span class="text-primary">return</span> <span class="text-primary">nil</span>, fmt.<span class="text-primary-fixed">Errorf</span>(<span class="text-tertiary">"ocr recognition failed: %w"</span>, <span class="text-secondary">err</span>)</div>
+<div>    }</div>
+<div class="h-3"></div>
+<div> <span class="text-primary">return</span> <span class="text-secondary">e</span>.<span class="text-primary-fixed">dispatchMode</span>(<span class="text-secondary">ctx</span>, <span class="text-secondary">req</span>.<span class="text-primary">Mode</span>, <span class="text-secondary">rawText</span>, time.<span class="text-primary-fixed">Since</span>(<span class="text-secondary">start</span>))</div>
+<div>}</div>
+<div class="h-4"></div>
+<div class="text-on-surface-variant/75 italic">// dispatchMode routes extracted text to the active capability capsule.</div>
+<div><span class="text-primary">func</span> (<span class="text-secondary">e</span> *<span class="text-tertiary">Executor</span>) <span class="text-primary-fixed">dispatchMode</span>(<span class="text-secondary">ctx</span> context.<span class="text-tertiary">Context</span>, <span class="text-secondary">mode</span> <span class="text-tertiary">Mode</span>, <span class="text-secondary">text</span> <span class="text-tertiary">string</span>, <span class="text-secondary">d</span> time.<span class="text-tertiary">Duration</span>) (*<span class="text-tertiary">Result</span>, <span class="text-tertiary">error</span>) {</div>
+<div> <span class="text-primary">return</span> &amp;<span class="text-tertiary">Result</span>{<span class="text-primary">Content</span>: <span class="text-secondary">text</span>, <span class="text-primary">Latency</span>: <span class="text-secondary">d</span>}, <span class="text-primary">nil</span></div>
+<div>}</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Subtle Screen-Edge Viewfinder Frame (1px warm terracotta inner border + corner brackets) -->
+<div class="pointer-events-none absolute inset-2.5 border border-primary-container/40 rounded-lg z-30">
+<!-- Top-Left Bracket -->
+<div class="absolute -top-[1px] -left-[1px] w-4 h-4 border-t-2 border-l-2 border-primary-container rounded-tl-lg"></div>
+<!-- Top-Right Bracket -->
+<div class="absolute -top-[1px] -right-[1px] w-4 h-4 border-t-2 border-r-2 border-primary-container rounded-tr-lg"></div>
+<!-- Bottom-Left Bracket -->
+<div class="absolute -bottom-[1px] -left-[1px] w-4 h-4 border-b-2 border-l-2 border-primary-container rounded-bl-lg"></div>
+<!-- Bottom-Right Bracket -->
+<div class="absolute -bottom-[1px] -right-[1px] w-4 h-4 border-b-2 border-r-2 border-primary-container rounded-br-lg"></div>
+</div>
+<!-- 4. Active Selection Marquee over Code Block (Un-dimmed cutout using box-shadow) -->
+<div class="marquee-cutout absolute z-20 border-[1.5px] border-primary-container rounded-sm pointer-events-none" style="top: 39%; left: 26%; width: 720px; height: 210px;">
+<!-- Corner Resize Handles -->
+<span class="absolute -top-1 -left-1 w-2 h-2 bg-on-surface border border-primary-container rounded-[1px]"></span>
+<span class="absolute -top-1 -right-1 w-2 h-2 bg-on-surface border border-primary-container rounded-[1px]"></span>
+<span class="absolute -bottom-1 -left-1 w-2 h-2 bg-on-surface border border-primary-container rounded-[1px]"></span>
+<span class="absolute -bottom-1 -right-1 w-2 h-2 bg-on-surface border border-primary-container rounded-[1px]"></span>
+<!-- Live Dimension Badge -->
+<div class="absolute -top-7 left-0 bg-surface-container-low/95 backdrop-blur-md border border-outline-variant/60 text-on-surface text-[11px] font-mono px-2 py-0.5 rounded shadow-lg flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>720 × 210</span>
+</div>
+<!-- Crisp Crosshair Cursor at Bottom-Right Corner -->
+<div class="absolute -bottom-3.5 -right-3.5 w-7 h-7 flex items-center justify-center drop-shadow-md">
+<svg class="w-6 h-6 text-on-surface" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<line class="stroke-surface-container-lowest" stroke-width="3.5" x1="12" x2="12" y1="2" y2="22"></line>
+<line class="stroke-surface-container-lowest" stroke-width="3.5" x1="2" x2="22" y1="12" y2="12"></line>
+<line class="stroke-on-surface" stroke-width="1.6" x1="12" x2="12" y1="2" y2="22"></line>
+<line class="stroke-on-surface" stroke-width="1.6" x1="2" x2="22" y1="12" y2="12"></line>
+<circle class="fill-primary-container stroke-none" cx="12" cy="12" r="2"></circle>
+</svg>
+</div>
+</div>
+<!-- 3. Top-Center Branded Floating Capture HUD (Dynamic-Island style dark frosted glass pill) -->
+<div class="absolute top-5 left-1/2 -translate-x-1/2 z-40 bg-surface-container-low/90 backdrop-blur-xl border border-outline-variant/60 rounded-full px-4 py-2 shadow-2xl flex items-center gap-5 whitespace-nowrap">
+<!-- Left: Brand Anchor (Peeking Book-Cat Mascot + Label + Live Status) -->
+<div class="flex items-center gap-2.5 pl-1">
+<!-- Simplified Book-Cat Mascot Icon (Cream pages, Terracotta cover, Cute cat ears) -->
+<svg class="w-6 h-6 shrink-0" fill="none" viewbox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+<!-- Cute Cat Ears -->
+<path class="fill-primary-container stroke-primary-container" d="M8 11L10.5 5.5L14.5 9.5H17.5L21.5 5.5L24 11" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Terracotta Book Cover -->
+<rect class="fill-primary-container" height="16" rx="3" width="20" x="6" y="10"></rect>
+<!-- Cream Pages -->
+<path class="fill-secondary-fixed" d="M8.5 12.5H15C15.5523 12.5 16 12.9477 16 13.5V23.5H8.5C7.94772 23.5 7.5 23.0523 7.5 22.5V13.5C7.5 12.9477 7.94772 12.5 8.5 12.5Z"></path>
+<path class="fill-secondary-fixed" d="M17 12.5H23.5C24.0523 12.5 24.5 12.9477 24.5 13.5V22.5C24.5 23.0523 24.0523 23.5 23.5 23.5H16V13.5C16 12.9477 16.4477 12.5 17 12.5Z"></path>
+<!-- Subtle Cat Eyes on Pages -->
+<circle class="fill-on-primary-fixed" cx="11.5" cy="17.5" r="1"></circle>
+<circle class="fill-on-primary-fixed" cx="20.5" cy="17.5" r="1"></circle>
+<path class="stroke-on-primary-fixed" d="M15 19.5Q16 20.5 17 19.5" stroke-linecap="round" stroke-width="1.2"></path>
+</svg>
+<span class="text-sm font-bold text-on-surface tracking-tight">喵译 · 截图识别</span>
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant/80 border-l border-outline-variant/40 pl-2.5">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span>拖拽框选区域</span>
+</div>
+</div>
+<!-- Center: Quick Pipeline Switcher -->
+<div class="flex items-center gap-1 bg-surface-container/80 p-1 rounded-full border border-outline-variant/30" id="pipeline-switcher">
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-surface shadow-sm transition-all" data-mode="explain" type="button">
+          解释代码
+        </button>
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all" data-mode="translate" type="button">
+          截图翻译
+        </button>
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-all" data-mode="ocr" type="button">
+          仅提文字
+        </button>
+</div>
+<!-- Right: Keycap Hints -->
+<div class="flex items-center gap-2.5 pr-1 text-[11px] text-on-surface-variant/80">
+<div class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 bg-surface-container-high border border-outline-variant/50 rounded text-[10px] font-mono text-on-surface">Space</kbd>
+<span>选窗口</span>
+</div>
+<div class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 bg-surface-container-high border border-outline-variant/50 rounded text-[10px] font-mono text-on-surface">Esc</kbd>
+<span>取消</span>
+</div>
+</div>
+</div>
+</main>
+<script>
+    // Interactive Quick Pipeline Switcher
+    const buttons = document.querySelectorAll('.pipeline-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => {
+          b.classList.remove('bg-primary-container', 'text-on-surface', 'shadow-sm');
+          b.classList.add('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-container-high/60');
+        });
+        btn.classList.add('bg-primary-container', 'text-on-surface', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-container-high/60');
+      });
+    });
+  </script>
+</body></html>

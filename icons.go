@@ -115,6 +115,13 @@ var (
 		`<path d="M12 17v5"/>` +
 			`<path d="M7 4h10l-1.5 5.5 2.5 2.5v2H6v-2l2.5-2.5L7 4Z"/>`,
 	)
+	iconZap = svgIcon(
+		`<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
+	)
+	iconClose = svgIcon(
+		`<line x1="18" y1="6" x2="6" y2="18"/>` +
+			`<line x1="6" y1="6" x2="18" y2="18"/>`,
+	)
 	iconColumns = svgIcon(
 		`<rect x="3" y="4" width="18" height="16" rx="2"/>` +
 			`<line x1="12" y1="4" x2="12" y2="20"/>`,

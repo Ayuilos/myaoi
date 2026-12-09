@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi (喵译) - Spotlight AI Translation</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#e3e2e0",
+            "inverse-surface": "#2f3130",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container-low": "#f4f3f1",
+            "surface": "#faf9f7",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-secondary-container": "#7a4c3d",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-secondary-fixed-variant": "#663c2d",
+            "tertiary-container": "#008282",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#89f4f3",
+            "on-error-container": "#93000a",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-container": "#efeeec",
+            "secondary-container": "#fec1ad",
+            "surface-container-highest": "#e3e2e0",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#ffdbd0",
+            "error": "#ba1a1a",
+            "outline": "#89726b",
+            "inverse-on-surface": "#f1f1ef",
+            "on-surface": "#1a1c1b",
+            "on-surface-variant": "#55423c",
+            "primary-container": "#b75a39",
+            "tertiary": "#006767",
+            "surface-container-lowest": "#ffffff",
+            "background": "#faf9f7",
+            "surface-container-high": "#e9e8e6",
+            "on-primary-fixed": "#390c00",
+            "secondary": "#815343",
+            "primary": "#984223",
+            "outline-variant": "#dcc1b9",
+            "on-primary-container": "#fffbff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-secondary-fixed": "#321207",
+            "on-tertiary-fixed": "#002020",
+            "on-error": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "on-tertiary-container": "#f3fffe",
+            "surface-tint": "#9b4425",
+            "surface-bright": "#faf9f7",
+            "surface-dim": "#dbdad8",
+            "on-background": "#1a1c1b",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: "Noto Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Segoe UI", sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.16), 0 4px 16px -4px rgba(26, 28, 27, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-container-high flex items-center justify-center p-6 relative overflow-hidden font-body text-on-surface antialiased">
+<!-- Soft warm blurred macOS desktop backdrop -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+<div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-secondary-fixed/60 blur-3xl"></div>
+<div class="absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-primary-fixed/50 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-surface-container-lowest/80 blur-3xl"></div>
+</div>
+<!-- Floating Spotlight Panel (680px width, 16px rounded corners) -->
+<main class="relative z-10 w-[680px] max-w-full rounded-2xl bg-surface/85 backdrop-blur-2xl border border-outline-variant/50 spotlight-shadow overflow-hidden flex flex-col">
+<!-- 1. Top Navigation Bar -->
+<header class="flex items-center justify-between w-full px-4 py-2.5 gap-2 bg-surface-container-lowest/60 border-b border-outline-variant/40">
+<!-- Left: Mascot + Pinned Tabs + Separator + Ephemeral Shortcut Pill -->
+<div class="flex items-center gap-2 min-w-0">
+<!-- Simplified Book-Cat Mascot Icon (cream pages, terracotta cover, cat ears, NO rice bowl) -->
+<div class="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg bg-surface-container-low border border-outline-variant/40" title="Myaoi 喵译">
+<svg aria-label="Myaoi Book-Cat Mascot" fill="none" height="20" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears -->
+<path d="M5.5 7.5L4.5 3.5L8.5 5.5" fill="#984223" stroke="#984223" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M18.5 7.5L19.5 3.5L15.5 5.5" fill="#984223" stroke="#984223" stroke-linejoin="round" stroke-width="1.2"></path>
+<!-- Terracotta Book Cover -->
+<rect fill="#b75a39" height="14" rx="2.5" width="16" x="4" y="6"></rect>
+<!-- Cream Pages -->
+<path d="M5.5 7.5H11.2C11.6 7.5 12 7.8 12 8.2V18.2C12 18.2 9.5 17.5 5.5 18V7.5Z" fill="#ffdbd0"></path>
+<path d="M18.5 7.5H12.8C12.4 7.5 12 7.8 12 8.2V18.2C12 18.2 14.5 17.5 18.5 18V7.5Z" fill="#faf9f7"></path>
+<!-- Subtle Cat Eyes -->
+<circle cx="9" cy="12" fill="#55423c" r="0.8"></circle>
+<circle cx="15" cy="12" fill="#55423c" r="0.8"></circle>
+</svg>
+</div>
+<!-- Pinned Tab Group (4 custom tabs, all unselected & muted) -->
+<nav aria-label="Pinned Tabs" class="flex items-center gap-0.5">
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/75 hover:text-on-surface hover:bg-surface-container-low transition-colors" type="button">总结</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/75 hover:text-on-surface hover:bg-surface-container-low transition-colors" type="button">润色</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/75 hover:text-on-surface hover:bg-surface-container-low transition-colors" type="button">周报</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/75 hover:text-on-surface hover:bg-surface-container-low transition-colors" type="button">代码解释</button>
+</nav>
+<!-- Subtle Vertical Hairline Separator -->
+<div class="h-4 w-px bg-outline-variant/60 mx-0.5 shrink-0"></div>
+<!-- Ephemeral Shortcut Pill Tab -->
+<div class="flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full border border-dashed border-primary/60 bg-primary-fixed/40 text-primary text-xs font-medium shrink-0" id="ephemeral-pill">
+<span class="material-symbols-outlined text-[14px] text-primary" data-icon="bolt">bolt</span>
+<span>论文截图精读</span>
+<kbd class="px-1 py-0.5 text-[10px] font-mono leading-none rounded bg-surface-container-lowest/80 text-primary border border-primary/20">⌥⇧M</kbd>
+<button class="ml-0.5 w-4 h-4 rounded-full flex items-center justify-center text-primary/70 hover:text-primary hover:bg-primary/10 transition-colors" id="close-ephemeral-btn" title="退出临时视图" type="button">
+<span class="material-symbols-outlined text-[13px]" data-icon="close">close</span>
+</button>
+</div>
+</div>
+<!-- Right: Target Language Dropdown & Settings Gear -->
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors" type="button">
+<span>简体中文</span>
+<span class="material-symbols-outlined text-[15px] text-on-surface-variant/70" data-icon="expand_more">expand_more</span>
+</button>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors" title="设置" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- 2. Ephemeral Context Strip -->
+<div class="flex items-center justify-between px-4 py-1.5 bg-surface-container-low/80 border-b border-outline-variant/30 text-[11px]" id="ephemeral-strip">
+<div class="flex items-center gap-1.5 text-on-surface-variant/80">
+<span class="material-symbols-outlined text-[13px] text-primary" data-icon="bolt">bolt</span>
+<span>由快捷键 <span class="font-mono text-on-surface-variant">⌥⇧M</span> 临时唤出 · 未固定到顶栏</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-2 py-0.5 rounded-md text-primary hover:bg-primary-fixed/40 font-medium transition-colors" id="pin-btn" type="button">
+<span class="material-symbols-outlined text-[13px]" data-icon="push_pin">push_pin</span>
+<span>固定到顶栏</span>
+</button>
+<button class="flex items-center gap-1 px-2 py-0.5 rounded-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[13px]" data-icon="crop_free">crop_free</span>
+<span>重新框选</span>
+</button>
+</div>
+</div>
+<!-- 3. Source & Result Content Area -->
+<div class="p-4 flex flex-col gap-3">
+<!-- Collapsible Recognized OCR Source Card -->
+<section class="rounded-xl bg-surface-container-low/90 border border-outline-variant/40 px-3.5 py-2.5">
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant/70" data-icon="document_scanner">document_scanner</span>
+<span class="text-[11px] font-medium text-on-surface-variant">识别文本（可编辑）</span>
+</div>
+<button class="text-[11px] font-medium text-primary hover:underline" id="toggle-edit-btn" type="button">编辑</button>
+</div>
+<p class="text-xs text-on-surface-variant/90 truncate leading-relaxed" id="ocr-preview">
+          Local-first desktop utilities keep workflows snappy and predictable without visual clutter.
+        </p>
+<textarea class="hidden w-full mt-1.5 text-xs text-on-surface bg-surface-container-lowest rounded-lg border border-outline-variant/60 px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary" id="ocr-editor" rows="2">Local-first desktop utilities keep workflows snappy and predictable without visual clutter.</textarea>
+</section>
+<!-- Serial Step Progress Strip -->
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2 text-[11px]">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-medium">
+<span>① 识图</span>
+<span class="text-tertiary font-semibold">✓</span>
+</span>
+<span class="text-outline-variant">→</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed/40 text-primary font-medium">
+<span>② 精读翻译</span>
+<span class="text-primary font-semibold">✓</span>
+</span>
+</div>
+<span class="text-[11px] font-mono text-on-surface-variant/70">1.2s</span>
+</div>
+<!-- Clean Readable Chinese Academic Translation & Key Takeaway Result Card -->
+<section class="rounded-xl bg-surface-container-lowest border border-outline-variant/40 p-4 shadow-sm flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="space-y-2">
+<p class="text-sm text-on-surface leading-relaxed font-normal" id="translation-text">
+              本地优先的桌面端效率工具能够在不增加视觉干扰的前提下，使工作流保持流畅与可预期性。
+            </p>
+<div class="pt-2 border-t border-outline-variant/30 flex items-start gap-2">
+<span class="shrink-0 mt-0.5 px-1.5 py-0.5 rounded bg-primary-fixed/50 text-primary text-[10px] font-semibold">核心要点</span>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+                强调“本地优先（Local-first）”架构在桌面工具中的核心价值：低延迟响应、行为可预测，以及克制的极简界面。
+              </p>
+</div>
+</div>
+<button class="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant/70 hover:text-primary hover:bg-surface-container-low transition-colors" id="card-copy-btn" title="复制译文" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="content_copy">content_copy</span>
+</button>
+</div>
+</section>
+</div>
+<!-- 4. Compact Panel Footer -->
+<footer class="flex items-center justify-between px-4 py-2.5 bg-surface-container-low/70 border-t border-outline-variant/40 text-xs">
+<!-- Left: Provider and Model Indicator -->
+<div class="flex items-center gap-1.5 text-on-surface-variant/80">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-mono text-[11px]">OpenAI · gpt-4o-mini</span>
+</div>
+<!-- Right: Action Buttons -->
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-on-surface hover:bg-surface-container transition-colors font-medium text-xs" id="footer-copy-btn" type="button">
+<span>复制</span>
+<kbd class="font-mono text-[10px] text-on-surface-variant">⌘C</kbd>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors font-medium text-xs" type="button">
+<span>重新生成</span>
+<kbd class="font-mono text-[10px] text-on-primary/80">⌘R</kbd>
+</button>
+</div>
+</footer>
+</main>
+<script>
+    const toggleEditBtn = document.getElementById('toggle-edit-btn');
+    const ocrPreview = document.getElementById('ocr-preview');
+    const ocrEditor = document.getElementById('ocr-editor');
+
+    toggleEditBtn.addEventListener('click', () => {
+      const isEditing = !ocrEditor.classList.contains('hidden');
+      if (isEditing) {
+        ocrPreview.textContent = ocrEditor.value;
+        ocrEditor.classList.add('hidden');
+        ocrPreview.classList.remove('hidden');
+        toggleEditBtn.textContent = '编辑';
+      } else {
+        ocrPreview.classList.add('hidden');
+        ocrEditor.classList.remove('hidden');
+        ocrEditor.focus();
+        toggleEditBtn.textContent = '完成';
+      }
+    });
+
+    function handleCopy(btn) {
+      const text = document.getElementById('translation-text').textContent.trim();
+      navigator.clipboard?.writeText(text);
+      const originalHTML = btn.innerHTML;
+      btn.innerHTML = '<span class="text-primary font-medium text-xs">已复制</span>';
+      setTimeout(() => {
+        btn.innerHTML = originalHTML;
+      }, 1200);
+    }
+
+    document.getElementById('card-copy-btn').addEventListener('click', function () {
+      handleCopy(this);
+    });
+
+    document.getElementById('footer-copy-btn').addEventListener('click', function () {
+      handleCopy(this);
+    });
+
+    document.getElementById('pin-btn').addEventListener('click', function () {
+      this.innerHTML = '<span class="material-symbols-outlined text-[13px]">check</span><span>已固定到顶栏</span>';
+      const pill = document.getElementById('ephemeral-pill');
+      pill.classList.remove('border-dashed');
+      pill.classList.add('border-solid');
+    });
+  </script>
+</body></html>

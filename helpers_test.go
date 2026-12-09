@@ -205,6 +205,9 @@ type harness struct {
 	hidden        int
 	shown         int
 	shownInactive int
+	hudShown      int
+	hudHidden     int
+	hudFlowID     string
 	visible       bool
 	opened     []string
 	screenOK   bool
@@ -263,6 +266,17 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 	a.hide = func() { a.cancelSummon(); h.hidden++; h.visible = false }
 	a.show = func() { h.shown++; h.visible = true }
 	a.showInactive = func() { h.mu.Lock(); h.shownInactive++; h.mu.Unlock() }
+	a.showCaptureHUD = func(activeFlowID string, _ []core.Flow) {
+		h.mu.Lock()
+		h.hudShown++
+		h.hudFlowID = activeFlowID
+		h.mu.Unlock()
+	}
+	a.hideCaptureHUD = func() {
+		h.mu.Lock()
+		h.hudHidden++
+		h.mu.Unlock()
+	}
 	a.visible = func() bool { return h.visible }
 	a.openSettings = func(tab int, tpl string) { h.opened = append(h.opened, tabLabels()[tab]+":"+tpl) }
 	a.registerKeys = func() []string { return nil }

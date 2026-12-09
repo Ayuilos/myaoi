@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi (喵译) — Screenshot OCR Capture HUD</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#002020",
+            "tertiary-fixed": "#89f4f3",
+            "tertiary-container": "#008282",
+            "surface-container-highest": "#e3e2e0",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface": "#faf9f7",
+            "on-tertiary-container": "#f3fffe",
+            "on-secondary-fixed-variant": "#663c2d",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-container-low": "#f4f3f1",
+            "primary": "#984223",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-secondary-fixed": "#321207",
+            "secondary": "#815343",
+            "primary-container": "#b75a39",
+            "on-primary-container": "#fffbff",
+            "outline-variant": "#dcc1b9",
+            "on-secondary-container": "#7a4c3d",
+            "secondary-container": "#fec1ad",
+            "inverse-primary": "#ffb59c",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "inverse-surface": "#2f3130",
+            "on-primary-fixed": "#390c00",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#ffdbd0",
+            "on-error-container": "#93000a",
+            "surface-container-lowest": "#ffffff",
+            "background": "#faf9f7",
+            "on-surface-variant": "#55423c",
+            "surface-bright": "#faf9f7",
+            "error-container": "#ffdad6",
+            "tertiary": "#006767",
+            "surface-variant": "#e3e2e0",
+            "secondary-fixed-dim": "#f5b9a5",
+            "surface-container": "#efeeec",
+            "on-background": "#1a1c1b",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#dbdad8",
+            "on-secondary": "#ffffff",
+            "surface-container-high": "#e9e8e6",
+            "on-error": "#ffffff",
+            "on-surface": "#1a1c1b",
+            "surface-tint": "#9b4425",
+            "outline": "#89726b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"],
+            "mono": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .dim-cutout {
+      box-shadow: 0 0 0 9999px rgba(26, 28, 27, 0.34);
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface antialiased select-none overflow-hidden h-screen w-screen flex flex-col">
+<!-- 1. macOS Top Menu Bar -->
+<header class="relative z-40 h-7 w-full bg-surface/85 backdrop-blur-xl border-b border-outline-variant/40 px-4 flex items-center justify-between text-[13px] font-medium text-on-surface">
+<!-- Left Menu Items -->
+<div class="flex items-center gap-4">
+<button aria-label="Apple Menu" class="flex items-center justify-center hover:opacity-75 transition-opacity" type="button">
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 170 170">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.04-7.89-9.16-16.89-12.35-27.01-3.19-10.12-4.79-19.95-4.79-29.48 0-11.02 2.75-20.23 8.26-27.63 5.51-7.4 12.46-11.24 20.84-11.52 4.14 0 9.13 1.28 14.99 3.84 5.85 2.56 9.63 3.88 11.34 3.96 1.37 0 5.44-1.49 12.22-4.47 6.78-2.98 12.5-4.24 17.16-3.79 12.69 1.02 22.25 6.01 28.67 14.96-11.39 6.91-17.02 16.59-16.89 29.04.13 9.7 3.69 17.77 10.68 24.2 4.92 4.58 10.68 7.51 17.28 8.79-1.37 4.02-2.92 7.89-4.65 11.61zM119.22 31.01c0 7.46-2.73 14.43-8.19 20.9-6.58 7.72-14.54 12.18-23.18 11.49-.13-.91-.2-1.88-.2-2.91 0-7.16 3.09-14.81 8.59-21.05 2.75-3.15 6.23-5.76 10.44-7.84 4.21-2.07 8.19-3.22 11.95-3.44.39 1.02.59 1.97.59 2.85z"></path>
+</svg>
+</button>
+<span class="font-bold">Safari</span>
+<span class="hidden sm:inline text-on-surface/85">File</span>
+<span class="hidden sm:inline text-on-surface/85">Edit</span>
+<span class="hidden sm:inline text-on-surface/85">View</span>
+<span class="hidden md:inline text-on-surface/85">History</span>
+<span class="hidden md:inline text-on-surface/85">Bookmarks</span>
+<span class="hidden lg:inline text-on-surface/85">Window</span>
+<span class="hidden lg:inline text-on-surface/85">Help</span>
+</div>
+<!-- Right Status Icons & Clock -->
+<div class="flex items-center gap-3.5 text-on-surface/85">
+<span class="material-symbols-outlined text-[16px]" data-icon="wifi">wifi</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="battery_full">battery_full</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="tune">tune</span>
+<span class="text-[12.5px] font-medium tracking-tight">Tue 10:42 AM</span>
+</div>
+</header>
+<!-- Desktop Workspace -->
+<main class="relative flex-1 w-full overflow-hidden bg-gradient-to-br from-surface-container-low via-surface to-secondary-fixed/25 flex items-center justify-center p-6 md:p-10">
+<!-- Background Safari Browser Window -->
+<section class="relative w-full max-w-4xl h-[880px] bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant/60 flex flex-col overflow-hidden">
+<!-- Safari Toolbar -->
+<div class="h-11 bg-surface-container-low/90 border-b border-outline-variant/40 px-4 flex items-center justify-between gap-4 shrink-0">
+<!-- Traffic Lights -->
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error/80 border border-error/30"></span>
+<span class="w-3 h-3 rounded-full bg-secondary-fixed-dim border border-outline-variant"></span>
+<span class="w-3 h-3 rounded-full bg-tertiary-fixed-dim border border-tertiary/30"></span>
+</div>
+<!-- Navigation & URL Bar -->
+<div class="flex items-center gap-2 flex-1 max-w-md">
+<div class="flex items-center gap-1 text-on-surface-variant/70">
+<span class="material-symbols-outlined text-[18px]" data-icon="chevron_left">chevron_left</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="chevron_right">chevron_right</span>
+</div>
+<div class="flex-1 h-7 bg-surface-container-lowest rounded-lg border border-outline-variant/50 px-3 flex items-center justify-center gap-1.5 text-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-on-surface-variant/70" data-icon="lock">lock</span>
+<span class="truncate">engineering.quiettools.dev/designing-quiet-desktop-tools</span>
+</div>
+</div>
+<!-- Right Safari Actions -->
+<div class="flex items-center gap-3 text-on-surface-variant/80">
+<span class="material-symbols-outlined text-[17px]" data-icon="ios_share">ios_share</span>
+<span class="material-symbols-outlined text-[17px]" data-icon="add">add</span>
+<span class="material-symbols-outlined text-[17px]" data-icon="content_copy">content_copy</span>
+</div>
+</div>
+<!-- Safari Article Content -->
+<article class="flex-1 overflow-y-auto px-8 sm:px-16 md:px-24 py-10 md:py-12 text-on-surface">
+<div class="max-w-2xl mx-auto space-y-6">
+<!-- Article Meta -->
+<div class="space-y-2">
+<div class="flex items-center gap-2 text-xs font-medium text-primary tracking-wide">
+<span>SYSTEMS &amp; INTERACTION</span>
+<span class="text-outline-variant">•</span>
+<span class="text-on-surface-variant">6 min read</span>
+</div>
+<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-on-surface leading-snug">
+              Designing Quiet Desktop Tools
+            </h1>
+<div class="flex items-center gap-3 pt-1 text-xs text-on-surface-variant">
+<span class="font-medium text-on-surface">By Elena Vance</span>
+<span>·</span>
+<span>October 14, 2025</span>
+</div>
+</div>
+<hr class="border-outline-variant/40"/>
+<!-- Paragraph 1 -->
+<p class="text-[15px] leading-relaxed text-on-surface/85">
+            The best desktop utilities behave like well-mannered guests. They remain invisible until summoned by a muscle-memory shortcut, perform their single task with zero ceremonial friction, and vanish the moment you return to your primary work.
+          </p>
+<!-- Paragraph 2 (Target Area for Active Selection Marquee) -->
+<div class="relative py-2">
+<p class="text-[15px] leading-relaxed text-on-surface font-normal">
+              When designing native capture and translation workflows, latency is not merely a technical metric—it is an emotional boundary. If a floating HUD takes more than 120 milliseconds to appear, or forces the user to hunt for a mode toggle across cluttered toolbars, the illusion of an effortless extension of thought is immediately broken.
+            </p>
+<!-- 4. Active Selection Marquee (Un-dimmed cutout) -->
+<div class="dim-cutout pointer-events-none absolute -inset-x-4 -inset-y-2 border-[1.5px] border-primary bg-surface-container-lowest/5 rounded-sm z-20">
+<!-- Corner Resize Handles -->
+<span class="absolute -top-1 -left-1 w-2 h-2 bg-surface-container-lowest border-[1.5px] border-primary rounded-[1px]"></span>
+<span class="absolute -top-1 -right-1 w-2 h-2 bg-surface-container-lowest border-[1.5px] border-primary rounded-[1px]"></span>
+<span class="absolute -bottom-1 -left-1 w-2 h-2 bg-surface-container-lowest border-[1.5px] border-primary rounded-[1px]"></span>
+<span class="absolute -bottom-1 -right-1 w-2 h-2 bg-surface-container-lowest border-[1.5px] border-primary rounded-[1px]"></span>
+<!-- Pixel-size Badge -->
+<div class="absolute -bottom-7 right-5 px-2 py-0.5 rounded bg-inverse-surface/90 text-inverse-on-surface font-mono text-[11px] font-medium tracking-tight shadow-sm">
+                640 × 184
+              </div>
+<!-- Crisp Crosshair Cursor at bottom-right -->
+<div class="absolute -bottom-3 -right-3 text-on-surface drop-shadow-sm">
+<svg fill="none" height="22" viewbox="0 0 24 24" width="22">
+<path d="M12 2V22M2 12H22" stroke="#ffffff" stroke-linecap="round" stroke-width="3"></path>
+<path d="M12 2V22M2 12H22" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.5"></path>
+<circle cx="12" cy="12" fill="#984223" r="2.5" stroke="#ffffff" stroke-width="1"></circle>
+</svg>
+</div>
+</div>
+</div>
+<!-- Paragraph 3 -->
+<p class="text-[15px] leading-relaxed text-on-surface/85">
+            By anchoring visual feedback to subtle screen-edge cues and a compact Dynamic-Island-style capsule, the interface communicates state without competing with the content underneath. Typography, hairline borders, and warm neutral surfaces keep cognitive load low.
+          </p>
+<!-- Paragraph 4 -->
+<p class="text-[15px] leading-relaxed text-on-surface/85">
+            Ultimately, quiet software respects the user's attention as a finite resource. Every pixel of chrome must justify its presence, and every keyboard shortcut should feel like a natural continuation of the operating system itself.
+          </p>
+</div>
+</article>
+</section>
+<!-- 2. Subtle Screen-Edge Viewfinder Frame -->
+<div class="pointer-events-none fixed inset-x-0 top-7 bottom-0 z-30 p-2">
+<div class="relative w-full h-full border border-primary/35 rounded-lg">
+<!-- Corner Viewfinder Brackets -->
+<span class="absolute -top-[1px] -left-[1px] w-4 h-4 border-t-2 border-l-2 border-primary rounded-tl-lg"></span>
+<span class="absolute -top-[1px] -right-[1px] w-4 h-4 border-t-2 border-r-2 border-primary rounded-tr-lg"></span>
+<span class="absolute -bottom-[1px] -left-[1px] w-4 h-4 border-b-2 border-l-2 border-primary rounded-bl-lg"></span>
+<span class="absolute -bottom-[1px] -right-[1px] w-4 h-4 border-b-2 border-r-2 border-primary rounded-br-lg"></span>
+</div>
+</div>
+<!-- 3. Top-Center Branded Floating Capture HUD -->
+<div class="fixed top-11 left-1/2 -translate-x-1/2 z-50 w-max max-w-[95vw]">
+<div class="bg-surface/90 backdrop-blur-xl border border-outline-variant/70 shadow-2xl rounded-full px-3.5 py-1.5 flex items-center gap-4">
+<!-- Left: Brand Anchor -->
+<div class="flex items-center gap-2.5 pl-1">
+<!-- Simplified Orange-and-White Book-Cat Mascot Icon (NO rice bowl) -->
+<div class="relative w-7 h-7 flex items-center justify-center shrink-0">
+<svg class="w-7 h-7" fill="none" viewbox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears -->
+<path d="M8 13L10 6L15 10.5" fill="#984223" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="1.3"></path>
+<path d="M28 13L26 6L21 10.5" fill="#984223" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="1.3"></path>
+<!-- Terracotta Book Cover -->
+<rect fill="#984223" height="19" rx="4" stroke="#1a1c1b" stroke-width="1.3" width="24" x="6" y="10"></rect>
+<!-- Cream Book Pages -->
+<path d="M9 13.5C9 12.6716 9.67157 12 10.5 12H17.5V26H10.5C9.67157 26 9 25.3284 9 24.5V13.5Z" fill="#ffdbd0"></path>
+<path d="M27 13.5C27 12.6716 26.3284 12 25.5 12H18.5V26H25.5C26.3284 26 27 25.3284 27 24.5V13.5Z" fill="#ffdbd0"></path>
+<!-- Book Spine -->
+<line stroke="#984223" stroke-width="1.2" x1="18" x2="18" y1="12" y2="26"></line>
+<!-- Cute Cat Eyes & Nose on Pages -->
+<circle cx="13.5" cy="18" fill="#1a1c1b" r="1.1"></circle>
+<circle cx="22.5" cy="18" fill="#1a1c1b" r="1.1"></circle>
+<path d="M17.2 20.2L18 21L18.8 20.2" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1"></path>
+<!-- Tiny Viewfinder Motif -->
+<path d="M3 7V4H6M30 4H33V7M3 29V32H6M30 32H33V29" stroke="#984223" stroke-linecap="round" stroke-width="1.3"></path>
+</svg>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-[13px] font-semibold text-on-surface tracking-tight">喵译 · 截图识别</span>
+<span class="flex items-center gap-1.5 text-[11.5px] font-medium text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded-full border border-outline-variant/40">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse-dot"></span>
+<span>拖拽框选区域</span>
+</span>
+</div>
+</div>
+<div class="h-4 w-px bg-outline-variant/60"></div>
+<!-- Center: Quick Pipeline Switcher -->
+<div class="flex items-center gap-1 bg-surface-container-low/90 p-0.5 rounded-full border border-outline-variant/40" id="pipeline-switcher">
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium transition-all bg-primary text-on-primary shadow-sm" data-mode="translate" type="button">
+            截图翻译
+          </button>
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium transition-all text-on-surface-variant hover:text-on-surface hover:bg-surface-container" data-mode="ocr" type="button">
+            仅提文字
+          </button>
+<button class="pipeline-btn px-3 py-1 rounded-full text-xs font-medium transition-all text-on-surface-variant hover:text-on-surface hover:bg-surface-container" data-mode="code" type="button">
+            解释代码
+          </button>
+</div>
+<div class="h-4 w-px bg-outline-variant/60 hidden md:block"></div>
+<!-- Right: Keycap Hints -->
+<div class="hidden md:flex items-center gap-2.5 pr-1 text-[11.5px] text-on-surface-variant">
+<span class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/70 font-mono text-[10.5px] text-on-surface shadow-sm">Space</kbd>
+<span>选窗口</span>
+</span>
+<span class="flex items-center gap-1">
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/70 font-mono text-[10.5px] text-on-surface shadow-sm">Esc</kbd>
+<span>取消</span>
+</span>
+</div>
+</div>
+</div>
+</main>
+<script>
+    const buttons = document.querySelectorAll('.pipeline-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => {
+          b.classList.remove('bg-primary', 'text-on-primary', 'shadow-sm');
+          b.classList.add('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-container');
+        });
+        btn.classList.remove('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-container');
+        btn.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+      });
+    });
+  </script>
+</body></html>

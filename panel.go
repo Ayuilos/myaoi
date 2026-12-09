@@ -25,6 +25,7 @@ const (
 	panelWidth         = 680
 	panelHeight        = 500
 	panelHeightCompact = 148
+	ephemeralSlotID    = "__ephemeral_shortcut__"
 )
 
 //go:embed resources/mascot.png
@@ -45,6 +46,10 @@ var (
 	capsuleOn        = s.Of(capsule, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), pillShadow, s.Hover(s.Background(s.Palette.AccentHover)))
 	capsuleCompact   = s.Of(capsule, s.Padding(5, 8))
 	capsuleOnCompact = s.Of(capsuleOn, s.Padding(5, 8))
+	ephemeralPill    = s.Of(s.Direction(s.Horizontal), s.Padding(3, 8, 3, 10), s.Gap(5), s.Radius(999), s.NoShrink(true), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderWidth(1.5), s.BorderColor(s.Palette.Accent.Alpha(0.75)))
+	ephemeralKeyPill = s.Of(s.Padding(1, 5), s.Radius(4), s.FontSize(10), s.FontWeight(s.Bold), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.35)), s.TextColor(s.Palette.Accent), s.NoWrap(true), s.NoShrink(true))
+	ephemeralClose   = s.Of(s.Padding(2), s.Radius(999), s.MinHeight(0), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.Accent.Alpha(0.18))))
+	ephemeralStrip   = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(4, 14, 6, 14), s.Gap(8), s.Align(s.Center), s.Background(s.Palette.Accent.Alpha(0.06)), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Accent.Alpha(0.18)))
 	chipRow         = s.Of(s.Direction(s.Horizontal), s.Padding(0, 14, 8, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true))
 	ocrBar          = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 14, 8, 14), s.Gap(8), s.Align(s.Center))
 	chip            = s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(12))
@@ -152,9 +157,11 @@ type slotSession struct {
 
 // panel is the state of the central panel.
 type panel struct {
-	slots        *ui.Signal[[]core.PanelSlot]
-	activeSlotID *ui.Signal[string]
-	input        *ui.Signal[string]
+	slots           *ui.Signal[[]core.PanelSlot]
+	activeSlotID    *ui.Signal[string]
+	ephemeralFlowID *ui.Signal[string]
+	ephemeralKeys   *ui.Signal[string]
+	input           *ui.Signal[string]
 	// outputs is every answer the panel generated, keyed as key() is:
 	// looking at another slot's output and coming back shows it again,
 	// never generating anew. result and resultLabel derive from it.
@@ -235,9 +242,11 @@ func newPanel(cfg config) *panel {
 		}
 	}
 	p := &panel{
-		slots:        ui.NewSignalFunc(slots, slices.Equal),
-		activeSlotID: ui.NewSignal(slots[0].ID),
-		input:        ui.NewSignal(""), outputs: ui.NewSignalFunc(map[string]output{}, nil),
+		slots:           ui.NewSignalFunc(slots, slices.Equal),
+		activeSlotID:    ui.NewSignal(slots[0].ID),
+		ephemeralFlowID: ui.NewSignal(""),
+		ephemeralKeys:   ui.NewSignal(""),
+		input:           ui.NewSignal(""), outputs: ui.NewSignalFunc(map[string]output{}, nil),
 		copied: ui.NewSignal(false), err: ui.NewSignal(""), status: ui.NewSignal(""),
 		mode: ui.NewSignal(0), target: ui.NewSignal(cfg.TargetLang),
 		targetLangs: ui.NewSignalFunc(cfg.AllTargetLanguages(), slices.Equal),
@@ -310,6 +319,9 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	if t := p.template.Peek(); t != "" && !slices.ContainsFunc(flows, func(x core.Flow) bool { return x.ID == t }) {
 		p.template.Set("")
 	}
+	if fid := p.ephemeralFlowID.Peek(); fid != "" && !slices.ContainsFunc(flows, func(x core.Flow) bool { return x.ID == fid }) {
+		p.clearEphemeral()
+	}
 	if p.source.AppID != "" || p.source.AppName != "" {
 		p.suggestedFlows.Set(core.MatchFlowsForSource(flows, p.source, core.MediaText))
 	}
@@ -317,7 +329,29 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 
 func isUnsupported(err error) bool { return errors.Is(err, errors.ErrUnsupported) }
 
+func ephemeralSlot(flowID string, fs []core.Flow) (core.PanelSlot, bool) {
+	if flowID == "" {
+		return core.PanelSlot{}, false
+	}
+	inKind := core.InputSelection
+	if flowIsImage(fs, flowID) {
+		inKind = core.InputScreenshot
+	}
+	return core.PanelSlot{
+		ID:          ephemeralSlotID,
+		Kind:        core.SlotKindFlow,
+		FlowID:      flowID,
+		InputSource: core.SlotInputSource{Kind: inKind},
+	}, true
+}
+
 func (p *panel) slotByIDPeek(id string) (core.PanelSlot, int, bool) {
+	if id == ephemeralSlotID {
+		if sl, ok := ephemeralSlot(p.ephemeralFlowID.Peek(), p.flows.Peek()); ok {
+			return sl, -1, true
+		}
+		return core.PanelSlot{}, -1, false
+	}
 	sls := p.slots.Peek()
 	for i, sl := range sls {
 		if sl.ID == id {
@@ -328,6 +362,11 @@ func (p *panel) slotByIDPeek(id string) (core.PanelSlot, int, bool) {
 }
 
 func (p *panel) activeSlot() (core.PanelSlot, bool) {
+	if fid := p.ephemeralFlowID.Get(); fid != "" {
+		if sl, ok := ephemeralSlot(fid, p.flows.Get()); ok {
+			return sl, true
+		}
+	}
 	sls := p.slots.Get()
 	id := p.activeSlotID.Get()
 	for _, sl := range sls {
@@ -342,6 +381,11 @@ func (p *panel) activeSlot() (core.PanelSlot, bool) {
 }
 
 func (p *panel) activeSlotPeek() (core.PanelSlot, bool) {
+	if fid := p.ephemeralFlowID.Peek(); fid != "" {
+		if sl, ok := ephemeralSlot(fid, p.flows.Peek()); ok {
+			return sl, true
+		}
+	}
 	sls := p.slots.Peek()
 	id := p.activeSlotID.Peek()
 	for _, sl := range sls {
@@ -353,6 +397,58 @@ func (p *panel) activeSlotPeek() (core.PanelSlot, bool) {
 		return sls[0], true
 	}
 	return core.PanelSlot{}, false
+}
+
+func (p *panel) findPinnedSlotForFlow(flowID string) (core.PanelSlot, bool) {
+	sls := p.slots.Peek()
+	fs := p.flows.Peek()
+	for _, sl := range sls {
+		if sl.Kind == core.SlotKindFlow && sl.FlowID == flowID {
+			return sl, true
+		}
+	}
+	if flowIsImage(fs, flowID) {
+		for _, sl := range sls {
+			if sl.InputSource.Kind == core.InputScreenshot && sl.AllowOCRSwap {
+				return sl, true
+			}
+		}
+	}
+	return core.PanelSlot{}, false
+}
+
+func (p *panel) enterEphemeral(flowID, keys string) {
+	if flowID == "" {
+		return
+	}
+	if p.ephemeralFlowID.Peek() != flowID {
+		p.saveActiveSession()
+		p.sessions[ephemeralSlotID] = &slotSession{}
+	}
+	p.ephemeralFlowID.Set(flowID)
+	p.ephemeralKeys.Set(keys)
+	if sl, ok := ephemeralSlot(flowID, p.flows.Peek()); ok {
+		p.loadSessionIntoActive(sl, false)
+	}
+	p.copied.Set(false)
+	p.err.Set("")
+	p.status.Set("")
+	p.focus()
+}
+
+func (p *panel) clearEphemeral() {
+	if p.ephemeralFlowID.Peek() == "" {
+		return
+	}
+	p.saveActiveSession()
+	p.ephemeralFlowID.Set("")
+	p.ephemeralKeys.Set("")
+	if sl, ok := p.activeSlotPeek(); ok {
+		p.loadSessionIntoActive(sl, false)
+	}
+	p.copied.Set(false)
+	p.err.Set("")
+	p.status.Set("")
 }
 
 func (p *panel) effectiveFlowID(sl core.PanelSlot, reactive bool) string {
@@ -702,6 +798,21 @@ func (p *panel) isSlotEmptyScreenshot(sl core.PanelSlot) bool {
 // activateSlotState switches the panel's active slot to slotID, saving the
 // outgoing slot's session and projecting the incoming slot's session & input.
 func (p *panel) activateSlotState(slotID string, forceRefresh bool) (core.PanelSlot, bool) {
+	if slotID != ephemeralSlotID && p.ephemeralFlowID.Peek() != "" {
+		p.saveActiveSession()
+		p.ephemeralFlowID.Set("")
+		p.ephemeralKeys.Set("")
+		if sl, idx, ok := p.slotByIDPeek(slotID); ok {
+			p.activeSlotID.Set(sl.ID)
+			p.mode.Set(idx)
+			p.loadSessionIntoActive(sl, forceRefresh)
+			p.copied.Set(false)
+			p.err.Set("")
+			p.status.Set("")
+			p.focus()
+			return sl, true
+		}
+	}
 	sl, idx, ok := p.slotByIDPeek(slotID)
 	if !ok {
 		return core.PanelSlot{}, false
@@ -799,6 +910,69 @@ func (p *panel) startOCRForSlot(slotID string) {
 // selectSlot switches to slotID as its top-bar capsule or Cmd+N shortcut does.
 func (a *app) selectSlot(slotID string) {
 	a.activateSlot(slotID, true)
+}
+
+func (a *app) dismissEphemeral() {
+	a.panel.clearEphemeral()
+	a.panel.focus()
+}
+
+func (a *app) pinEphemeralFlow() {
+	p := a.panel
+	fid := p.ephemeralFlowID.Peek()
+	if fid == "" {
+		return
+	}
+	if pinned, ok := p.findPinnedSlotForFlow(fid); ok {
+		a.activateSlot(pinned.ID, false)
+		return
+	}
+	cfg := a.config()
+	if len(cfg.PanelSlots) >= core.MaxPanelSlotsCap {
+		p.err.Set(locales.PanelPinTopBarFull())
+		return
+	}
+	isImg := flowIsImage(p.flows.Peek(), fid)
+	inKind := core.InputShared
+	if isImg {
+		inKind = core.InputScreenshot
+	}
+	newID := "slot.pin." + fid
+	for _, existing := range cfg.PanelSlots {
+		if existing.ID == newID {
+			newID += ".1"
+		}
+	}
+	newSlot := core.PanelSlot{
+		ID:           newID,
+		Kind:         core.SlotKindFlow,
+		FlowID:       fid,
+		InputSource:  core.SlotInputSource{Kind: inKind},
+		AllowOCRSwap: isImg,
+	}
+	p.saveActiveSession()
+	oldKey := p.keyPeek()
+	if epSess := p.sessions[ephemeralSlotID]; epSess != nil {
+		cp := *epSess
+		cp.lastImage = append([]byte(nil), epSess.lastImage...)
+		p.sessions[newID] = &cp
+	}
+	nextSlots := append(append([]core.PanelSlot(nil), cfg.PanelSlots...), newSlot)
+	if err := a.kernel.SetPanelSlots(nextSlots); err != nil {
+		p.err.Set(err.Error())
+		return
+	}
+	p.slots.Set(nextSlots)
+	f, _ := flowByID(p.flows.Peek(), fid)
+	newKey := p.keyFor(newID, fid, p.target.Peek(), p.style.Peek(), p.custom.Peek(), p.input.Peek(), core.FlowUsesRuntimeRewriteStyle(f))
+	p.moveOutputKey(oldKey, newKey)
+	p.ephemeralFlowID.Set("")
+	p.ephemeralKeys.Set("")
+	p.activeSlotID.Set(newID)
+	p.mode.Set(len(nextSlots) - 1)
+	p.loadSessionIntoActive(newSlot, false)
+	p.err.Set("")
+	p.focus()
 }
 
 func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
@@ -1081,6 +1255,9 @@ func (a *app) panelView() {
 		if p.axMissing.Get() {
 			h += 54
 		}
+		if p.ephemeralFlowID.Get() != "" {
+			h += 28
+		}
 		if len(p.suggestedFlows.Get()) > 0 && (!ok || sl.Kind != core.SlotKindLibrary) {
 			h += 32
 		}
@@ -1131,6 +1308,7 @@ func (a *app) panelView() {
 
 	ui.Column().Style(page).Children(func() {
 		a.headerView()
+		a.ephemeralContextStrip()
 		ui.Show(func() bool {
 			if p.listShown() {
 				return false
@@ -1139,7 +1317,7 @@ func (a *app) panelView() {
 			return ok && core.FlowUsesRuntimeRewriteStyle(f)
 		}, a.stylesView)
 		ui.Show(func() bool {
-			if p.listShown() {
+			if p.listShown() || p.ephemeralFlowID.Get() != "" {
 				return false
 			}
 			sl, ok := p.activeSlot()
@@ -1174,6 +1352,23 @@ func (a *app) headerView() {
 		// Horizontally scrollable functional slot strip so 1..9 slots never
 		// push right-hand controls (target language & Settings) off-screen.
 		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+			// Ephemeral shortcut tab (Option 1A) appears FIRST so it is always
+			// visible even when the user has 7–9 pinned tabs.
+			ui.Show(func() bool { return p.ephemeralFlowID.Get() != "" }, func() {
+				ui.Row().Style(ephemeralPill).Children(func() {
+					ui.Icon(iconZap).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+					ui.Text(func() string {
+						return flowNameByID(p.flows.Get(), p.ephemeralFlowID.Get())
+					}).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.MaxWidth(140), s.NoShrink(true))
+					ui.Show(func() bool { return p.ephemeralKeys.Get() != "" }, func() {
+						ui.Text(p.ephemeralKeys).Style(ephemeralKeyPill)
+					})
+					ui.Button("").Label(locales.PanelEphemeralDismiss).Style(ephemeralClose).Children(func() {
+						ui.Icon(iconClose).Style(s.Width(12), s.Height(12))
+					}).OnClick(a.dismissEphemeral)
+				})
+				ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.Palette.Border), s.NoShrink(true))
+			})
 			ui.For(p.slots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
 				slotID := sl.ID
 				labelFn := func() string {
@@ -1185,7 +1380,7 @@ func (a *app) headerView() {
 				}
 				ui.Button("").Label(labelFn).Style(s.Dynamic(func() s.Attr {
 					held := cmdHeld(c)
-					active := p.activeSlotID.Get() == slotID
+					active := p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID
 					if active {
 						if held {
 							return capsuleOnCompact
@@ -1212,7 +1407,7 @@ func (a *app) headerView() {
 							}
 							return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
 						}).Style(s.Dynamic(func() s.Attr {
-							if p.activeSlotID.Get() == slotID {
+							if p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID {
 								return kbdBadgeOnAccent
 							}
 							return kbdBadge
@@ -1266,6 +1461,38 @@ func (a *app) headerView() {
 				return
 			}
 		}
+	})
+}
+
+func (a *app) ephemeralContextStrip() {
+	p := a.panel
+	ui.Show(func() bool { return p.ephemeralFlowID.Get() != "" }, func() {
+		ui.Row().Style(ephemeralStrip).Children(func() {
+			ui.Icon(iconZap).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+			ui.Text(func() string {
+				if k := p.ephemeralKeys.Get(); k != "" {
+					return locales.PanelEphemeralStripWithKey(k)
+				}
+				return locales.PanelEphemeralStrip()
+			}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
+			ui.Button("").Label(locales.PanelPinToTopBar).Style(linkButton, s.Gap(4), s.NoShrink(true)).Children(func() {
+				ui.Icon(iconPin).Style(s.Width(12), s.Height(12))
+				ui.Text(locales.PanelPinToTopBar).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(a.pinEphemeralFlow)
+			ui.Show(func() bool {
+				f, ok := p.activeFlow()
+				return ok && core.FlowIsImageInput(f)
+			}, func() {
+				ui.Button("").Label(locales.PanelRecapture).Style(linkButton, s.Gap(4), s.NoShrink(true)).Children(func() {
+					btnIcon(iconCrop)
+					ui.Text(locales.PanelRecapture).Style(s.NoWrap(true), s.MaxLines(1))
+				}).OnClick(func() {
+					if fid := p.ephemeralFlowID.Peek(); fid != "" {
+						a.startCaptureForEphemeral(fid, p.ephemeralKeys.Peek())
+					}
+				})
+			})
+		})
 	})
 }
 
@@ -2255,6 +2482,61 @@ func (a *app) runLabelForFlow(f core.Flow, input core.FlowInput) string {
 }
 
 // runCaptureFlowForSlot runs the slot's configured image OCR flow on img.
+// resolveCaptureFlow picks the image-input OCR flow to run for a screenshot
+// capture. When the panel has no dedicated screenshot slot and falls back to a
+// text-only custom pipeline tab, it still resolves an OCR flow (never feeding a
+// raw screenshot into a text-only pipeline).
+func (a *app) resolveCaptureFlow(sl core.PanelSlot, requestedFlowID string) core.Flow {
+	fs := a.panel.flows.Peek()
+	if requestedFlowID != "" {
+		if f, ok := flowByID(fs, requestedFlowID); ok {
+			return f
+		}
+	}
+	if sl.InputSource.Kind == core.InputScreenshot || (sl.Kind == core.SlotKindFlow && flowIsImage(fs, sl.FlowID)) {
+		if f, ok := flowByID(fs, a.panel.effectiveFlowID(sl, false)); ok && core.FlowIsImageInput(f) {
+			return f
+		}
+	}
+	for _, id := range []string{a.panel.ocrFlowID.Peek(), a.config().OCRFlowID, core.DefaultConfig().OCRFlowID} {
+		if id == "" {
+			continue
+		}
+		if f, ok := flowByID(fs, id); ok && core.FlowIsImageInput(f) {
+			return f
+		}
+	}
+	if f, ok := flowByID(fs, core.DefaultConfig().OCRFlowID); ok {
+		return f
+	}
+	for _, f := range fs {
+		if core.FlowIsImageInput(f) {
+			return f
+		}
+	}
+	return core.Flow{}
+}
+
+// imageFlowsForHUD returns up to 3 image-input flows for the capture HUD pill,
+// placing active first so the user always sees which OCR pipeline will run.
+func (a *app) imageFlowsForHUD(active core.Flow) []core.Flow {
+	fs := a.panel.flows.Peek()
+	out := make([]core.Flow, 0, 3)
+	if active.ID != "" {
+		out = append(out, active)
+	}
+	for _, f := range fs {
+		if len(out) >= 3 {
+			break
+		}
+		if !core.FlowIsImageInput(f) || f.ID == active.ID {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 func (a *app) runCaptureFlowForSlot(slotID, flowID string, img []byte) {
 	p := a.panel
 	sl, _, ok := p.slotByIDPeek(slotID)
@@ -2262,12 +2544,10 @@ func (a *app) runCaptureFlowForSlot(slotID, flowID string, img []byte) {
 		sl, _ = p.activeSlotPeek()
 		slotID = sl.ID
 	}
-	if flowID == "" {
-		flowID = p.effectiveFlowID(sl, false)
-	}
-	f, ok := flowByID(p.flows.Peek(), flowID)
-	if !ok {
-		f, _ = flowByID(p.flows.Peek(), core.DefaultConfig().OCRFlowID)
+	f := a.resolveCaptureFlow(sl, flowID)
+	if f.ID != "" {
+		p.ocrFlowID.Set(f.ID)
+		p.ocrFlowName.Set(f.Name)
 	}
 	src := core.SourceContext{Origin: core.OriginCapture}
 	p.source = src

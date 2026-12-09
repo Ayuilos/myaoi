@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 论文截图精读</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "on-secondary-container": "#7a4c3d",
+            "surface-container-lowest": "#ffffff",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed": "#390c00",
+            "on-tertiary-fixed": "#002020",
+            "outline": "#89726b",
+            "secondary-container": "#fec1ad",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-surface": "#1a1c1b",
+            "surface-variant": "#e3e2e0",
+            "surface": "#faf9f7",
+            "on-secondary-fixed": "#321207",
+            "surface-container-highest": "#e3e2e0",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-fixed": "#ffdbd0",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "primary": "#984223",
+            "surface-container": "#efeeec",
+            "on-background": "#1a1c1b",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary-fixed": "#ffdbd0",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-container-low": "#f4f3f1",
+            "tertiary-container": "#008282",
+            "background": "#faf9f7",
+            "inverse-primary": "#ffb59c",
+            "inverse-surface": "#2f3130",
+            "surface-tint": "#9b4425",
+            "on-tertiary-container": "#f3fffe",
+            "primary-container": "#b75a39",
+            "surface-dim": "#dbdad8",
+            "primary-fixed-dim": "#ffb59c",
+            "on-secondary": "#ffffff",
+            "on-primary": "#ffffff",
+            "inverse-on-surface": "#f1f1ef",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#55423c",
+            "on-primary-container": "#fffbff",
+            "secondary": "#815343",
+            "surface-container-high": "#e9e8e6",
+            "tertiary": "#006767",
+            "outline-variant": "#dcc1b9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.16), 0 4px 16px -4px rgba(26, 28, 27, 0.06);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-surface-container-low font-body text-on-surface antialiased flex items-center justify-center p-6 relative overflow-hidden">
+<!-- Soft Warm Blurred macOS Desktop Backdrop -->
+<div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+<div class="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-primary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/4 right-[-80px] w-[460px] h-[460px] rounded-full bg-secondary-container/35 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/3 w-[560px] h-[420px] rounded-full bg-surface-container-high/80 blur-3xl"></div>
+</div>
+<!-- Floating Spotlight Panel (~680px wide, 16px rounded corners) -->
+<main class="relative z-10 w-full max-w-[680px] rounded-2xl bg-surface-container-lowest/85 backdrop-blur-2xl border border-outline-variant/50 spotlight-shadow overflow-hidden flex flex-col">
+<!-- 1. Static Top Navigation Bar (Zero Shift) -->
+<header class="bg-surface/80 backdrop-blur-xl rounded-t-xl w-full flex items-center justify-between px-4 py-3 gap-3 border-b border-outline-variant/30">
+<!-- Left: Book-Cat Mascot Icon + Pinned Tab Group -->
+<div class="flex items-center gap-3 min-w-0">
+<!-- Simplified Book-Cat Mascot Icon (cream pages, terracotta cover, cat ears, no rice bowl) -->
+<div class="flex items-center justify-center w-7 h-7 rounded-lg bg-surface-container-low border border-outline-variant/40 shrink-0" title="Myaoi 喵译">
+<svg aria-hidden="true" fill="none" height="18" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat ears -->
+<path d="M5.5 7.5L4.5 3.5L8.5 5.5" fill="#C76644" stroke="#984223" stroke-linejoin="round" stroke-width="1.4"></path>
+<path d="M18.5 7.5L19.5 3.5L15.5 5.5" fill="#C76644" stroke="#984223" stroke-linejoin="round" stroke-width="1.4"></path>
+<!-- Terracotta book cover -->
+<rect fill="#C76644" height="14" rx="2.5" stroke="#984223" stroke-width="1.4" width="16" x="4" y="6"></rect>
+<!-- Cream pages -->
+<path d="M6.5 8.5C8.5 8.5 10.5 9 12 10C13.5 9 15.5 8.5 17.5 8.5V17.5C15.5 17.5 13.5 18 12 18.8C10.5 18 8.5 17.5 6.5 17.5V8.5Z" fill="#F6DE9C"></path>
+<path d="M12 10V18.8" stroke="#984223" stroke-linecap="round" stroke-width="1.2"></path>
+</svg>
+</div>
+<!-- Pinned Tab Group (all quietly dimmed & unselected) -->
+<nav aria-label="已固定功能" class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+            总结
+          </button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+            润色
+          </button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+            周报
+          </button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+            代码解释
+          </button>
+</nav>
+</div>
+<!-- Right: Target Language Dropdown + Settings Gear -->
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+<span>简体中文</span>
+<span class="text-[10px] leading-none opacity-75">▾</span>
+</button>
+<button aria-label="设置" class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px] leading-none block">settings</span>
+</button>
+</div>
+</header>
+<!-- 2. Dedicated Shortcut-Direct Context Banner -->
+<div class="px-4 pt-3.5">
+<div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-primary/10 border border-primary/20 border-l-4 border-l-primary">
+<!-- Left: Lightning icon, macOS keycap chip, bold pipeline title, pill badge -->
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[17px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;">bolt</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 text-[11px] font-mono font-medium text-on-surface shadow-sm shrink-0">⌥⇧M</kbd>
+<span class="text-sm font-semibold text-on-surface tracking-tight truncate">论文截图精读</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest/90 border border-primary/20 text-[11px] font-medium text-primary shrink-0">
+            未固定 · 快捷直达
+          </span>
+</div>
+<!-- Right: Compact action buttons -->
+<div class="flex items-center gap-1 shrink-0">
+<button class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-on-surface-variant hover:text-primary hover:bg-surface-container-lowest/80 transition-colors active:scale-[0.98]" id="pin-btn" type="button">
+<span class="material-symbols-outlined text-[14px]">push_pin</span>
+<span>固定到顶栏</span>
+</button>
+<button class="px-2 py-1 rounded-lg text-[11px] font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-lowest/80 transition-colors active:scale-[0.98]" type="button">
+            重新框选
+          </button>
+<button class="px-2 py-1 rounded-lg text-[11px] font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-lowest/80 transition-colors active:scale-[0.98]" type="button">
+            × 返回
+          </button>
+</div>
+</div>
+</div>
+<!-- 3. Source & Result Content Area -->
+<section class="px-4 py-3.5 flex flex-col gap-3">
+<!-- Collapsible Recognized OCR Source Card -->
+<div class="rounded-xl bg-surface-container-low/80 border border-outline-variant/40 px-3.5 py-2.5">
+<div class="flex items-center justify-between gap-2 mb-1">
+<div class="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px]">document_scanner</span>
+<span>识别文本（可编辑）</span>
+</div>
+<button class="text-xs font-medium text-primary hover:text-primary-container transition-colors px-1.5 py-0.5 rounded hover:bg-primary/10" id="edit-ocr-btn" type="button">
+            编辑
+          </button>
+</div>
+<p class="text-xs text-on-surface-variant/90 leading-relaxed truncate font-normal" id="ocr-preview">
+          Local-first desktop utilities keep workflows snappy and predictable without visual clutter.
+        </p>
+<textarea class="hidden w-full mt-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" id="ocr-editor" rows="2">Local-first desktop utilities keep workflows snappy and predictable without visual clutter.</textarea>
+</div>
+<!-- Serial Step Progress Strip -->
+<div class="flex items-center gap-2 px-1 text-xs text-on-surface-variant">
+<span class="inline-flex items-center gap-1 font-medium text-on-surface-variant">
+<span>① 识图 ✓</span>
+</span>
+<span class="text-outline-variant">→</span>
+<span class="inline-flex items-center gap-1 font-medium text-primary">
+<span>② 精读翻译 ✓</span>
+<span class="text-on-surface-variant/70 font-normal">· 1.2s</span>
+</span>
+</div>
+<!-- Clean Readable Chinese Academic Translation & Key Takeaway Result Area -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/40 p-4 flex flex-col gap-3">
+<p class="text-[15px] leading-[1.7] text-on-surface font-normal" id="translation-text">
+          本地优先的桌面端效率工具能够在不增加视觉干扰的前提下，使工作流保持流畅与可预期性。
+        </p>
+<div class="pt-2.5 border-t border-outline-variant/30 flex items-start gap-2.5">
+<span class="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium shrink-0 mt-0.5">
+            核心要点
+          </span>
+<p class="text-xs leading-relaxed text-on-surface-variant">
+            强调“本地优先（Local-first）”架构在桌面工具中的核心价值：低延迟响应、行为可预测，以及克制的极简界面。
+          </p>
+</div>
+</div>
+</section>
+<!-- 4. Compact Panel Footer -->
+<footer class="px-4 py-3 bg-surface-container-low/60 border-t border-outline-variant/30 flex items-center justify-between gap-3">
+<!-- Left: Provider & Model Indicator -->
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-medium">OpenAI</span>
+<span class="text-outline-variant">·</span>
+<span class="font-mono text-[11px]">gpt-4o-mini</span>
+</div>
+<!-- Right: Action Buttons -->
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors active:scale-[0.98]" id="copy-btn" type="button">
+<span>复制</span>
+<kbd class="text-[10px] font-mono text-on-surface-variant">⌘C</kbd>
+</button>
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-medium hover:bg-primary-container transition-colors active:scale-[0.98] shadow-sm" type="button">
+<span>重新生成</span>
+<kbd class="text-[10px] font-mono text-on-primary/80">⌘R</kbd>
+</button>
+</div>
+</footer>
+</main>
+<script>
+    const editBtn = document.getElementById('edit-ocr-btn');
+    const ocrPreview = document.getElementById('ocr-preview');
+    const ocrEditor = document.getElementById('ocr-editor');
+
+    editBtn.addEventListener('click', () => {
+      const isEditing = !ocrEditor.classList.contains('hidden');
+      if (isEditing) {
+        ocrPreview.textContent = ocrEditor.value.trim() || ocrPreview.textContent;
+        ocrEditor.classList.add('hidden');
+        ocrPreview.classList.remove('hidden');
+        editBtn.textContent = '编辑';
+      } else {
+        ocrPreview.classList.add('hidden');
+        ocrEditor.classList.remove('hidden');
+        ocrEditor.focus();
+        editBtn.textContent = '完成';
+      }
+    });
+
+    const copyBtn = document.getElementById('copy-btn');
+    const translationText = document.getElementById('translation-text');
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard?.writeText(translationText.textContent.trim()).catch(() => {});
+      const original = copyBtn.innerHTML;
+      copyBtn.innerHTML = '<span class="text-primary">已复制 ✓</span>';
+      setTimeout(() => {
+        copyBtn.innerHTML = original;
+      }, 1500);
+    });
+  </script>
+</body></html>

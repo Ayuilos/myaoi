@@ -146,7 +146,9 @@ type Config struct {
 	TargetLang            string     `json:"targetLang"`
 	CustomTargetLanguages []string   `json:"customTargetLanguages,omitempty"`
 	PanelShortcut         string     `json:"panelShortcut"`
-	OCRShortcut         string     `json:"ocrShortcut"`
+	OCRShortcut           string     `json:"ocrShortcut"`
+	PanelShortcutFlowID   string     `json:"panelShortcutFlowID,omitempty"`
+	OCRShortcutFlowID     string     `json:"ocrShortcutFlowID,omitempty"`
 	SelectionTrigger    bool       `json:"selectionTrigger"`
 	ClipboardFallback   bool       `json:"clipboardFallback"`
 	Blocklist           []string   `json:"blocklist"`
@@ -365,6 +367,14 @@ func (c *Config) sanitize() {
 	flows := AllFlows(c.Flows, c.Templates)
 	if i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == c.OCRFlowID }); i < 0 || (flows[i].Input != MediaImage && flows[i].Input != MediaAny) {
 		c.OCRFlowID = defaults.OCRFlowID
+	}
+	c.PanelShortcutFlowID = strings.TrimSpace(c.PanelShortcutFlowID)
+	if c.PanelShortcutFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == c.PanelShortcutFlowID }) {
+		c.PanelShortcutFlowID = ""
+	}
+	c.OCRShortcutFlowID = strings.TrimSpace(c.OCRShortcutFlowID)
+	if c.OCRShortcutFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == c.OCRShortcutFlowID }) {
+		c.OCRShortcutFlowID = ""
 	}
 	c.PanelSlots = sanitizePanelSlots(c.PanelSlots, c.OCRFlowID, flows)
 	if len(c.ExternalProviders) > 0 {

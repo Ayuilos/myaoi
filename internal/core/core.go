@@ -143,6 +143,7 @@ type Admin interface {
 	SetBlocklist(apps []string) error
 	SetSelectionBehavior(trigger, clipboardFallback bool) error
 	SetShortcuts(panel, ocr string) error
+	SetShortcutTargets(panelFlowID, ocrFlowID string) error
 	SetOCREngine(engine string) error
 	SetOCRFlow(flowID string) error
 	SetPanelSlots(slots []PanelSlot) error
@@ -504,6 +505,12 @@ func (c *Core) DeleteFlow(id string) error {
 		}
 		if cfg.OCRFlowID == id {
 			cfg.OCRFlowID = DefaultConfig().OCRFlowID
+		}
+		if cfg.PanelShortcutFlowID == id {
+			cfg.PanelShortcutFlowID = ""
+		}
+		if cfg.OCRShortcutFlowID == id {
+			cfg.OCRShortcutFlowID = ""
 		}
 		cfg.sanitize()
 		return true, nil
@@ -1064,6 +1071,28 @@ func (c *Core) SetShortcuts(panel, ocr string) error {
 			return false, nil
 		}
 		cfg.PanelShortcut, cfg.OCRShortcut = panel, ocr
+		return true, nil
+	})
+}
+
+// SetShortcutTargets binds each global shortcut to a target flow ID, or "" for
+// the built-in default behavior (panel default / default OCR flow).
+func (c *Core) SetShortcutTargets(panelFlowID, ocrFlowID string) error {
+	panelFlowID = strings.TrimSpace(panelFlowID)
+	ocrFlowID = strings.TrimSpace(ocrFlowID)
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		flows := AllFlows(cfg.Flows, cfg.Templates)
+		if panelFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == panelFlowID }) {
+			return false, errors.New("流水线不存在")
+		}
+		if ocrFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == ocrFlowID }) {
+			return false, errors.New("流水线不存在")
+		}
+		if cfg.PanelShortcutFlowID == panelFlowID && cfg.OCRShortcutFlowID == ocrFlowID {
+			return false, nil
+		}
+		cfg.PanelShortcutFlowID = panelFlowID
+		cfg.OCRShortcutFlowID = ocrFlowID
 		return true, nil
 	})
 }

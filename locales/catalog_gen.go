@@ -1218,13 +1218,13 @@ func (msgs Messages) PanelCmdHintList(modes string, edit string, newFlow string,
 	return Catalog.Format(msgs.locale, "panelCmdHintList", map[string]any{"modes": modes, "edit": edit, "newFlow": newFlow, "settings": settings, "quit": quit})
 }
 
-// PanelInputIsolatedBadge says "Isolated"
+// PanelInputIsolatedBadge says "Manual"
 // in the language the app shows.
 func PanelInputIsolatedBadge() string {
 	return i18n.Say(func(l string) string { return In(l).PanelInputIsolatedBadge() })
 }
 
-// PanelInputIsolatedBadge says "Isolated"
+// PanelInputIsolatedBadge says "Manual"
 // in the language of msgs.
 func (msgs Messages) PanelInputIsolatedBadge() string {
 	return Catalog.Format(msgs.locale, "panelInputIsolatedBadge", nil)
@@ -1242,37 +1242,37 @@ func (msgs Messages) PanelInputClipboardBadge() string {
 	return Catalog.Format(msgs.locale, "panelInputClipboardBadge", nil)
 }
 
-// PanelInputSelectionBadge says "Selection"
+// PanelInputSelectionBadge says "Selection Only"
 // in the language the app shows.
 func PanelInputSelectionBadge() string {
 	return i18n.Say(func(l string) string { return In(l).PanelInputSelectionBadge() })
 }
 
-// PanelInputSelectionBadge says "Selection"
+// PanelInputSelectionBadge says "Selection Only"
 // in the language of msgs.
 func (msgs Messages) PanelInputSelectionBadge() string {
 	return Catalog.Format(msgs.locale, "panelInputSelectionBadge", nil)
 }
 
-// PanelInputFromOutputBadge says "From {slot} output"
+// PanelInputFromOutputBadge says "Uses {slot} result"
 // in the language the app shows.
 func PanelInputFromOutputBadge(slot string) string {
 	return i18n.Say(func(l string) string { return In(l).PanelInputFromOutputBadge(slot) })
 }
 
-// PanelInputFromOutputBadge says "From {slot} output"
+// PanelInputFromOutputBadge says "Uses {slot} result"
 // in the language of msgs.
 func (msgs Messages) PanelInputFromOutputBadge(slot string) string {
 	return Catalog.Format(msgs.locale, "panelInputFromOutputBadge", map[string]any{"slot": slot})
 }
 
-// PanelInputFromInputBadge says "From {slot} source"
+// PanelInputFromInputBadge says "Syncs {slot} text"
 // in the language the app shows.
 func PanelInputFromInputBadge(slot string) string {
 	return i18n.Say(func(l string) string { return In(l).PanelInputFromInputBadge(slot) })
 }
 
-// PanelInputFromInputBadge says "From {slot} source"
+// PanelInputFromInputBadge says "Syncs {slot} text"
 // in the language of msgs.
 func (msgs Messages) PanelInputFromInputBadge(slot string) string {
 	return Catalog.Format(msgs.locale, "panelInputFromInputBadge", map[string]any{"slot": slot})
@@ -6836,13 +6836,13 @@ func (msgs Messages) SlotsInputGroupCommon() string {
 	return Catalog.Format(msgs.locale, "slotsInputGroupCommon", nil)
 }
 
-// SlotsInputGroupChain says "Chaining"
+// SlotsInputGroupChain says "Chain from Another Tab"
 // in the language the app shows.
 func SlotsInputGroupChain() string {
 	return i18n.Say(func(l string) string { return In(l).SlotsInputGroupChain() })
 }
 
-// SlotsInputGroupChain says "Chaining"
+// SlotsInputGroupChain says "Chain from Another Tab"
 // in the language of msgs.
 func (msgs Messages) SlotsInputGroupChain() string {
 	return Catalog.Format(msgs.locale, "slotsInputGroupChain", nil)
@@ -6860,25 +6860,25 @@ func (msgs Messages) SlotsFromSlotLabel() string {
 	return Catalog.Format(msgs.locale, "slotsFromSlotLabel", nil)
 }
 
-// SlotsChainOutputDesc says "Automatically receives the latest output of \"{slot}\" without affecting other tabs"
+// SlotsChainOutputDesc says "Automatically takes the latest result from \"{slot}\" without affecting other tabs"
 // in the language the app shows.
 func SlotsChainOutputDesc(slot string) string {
 	return i18n.Say(func(l string) string { return In(l).SlotsChainOutputDesc(slot) })
 }
 
-// SlotsChainOutputDesc says "Automatically receives the latest output of \"{slot}\" without affecting other tabs"
+// SlotsChainOutputDesc says "Automatically takes the latest result from \"{slot}\" without affecting other tabs"
 // in the language of msgs.
 func (msgs Messages) SlotsChainOutputDesc(slot string) string {
 	return Catalog.Format(msgs.locale, "slotsChainOutputDesc", map[string]any{"slot": slot})
 }
 
-// SlotsChainInputDesc says "Automatically follows the source text of \"{slot}\" without affecting other tabs"
+// SlotsChainInputDesc says "Automatically syncs the source or OCR text from \"{slot}\" without affecting other tabs"
 // in the language the app shows.
 func SlotsChainInputDesc(slot string) string {
 	return i18n.Say(func(l string) string { return In(l).SlotsChainInputDesc(slot) })
 }
 
-// SlotsChainInputDesc says "Automatically follows the source text of \"{slot}\" without affecting other tabs"
+// SlotsChainInputDesc says "Automatically syncs the source or OCR text from \"{slot}\" without affecting other tabs"
 // in the language of msgs.
 func (msgs Messages) SlotsChainInputDesc(slot string) string {
 	return Catalog.Format(msgs.locale, "slotsChainInputDesc", map[string]any{"slot": slot})
@@ -6980,13 +6980,13 @@ func (msgs Messages) SlotsEditLabel(name string) string {
 	return Catalog.Format(msgs.locale, "slotsEditLabel", map[string]any{"name": name})
 }
 
-// SlotsTagShared says "Shared"
+// SlotsTagShared says "Follow"
 // in the language the app shows.
 func SlotsTagShared() string {
 	return i18n.Say(func(l string) string { return In(l).SlotsTagShared() })
 }
 
-// SlotsTagShared says "Shared"
+// SlotsTagShared says "Follow"
 // in the language of msgs.
 func (msgs Messages) SlotsTagShared() string {
 	return Catalog.Format(msgs.locale, "slotsTagShared", nil)
@@ -7064,169 +7064,169 @@ func (msgs Messages) SlotsTagChain(slot string) string {
 	return Catalog.Format(msgs.locale, "slotsTagChain", map[string]any{"slot": slot})
 }
 
-// InputSrcShared says "Shared Pool"
+// InputSrcShared says "Follow Main Text"
 // in the language the app shows.
 func InputSrcShared() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcShared() })
 }
 
-// InputSrcShared says "Shared Pool"
+// InputSrcShared says "Follow Main Text"
 // in the language of msgs.
 func (msgs Messages) InputSrcShared() string {
 	return Catalog.Format(msgs.locale, "inputSrcShared", nil)
 }
 
-// InputSrcSharedNote says "Shares text and selection across all Shared tabs (e.g. Translate ↔ Rewrite)."
+// InputSrcSharedNote says "Shares text and selection across tabs so you can switch smoothly (e.g. Translate ↔ Rewrite)."
 // in the language the app shows.
 func InputSrcSharedNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSharedNote() })
 }
 
-// InputSrcSharedNote says "Shares text and selection across all Shared tabs (e.g. Translate ↔ Rewrite)."
+// InputSrcSharedNote says "Shares text and selection across tabs so you can switch smoothly (e.g. Translate ↔ Rewrite)."
 // in the language of msgs.
 func (msgs Messages) InputSrcSharedNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcSharedNote", nil)
 }
 
-// InputSrcIsolated says "Manual"
+// InputSrcIsolated says "Type Manually"
 // in the language the app shows.
 func InputSrcIsolated() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcIsolated() })
 }
 
-// InputSrcIsolated says "Manual"
+// InputSrcIsolated says "Type Manually"
 // in the language of msgs.
 func (msgs Messages) InputSrcIsolated() string {
 	return Catalog.Format(msgs.locale, "inputSrcIsolated", nil)
 }
 
-// InputSrcIsolatedNote says "Private text buffer for this tab only; never affected by selection or other tabs."
+// InputSrcIsolatedNote says "Keeps its own private text box—never overwritten by selection or other tabs."
 // in the language the app shows.
 func InputSrcIsolatedNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcIsolatedNote() })
 }
 
-// InputSrcIsolatedNote says "Private text buffer for this tab only; never affected by selection or other tabs."
+// InputSrcIsolatedNote says "Keeps its own private text box—never overwritten by selection or other tabs."
 // in the language of msgs.
 func (msgs Messages) InputSrcIsolatedNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcIsolatedNote", nil)
 }
 
-// InputSrcSelection says "Selection"
+// InputSrcSelection says "Selection Only"
 // in the language the app shows.
 func InputSrcSelection() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSelection() })
 }
 
-// InputSrcSelection says "Selection"
+// InputSrcSelection says "Selection Only"
 // in the language of msgs.
 func (msgs Messages) InputSrcSelection() string {
 	return Catalog.Format(msgs.locale, "inputSrcSelection", nil)
 }
 
-// InputSrcSelectionNote says "Receives system text selection into this tab's own buffer without affecting others."
+// InputSrcSelectionNote says "Fills only this tab with selected text without carrying it to other tabs."
 // in the language the app shows.
 func InputSrcSelectionNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSelectionNote() })
 }
 
-// InputSrcSelectionNote says "Receives system text selection into this tab's own buffer without affecting others."
+// InputSrcSelectionNote says "Fills only this tab with selected text without carrying it to other tabs."
 // in the language of msgs.
 func (msgs Messages) InputSrcSelectionNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcSelectionNote", nil)
 }
 
-// InputSrcClipboard says "Clipboard"
+// InputSrcClipboard says "From Clipboard"
 // in the language the app shows.
 func InputSrcClipboard() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcClipboard() })
 }
 
-// InputSrcClipboard says "Clipboard"
+// InputSrcClipboard says "From Clipboard"
 // in the language of msgs.
 func (msgs Messages) InputSrcClipboard() string {
 	return Catalog.Format(msgs.locale, "inputSrcClipboard", nil)
 }
 
-// InputSrcClipboardNote says "Reads current clipboard text when switching to this tab."
+// InputSrcClipboardNote says "Automatically fills in your current clipboard text when switching to this tab."
 // in the language the app shows.
 func InputSrcClipboardNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcClipboardNote() })
 }
 
-// InputSrcClipboardNote says "Reads current clipboard text when switching to this tab."
+// InputSrcClipboardNote says "Automatically fills in your current clipboard text when switching to this tab."
 // in the language of msgs.
 func (msgs Messages) InputSrcClipboardNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcClipboardNote", nil)
 }
 
-// InputSrcScreenshot says "Screenshot"
+// InputSrcScreenshot says "Capture Region"
 // in the language the app shows.
 func InputSrcScreenshot() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcScreenshot() })
 }
 
-// InputSrcScreenshot says "Screenshot"
+// InputSrcScreenshot says "Capture Region"
 // in the language of msgs.
 func (msgs Messages) InputSrcScreenshot() string {
 	return Catalog.Format(msgs.locale, "inputSrcScreenshot", nil)
 }
 
-// InputSrcScreenshotNote says "Keeps its own screenshot and OCR result; auto-captures when empty and preserves on switch-back."
+// InputSrcScreenshotNote says "Dedicated to screenshot OCR—auto-captures when empty and keeps the result when switching back."
 // in the language the app shows.
 func InputSrcScreenshotNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcScreenshotNote() })
 }
 
-// InputSrcScreenshotNote says "Keeps its own screenshot and OCR result; auto-captures when empty and preserves on switch-back."
+// InputSrcScreenshotNote says "Dedicated to screenshot OCR—auto-captures when empty and keeps the result when switching back."
 // in the language of msgs.
 func (msgs Messages) InputSrcScreenshotNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcScreenshotNote", nil)
 }
 
-// InputSrcSlotOutput says "Another Tab's Output"
+// InputSrcSlotOutput says "Use Another Tab's Result"
 // in the language the app shows.
 func InputSrcSlotOutput() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSlotOutput() })
 }
 
-// InputSrcSlotOutput says "Another Tab's Output"
+// InputSrcSlotOutput says "Use Another Tab's Result"
 // in the language of msgs.
 func (msgs Messages) InputSrcSlotOutput() string {
 	return Catalog.Format(msgs.locale, "inputSrcSlotOutput", nil)
 }
 
-// InputSrcSlotOutputNote says "Uses the latest generated output from the chosen tab as this tab's input."
+// InputSrcSlotOutputNote says "Takes the latest output from another tab to keep refining it (e.g. translate then polish)."
 // in the language the app shows.
 func InputSrcSlotOutputNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSlotOutputNote() })
 }
 
-// InputSrcSlotOutputNote says "Uses the latest generated output from the chosen tab as this tab's input."
+// InputSrcSlotOutputNote says "Takes the latest output from another tab to keep refining it (e.g. translate then polish)."
 // in the language of msgs.
 func (msgs Messages) InputSrcSlotOutputNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcSlotOutputNote", nil)
 }
 
-// InputSrcSlotInput says "Another Tab's Source"
+// InputSrcSlotInput says "Sync Another Tab's Text"
 // in the language the app shows.
 func InputSrcSlotInput() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSlotInput() })
 }
 
-// InputSrcSlotInput says "Another Tab's Source"
+// InputSrcSlotInput says "Sync Another Tab's Text"
 // in the language of msgs.
 func (msgs Messages) InputSrcSlotInput() string {
 	return Catalog.Format(msgs.locale, "inputSrcSlotInput", nil)
 }
 
-// InputSrcSlotInputNote says "Follows the source/OCR text from the chosen tab without sharing with other tabs."
+// InputSrcSlotInputNote says "Syncs the source or OCR text from another tab without affecting unrelated tabs."
 // in the language the app shows.
 func InputSrcSlotInputNote() string {
 	return i18n.Say(func(l string) string { return In(l).InputSrcSlotInputNote() })
 }
 
-// InputSrcSlotInputNote says "Follows the source/OCR text from the chosen tab without sharing with other tabs."
+// InputSrcSlotInputNote says "Syncs the source or OCR text from another tab without affecting unrelated tabs."
 // in the language of msgs.
 func (msgs Messages) InputSrcSlotInputNote() string {
 	return Catalog.Format(msgs.locale, "inputSrcSlotInputNote", nil)
@@ -7938,4 +7938,292 @@ func ErrInvalidCustomTargetLang() string {
 // in the language of msgs.
 func (msgs Messages) ErrInvalidCustomTargetLang() string {
 	return Catalog.Format(msgs.locale, "errInvalidCustomTargetLang", nil)
+}
+
+// CaptureHUDTitle says "{app} · Screenshot OCR"
+// in the language the app shows.
+func CaptureHUDTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).CaptureHUDTitle(app) })
+}
+
+// CaptureHUDTitle says "{app} · Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) CaptureHUDTitle(app string) string {
+	return Catalog.Format(msgs.locale, "captureHUDTitle", map[string]any{"app": app})
+}
+
+// CaptureHUDDragHint says "Drag to select"
+// in the language the app shows.
+func CaptureHUDDragHint() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureHUDDragHint() })
+}
+
+// CaptureHUDDragHint says "Drag to select"
+// in the language of msgs.
+func (msgs Messages) CaptureHUDDragHint() string {
+	return Catalog.Format(msgs.locale, "captureHUDDragHint", nil)
+}
+
+// CaptureHUDSpaceWindow says "Window"
+// in the language the app shows.
+func CaptureHUDSpaceWindow() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureHUDSpaceWindow() })
+}
+
+// CaptureHUDSpaceWindow says "Window"
+// in the language of msgs.
+func (msgs Messages) CaptureHUDSpaceWindow() string {
+	return Catalog.Format(msgs.locale, "captureHUDSpaceWindow", nil)
+}
+
+// CaptureHUDEscCancel says "Cancel"
+// in the language the app shows.
+func CaptureHUDEscCancel() string {
+	return i18n.Say(func(l string) string { return In(l).CaptureHUDEscCancel() })
+}
+
+// CaptureHUDEscCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) CaptureHUDEscCancel() string {
+	return Catalog.Format(msgs.locale, "captureHUDEscCancel", nil)
+}
+
+// PanelEphemeralStripWithKey says "Triggered via {keys} · Not pinned to top bar"
+// in the language the app shows.
+func PanelEphemeralStripWithKey(keys string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelEphemeralStripWithKey(keys) })
+}
+
+// PanelEphemeralStripWithKey says "Triggered via {keys} · Not pinned to top bar"
+// in the language of msgs.
+func (msgs Messages) PanelEphemeralStripWithKey(keys string) string {
+	return Catalog.Format(msgs.locale, "panelEphemeralStripWithKey", map[string]any{"keys": keys})
+}
+
+// PanelEphemeralStrip says "Temporary shortcut view · Not pinned to top bar"
+// in the language the app shows.
+func PanelEphemeralStrip() string {
+	return i18n.Say(func(l string) string { return In(l).PanelEphemeralStrip() })
+}
+
+// PanelEphemeralStrip says "Temporary shortcut view · Not pinned to top bar"
+// in the language of msgs.
+func (msgs Messages) PanelEphemeralStrip() string {
+	return Catalog.Format(msgs.locale, "panelEphemeralStrip", nil)
+}
+
+// PanelPinToTopBar says "Pin to Top Bar"
+// in the language the app shows.
+func PanelPinToTopBar() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPinToTopBar() })
+}
+
+// PanelPinToTopBar says "Pin to Top Bar"
+// in the language of msgs.
+func (msgs Messages) PanelPinToTopBar() string {
+	return Catalog.Format(msgs.locale, "panelPinToTopBar", nil)
+}
+
+// PanelPinTopBarFull says "Top bar is full (max 9 tabs)"
+// in the language the app shows.
+func PanelPinTopBarFull() string {
+	return i18n.Say(func(l string) string { return In(l).PanelPinTopBarFull() })
+}
+
+// PanelPinTopBarFull says "Top bar is full (max 9 tabs)"
+// in the language of msgs.
+func (msgs Messages) PanelPinTopBarFull() string {
+	return Catalog.Format(msgs.locale, "panelPinTopBarFull", nil)
+}
+
+// PanelEphemeralDismiss says "Exit temporary shortcut view"
+// in the language the app shows.
+func PanelEphemeralDismiss() string {
+	return i18n.Say(func(l string) string { return In(l).PanelEphemeralDismiss() })
+}
+
+// PanelEphemeralDismiss says "Exit temporary shortcut view"
+// in the language of msgs.
+func (msgs Messages) PanelEphemeralDismiss() string {
+	return Catalog.Format(msgs.locale, "panelEphemeralDismiss", nil)
+}
+
+// ShortcutsBindingTitle says "Global Shortcut Bindings"
+// in the language the app shows.
+func ShortcutsBindingTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBindingTitle() })
+}
+
+// ShortcutsBindingTitle says "Global Shortcut Bindings"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBindingTitle() string {
+	return Catalog.Format(msgs.locale, "shortcutsBindingTitle", nil)
+}
+
+// ShortcutsBindingSubtitle says "Bind each global shortcut to any defined flow—even if not pinned to the panel top bar. Text flows capture selection…"
+// in the language the app shows.
+func ShortcutsBindingSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBindingSubtitle() })
+}
+
+// ShortcutsBindingSubtitle says "Bind each global shortcut to any defined flow—even if not pinned to the panel top bar. Text flows capture selection…"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBindingSubtitle() string {
+	return Catalog.Format(msgs.locale, "shortcutsBindingSubtitle", nil)
+}
+
+// ShortcutsSlot1Label says "Global Shortcut 1"
+// in the language the app shows.
+func ShortcutsSlot1Label() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsSlot1Label() })
+}
+
+// ShortcutsSlot1Label says "Global Shortcut 1"
+// in the language of msgs.
+func (msgs Messages) ShortcutsSlot1Label() string {
+	return Catalog.Format(msgs.locale, "shortcutsSlot1Label", nil)
+}
+
+// ShortcutsSlot2Label says "Global Shortcut 2"
+// in the language the app shows.
+func ShortcutsSlot2Label() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsSlot2Label() })
+}
+
+// ShortcutsSlot2Label says "Global Shortcut 2"
+// in the language of msgs.
+func (msgs Messages) ShortcutsSlot2Label() string {
+	return Catalog.Format(msgs.locale, "shortcutsSlot2Label", nil)
+}
+
+// ShortcutsTargetPanelDefault says "Panel Default (keep active tab)"
+// in the language the app shows.
+func ShortcutsTargetPanelDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsTargetPanelDefault() })
+}
+
+// ShortcutsTargetPanelDefault says "Panel Default (keep active tab)"
+// in the language of msgs.
+func (msgs Messages) ShortcutsTargetPanelDefault() string {
+	return Catalog.Format(msgs.locale, "shortcutsTargetPanelDefault", nil)
+}
+
+// ShortcutsTargetOCRDefault says "Default Screenshot Flow"
+// in the language the app shows.
+func ShortcutsTargetOCRDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsTargetOCRDefault() })
+}
+
+// ShortcutsTargetOCRDefault says "Default Screenshot Flow"
+// in the language of msgs.
+func (msgs Messages) ShortcutsTargetOCRDefault() string {
+	return Catalog.Format(msgs.locale, "shortcutsTargetOCRDefault", nil)
+}
+
+// ShortcutsBadgePinned says "Pinned"
+// in the language the app shows.
+func ShortcutsBadgePinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBadgePinned() })
+}
+
+// ShortcutsBadgePinned says "Pinned"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBadgePinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsBadgePinned", nil)
+}
+
+// ShortcutsBadgeUnpinned says "Unpinned · Temporary"
+// in the language the app shows.
+func ShortcutsBadgeUnpinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBadgeUnpinned() })
+}
+
+// ShortcutsBadgeUnpinned says "Unpinned · Temporary"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBadgeUnpinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsBadgeUnpinned", nil)
+}
+
+// ShortcutsBadgeText says "Text Selection"
+// in the language the app shows.
+func ShortcutsBadgeText() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBadgeText() })
+}
+
+// ShortcutsBadgeText says "Text Selection"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBadgeText() string {
+	return Catalog.Format(msgs.locale, "shortcutsBadgeText", nil)
+}
+
+// ShortcutsBadgeImage says "Screenshot"
+// in the language the app shows.
+func ShortcutsBadgeImage() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsBadgeImage() })
+}
+
+// ShortcutsBadgeImage says "Screenshot"
+// in the language of msgs.
+func (msgs Messages) ShortcutsBadgeImage() string {
+	return Catalog.Format(msgs.locale, "shortcutsBadgeImage", nil)
+}
+
+// ShortcutsDescTextPinned says "Summons the panel, switches to this tab, and runs on selected text."
+// in the language the app shows.
+func ShortcutsDescTextPinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsDescTextPinned() })
+}
+
+// ShortcutsDescTextPinned says "Summons the panel, switches to this tab, and runs on selected text."
+// in the language of msgs.
+func (msgs Messages) ShortcutsDescTextPinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsDescTextPinned", nil)
+}
+
+// ShortcutsDescTextUnpinned says "Summons the panel in temporary shortcut mode and runs on selected text."
+// in the language the app shows.
+func ShortcutsDescTextUnpinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsDescTextUnpinned() })
+}
+
+// ShortcutsDescTextUnpinned says "Summons the panel in temporary shortcut mode and runs on selected text."
+// in the language of msgs.
+func (msgs Messages) ShortcutsDescTextUnpinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsDescTextUnpinned", nil)
+}
+
+// ShortcutsDescImagePinned says "Launches Myaoi screenshot capture and runs in the pinned screenshot tab."
+// in the language the app shows.
+func ShortcutsDescImagePinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsDescImagePinned() })
+}
+
+// ShortcutsDescImagePinned says "Launches Myaoi screenshot capture and runs in the pinned screenshot tab."
+// in the language of msgs.
+func (msgs Messages) ShortcutsDescImagePinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsDescImagePinned", nil)
+}
+
+// ShortcutsDescImageUnpinned says "Launches Myaoi screenshot capture and opens the result in temporary shortcut mode."
+// in the language the app shows.
+func ShortcutsDescImageUnpinned() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsDescImageUnpinned() })
+}
+
+// ShortcutsDescImageUnpinned says "Launches Myaoi screenshot capture and opens the result in temporary shortcut mode."
+// in the language of msgs.
+func (msgs Messages) ShortcutsDescImageUnpinned() string {
+	return Catalog.Format(msgs.locale, "shortcutsDescImageUnpinned", nil)
+}
+
+// ShortcutsDescPanelDefault says "Toggles the panel on the current tab and auto-runs on selected text."
+// in the language the app shows.
+func ShortcutsDescPanelDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ShortcutsDescPanelDefault() })
+}
+
+// ShortcutsDescPanelDefault says "Toggles the panel on the current tab and auto-runs on selected text."
+// in the language of msgs.
+func (msgs Messages) ShortcutsDescPanelDefault() string {
+	return Catalog.Format(msgs.locale, "shortcutsDescPanelDefault", nil)
 }
