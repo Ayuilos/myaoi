@@ -225,8 +225,19 @@ func (st *settingsState) selectSlot(id string) {
 	}
 	st.slotFlow.Set(flowLabel)
 	st.slotOCRSwap.Set(sl.AllowOCRSwap)
+	st.slotConfirmReset.Set(false)
 	st.slotsStatus.Set("")
 	st.slotsStatusErr.Set(false)
+}
+
+func slotsAreDefault(slots []core.PanelSlot) bool {
+	return slices.Equal(slots, core.DefaultPanelSlots())
+}
+
+func clearSlotResetGuards(st *settingsState) {
+	st.slotConfirmReset.Set(false)
+	st.slotCanUndo.Set(false)
+	st.slotUndoBackup = nil
 }
 
 func slotMicroTag(sl core.PanelSlot, slots []core.PanelSlot, flows []core.Flow) string {
@@ -350,6 +361,7 @@ func (a *app) handleSlotDragPointer(st *settingsState, slotID string, ev ui.Poin
 				st.slotsStatusErr.Set(true)
 				st.slotsStatus.Set(err.Error())
 			} else {
+				clearSlotResetGuards(st)
 				st.slotsStatusErr.Set(false)
 				st.slotsStatus.Set("")
 			}
@@ -466,16 +478,43 @@ func (a *app) panelSlotsTab(st *settingsState) {
 		})
 	})
 
-	// Page header: title + "N / 9" + Reset Defaults.
-	ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(12)).Children(func() {
+	ui.Watch(st.tab.Get, func(tab, _ int) {
+		if tab != tabPanelSlots {
+			st.slotConfirmReset.Set(false)
+		}
+	})
+
+	// Page header: title + "N / 9" + 2-step Reset Defaults.
+	ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Text(locales.SlotsTitle).Style(pageTitle, s.Grow(1))
 		ui.Text(func() string {
 			return fmt.Sprintf("%d / %d", len(st.panelSlots.Get()), core.MaxPanelSlotsCap)
 		}).Style(caption, s.FontSize(12))
-		ui.Button("").Label(locales.SlotsResetBtn).Style(linkButton, s.Gap(4)).Children(func() {
-			btnIcon(iconRotateCcw)
-			ui.Text(locales.SlotsResetBtn).Style(s.NoWrap(true), s.MaxLines(1))
-		}).OnClick(func() { a.resetPanelSlots(st) })
+		ui.Show(func() bool { return !slotsAreDefault(st.panelSlots.Get()) }, func() {
+			ui.Show(st.slotConfirmReset, func() {
+				ui.Text(locales.SlotsResetConfirmPrompt).Style(caption, s.TextColor(s.Palette.Danger))
+				ui.Button(locales.SlotsResetConfirmBtn).Style(dangerBtnSolid).OnClick(func() { a.resetPanelSlots(st) })
+				ui.Button(locales.SlotsResetCancelBtn).Style(smallButton).OnClick(func() { st.slotConfirmReset.Set(false) })
+			}, func() {
+				ui.Button("").Label(locales.SlotsResetBtn).Style(linkButton, s.Gap(4)).Children(func() {
+					btnIcon(iconRotateCcw)
+					ui.Text(locales.SlotsResetBtn).Style(s.NoWrap(true), s.MaxLines(1))
+				}).OnClick(func() { st.slotConfirmReset.Set(true) })
+			})
+		})
+	})
+
+	// 1-click Undo banner shown right after Reset Defaults.
+	ui.Show(st.slotCanUndo, func() {
+		ui.Row().Style(
+			s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(10),
+			s.Padding(8, 12), s.Radius(8),
+			s.Background(s.Palette.Accent.Alpha(0.08)),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.28)),
+		).Children(func() {
+			ui.Text(locales.SlotsResetDoneHint).Style(caption, s.TextColor(s.Palette.Text), s.Grow(1))
+			ui.Button(locales.SlotsUndoResetBtn).Style(smallButton).OnClick(func() { a.undoResetPanelSlots(st) })
+		})
 	})
 
 	// Section 1: Live WYSIWYG Panel Top-Bar Preview Strip.
@@ -835,6 +874,7 @@ func (a *app) updatePanelSlot(st *settingsState, id string, mutate func(*core.Pa
 		st.slotsStatus.Set(localizeCoreError(err))
 		return false
 	}
+	clearSlotResetGuards(st)
 	st.slotsStatus.Set("")
 	st.slotsStatusErr.Set(false)
 	return true
@@ -940,6 +980,7 @@ func (a *app) addPanelSlot(st *settingsState) {
 		st.slotsStatus.Set(localizeCoreError(err))
 		return
 	}
+	clearSlotResetGuards(st)
 	st.panelSlots.Set(nextSlots)
 	st.selectSlot(newSlot.ID)
 }
@@ -985,6 +1026,7 @@ func (a *app) pinFlowToPanel(st *settingsState, f core.Flow) {
 		st.slotsStatus.Set(localizeCoreError(err))
 		return
 	}
+	clearSlotResetGuards(st)
 	st.slotsStatus.Set("")
 	st.slotsStatusErr.Set(false)
 }
@@ -1003,6 +1045,7 @@ func (a *app) movePanelSlot(st *settingsState, id string, delta int) {
 		st.slotsStatus.Set(localizeCoreError(err))
 		return
 	}
+	clearSlotResetGuards(st)
 	st.slotsStatus.Set("")
 	st.slotsStatusErr.Set(false)
 }
@@ -1028,6 +1071,7 @@ func (a *app) deletePanelSlot(st *settingsState, id string) {
 		st.slotsStatus.Set(localizeCoreError(err))
 		return
 	}
+	clearSlotResetGuards(st)
 	st.panelSlots.Set(next)
 	if st.slotSelected.Peek() == id && len(next) > 0 {
 		pickIdx := oldIdx
@@ -1044,6 +1088,7 @@ func (a *app) deletePanelSlot(st *settingsState, id string) {
 }
 
 func (a *app) resetPanelSlots(st *settingsState) {
+	prev := append([]core.PanelSlot(nil), a.config().PanelSlots...)
 	defaults := core.DefaultPanelSlots()
 	if err := a.kernel.SetPanelSlots(defaults); err != nil {
 		st.slotsStatusErr.Set(true)
@@ -1052,4 +1097,26 @@ func (a *app) resetPanelSlots(st *settingsState) {
 	}
 	st.panelSlots.Set(defaults)
 	st.selectSlot(defaults[0].ID)
+	st.slotConfirmReset.Set(false)
+	st.slotUndoBackup = prev
+	st.slotCanUndo.Set(len(prev) > 0 && !slotsAreDefault(prev))
+	st.slotsStatus.Set("")
+	st.slotsStatusErr.Set(false)
+}
+
+func (a *app) undoResetPanelSlots(st *settingsState) {
+	if len(st.slotUndoBackup) == 0 {
+		return
+	}
+	prev := append([]core.PanelSlot(nil), st.slotUndoBackup...)
+	if err := a.kernel.SetPanelSlots(prev); err != nil {
+		st.slotsStatusErr.Set(true)
+		st.slotsStatus.Set(localizeCoreError(err))
+		return
+	}
+	st.panelSlots.Set(prev)
+	st.selectSlot(prev[0].ID)
+	clearSlotResetGuards(st)
+	st.slotsStatus.Set("")
+	st.slotsStatusErr.Set(false)
 }

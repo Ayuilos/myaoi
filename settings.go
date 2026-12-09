@@ -85,8 +85,8 @@ var (
 	tag             = s.Of(s.Direction(s.Horizontal), s.Gap(4), s.Align(s.Center), s.Padding(2, 4, 2, 10), s.Radius(999), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	smallButton     = s.Of(s.FontSize(12))
 	primaryBtnStyle = s.Of(smallButton, s.Background(s.Palette.Accent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
-	dangerBtnText   = s.Of(smallButton, s.TextColor(s.Palette.Danger), s.BorderColor(s.Palette.Danger.Alpha(0.4)), s.Hover(s.Background(s.Palette.Danger.Alpha(0.08))))
-	dangerBtnSolid  = s.Of(smallButton, s.Background(s.Palette.Danger), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)))
+	dangerBtnText   = s.Of(smallButton, s.TextColor(s.Palette.Danger), s.BorderColor(s.Palette.Danger.Alpha(0.4)), s.Hover(s.Background(s.Palette.Danger.Alpha(0.08))), s.Pressed(s.Background(s.Palette.Danger.Alpha(0.16))))
+	dangerBtnSolid  = s.Of(smallButton, s.Background(s.Palette.Danger), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)), s.Hover(s.Background(dangerHover), s.TextColor(s.RGB(255, 255, 255))), s.Pressed(s.Background(dangerPressed), s.TextColor(s.RGB(255, 255, 255))))
 	statusText      = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	cardStyle       = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(11), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
 	cardOn          = s.Of(cardStyle, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
@@ -126,6 +126,9 @@ type settingsState struct {
 	slotOCRSwap       *ui.Signal[bool]
 	slotsStatus       *ui.Signal[string]
 	slotsStatusErr    *ui.Signal[bool]
+	slotConfirmReset  *ui.Signal[bool]
+	slotCanUndo       *ui.Signal[bool]
+	slotUndoBackup    []core.PanelSlot
 	blockEntry               *ui.Signal[string]
 	blocklist                *ui.Signal[[]string]
 	ocrEngine, theme, fontSz *ui.Signal[int]
@@ -256,6 +259,8 @@ func newSettingsState(a *app) *settingsState {
 		slotOCRSwap:       ui.NewSignal(false),
 		slotsStatus:       ui.NewSignal(""),
 		slotsStatusErr:    ui.NewSignal(false),
+		slotConfirmReset:  ui.NewSignal(false),
+		slotCanUndo:       ui.NewSignal(false),
 		blockEntry:        ui.NewSignal(""), blocklist: ui.NewSignalFunc(cfg.Blocklist, slices.Equal),
 		ocrEngine:         ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),

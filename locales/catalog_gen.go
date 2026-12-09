@@ -6620,6 +6620,66 @@ func (msgs Messages) SlotsResetBtn() string {
 	return Catalog.Format(msgs.locale, "slotsResetBtn", nil)
 }
 
+// SlotsResetConfirmPrompt says "Reset all tabs to defaults?"
+// in the language the app shows.
+func SlotsResetConfirmPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsResetConfirmPrompt() })
+}
+
+// SlotsResetConfirmPrompt says "Reset all tabs to defaults?"
+// in the language of msgs.
+func (msgs Messages) SlotsResetConfirmPrompt() string {
+	return Catalog.Format(msgs.locale, "slotsResetConfirmPrompt", nil)
+}
+
+// SlotsResetConfirmBtn says "Confirm Reset"
+// in the language the app shows.
+func SlotsResetConfirmBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsResetConfirmBtn() })
+}
+
+// SlotsResetConfirmBtn says "Confirm Reset"
+// in the language of msgs.
+func (msgs Messages) SlotsResetConfirmBtn() string {
+	return Catalog.Format(msgs.locale, "slotsResetConfirmBtn", nil)
+}
+
+// SlotsResetCancelBtn says "Cancel"
+// in the language the app shows.
+func SlotsResetCancelBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsResetCancelBtn() })
+}
+
+// SlotsResetCancelBtn says "Cancel"
+// in the language of msgs.
+func (msgs Messages) SlotsResetCancelBtn() string {
+	return Catalog.Format(msgs.locale, "slotsResetCancelBtn", nil)
+}
+
+// SlotsResetDoneHint says "Restored the 4 default tabs."
+// in the language the app shows.
+func SlotsResetDoneHint() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsResetDoneHint() })
+}
+
+// SlotsResetDoneHint says "Restored the 4 default tabs."
+// in the language of msgs.
+func (msgs Messages) SlotsResetDoneHint() string {
+	return Catalog.Format(msgs.locale, "slotsResetDoneHint", nil)
+}
+
+// SlotsUndoResetBtn says "Undo"
+// in the language the app shows.
+func SlotsUndoResetBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SlotsUndoResetBtn() })
+}
+
+// SlotsUndoResetBtn says "Undo"
+// in the language of msgs.
+func (msgs Messages) SlotsUndoResetBtn() string {
+	return Catalog.Format(msgs.locale, "slotsUndoResetBtn", nil)
+}
+
 // SlotsPinBtn says "Pin to Top Bar"
 // in the language the app shows.
 func SlotsPinBtn() string {

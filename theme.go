@@ -11,6 +11,8 @@ var (
 	terracottaLight = s.Hex("#D97A57")
 	riceCream       = s.Hex("#F6DE9C")
 	paleSky         = s.Hex("#CFE6F7")
+	dangerHover     = s.LightDark(s.Hex("#B91C1C"), s.Hex("#DC2626"))
+	dangerPressed   = s.LightDark(s.Hex("#991B1B"), s.Hex("#B91C1C"))
 
 	cardShadow = s.Shadow(
 		s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(26, 22, 18, 0.06)},

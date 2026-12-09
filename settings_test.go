@@ -777,6 +777,9 @@ func TestSettingsPanelSlots(t *testing.T) {
 	if st.tab.Peek() != tabPanelSlots || !tt.HasText("4 / 9") || !tt.HasText("面板顶栏预览") || len(a.config().PanelSlots) != 4 {
 		t.Fatalf("panel slots tab missing defaults: tab=%d len=%d texts=%q", st.tab.Peek(), len(a.config().PanelSlots), tt.Texts())
 	}
+	if slices.Contains(tt.Texts(), "恢复默认") {
+		t.Fatalf("reset defaults button should be hidden when already at defaults: %q", tt.Texts())
+	}
 	if tt.HasText("数量上限") {
 		t.Fatalf("max-slots cap picker should be removed: %q", tt.Texts())
 	}
@@ -862,12 +865,53 @@ func TestSettingsPanelSlots(t *testing.T) {
 	if len(a.config().PanelSlots) != 1 {
 		t.Fatalf("min-1 guard failed: len=%d", len(a.config().PanelSlots))
 	}
+	// First click on Reset Defaults asks for inline confirmation without resetting.
 	if err := tt.Click("恢复默认"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.config().PanelSlots) != 4 || !tt.HasText("4 / 9") {
-		t.Fatalf("reset defaults failed: len=%d", len(a.config().PanelSlots))
+	if len(a.config().PanelSlots) != 1 || !tt.HasText("确认恢复") {
+		t.Fatalf("first reset click should ask confirmation without resetting: len=%d texts=%q", len(a.config().PanelSlots), tt.Texts())
+	}
+	// Cancel keeps the existing 1 slot untouched.
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 1 || tt.HasText("确认恢复") {
+		t.Fatalf("cancel reset should keep slots untouched: len=%d", len(a.config().PanelSlots))
+	}
+	// Confirm resets to default 4 slots, hides Reset Defaults, and reveals 1-click Undo banner.
+	if err := tt.Click("恢复默认"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("确认恢复"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 4 || !tt.HasText("4 / 9") || !tt.HasText("撤销恢复") || slices.Contains(tt.Texts(), "恢复默认") {
+		t.Fatalf("reset defaults failed: len=%d texts=%q", len(a.config().PanelSlots), tt.Texts())
+	}
+	// Clicking Undo restores the previous 1-slot configuration, hides Undo, and shows Reset Defaults again.
+	if err := tt.Click("撤销恢复"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 1 || tt.HasText("撤销恢复") || !slices.Contains(tt.Texts(), "恢复默认") {
+		t.Fatalf("undo reset failed: len=%d texts=%q", len(a.config().PanelSlots), tt.Texts())
+	}
+	// Confirming reset again restores defaults cleanly and hides Reset Defaults.
+	if err := tt.Click("恢复默认"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("确认恢复"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(a.config().PanelSlots) != 4 || !tt.HasText("4 / 9") || slices.Contains(tt.Texts(), "恢复默认") {
+		t.Fatalf("second reset defaults failed: len=%d texts=%q", len(a.config().PanelSlots), tt.Texts())
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {
