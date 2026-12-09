@@ -923,9 +923,17 @@ func (p *panel) startOCRForSlot(slotID string) {
 	p.saveActiveSession()
 }
 
-// selectSlot switches to slotID as its top-bar capsule or Cmd+N shortcut does.
+// selectSlot switches to slotID when clicking its top-bar capsule. Clicking an
+// already-active screenshot tab keeps the current capture instead of freezing
+// the screen unexpectedly.
 func (a *app) selectSlot(slotID string) {
-	a.activateSlot(slotID, true)
+	a.activateSlot(slotID, true, false)
+}
+
+// selectSlotByShortcut switches to slotID via Cmd+<digit>. Repeating Cmd+<digit>
+// on an already-active screenshot slot immediately triggers a fresh capture.
+func (a *app) selectSlotByShortcut(slotID string) {
+	a.activateSlot(slotID, true, true)
 }
 
 func (a *app) dismissEphemeral() {
@@ -940,7 +948,7 @@ func (a *app) pinEphemeralFlow() {
 		return
 	}
 	if pinned, ok := p.findPinnedSlotForFlow(fid); ok {
-		a.activateSlot(pinned.ID, false)
+		a.activateSlot(pinned.ID, false, false)
 		return
 	}
 	cfg := a.config()
@@ -991,7 +999,7 @@ func (a *app) pinEphemeralFlow() {
 	p.focus()
 }
 
-func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
+func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty, recaptureIfActive bool) {
 	p := a.panel
 	sl, _, ok := p.slotByIDPeek(slotID)
 	if !ok {
@@ -1007,7 +1015,7 @@ func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
 			p.activateSlotState(sl.ID, false)
 			return
 		}
-		if isShot && triggerCaptureIfEmpty && !wasHistory {
+		if isShot && recaptureIfActive && !wasHistory {
 			a.startCaptureForSlot(sl.ID, "")
 		}
 		return
@@ -1078,7 +1086,7 @@ func (a *app) cycleMode(by int) {
 		if p.isSlotEmptyScreenshot(sl) {
 			continue
 		}
-		a.activateSlot(sl.ID, false)
+		a.activateSlot(sl.ID, false, false)
 		return
 	}
 }
@@ -1320,7 +1328,7 @@ func (a *app) panelView() {
 		i := i
 		ui.Shortcut(ui.Cmd, k, func() {
 			if sls := p.slots.Peek(); i < len(sls) {
-				a.selectSlot(sls[i].ID)
+				a.selectSlotByShortcut(sls[i].ID)
 			}
 		})
 	}
@@ -1344,9 +1352,6 @@ func (a *app) panelView() {
 		}
 	})
 	unsubHist := a.kernel.SubscribeHistory(func() {
-		if !p.historyOpen.Peek() {
-			return
-		}
 		a.onPanel(func() {
 			if p.historyOpen.Peek() {
 				a.refreshQuickHistory()

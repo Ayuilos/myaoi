@@ -2,11 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
@@ -166,4 +171,227 @@ func TestCaptureOverlayViewTwoStepConfirmAndAdjust(t *testing.T) {
 	if confirmed != 1 || canceled != 0 {
 		t.Fatalf("after Enter: confirmed=%d canceled=%d, want 1/0", confirmed, canceled)
 	}
+}
+
+func TestCaptureOverlayMinSelectionRejectsZeroSizeConfirm(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 800, 500))
+	var buf bytes.Buffer
+	_ = png.Encode(&buf, img)
+	bmp, err := ui.DecodeBitmap(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := mygo.Display{Bounds: mygo.Rectangle{X: 0, Y: 0, Width: 800, Height: 500}, ScaleFactor: 1}
+	pane := newCaptureDisplayPane(d, buf.Bytes(), bmp, 800, 500, "builtin.ocr_translate", nil)
+	confirmed := 0
+	pane.onConfirm = func(*captureDisplayPane) { confirmed++ }
+
+	tt := ui.NewTester(pane.view, 800, 500)
+	defer tt.Close()
+	tt.Frame()
+
+	// Set a degenerate 0x0 selection directly and press Enter -> must NOT confirm.
+	pane.sel.Set(captureRect{X: 100, Y: 100, W: 0, H: 0})
+	pane.hasSel.Set(true)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if confirmed != 0 {
+		t.Fatalf("zero-sized selection must not confirm, confirmed=%d", confirmed)
+	}
+
+	// Draw a valid 200x150 rect, then drag its SE handle onto NW (shrinking to 0x0) -> restores prior valid rect.
+	tt.Drag(ui.Point{X: 100, Y: 100}, ui.Point{X: 300, Y: 250})
+	tt.Frame()
+	tt.Drag(ui.Point{X: 300, Y: 250}, ui.Point{X: 100, Y: 100})
+	tt.Frame()
+	r := pane.sel.Peek()
+	if r.W < minCaptureSelSize || r.H < minCaptureSelSize {
+		t.Fatalf("shrinking via handle left degenerate selection: %+v", r)
+	}
+}
+
+type fakeDisplayCapturer struct {
+	fn func(ctx context.Context, bounds mygo.Rectangle) ([]byte, error)
+}
+
+func (f fakeDisplayCapturer) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error) {
+	return f.fn(ctx, bounds)
+}
+
+func makeTestPNG(w, h int) []byte {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetNRGBA(x, y, color.NRGBA{R: 180, G: 90, B: 60, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	_ = png.Encode(&buf, img)
+	return buf.Bytes()
+}
+
+func TestCaptureOverlayLifecycleCancelAndDoubleRun(t *testing.T) {
+	pngBytes := makeTestPNG(400, 200)
+	disp := mygo.Display{ID: 1, Bounds: mygo.Rectangle{X: 0, Y: 0, Width: 200, Height: 100}, ScaleFactor: 2}
+
+	// 1. Cancel before window creation -> zero windows opened, clean errCaptureCanceled.
+	t.Run("cancel before window creation", func(t *testing.T) {
+		var opened atomic.Int32
+		co := newCaptureOverlay(nil)
+		co.displaysFn = func() []mygo.Display { return []mygo.Display{disp} }
+		co.cursorDisplayFn = func() mygo.Display { return disp }
+		co.openWindowsFn = func(_ context.Context, sess *captureOverlaySession, _ []*captureDisplayPane, _ mygo.Display) {
+			if !sess.canceled.Load() {
+				opened.Add(1)
+			}
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		dc := fakeDisplayCapturer{fn: func(_ context.Context, _ mygo.Rectangle) ([]byte, error) {
+			cancel()
+			return pngBytes, nil
+		}}
+		_, _, err := co.run(ctx, dc, "builtin.ocr_translate", nil)
+		if !errors.Is(err, errCaptureCanceled) {
+			t.Fatalf("got err=%v, want errCaptureCanceled", err)
+		}
+		if opened.Load() != 0 {
+			t.Fatalf("expected 0 windows opened after pre-cancel, got %d", opened.Load())
+		}
+	})
+
+	// 2. Rapid double run(): first run cancels cleanly with zero orphan windows; second confirms with background Retina crop.
+	t.Run("double run and background confirm crop", func(t *testing.T) {
+		var opened atomic.Int32
+		var closed atomic.Int32
+		firstReady := make(chan struct{})
+		secondReady := make(chan *captureDisplayPane, 1)
+
+		co := newCaptureOverlay(nil)
+		co.displaysFn = func() []mygo.Display { return []mygo.Display{disp} }
+		co.cursorDisplayFn = func() mygo.Display { return disp }
+		co.closeWindowsFn = func(panes []*captureDisplayPane) {
+			closed.Add(int32(len(panes)))
+		}
+		co.openWindowsFn = func(_ context.Context, sess *captureOverlaySession, panes []*captureDisplayPane, _ mygo.Display) {
+			if sess.canceled.Load() {
+				return
+			}
+			sess.mu.Lock()
+			if sess.canceled.Load() {
+				sess.mu.Unlock()
+				return
+			}
+			sess.panes = panes
+			sess.mu.Unlock()
+			n := opened.Add(1)
+			if n == 1 {
+				close(firstReady)
+			} else {
+				secondReady <- panes[0]
+			}
+		}
+
+		dc := fakeDisplayCapturer{fn: func(_ context.Context, _ mygo.Rectangle) ([]byte, error) {
+			return pngBytes, nil
+		}}
+
+		err1Ch := make(chan error, 1)
+		go func() {
+			_, _, err := co.run(context.Background(), dc, "builtin.ocr_translate", nil)
+			err1Ch <- err
+		}()
+		<-firstReady
+
+		res2Ch := make(chan captureOverlayResult, 1)
+		go func() {
+			gotPNG, fid, err := co.run(context.Background(), dc, "builtin.ocr_academic", nil)
+			res2Ch <- captureOverlayResult{png: gotPNG, flowID: fid, err: err}
+		}()
+
+		select {
+		case err1 := <-err1Ch:
+			if !errors.Is(err1, errCaptureCanceled) {
+				t.Fatalf("first run err=%v, want errCaptureCanceled", err1)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("first run hung after second run started")
+		}
+
+		p2 := <-secondReady
+		p2.sel.Set(captureRect{X: 20, Y: 10, W: 80, H: 40})
+		p2.hasSel.Set(true)
+		p2.onConfirm(p2)
+
+		select {
+		case res2 := <-res2Ch:
+			if res2.err != nil {
+				t.Fatalf("second run confirm err=%v", res2.err)
+			}
+			if res2.flowID != "builtin.ocr_academic" {
+				t.Fatalf("flowID = %q, want builtin.ocr_academic", res2.flowID)
+			}
+			cfgImg, err := png.DecodeConfig(bytes.NewReader(res2.png))
+			if err != nil || cfgImg.Width != 160 || cfgImg.Height != 80 {
+				t.Fatalf("cropped Retina size = %dx%d (err=%v), want 160x80", cfgImg.Width, cfgImg.Height, err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("second run confirm hung")
+		}
+
+		// Wait briefly for async close callbacks to complete.
+		deadline := time.Now().Add(2 * time.Second)
+		for closed.Load() < opened.Load() && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if closed.Load() != opened.Load() {
+			t.Fatalf("orphan windows detected: opened=%d closed=%d", opened.Load(), closed.Load())
+		}
+	})
+
+	// 3. Simultaneous onCancel + ctx.Done() + cancelActive() (OnWillQuit) -> zero deadlock.
+	t.Run("simultaneous cancel and ctx done", func(t *testing.T) {
+		var closeWg sync.WaitGroup
+		closeWg.Add(1)
+		ready := make(chan *captureDisplayPane, 1)
+
+		co := newCaptureOverlay(nil)
+		co.displaysFn = func() []mygo.Display { return []mygo.Display{disp} }
+		co.cursorDisplayFn = func() mygo.Display { return disp }
+		co.closeWindowsFn = func(_ []*captureDisplayPane) { closeWg.Done() }
+		co.openWindowsFn = func(_ context.Context, sess *captureOverlaySession, panes []*captureDisplayPane, _ mygo.Display) {
+			sess.mu.Lock()
+			sess.panes = panes
+			sess.mu.Unlock()
+			ready <- panes[0]
+		}
+		dc := fakeDisplayCapturer{fn: func(_ context.Context, _ mygo.Rectangle) ([]byte, error) {
+			return pngBytes, nil
+		}}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() {
+			_, _, err := co.run(ctx, dc, "builtin.ocr_translate", nil)
+			done <- err
+		}()
+		p := <-ready
+
+		var raceWg sync.WaitGroup
+		raceWg.Add(3)
+		go func() { defer raceWg.Done(); p.onCancel() }()
+		go func() { defer raceWg.Done(); cancel() }()
+		go func() { defer raceWg.Done(); co.cancelActive() }()
+		raceWg.Wait()
+
+		select {
+		case err := <-done:
+			if !errors.Is(err, errCaptureCanceled) {
+				t.Fatalf("err=%v, want errCaptureCanceled", err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("deadlock on simultaneous cancel")
+		}
+		closeWg.Wait()
+	})
 }

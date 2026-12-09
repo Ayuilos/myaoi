@@ -66,6 +66,13 @@ type displayCapturer interface {
 	captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error)
 }
 
+// screenCaptureAccessChecker is an optional interface implemented by desktops
+// that can preflight OS screen-recording permission before attempting silent
+// full-display capture (falling back to the interactive picker when denied).
+type screenCaptureAccessChecker interface {
+	hasScreenCaptureAccess() bool
+}
+
 // richSelectionReader is an optional richer selection interface that also
 // reports whether the Accessibility result came from a web/document element
 // (such as AXWebArea, AXGroup, AXStaticText, or a DOM AXTextArea) whose

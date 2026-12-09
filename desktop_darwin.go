@@ -38,6 +38,9 @@ type cgRect struct {
 	Origin cgPoint
 	Size   cgSize
 }
+type nsEdgeInsets struct {
+	Top, Left, Bottom, Right float64
+}
 
 var (
 	macOnce sync.Once
@@ -53,10 +56,12 @@ var (
 	axUIElementGetTypeID  func() uint
 	cgEventSourceCreate   func(state int32) uintptr
 	cgEventCreateKeyboard func(source uintptr, key uint16, down bool) uintptr
-	cgEventSetFlags       func(event uintptr, flags uint64)
-	cgEventPost           func(tap uint32, event uintptr)
-	msgRect               func(obj objc.ID, sel objc.SEL) cgRect
-	poolPush, poolPop     uintptr
+	cgEventSetFlags              func(event uintptr, flags uint64)
+	cgEventPost                  func(tap uint32, event uintptr)
+	cgPreflightScreenCapture     func() bool
+	msgRect                      func(obj objc.ID, sel objc.SEL) cgRect
+	msgEdgeInsets                func(obj objc.ID, sel objc.SEL) nsEdgeInsets
+	poolPush, poolPop            uintptr
 	visionLoaded          bool
 	kAXFocusedUIElement   uintptr
 	kAXSelectedText       uintptr
@@ -99,6 +104,9 @@ func loadMac() error {
 			}
 			purego.RegisterFunc(f.fn, p)
 		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPreflightScreenCaptureAccess"); err == nil {
+			purego.RegisterFunc(&cgPreflightScreenCapture, p)
+		}
 		poolPush, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPush")
 		poolPop, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPop")
 		msgSendName := "objc_msgSend"
@@ -107,6 +115,7 @@ func loadMac() error {
 		}
 		if p, err := purego.Dlsym(libs[libObjCPath], msgSendName); err == nil {
 			purego.RegisterFunc(&msgRect, p)
+			purego.RegisterFunc(&msgEdgeInsets, p)
 		}
 		withPool(func() {
 			// Retained for the life of the app.
@@ -323,6 +332,57 @@ func (macDesktop) captureRegion(ctx context.Context) ([]byte, error) {
 		return nil, errCaptureCanceled
 	}
 	return data, err
+}
+
+func (macDesktop) hasScreenCaptureAccess() bool {
+	if loadMac() != nil || cgPreflightScreenCapture == nil {
+		return true
+	}
+	return cgPreflightScreenCapture()
+}
+
+// displayTopSafeInset returns the top safe-area inset (e.g. MacBook Pro camera
+// notch height) in logical points for the macOS display matching displayID.
+// Must be called on the main thread when displayID != 0.
+func displayTopSafeInset(displayID int64) int {
+	if displayID == 0 || loadMac() != nil || msgEdgeInsets == nil {
+		return 0
+	}
+	var inset int
+	withPool(func() {
+		screens := class("NSScreen").Send(sel("screens"))
+		if screens == 0 {
+			return
+		}
+		n := objc.Send[uint](screens, sel("count"))
+		key := nsString("NSScreenNumber")
+		safeSel := sel("safeAreaInsets")
+		for i := range n {
+			scr := screens.Send(sel("objectAtIndex:"), i)
+			if scr == 0 {
+				continue
+			}
+			desc := scr.Send(sel("deviceDescription"))
+			if desc == 0 {
+				continue
+			}
+			num := desc.Send(sel("objectForKey:"), key)
+			if num == 0 {
+				continue
+			}
+			if int64(objc.Send[uint32](num, sel("unsignedIntValue"))) != displayID {
+				continue
+			}
+			if objc.Send[bool](scr, sel("respondsToSelector:"), safeSel) {
+				insets := msgEdgeInsets(scr, safeSel)
+				if insets.Top > 0 {
+					inset = int(math.Ceil(insets.Top))
+				}
+			}
+			break
+		}
+	})
+	return inset
 }
 
 func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error) {

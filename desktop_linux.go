@@ -133,3 +133,5 @@ func (linuxDesktop) recognizeText(context.Context, []byte) (string, error) {
 func (linuxDesktop) watchMouse(func(string)) (func(), error) { return nil, errors.ErrUnsupported }
 
 func elevateCaptureOverlayWindow(*mygo.Window, mygo.Rectangle) {}
+
+func displayTopSafeInset(int64) int { return 0 }

@@ -217,7 +217,7 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 	history := newHistoryStore(opts.DataDir)
 	_ = history.Prune(cfg)
 	catalog := newModelCatalog(opts.DataDir, opts.CatalogURL, opts.HTTPClient, opts.DisableCatalog)
-	return &Core{
+	c := &Core{
 		store:            store,
 		engine:           engine,
 		registry:         registry,
@@ -226,7 +226,28 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 		catalog:          catalog,
 		disableDiscovery: opts.DisableDiscovery,
 		discoveryClient:  opts.HTTPClient,
-	}, nil
+	}
+	history.setSecretProvider(c.activeSecretValues)
+	return c, nil
+}
+
+func (c *Core) activeSecretValues() []string {
+	if c == nil || c.store == nil || c.store.secrets == nil {
+		return nil
+	}
+	if v, ok := c.store.secrets.(*Vault); ok {
+		return v.CachedSecretValues()
+	}
+	cfg := c.store.Snapshot().Config
+	out := make([]string, 0, len(cfg.Providers))
+	for _, p := range cfg.Providers {
+		if raw, err := c.store.secrets.Get(p.SecretKey()); err == nil {
+			if s := strings.TrimSpace(string(raw)); len(s) >= 8 {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 // OpenDataDir opens the production core rooted at dir, preserving the

@@ -179,16 +179,7 @@ func (a *app) showHistory() {
 	}
 	st := newHistoryState(a)
 	a.history = st
-	unsub := a.kernel.SubscribeHistory(func() {
-		if a.historyWin != nil && !a.historyWin.IsDestroyed() {
-			a.historyWin.Update(func() {
-				if a.history != nil {
-					a.history.refresh(a)
-				}
-			})
-		}
-	})
-	a.historyWin = mygo.NewWindow(mygo.WindowOptions{
+	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     locales.HistoryWindowTitle(appName()),
 		Width:     historyWidth,
 		Height:    historyHeight,
@@ -196,10 +187,20 @@ func (a *app) showHistory() {
 		MinHeight: 520,
 		Content:   ui.View(func() { a.historyView(st) }),
 	})
-	a.historyWin.OnClose(func(*mygo.CloseEvent) {
+	a.historyWin = win
+	unsub := a.kernel.SubscribeHistory(func() {
+		win.Update(func() {
+			if a.historyWin == win && !win.IsDestroyed() && a.history == st {
+				st.refresh(a)
+			}
+		})
+	})
+	win.OnClose(func(*mygo.CloseEvent) {
 		unsub()
-		a.historyWin = nil
-		a.history = nil
+		if a.historyWin == win {
+			a.historyWin = nil
+			a.history = nil
+		}
 	})
 }
 
@@ -1002,23 +1003,6 @@ func historyRetentionDaysLabel(days int) string {
 	return locales.AdvancedHistoryDaysOption(strconv.Itoa(days))
 }
 
-func historyRetentionDaysOptions() []string {
-	out := make([]string, len(historyRetentionDaysValues))
-	for i, d := range historyRetentionDaysValues {
-		out[i] = historyRetentionDaysLabel(d)
-	}
-	return out
-}
-
-func parseHistoryRetentionDaysLabel(label string) int {
-	for _, d := range historyRetentionDaysValues {
-		if historyRetentionDaysLabel(d) == label {
-			return d
-		}
-	}
-	return core.DefaultHistoryRetentionDays
-}
-
 func historyMaxEntriesLabel(n int) string {
 	if n < 0 {
 		return locales.AdvancedHistoryUnlimited()
@@ -1026,19 +1010,50 @@ func historyMaxEntriesLabel(n int) string {
 	return locales.AdvancedHistoryEntriesOption(strconv.Itoa(n))
 }
 
-func historyMaxEntriesOptions() []string {
-	out := make([]string, len(historyMaxEntriesValues))
-	for i, n := range historyMaxEntriesValues {
-		out[i] = historyMaxEntriesLabel(n)
-	}
-	return out
-}
-
-func parseHistoryMaxEntriesLabel(label string) int {
-	for _, n := range historyMaxEntriesValues {
-		if historyMaxEntriesLabel(n) == label {
-			return n
+// intSelect renders a locale-safe drop-down bound directly to an integer signal
+// so switching UI languages updates the displayed text without ever reparsing
+// or resetting the underlying numeric setting.
+func intSelect(selected *ui.Signal[int], values []int, labelOf func(int) string, ariaLabel func() string, extra ...s.Attr) ui.Element {
+	sel := ui.SelectBase(selected)
+	attrs := append([]s.Attr{
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8),
+		s.Padding(6, 10), s.Radius(8), s.MinHeight(30),
+		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Cursor(s.CursorPointer),
+	}, extra...)
+	el := sel.Trigger.Label(ariaLabel).Style(attrs...)
+	el.Children(func() {
+		ui.Text(func() string { return labelOf(selected.Get()) }).Style(s.SingleLine(true))
+		ui.Text("▾").Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Padding(4), s.Radius(8), s.MinWidth(130),
+			s.Background(s.Palette.Surface),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			cardShadow,
+		)
+		for _, v := range values {
+			val := v
+			lbl := labelOf(val)
+			sel.Item(val).Label(lbl).Style(
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
+				s.Padding(6, 10), s.Radius(6), s.FontSize(12),
+				s.TextColor(s.Palette.Text),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Cursor(s.CursorPointer),
+			).Children(func() {
+				ui.Text(func() string {
+					if selected.Get() == val {
+						return "✓"
+					}
+					return ""
+				}).Style(s.Width(12), s.NoShrink(true))
+				ui.Text(lbl).Style(s.NoWrap(true))
+			})
 		}
-	}
-	return core.DefaultHistoryMaxEntries
+	})
+	return el
 }

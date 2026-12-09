@@ -726,10 +726,17 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 	}
 	initialSlot, _, _ := resolveSlot()
 	resolvedFlow := a.resolveCaptureFlow(initialSlot, flowID)
+	// Snapshot HUD flows on the UI thread before spawning the capture goroutine.
+	hudFlows := a.imageFlowsForHUD(resolvedFlow)
 	dc, useFreezeOverlay := a.desk.(displayCapturer)
+	if useFreezeOverlay {
+		if checker, ok := a.desk.(screenCaptureAccessChecker); ok && !checker.hasScreenCaptureAccess() {
+			useFreezeOverlay = false
+		}
+	}
 	if !useFreezeOverlay || a.captureOverlay == nil {
 		if a.showCaptureHUD != nil {
-			a.showCaptureHUD(resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+			a.showCaptureHUD(resolvedFlow.ID, hudFlows)
 		}
 	}
 
@@ -744,7 +751,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 			err          error
 		)
 		if useFreezeOverlay && a.captureOverlay != nil {
-			img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, a.imageFlowsForHUD(resolvedFlow))
+			img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, hudFlows)
 		} else {
 			img, err = a.desk.captureRegion(ctx)
 		}

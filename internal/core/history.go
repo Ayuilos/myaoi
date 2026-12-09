@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -166,17 +168,90 @@ func safeHistoryImageName(name string) bool {
 	return filepath.Base(name) == name
 }
 
+const (
+	maxHistoryFieldBytes        = 256 * 1024
+	maxHistoryStepFieldBytes    = 64 * 1024
+	maxHistoryStepDupInputBytes = 4 * 1024
+)
+
+var (
+	reHistAuthHeader = regexp.MustCompile(`(?i)((?:authorization|proxy-authorization)\s*:\s*(?:bearer|basic|token|api[-_]?key)\s+)[^\s"',;]+`)
+	reHistBearer     = regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._\-~+/]{12,}=*`)
+	reHistAPIKeyKV   = regexp.MustCompile(`(?i)((?:x-api-key|api[-_]?key|access[-_]?token)\s*[:=]\s*["']?)[A-Za-z0-9._\-]{12,}`)
+	reHistKeyPrefix  = regexp.MustCompile(`\b(?:sk-(?:proj-|ant-|or-v1-|live-|test-)?[A-Za-z0-9_\-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|AKIA[0-9A-Z]{16})\b`)
+)
+
+func truncateHistoryText(s string, maxBytes int) string {
+	if maxBytes <= 0 || len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "\n…[truncated]"
+}
+
+func redactHistorySecrets(s string, known []string) string {
+	if s == "" {
+		return ""
+	}
+	if len(known) > 0 {
+		for _, secret := range known {
+			if len(secret) >= 8 && strings.Contains(s, secret) {
+				s = strings.ReplaceAll(s, secret, "[REDACTED]")
+			}
+		}
+	}
+	s = reHistAuthHeader.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reHistBearer.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reHistAPIKeyKV.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reHistKeyPrefix.ReplaceAllString(s, "[REDACTED]")
+	return s
+}
+
+func prepareKnownSecrets(raw []string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, s := range raw {
+		s = strings.TrimSpace(s)
+		if len(s) < 8 {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		if c := cmp.Compare(len(b), len(a)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a, b)
+	})
+	return out
+}
+
 func historyMonthKey(t time.Time) string {
-	return t.Local().Format("2006-01")
+	return t.UTC().Format("2006-01")
 }
 
 // historyStore manages thread-safe in-memory and monthly JSONL persistence of
 // AI execution history. When dataDir is empty, it runs purely in memory.
 type historyStore struct {
-	mu        sync.RWMutex
-	dir       string // $dataDir/history (empty in memory mode)
-	entries   []HistoryEntry
-	memImages map[string][]byte
+	mu               sync.RWMutex
+	dir              string // $dataDir/history (empty in memory mode)
+	entries          []HistoryEntry
+	memImages        map[string][]byte
+	entrySourceMonth map[string]string
+	dupSourceMonths  map[string][]string
+	unreadableMonths map[string]bool
+	corruptMonths    map[string]bool
+	secretProvider   func() []string
 
 	subMu   sync.Mutex
 	nextSub int
@@ -185,8 +260,12 @@ type historyStore struct {
 
 func newHistoryStore(dataDir string) *historyStore {
 	hs := &historyStore{
-		memImages: map[string][]byte{},
-		subs:      map[int]func(){},
+		memImages:        map[string][]byte{},
+		entrySourceMonth: map[string]string{},
+		dupSourceMonths:  map[string][]string{},
+		unreadableMonths: map[string]bool{},
+		corruptMonths:    map[string]bool{},
+		subs:             map[int]func(){},
 	}
 	if strings.TrimSpace(dataDir) != "" {
 		hs.dir = filepath.Join(dataDir, "history")
@@ -195,30 +274,61 @@ func newHistoryStore(dataDir string) *historyStore {
 	return hs
 }
 
+func (h *historyStore) setSecretProvider(fn func() []string) {
+	h.mu.Lock()
+	h.secretProvider = fn
+	h.mu.Unlock()
+}
+
 func (h *historyStore) loadDisk() {
 	files, err := os.ReadDir(h.dir)
 	if err != nil {
 		return
 	}
+	slices.SortFunc(files, func(a, b os.DirEntry) int {
+		return cmp.Compare(a.Name(), b.Name())
+	})
 	var all []HistoryEntry
+	seenIdx := map[string]int{}
 	for _, f := range files {
 		if f.IsDir() || !strings.HasSuffix(f.Name(), ".jsonl") {
 			continue
 		}
+		fileMonth := strings.TrimSuffix(f.Name(), ".jsonl")
 		fp, err := os.Open(filepath.Join(h.dir, f.Name()))
 		if err != nil {
+			h.unreadableMonths[fileMonth] = true
 			continue
 		}
-		sc := bufio.NewScanner(fp)
-		sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if line == "" {
-				continue
+		rd := bufio.NewReaderSize(fp, 64*1024)
+		for {
+			rawLine, readErr := rd.ReadBytes('\n')
+			if len(rawLine) > 0 {
+				line := strings.TrimSpace(string(rawLine))
+				if line != "" {
+					var e HistoryEntry
+					if json.Unmarshal([]byte(line), &e) == nil && e.ID != "" {
+						if idx, exists := seenIdx[e.ID]; exists {
+							e.Starred = e.Starred || all[idx].Starred
+							if prevMonth := h.entrySourceMonth[e.ID]; prevMonth != "" && prevMonth != fileMonth {
+								h.dupSourceMonths[e.ID] = append(h.dupSourceMonths[e.ID], prevMonth)
+							}
+							all[idx] = e
+						} else {
+							seenIdx[e.ID] = len(all)
+							all = append(all, e)
+						}
+						h.entrySourceMonth[e.ID] = fileMonth
+					} else {
+						h.corruptMonths[fileMonth] = true
+					}
+				}
 			}
-			var e HistoryEntry
-			if json.Unmarshal([]byte(line), &e) == nil && e.ID != "" {
-				all = append(all, e)
+			if readErr != nil {
+				if !errors.Is(readErr, io.EOF) {
+					h.unreadableMonths[fileMonth] = true
+				}
+				break
 			}
 		}
 		_ = fp.Close()
@@ -279,9 +389,31 @@ func (h *historyStore) deleteImageLocked(name string) {
 	_ = os.Remove(h.imagePath(name))
 }
 
+func (h *historyStore) markEntryMonthsLocked(e HistoryEntry, dirty map[string]bool) {
+	dirty[historyMonthKey(e.CreatedAt)] = true
+	if src := h.entrySourceMonth[e.ID]; src != "" {
+		dirty[src] = true
+	}
+	for _, dup := range h.dupSourceMonths[e.ID] {
+		if dup != "" {
+			dirty[dup] = true
+		}
+	}
+}
+
+func (h *historyStore) forgetEntryMonthsLocked(id string) {
+	delete(h.entrySourceMonth, id)
+	delete(h.dupSourceMonths, id)
+}
+
 func (h *historyStore) rewriteMonthsLocked(months map[string]bool) error {
 	if h.dir == "" || len(months) == 0 {
 		return nil
+	}
+	for m := range months {
+		if h.unreadableMonths[m] {
+			return fmt.Errorf("历史月份文件 %s 读取不完整，拒绝覆盖以防数据丢失", m)
+		}
 	}
 	if err := os.MkdirAll(h.dir, 0o700); err != nil {
 		return err
@@ -295,6 +427,15 @@ func (h *historyStore) rewriteMonthsLocked(months map[string]bool) error {
 	}
 	for m := range months {
 		path := h.monthPath(m)
+		if h.corruptMonths[m] {
+			bak := path + ".bak"
+			if _, err := os.Stat(bak); errors.Is(err, fs.ErrNotExist) {
+				if raw, rerr := os.ReadFile(path); rerr == nil {
+					_ = os.WriteFile(bak, raw, 0o600)
+				}
+			}
+			delete(h.corruptMonths, m)
+		}
 		items := byMonth[m]
 		if len(items) == 0 {
 			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -318,6 +459,10 @@ func (h *historyStore) rewriteMonthsLocked(months map[string]bool) error {
 		}
 		if err := os.Rename(tmp, path); err != nil {
 			return err
+		}
+		for _, item := range items {
+			h.entrySourceMonth[item.ID] = m
+			delete(h.dupSourceMonths, item.ID)
 		}
 	}
 	return nil
@@ -387,20 +532,48 @@ func (h *historyStore) Append(entry HistoryEntry, imagePNG []byte, cfg Config) H
 		}
 	}
 
+	// Read secretProvider outside h.mu so we never hold h.mu while inspecting secrets.
+	h.mu.RLock()
+	secretFn := h.secretProvider
+	h.mu.RUnlock()
+	var knownSecrets []string
+	if secretFn != nil {
+		knownSecrets = prepareKnownSecrets(secretFn())
+	}
+
+	origInput := entry.InputText
+	entry.InputText = truncateHistoryText(redactHistorySecrets(entry.InputText, knownSecrets), maxHistoryFieldBytes)
+	entry.OutputText = truncateHistoryText(redactHistorySecrets(entry.OutputText, knownSecrets), maxHistoryFieldBytes)
+	entry.ErrText = truncateHistoryText(redactHistorySecrets(entry.ErrText, knownSecrets), maxHistoryFieldBytes)
+	for i := range entry.Steps {
+		st := &entry.Steps[i]
+		if st.InputText == origInput && len(st.InputText) > maxHistoryStepDupInputBytes {
+			st.InputText = ""
+		} else {
+			st.InputText = truncateHistoryText(redactHistorySecrets(st.InputText, knownSecrets), maxHistoryStepFieldBytes)
+		}
+		st.Prompt = truncateHistoryText(redactHistorySecrets(st.Prompt, knownSecrets), maxHistoryStepFieldBytes)
+		st.OutputText = truncateHistoryText(redactHistorySecrets(st.OutputText, knownSecrets), maxHistoryStepFieldBytes)
+		st.ErrText = truncateHistoryText(redactHistorySecrets(st.ErrText, knownSecrets), maxHistoryStepFieldBytes)
+	}
+
 	h.mu.Lock()
 	if cfg.HistorySaveScreenshots && len(imagePNG) > 0 {
 		imgName := entry.ID + ".png"
-		if h.dir == "" {
-			h.memImages[imgName] = append([]byte(nil), imagePNG...)
-			entry.ImageFile = imgName
-		} else if err := os.MkdirAll(filepath.Join(h.dir, "images"), 0o700); err == nil {
-			if err := os.WriteFile(h.imagePath(imgName), imagePNG, 0o600); err == nil {
+		if safeHistoryImageName(imgName) {
+			if h.dir == "" {
+				h.memImages[imgName] = append([]byte(nil), imagePNG...)
 				entry.ImageFile = imgName
+			} else if err := os.MkdirAll(filepath.Join(h.dir, "images"), 0o700); err == nil {
+				if err := os.WriteFile(h.imagePath(imgName), imagePNG, 0o600); err == nil {
+					entry.ImageFile = imgName
+				}
 			}
 		}
 	}
 	stored := copyHistoryEntry(entry)
 	h.entries = append([]HistoryEntry{stored}, h.entries...)
+	h.entrySourceMonth[stored.ID] = historyMonthKey(stored.CreatedAt)
 	_ = h.appendLineLocked(stored)
 	h.pruneLocked(cfg, now)
 	h.mu.Unlock()
@@ -415,17 +588,41 @@ func (h *historyStore) pruneLocked(cfg Config, now time.Time) bool {
 	if hs.RetentionDays > 0 {
 		cutoff = now.AddDate(0, 0, -hs.RetentionDays)
 	}
+	maxExternal := 0
+	if hs.MaxEntries > 0 {
+		maxExternal = max(100, hs.MaxEntries/4)
+	}
 	kept := make([]HistoryEntry, 0, len(h.entries))
 	dirtyMonths := map[string]bool{}
 	removed := false
+	localUnstarred := 0
+	extUnstarred := 0
 	for _, e := range h.entries {
+		// Starred entries are exempt from automatic retention and cap pruning.
+		if e.Starred {
+			kept = append(kept, e)
+			continue
+		}
 		expired := !cutoff.IsZero() && e.CreatedAt.Before(cutoff)
-		overflow := hs.MaxEntries > 0 && len(kept) >= hs.MaxEntries
+		overflow := false
+		if hs.MaxEntries > 0 {
+			if e.Kind == HistoryKindExternal {
+				overflow = extUnstarred >= maxExternal
+			} else {
+				overflow = localUnstarred >= hs.MaxEntries
+			}
+		}
 		if expired || overflow {
 			removed = true
-			dirtyMonths[historyMonthKey(e.CreatedAt)] = true
+			h.markEntryMonthsLocked(e, dirtyMonths)
+			h.forgetEntryMonthsLocked(e.ID)
 			h.deleteImageLocked(e.ImageFile)
 			continue
+		}
+		if e.Kind == HistoryKindExternal {
+			extUnstarred++
+		} else {
+			localUnstarred++
 		}
 		kept = append(kept, e)
 	}
@@ -446,6 +643,15 @@ func (h *historyStore) Prune(cfg Config) error {
 	return nil
 }
 
+func validHistoryFilter(filter string) bool {
+	switch strings.TrimSpace(filter) {
+	case "", "all", "starred", "translate_rewrite", "ocr", "flow", "system_external":
+		return true
+	default:
+		return false
+	}
+}
+
 func matchesHistoryFilter(e HistoryEntry, filter string) bool {
 	switch strings.TrimSpace(filter) {
 	case "", "all":
@@ -461,7 +667,7 @@ func matchesHistoryFilter(e HistoryEntry, filter string) bool {
 	case "system_external":
 		return e.Kind == HistoryKindSystem || e.Kind == HistoryKindExternal
 	default:
-		return true
+		return false
 	}
 }
 
@@ -524,12 +730,19 @@ func (h *historyStore) SetStarred(id string, starred bool) error {
 		h.mu.Unlock()
 		return errors.New("历史记录不存在")
 	}
+	prev := h.entries[idx].Starred
 	h.entries[idx].Starred = starred
-	month := historyMonthKey(h.entries[idx].CreatedAt)
-	err := h.rewriteMonthsLocked(map[string]bool{month: true})
+	dirty := map[string]bool{}
+	h.markEntryMonthsLocked(h.entries[idx], dirty)
+	err := h.rewriteMonthsLocked(dirty)
+	if err != nil {
+		h.entries[idx].Starred = prev
+		h.mu.Unlock()
+		return err
+	}
 	h.mu.Unlock()
 	h.notify()
-	return err
+	return nil
 }
 
 func (h *historyStore) Delete(id string) error {
@@ -540,39 +753,55 @@ func (h *historyStore) Delete(id string) error {
 		return nil
 	}
 	e := h.entries[idx]
+	dirty := map[string]bool{}
+	h.markEntryMonthsLocked(e, dirty)
 	h.entries = slices.Delete(h.entries, idx, idx+1)
+	if err := h.rewriteMonthsLocked(dirty); err != nil {
+		h.entries = slices.Insert(h.entries, idx, e)
+		h.mu.Unlock()
+		return err
+	}
+	h.forgetEntryMonthsLocked(e.ID)
 	h.deleteImageLocked(e.ImageFile)
-	month := historyMonthKey(e.CreatedAt)
-	err := h.rewriteMonthsLocked(map[string]bool{month: true})
 	h.mu.Unlock()
 	h.notify()
-	return err
+	return nil
 }
 
 func (h *historyStore) Clear(filter string) error {
+	if !validHistoryFilter(filter) {
+		return fmt.Errorf("无效的历史筛选条件: %q", filter)
+	}
 	h.mu.Lock()
 	dirtyMonths := map[string]bool{}
 	kept := make([]HistoryEntry, 0, len(h.entries))
-	removed := false
+	var removedEntries []HistoryEntry
 	for _, e := range h.entries {
 		if matchesHistoryFilter(e, filter) {
-			removed = true
-			dirtyMonths[historyMonthKey(e.CreatedAt)] = true
-			h.deleteImageLocked(e.ImageFile)
+			removedEntries = append(removedEntries, e)
+			h.markEntryMonthsLocked(e, dirtyMonths)
 			continue
 		}
 		kept = append(kept, e)
 	}
-	var err error
-	if removed {
-		h.entries = kept
-		err = h.rewriteMonthsLocked(dirtyMonths)
+	if len(removedEntries) == 0 {
+		h.mu.Unlock()
+		return nil
+	}
+	prev := h.entries
+	h.entries = kept
+	if err := h.rewriteMonthsLocked(dirtyMonths); err != nil {
+		h.entries = prev
+		h.mu.Unlock()
+		return err
+	}
+	for _, e := range removedEntries {
+		h.forgetEntryMonthsLocked(e.ID)
+		h.deleteImageLocked(e.ImageFile)
 	}
 	h.mu.Unlock()
-	if removed {
-		h.notify()
-	}
-	return err
+	h.notify()
+	return nil
 }
 
 func (h *historyStore) ReadImage(id string) ([]byte, error) {

@@ -146,11 +146,12 @@ type settingsState struct {
 	appsLoaded               bool
 	histEnabled              *ui.Signal[bool]
 	histSaveShot             *ui.Signal[bool]
-	histRetDaysLabel         *ui.Signal[string]
-	histMaxLabel             *ui.Signal[string]
+	histRetDays              *ui.Signal[int]
+	histMaxEntries           *ui.Signal[int]
 	histCount                *ui.Signal[int]
 	histConfirmClear         *ui.Signal[bool]
 	histStatus               *ui.Signal[string]
+	syncingHistory           bool
 	ocrEngine, theme, fontSz *ui.Signal[int]
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
@@ -299,8 +300,8 @@ func newSettingsState(a *app) *settingsState {
 		appIconTick:       ui.NewSignal(0),
 		histEnabled:       ui.NewSignal(!cfg.HistoryPaused),
 		histSaveShot:      ui.NewSignal(cfg.HistorySaveScreenshots),
-		histRetDaysLabel:  ui.NewSignal(historyRetentionDaysLabel(cfg.HistorySettings().RetentionDays)),
-		histMaxLabel:      ui.NewSignal(historyMaxEntriesLabel(cfg.HistorySettings().MaxEntries)),
+		histRetDays:       ui.NewSignal(cfg.HistorySettings().RetentionDays),
+		histMaxEntries:    ui.NewSignal(cfg.HistorySettings().MaxEntries),
 		histCount:         ui.NewSignal(a.kernel.HistoryStats().TotalAll),
 		histConfirmClear:  ui.NewSignal(false),
 		histStatus:        ui.NewSignal(""),
@@ -1182,11 +1183,11 @@ func (a *app) advancedTab(st *settingsState) {
 			ui.Column().Style(rowLabel).Children(func() {
 				ui.Text(locales.AdvancedHistoryRetentionDays).Style(s.FontSize(13))
 			})
-			ui.Select(st.histRetDaysLabel, historyRetentionDaysOptions).Label(locales.AdvancedHistoryRetentionDays).Style(s.MinWidth(130), s.FontSize(12))
+			intSelect(st.histRetDays, historyRetentionDaysValues, historyRetentionDaysLabel, locales.AdvancedHistoryRetentionDays, s.MinWidth(130), s.FontSize(12))
 			ui.Column().Style(s.Padding(0, 0, 0, 12)).Children(func() {
 				ui.Text(locales.AdvancedHistoryMaxEntries).Style(s.FontSize(13))
 			})
-			ui.Select(st.histMaxLabel, historyMaxEntriesOptions).Label(locales.AdvancedHistoryMaxEntries).Style(s.MinWidth(120), s.FontSize(12))
+			intSelect(st.histMaxEntries, historyMaxEntriesValues, historyMaxEntriesLabel, locales.AdvancedHistoryMaxEntries, s.MinWidth(120), s.FontSize(12))
 		})
 		ui.Divider()
 		ui.Row().Style(settingRow).Children(func() {
@@ -1220,11 +1221,14 @@ func (a *app) advancedTab(st *settingsState) {
 		})
 	})
 	saveHist := func() {
+		if st.syncingHistory {
+			return
+		}
 		hs := core.HistorySettings{
 			Paused:          !st.histEnabled.Peek(),
 			SaveScreenshots: st.histSaveShot.Peek(),
-			RetentionDays:   parseHistoryRetentionDaysLabel(st.histRetDaysLabel.Peek()),
-			MaxEntries:      parseHistoryMaxEntriesLabel(st.histMaxLabel.Peek()),
+			RetentionDays:   st.histRetDays.Peek(),
+			MaxEntries:      st.histMaxEntries.Peek(),
 		}
 		if err := a.kernel.SetHistorySettings(hs); err == nil {
 			st.histCount.Set(a.kernel.HistoryStats().TotalAll)
@@ -1232,8 +1236,8 @@ func (a *app) advancedTab(st *settingsState) {
 	}
 	ui.Watch(st.histEnabled.Get, func(_, _ bool) { saveHist() })
 	ui.Watch(st.histSaveShot.Get, func(_, _ bool) { saveHist() })
-	ui.Watch(st.histRetDaysLabel.Get, func(_, _ string) { saveHist() })
-	ui.Watch(st.histMaxLabel.Get, func(_, _ string) { saveHist() })
+	ui.Watch(st.histRetDays.Get, func(_, _ int) { saveHist() })
+	ui.Watch(st.histMaxEntries.Get, func(_, _ int) { saveHist() })
 
 	// Tier 2: Local External CLI / Agent Integration (medium risk, amber caution card)
 	ui.Row().Style(sectionHeadRow).Children(func() {
@@ -2663,12 +2667,14 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		st.extEnabled.Set(cfg.ExternalAPIEnabled)
 	}
 	if st.histEnabled != nil {
+		st.syncingHistory = true
 		hs := cfg.HistorySettings()
 		st.histEnabled.Set(!hs.Paused)
 		st.histSaveShot.Set(hs.SaveScreenshots)
-		st.histRetDaysLabel.Set(historyRetentionDaysLabel(hs.RetentionDays))
-		st.histMaxLabel.Set(historyMaxEntriesLabel(hs.MaxEntries))
+		st.histRetDays.Set(hs.RetentionDays)
+		st.histMaxEntries.Set(hs.MaxEntries)
 		st.histCount.Set(a.kernel.HistoryStats().TotalAll)
+		st.syncingHistory = false
 	}
 	if st.extProviders != nil {
 		st.extProviders.Set(append([]string(nil), cfg.ExternalProviders...))

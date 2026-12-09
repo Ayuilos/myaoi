@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
@@ -17,6 +18,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+const minCaptureSelSize float32 = 8
 
 // captureRect is a selection rectangle in logical display points.
 type captureRect struct {
@@ -217,6 +220,7 @@ type captureOverlayResult struct {
 
 type captureDisplayPane struct {
 	display      mygo.Display
+	topSafeInset int
 	rawPNG       []byte
 	bmp          *ui.Bitmap
 	imgW, imgH   int
@@ -282,7 +286,8 @@ func (p *captureDisplayPane) view() {
 		}
 	})
 	confirm := func() {
-		if p.hasSel.Peek() && p.onConfirm != nil {
+		r := p.sel.Peek()
+		if p.hasSel.Peek() && r.W >= minCaptureSelSize && r.H >= minCaptureSelSize && p.onConfirm != nil {
 			p.onConfirm(p)
 		}
 	}
@@ -351,9 +356,7 @@ func (p *captureDisplayPane) view() {
 					return
 				}
 				if p.hasSel.Peek() && ev.Clicks >= 2 && hitTestCaptureRect(p.sel.Peek(), ev.X, ev.Y) == dragMove {
-					if p.onConfirm != nil {
-						p.onConfirm(p)
-					}
+					confirm()
 					return
 				}
 				if p.onClearOthers != nil {
@@ -388,9 +391,20 @@ func (p *captureDisplayPane) view() {
 				p.dragging.Set(false)
 				p.dragMode = dragNone
 				cur := p.sel.Peek()
-				if mode == dragDraw && (cur.W < 8 || cur.H < 8) {
-					p.clearSelection()
-					return
+				if cur.W < minCaptureSelSize || cur.H < minCaptureSelSize {
+					if mode == dragDraw {
+						p.clearSelection()
+						return
+					}
+					// Restore the prior valid rectangle when a resize handle is dragged
+					// below the minimum confirmable size.
+					if p.dragOrig.W >= minCaptureSelSize && p.dragOrig.H >= minCaptureSelSize {
+						p.sel.Set(p.dragOrig)
+						cur = p.dragOrig
+					} else {
+						p.clearSelection()
+						return
+					}
 				}
 				p.hoverMode.Set(hitTestCaptureRect(cur, ev.X, ev.Y))
 			}
@@ -495,11 +509,14 @@ func (p *captureDisplayPane) view() {
 			})
 		})
 
+		topSafe := max(p.display.WorkArea.Y-p.display.Bounds.Y, p.topSafeInset)
+		hudTop := max(float32(16), float32(topSafe)+12)
+		hudClearBottom := hudTop + 44 + 8
+
 		// Layer 4: Top branded HUD pill (hidden while actively dragging so top edge is unobstructed)
 		ui.Show(func() bool { return !p.dragging.Get() }, func() {
 			hudW := min(float32(680), max(float32(420), maxW-32))
 			hudX := (maxW - hudW) / 2
-			hudTop := max(float32(16), float32(p.display.WorkArea.Y-p.display.Bounds.Y)+12)
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Top(hudTop), s.Left(hudX), s.Width(hudW), s.Height(44),
 				s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
@@ -549,7 +566,7 @@ func (p *captureDisplayPane) view() {
 				return
 			}
 			r := p.sel.Get()
-			if r.W < 8 || r.H < 8 {
+			if r.W < minCaptureSelSize || r.H < minCaptureSelSize {
 				return
 			}
 			const barW float32 = 276
@@ -559,8 +576,8 @@ func (p *captureDisplayPane) view() {
 			if barY+barH > maxH-12 {
 				barY = r.Y - barH - 10
 			}
-			if barY < 68 {
-				barY = clampFloat32(r.Y+r.H-barH-10, 68, max(68, maxH-barH-12))
+			if barY < hudClearBottom {
+				barY = clampFloat32(r.Y+r.H-barH-10, hudClearBottom, max(hudClearBottom, maxH-barH-12))
 			}
 
 			ui.Row().Style(
@@ -603,41 +620,132 @@ func (p *captureDisplayPane) view() {
 					btnIcon(iconCheck)
 					ui.Text(locales.CaptureOverlayConfirm).Style(s.NoWrap(true), s.MaxLines(1))
 				}).OnClick(func() {
-					if p.onConfirm != nil {
-						p.onConfirm(p)
-					}
+					confirm()
 				})
 			})
 		})
 	})
 }
 
+type captureOverlaySession struct {
+	gen      uint64
+	canceled atomic.Bool
+	finished atomic.Bool
+	mu       sync.Mutex
+	panes    []*captureDisplayPane
+	resCh    chan captureOverlayResult
+	closeFn  func([]*captureDisplayPane)
+}
+
+func (s *captureOverlaySession) closeWindowsAsync() {
+	s.mu.Lock()
+	cur := s.panes
+	s.panes = nil
+	s.mu.Unlock()
+	if len(cur) == 0 {
+		return
+	}
+	if s.closeFn != nil {
+		go s.closeFn(cur)
+		return
+	}
+	hasWin := false
+	for _, p := range cur {
+		if p.win != nil && !p.win.IsDestroyed() {
+			hasWin = true
+			break
+		}
+	}
+	if !hasWin {
+		return
+	}
+	go func(list []*captureDisplayPane) {
+		mygo.RunOnMain(func() {
+			for _, p := range list {
+				if p.win != nil && !p.win.IsDestroyed() {
+					p.win.Hide()
+					p.win.Close()
+				}
+			}
+		})
+	}(cur)
+}
+
+func (s *captureOverlaySession) deliver(res captureOverlayResult) {
+	if s.finished.CompareAndSwap(false, true) {
+		select {
+		case s.resCh <- res:
+		default:
+		}
+	}
+}
+
+func (s *captureOverlaySession) cancel() {
+	s.canceled.Store(true)
+	s.closeWindowsAsync()
+	s.deliver(captureOverlayResult{err: errCaptureCanceled})
+}
+
 // captureOverlay orchestrates multi-monitor frozen-screen interactive capture.
 type captureOverlay struct {
-	a     *app
-	mu    sync.Mutex
-	panes []*captureDisplayPane
-	close func()
+	a      *app
+	mu     sync.Mutex
+	gen    uint64
+	active *captureOverlaySession
+
+	// Optional hooks for deterministic headless lifecycle tests.
+	displaysFn      func() []mygo.Display
+	cursorDisplayFn func() mygo.Display
+	openWindowsFn   func(ctx context.Context, sess *captureOverlaySession, panes []*captureDisplayPane, cursorDisplay mygo.Display)
+	closeWindowsFn  func([]*captureDisplayPane)
 }
 
 func newCaptureOverlay(a *app) *captureOverlay {
 	return &captureOverlay{a: a}
 }
 
+func (co *captureOverlay) clearIfActive(sess *captureOverlaySession) {
+	co.mu.Lock()
+	if co.active == sess {
+		co.active = nil
+	}
+	co.mu.Unlock()
+}
+
 func (co *captureOverlay) cancelActive() {
 	co.mu.Lock()
-	fn := co.close
+	sess := co.active
+	co.active = nil
 	co.mu.Unlock()
-	if fn != nil {
-		fn()
+	if sess != nil {
+		sess.cancel()
 	}
 }
 
 func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlowID string, flows []core.Flow) ([]byte, string, error) {
-	co.cancelActive()
+	co.mu.Lock()
+	co.gen++
+	prev := co.active
+	sess := &captureOverlaySession{
+		gen:     co.gen,
+		resCh:   make(chan captureOverlayResult, 1),
+		closeFn: co.closeWindowsFn,
+	}
+	co.active = sess
+	co.mu.Unlock()
 
-	displays := mygo.Screen.Displays()
+	if prev != nil {
+		prev.cancel()
+	}
+
+	var displays []mygo.Display
+	if co.displaysFn != nil {
+		displays = co.displaysFn()
+	} else {
+		displays = mygo.Screen.Displays()
+	}
 	if len(displays) == 0 {
+		co.clearIfActive(sess)
 		return nil, activeFlowID, errors.New("no displays found")
 	}
 
@@ -660,7 +768,9 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	}
 	wg.Wait()
 
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || sess.canceled.Load() {
+		co.clearIfActive(sess)
+		sess.cancel()
 		return nil, activeFlowID, errCaptureCanceled
 	}
 
@@ -683,49 +793,24 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 			}
 			continue
 		}
-		bmp, err := ui.DecodeBitmap(sh.png)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
+		var bmp *ui.Bitmap
+		if co.openWindowsFn == nil {
+			bmp, err = ui.DecodeBitmap(sh.png)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
 			}
-			continue
 		}
 		panes = append(panes, newCaptureDisplayPane(sh.d, sh.png, bmp, cfgImg.Width, cfgImg.Height, activeFlowID, flows))
 	}
 	if len(panes) == 0 {
+		co.clearIfActive(sess)
 		if firstErr != nil {
 			return nil, activeFlowID, firstErr
 		}
 		return nil, activeFlowID, errCaptureCanceled
-	}
-
-	resCh := make(chan captureOverlayResult, 1)
-	var finishOnce sync.Once
-
-	destroyAll := func() {
-		co.mu.Lock()
-		cur := co.panes
-		co.panes = nil
-		co.close = nil
-		co.mu.Unlock()
-		if len(cur) == 0 {
-			return
-		}
-		mygo.RunOnMain(func() {
-			for _, p := range cur {
-				if p.win != nil && !p.win.IsDestroyed() {
-					p.win.Hide()
-					p.win.Close()
-				}
-			}
-		})
-	}
-
-	finish := func(res captureOverlayResult) {
-		finishOnce.Do(func() {
-			destroyAll()
-			resCh <- res
-		})
 	}
 
 	clearOthers := func(except *captureDisplayPane) {
@@ -741,76 +826,116 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	for _, p := range panes {
 		p.onClearOthers = clearOthers
 		p.onCancel = func() {
-			finish(captureOverlayResult{err: errCaptureCanceled})
+			co.clearIfActive(sess)
+			sess.cancel()
 		}
 		p.onConfirm = func(chosen *captureDisplayPane) {
 			sel := chosen.sel.Peek()
+			if sel.W < minCaptureSelSize || sel.H < minCaptureSelSize {
+				return
+			}
+			if !sess.finished.CompareAndSwap(false, true) {
+				sess.closeWindowsAsync()
+				return
+			}
+			sess.canceled.Store(true)
+			co.clearIfActive(sess)
 			fid := chosen.activeFlowID.Peek()
 			raw := chosen.rawPNG
 			dw, dh := chosen.display.Bounds.Width, chosen.display.Bounds.Height
-			// Close the frozen overlay immediately so screen unfreezes in <5ms,
-			// then crop the exact Retina pixels in pure Go.
-			destroyAll()
-			cropped, err := cropFrozenPNG(raw, dw, dh, sel)
-			finishOnce.Do(func() {
-				resCh <- captureOverlayResult{png: cropped, flowID: fid, err: err}
-			})
+			// Close the frozen overlay immediately so the UI unfreezes without waiting,
+			// then crop the exact Retina pixels off the main thread.
+			sess.closeWindowsAsync()
+			go func() {
+				cropped, err := cropFrozenPNG(raw, dw, dh, sel)
+				select {
+				case sess.resCh <- captureOverlayResult{png: cropped, flowID: fid, err: err}:
+				default:
+				}
+			}()
 		}
 	}
 
-	co.mu.Lock()
-	co.panes = panes
-	co.close = func() { finish(captureOverlayResult{err: errCaptureCanceled}) }
-	co.mu.Unlock()
+	var cursorDisplay mygo.Display
+	if co.cursorDisplayFn != nil {
+		cursorDisplay = co.cursorDisplayFn()
+	} else {
+		cursorDisplay = mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	}
 
-	cursorDisplay := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	mygo.RunOnMain(func() {
-		var focusWin *mygo.Window
-		for _, p := range panes {
-			pane := p
-			w := mygo.NewWindow(mygo.WindowOptions{
-				Title:         appName(),
-				Panel:         true,
-				Hidden:        true,
-				Frameless:     true,
-				DisableShadow: true,
-				DisableResize: true,
-				AlwaysOnTop:   true,
-				X:             pane.display.Bounds.X,
-				Y:             pane.display.Bounds.Y,
-				Width:         pane.display.Bounds.Width,
-				Height:        pane.display.Bounds.Height,
-				Content:       ui.View(pane.view),
-			})
-			pane.win = w
-			elevateCaptureOverlayWindow(w, pane.display.Bounds)
-			if pane.display.ID == cursorDisplay.ID || focusWin == nil {
-				focusWin = w
+	if co.openWindowsFn != nil {
+		co.openWindowsFn(ctx, sess, panes, cursorDisplay)
+	} else {
+		mygo.RunOnMain(func() {
+			if sess.canceled.Load() || ctx.Err() != nil {
+				return
 			}
-		}
-		for _, p := range panes {
-			if p.win != nil && !p.win.IsDestroyed() {
-				if p.win == focusWin {
-					p.win.Show()
-				} else {
-					p.win.ShowInactive()
-				}
-				if p.win.Bounds() != p.display.Bounds {
-					p.win.SetBounds(p.display.Bounds)
+			var focusWin *mygo.Window
+			created := make([]*mygo.Window, 0, len(panes))
+			for _, p := range panes {
+				pane := p
+				pane.topSafeInset = displayTopSafeInset(pane.display.ID)
+				w := mygo.NewWindow(mygo.WindowOptions{
+					Title:         appName(),
+					Panel:         true,
+					Hidden:        true,
+					Frameless:     true,
+					DisableShadow: true,
+					DisableResize: true,
+					AlwaysOnTop:   true,
+					X:             pane.display.Bounds.X,
+					Y:             pane.display.Bounds.Y,
+					Width:         pane.display.Bounds.Width,
+					Height:        pane.display.Bounds.Height,
+					Content:       ui.View(pane.view),
+				})
+				pane.win = w
+				created = append(created, w)
+				elevateCaptureOverlayWindow(w, pane.display.Bounds)
+				if pane.display.ID == cursorDisplay.ID || focusWin == nil {
+					focusWin = w
 				}
 			}
-		}
-		if focusWin != nil && !focusWin.IsDestroyed() {
-			focusWin.Focus()
-		}
-	})
+			sess.mu.Lock()
+			if sess.canceled.Load() || ctx.Err() != nil {
+				sess.mu.Unlock()
+				for _, w := range created {
+					if w != nil && !w.IsDestroyed() {
+						w.Hide()
+						w.Close()
+					}
+				}
+				return
+			}
+			sess.panes = panes
+			sess.mu.Unlock()
+
+			for _, p := range panes {
+				if p.win != nil && !p.win.IsDestroyed() {
+					if p.win == focusWin {
+						p.win.Show()
+					} else {
+						p.win.ShowInactive()
+					}
+					if p.win.Bounds() != p.display.Bounds {
+						p.win.SetBounds(p.display.Bounds)
+					}
+				}
+			}
+			if focusWin != nil && !focusWin.IsDestroyed() {
+				focusWin.Focus()
+			}
+		})
+	}
 
 	select {
-	case res := <-resCh:
+	case res := <-sess.resCh:
+		co.clearIfActive(sess)
 		return res.png, res.flowID, res.err
 	case <-ctx.Done():
-		finish(captureOverlayResult{err: errCaptureCanceled})
-		res := <-resCh
+		co.clearIfActive(sess)
+		sess.cancel()
+		res := <-sess.resCh
 		return res.png, res.flowID, res.err
 	}
 }

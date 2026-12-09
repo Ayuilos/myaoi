@@ -2,10 +2,15 @@ package core
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 type historyMemSecrets map[string][]byte
@@ -255,5 +260,227 @@ func TestSafeHistoryImageNameRejectsTraversal(t *testing.T) {
 	}
 	if !safeHistoryImageName("20261209T100000-1.png") {
 		t.Errorf("valid image name rejected")
+	}
+}
+
+func TestHistoryLargeLineAndCorruptLinePreserveData(t *testing.T) {
+	dir := t.TempDir()
+	histDir := filepath.Join(dir, "history")
+	if err := os.MkdirAll(histDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ts1 := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	ts2 := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	bigEntry := HistoryEntry{
+		ID:        "big-line-1",
+		CreatedAt: ts1,
+		Kind:      HistoryKindTranslate,
+		Status:    HistoryStatusOK,
+		Title:     "Big Line",
+		InputText: strings.Repeat("A", 5*1024*1024), // > 4 MB
+	}
+	afterEntry := HistoryEntry{
+		ID:         "after-big-2",
+		CreatedAt:  ts2,
+		Kind:       HistoryKindTranslate,
+		Status:     HistoryStatusOK,
+		Title:      "After Big",
+		InputText:  "still visible after 5MB line",
+		OutputText: "ok",
+	}
+	b1, _ := json.Marshal(bigEntry)
+	b2, _ := json.Marshal(afterEntry)
+	monthFile := filepath.Join(histDir, "2026-12.jsonl")
+	raw := string(b1) + "\n{corrupt-json-line\n" + string(b2) + "\n"
+	if err := os.WriteFile(monthFile, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	hs := newHistoryStore(dir)
+	items := hs.Query(HistoryQuery{})
+	if len(items) != 2 {
+		t.Fatalf("expected both entries (>4MB and subsequent), got %d", len(items))
+	}
+	// Starring one entry rewrites the month file AFTER backing up the corrupt original.
+	if err := hs.SetStarred("after-big-2", true); err != nil {
+		t.Fatalf("SetStarred: %v", err)
+	}
+	bakData, err := os.ReadFile(monthFile + ".bak")
+	if err != nil {
+		t.Fatalf("expected backup file for corrupt month: %v", err)
+	}
+	if !strings.Contains(string(bakData), "{corrupt-json-line") {
+		t.Fatalf("backup file missing original corrupt line")
+	}
+	// Reopen: both valid entries must still be present (neither silently lost).
+	hs2 := newHistoryStore(dir)
+	if got := hs2.Query(HistoryQuery{}); len(got) != 2 {
+		t.Fatalf("reopened entries = %d, want 2", len(got))
+	}
+}
+
+func TestHistoryRedactsLeakedSecrets(t *testing.T) {
+	dir := t.TempDir()
+	secrets := historyMemSecrets{}
+	_ = secrets.Set("provider.p1", []byte("sk-super-secret-token-12345"))
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{{ID: "p1", Kind: KindOpenAI, Name: "OpenAI", BaseURL: "https://api.example.com/v1", Model: "gpt-mini"}}
+	cfg.TextProvider = "p1"
+	c, err := NewWithConfig(cfg, Options{
+		DataDir:          dir,
+		Secrets:          secrets,
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+		Stream: func(_ context.Context, _ ChatRequest, _ func(string)) error {
+			return errors.New("HTTP 401: Authorization: Bearer sk-super-secret-token-12345 and sk-ant-api03-abcdef1234567890")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = c.Translate(context.Background(), TranslateRequest{Text: "hello", TargetLang: "简体中文"}, nil)
+
+	items := c.ListHistory(HistoryQuery{})
+	if len(items) != 1 {
+		t.Fatalf("expected 1 error entry, got %d", len(items))
+	}
+	if strings.Contains(items[0].ErrText, "sk-super-secret-token-12345") || strings.Contains(items[0].ErrText, "sk-ant-api03-abcdef1234567890") {
+		t.Fatalf("secret leaked in in-memory ErrText: %q", items[0].ErrText)
+	}
+	if !strings.Contains(items[0].ErrText, "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] marker in ErrText, got %q", items[0].ErrText)
+	}
+	histDir := filepath.Join(dir, "history")
+	files, _ := os.ReadDir(histDir)
+	for _, f := range files {
+		if strings.HasSuffix(f.Name(), ".jsonl") {
+			raw, _ := os.ReadFile(filepath.Join(histDir, f.Name()))
+			if strings.Contains(string(raw), "sk-super-secret-token-12345") || strings.Contains(string(raw), "sk-ant-api03-abcdef1234567890") {
+				t.Fatalf("secret leaked into on-disk JSONL %s", f.Name())
+			}
+		}
+	}
+}
+
+func TestHistoryStarredExemptFromRetentionAndExternalQuota(t *testing.T) {
+	hs := newHistoryStore("")
+	cfg := DefaultConfig()
+	cfg.HistoryRetentionDays = 7
+	cfg.HistoryMaxEntries = 500 // valid sanitized cap; maxExternal = max(100, 500/4) = 125
+
+	now := time.Now().UTC()
+	// Add an old starred entry (>7 days old) and 505 newer local entries.
+	oldStar := hs.Append(HistoryEntry{
+		ID:        "old-star",
+		CreatedAt: now.AddDate(0, 0, -30),
+		Kind:      HistoryKindTranslate,
+		Status:    HistoryStatusOK,
+		Title:     "Important Paper",
+		Starred:   true,
+	}, nil, cfg)
+	if !oldStar.Starred {
+		t.Fatal("expected starred entry")
+	}
+	for i := range 505 {
+		hs.Append(HistoryEntry{
+			ID:        fmt.Sprintf("local-%d", i),
+			CreatedAt: now.Add(-time.Duration(i) * time.Second),
+			Kind:      HistoryKindTranslate,
+			Status:    HistoryStatusOK,
+			Title:     fmt.Sprintf("Local %d", i),
+		}, nil, cfg)
+	}
+	// Flood with 150 external entries -> local entries must NOT be evicted!
+	for i := range 150 {
+		hs.Append(HistoryEntry{
+			ID:        fmt.Sprintf("ext-%d", i),
+			CreatedAt: now.Add(time.Duration(i+1) * time.Second),
+			Kind:      HistoryKindExternal,
+			Status:    HistoryStatusOK,
+			Title:     fmt.Sprintf("Ext %d", i),
+		}, nil, cfg)
+	}
+	if _, ok := hs.Get("old-star"); !ok {
+		t.Fatal("starred entry must survive retention days and max entries pruning")
+	}
+	localCount := 0
+	extCount := 0
+	for _, e := range hs.Query(HistoryQuery{}) {
+		switch e.Kind {
+		case HistoryKindTranslate:
+			if !e.Starred {
+				localCount++
+			}
+		case HistoryKindExternal:
+			extCount++
+		}
+	}
+	if localCount != 500 {
+		t.Fatalf("expected 500 unstarred local entries preserved despite external burst, got %d", localCount)
+	}
+	if extCount != 125 {
+		t.Fatalf("expected external entries capped at 125, got %d", extCount)
+	}
+}
+
+func TestHistoryUTCMonthDedupAndUnknownClearFilter(t *testing.T) {
+	dir := t.TempDir()
+	histDir := filepath.Join(dir, "history")
+	if err := os.MkdirAll(histDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ts := time.Date(2026, 11, 30, 23, 30, 0, 0, time.UTC)
+	e := HistoryEntry{ID: "tz-dup-1", CreatedAt: ts, Kind: HistoryKindTranslate, Status: HistoryStatusOK, Title: "TZ Entry"}
+	line, _ := json.Marshal(e)
+	// Write the same ID into two month files (simulating timezone shift).
+	_ = os.WriteFile(filepath.Join(histDir, "2026-11.jsonl"), append(line, '\n'), 0o600)
+	_ = os.WriteFile(filepath.Join(histDir, "2026-12.jsonl"), append(line, '\n'), 0o600)
+
+	hs := newHistoryStore(dir)
+	if got := hs.Query(HistoryQuery{}); len(got) != 1 {
+		t.Fatalf("expected deduplicated count 1, got %d", len(got))
+	}
+	// Unknown filter must error and delete nothing.
+	if err := hs.Clear("unknown_filter_xyz"); err == nil {
+		t.Fatal("expected error for unknown Clear filter")
+	}
+	if got := hs.Query(HistoryQuery{}); len(got) != 1 {
+		t.Fatalf("unknown filter should not delete entries, got %d", len(got))
+	}
+	// Deleting the entry must remove it from BOTH month files so it never resurrects.
+	if err := hs.Delete("tz-dup-1"); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	hs2 := newHistoryStore(dir)
+	if got := hs2.Query(HistoryQuery{}); len(got) != 0 {
+		t.Fatalf("deleted entry resurrected on reload: %+v", got)
+	}
+}
+
+func TestHistoryConcurrentAppendAndQuery(t *testing.T) {
+	hs := newHistoryStore(t.TempDir())
+	cfg := DefaultConfig()
+	var wg sync.WaitGroup
+	for g := range 4 {
+		g := g
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 20 {
+				hs.Append(HistoryEntry{
+					Kind:       HistoryKindTranslate,
+					Status:     HistoryStatusOK,
+					Title:      fmt.Sprintf("g%d-%d", g, i),
+					InputText:  "hello",
+					OutputText: "你好",
+				}, nil, cfg)
+				_ = hs.Query(HistoryQuery{Text: "hello", Limit: 10})
+				_ = hs.Stats(time.Now())
+			}
+		}()
+	}
+	wg.Wait()
+	if got := len(hs.Query(HistoryQuery{})); got != 80 {
+		t.Fatalf("expected 80 entries after concurrent appends, got %d", got)
 	}
 }

@@ -145,6 +145,37 @@ func TestSettingsAdvancedHistoryControls(t *testing.T) {
 	}
 }
 
+func TestSettingsHistoryRetentionSurvivesLocaleSwitch(t *testing.T) {
+	cfg := testConfig()
+	cfg.HistoryRetentionDays = -1
+	cfg.HistoryMaxEntries = -1
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+
+	st := newSettingsState(h.a)
+	h.a.settings = st
+	st.tab.Set(tabAdvanced)
+	tt := ui.NewTester(h.a.settingsView, settingsWidth, settingsHeight)
+	defer tt.Close()
+	tt.Frame()
+
+	// Switch UI locale without touching core Config, then toggle screenshot retention.
+	// Numeric retention settings (-1 / -1) MUST remain intact rather than resetting to defaults.
+	defer tt.SetLocale("")
+	tt.SetLocale("en")
+	tt.Frame()
+
+	st.histSaveShot.Set(true)
+	tt.Frame()
+
+	got := h.a.config().HistorySettings()
+	if got.RetentionDays != -1 || got.MaxEntries != -1 {
+		t.Fatalf("retention settings reset after locale switch: %+v, want -1/-1", got)
+	}
+	if !got.SaveScreenshots {
+		t.Fatal("expected SaveScreenshots=true to persist")
+	}
+}
+
 func TestSelectActiveScreenshotSlotRecaptures(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 
@@ -161,24 +192,31 @@ func TestSelectActiveScreenshotSlotRecaptures(t *testing.T) {
 	h.a.selectSlot(shotSlot.ID)
 	h.settle(func() bool { return h.a.panel.input.Peek() == "first shot" && !h.a.panel.busy.Peek() })
 
-	// 2. While already on the screenshot slot, pressing ⌘<digit> (selectSlot) recaptures immediately.
+	// 2. Clicking the already-active screenshot tab (selectSlot) does NOT unexpectedly recapture.
 	h.desk.capture = []byte("png-2")
 	h.desk.ocr = "second shot"
 	h.reply = "第二张译文"
 	h.a.selectSlot(shotSlot.ID)
+	h.tt.Frame()
+	if got := h.a.panel.input.Peek(); got != "first shot" {
+		t.Fatalf("clicking active screenshot tab should keep %q, got %q", "first shot", got)
+	}
+
+	// 3. Pressing ⌘<digit> (selectSlotByShortcut) on the active screenshot slot recaptures immediately.
+	h.a.selectSlotByShortcut(shotSlot.ID)
 	h.settle(func() bool { return h.a.panel.input.Peek() == "second shot" && !h.a.panel.busy.Peek() })
 
-	// 3. Switching away and back once shows the existing result; pressing ⌘<digit> a second time recaptures.
+	// 4. Switching away and back once shows the existing result; pressing ⌘<digit> a second time recaptures.
 	h.a.selectSlot(trSlot.ID)
 	h.tt.Frame()
 	h.desk.capture = []byte("png-3")
 	h.desk.ocr = "third shot"
 	h.reply = "第三张译文"
-	h.a.selectSlot(shotSlot.ID)
+	h.a.selectSlotByShortcut(shotSlot.ID)
 	h.tt.Frame()
 	if got := h.a.panel.input.Peek(); got != "second shot" {
 		t.Fatalf("first switch back should show previous shot %q, got %q", "second shot", got)
 	}
-	h.a.selectSlot(shotSlot.ID)
+	h.a.selectSlotByShortcut(shotSlot.ID)
 	h.settle(func() bool { return h.a.panel.input.Peek() == "third shot" && !h.a.panel.busy.Peek() })
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -167,6 +168,26 @@ func (v *Vault) Get(key string) ([]byte, error) {
 		return nil, ErrSecretMissing
 	}
 	return append([]byte(nil), val...), nil
+}
+
+// CachedSecretValues returns already-loaded secret values (length >= 8) for
+// history redaction without ever touching the backing credential store.
+func (v *Vault) CachedSecretValues() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.loaded || len(v.items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(v.items))
+	for k, val := range v.items {
+		if k == "vault.migrated" {
+			continue
+		}
+		if s := strings.TrimSpace(string(val)); len(s) >= 8 {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // ErrSecretMissing reports a key absent from the vault.
