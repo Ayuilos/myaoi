@@ -3,6 +3,21 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.2] - 2026-12-09
+
+### Added
+- **Branded Screenshot Capture HUD & Viewfinder Frame**: click-through, capture-excluded floating brand HUD and corner viewfinder frame during interactive region capture, automatically matching Light and Dark themes.
+- **Customizable Global Shortcut Bindings & Ephemeral Shortcut Tab**: both global shortcuts can now bind any defined flow (pinned or unpinned); unpinned flows open in a leftmost ephemeral pill tab with 1-click "Pin to Top Bar" and dismiss, and the tray menu dynamically mirrors bound flow names.
+- **Drag-to-Reorder Panel Tabs with Spring Physics**: drag tabs directly in Settings › Panel Tabs with smooth spring-gliding siblings and instant persistence.
+- **Reset Defaults Safety Guard**: Panel Tabs "Reset Defaults" only appears when modified, requires inline 2-step confirmation, and provides a 1-click Undo banner immediately after resetting.
+
+### Changed
+- **Instant Panel Summon & Long-Text Hardening**: 3-state Accessibility selection reads skip `Cmd+C` when empty, 5ms pasteboard sequence polling eliminates fixed delays, instant inactive pop with startup warmup, capped single-line preview (`240` runes), and SHA-256 cache hashing for long inputs.
+- **Clearer Input Source Copy & Dynamic Shortcut Labels**: simplified plain-language input source descriptions and replaced hardcoded shortcut strings (`⌘`, `⌘4`, panel footer capture label, onboarding, tray refresh) with dynamic platform-aware bindings.
+
+### Fixed
+- **Button Hover/Pressed Contrast**: added proper hover and pressed colors to solid danger buttons (`Confirm Reset` / `Confirm Delete`), green `Copied ✓`, and active rewrite chips across Light and Dark themes.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed
