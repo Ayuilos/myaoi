@@ -477,6 +477,10 @@ func TestOnboardingSavesProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if err := tt.Click("OpenRouter"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	// OpenRouter (aggregator) offers fast models across major labs.
 	if err := tt.Click("openai/gpt-6-luna"); err != nil {
 		t.Fatal(err)

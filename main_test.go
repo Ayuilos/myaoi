@@ -47,7 +47,8 @@ func TestTranslate(t *testing.T) {
 	if !tt.HasText("编辑") {
 		t.Fatalf("no source card: %q", tt.Texts())
 	}
-	if err := tt.Click("复制 ⌘C"); err != nil {
+	copyBtn := "复制 " + ui.ShortcutText(ui.Cmd, ui.KeyC)
+	if err := tt.Click(copyBtn); err != nil {
 		t.Fatal(err)
 	}
 	if tt.Clipboard() != "Hello, world" {
@@ -781,10 +782,11 @@ func TestCopyFeedbackOnButton(t *testing.T) {
 	tt.Type("你好")
 	tt.Key(0, ui.KeyEnter)
 	h.idle()
-	if !tt.HasText("复制 ⌘C") {
+	copyBtn := "复制 " + ui.ShortcutText(ui.Cmd, ui.KeyC)
+	if !tt.HasText(copyBtn) {
 		t.Fatalf("copy button missing: %q", tt.Texts())
 	}
-	if err := tt.Click("复制 ⌘C"); err != nil {
+	if err := tt.Click(copyBtn); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
