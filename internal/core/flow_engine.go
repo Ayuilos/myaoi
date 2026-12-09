@@ -17,10 +17,11 @@ type FlowEngine struct {
 	store    *Store
 	engine   *engine
 	registry *BlockRegistry
+	history  *historyStore
 }
 
-func newFlowEngine(store *Store, engine *engine, registry *BlockRegistry) *FlowEngine {
-	return &FlowEngine{store: store, engine: engine, registry: registry}
+func newFlowEngine(store *Store, engine *engine, registry *BlockRegistry, history *historyStore) *FlowEngine {
+	return &FlowEngine{store: store, engine: engine, registry: registry, history: history}
 }
 
 type flowEventEmitter struct {
@@ -127,7 +128,7 @@ func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
 	return cfg.SceneProvider("text")
 }
 
-func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int) BlockInput {
+func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int, recordPrompt func(string)) BlockInput {
 	var emitDelta func(string)
 	if streaming {
 		emitDelta = func(delta string) {
@@ -142,10 +143,11 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		RewriteStyle:       input.RewriteStyle,
 		RewriteInstruction: input.RewriteInstruction,
 		DefaultOCREngine:   defaultOCREngine,
-		Source:           input.Source,
-		StepOutputs:      copyStepOutputs(outputs),
-		Params:           copyStepConfig(step.Config),
-		EmitDelta:        emitDelta,
+		Source:             input.Source,
+		StepOutputs:        copyStepOutputs(outputs),
+		Params:             copyStepConfig(step.Config),
+		EmitDelta:          emitDelta,
+		RecordPrompt:       recordPrompt,
 		RunLLM: func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error) {
 			if !hasProv {
 				return RunResult{Label: "流水线 · " + stepDisplayName(step), ProviderID: prov.ID}, ErrNoProvider
@@ -164,10 +166,19 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	start := time.Now()
 	emitter := &flowEventEmitter{fn: onEvent}
 	emitDone := false
+	var (
+		histCfg   Config
+		histTarget string
+		histSteps []HistoryStep
+		histOCRIn string
+	)
 	defer func() {
 		result.Elapsed = time.Since(start)
 		if emitDone {
 			emitter.emit(FlowEvent{Kind: EventFlowDone, Elapsed: result.Elapsed, Err: err})
+			if fe.history != nil && !histCfg.HistoryPaused {
+				fe.recordFlowHistory(histCfg, f, input, histTarget, histOCRIn, histSteps, result, err)
+			}
 		}
 	}()
 
@@ -195,6 +206,8 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	}
 
 	result.FlowID, result.FlowName = f.ID, f.Name
+	histCfg = cfg
+	histTarget = target
 	emitDone = true
 	currentText := input.Text
 	currentKind := inputMediaKind(input.Text, input.Image)
@@ -219,6 +232,11 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 			for i, step := range stage.Steps {
 				res := skippedStepResult(stageIndex, step, stepProvs[i].ID)
 				result.Steps = append(result.Steps, res)
+				histSteps = append(histSteps, HistoryStep{
+					StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block,
+					ProviderID: stepProvs[i].ID, ProviderName: stepProvs[i].Name, Model: stepProvs[i].Model,
+					StartMs: time.Since(start).Milliseconds(), Status: "skipped",
+				})
 				emitter.emit(FlowEvent{Kind: EventStepSkip, StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block})
 			}
 			continue
@@ -226,11 +244,17 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 
 		emitter.emit(FlowEvent{Kind: EventStageStart, StageIndex: stageIndex})
 		results := make([]StepResult, len(stage.Steps))
+		stageHist := make([]HistoryStep, len(stage.Steps))
 		var wg sync.WaitGroup
 		for i, step := range stage.Steps {
 			i, step := i, step
 			if !conditionMatches(step.When, currentKind, currentText, input.Image, input.Source) {
 				results[i] = skippedStepResult(stageIndex, step, stepProvs[i].ID)
+				stageHist[i] = HistoryStep{
+					StageIndex: stageIndex, StepID: step.ID, StepName: results[i].StepName, Block: step.Block,
+					ProviderID: stepProvs[i].ID, ProviderName: stepProvs[i].Name, Model: stepProvs[i].Model,
+					StartMs: time.Since(start).Milliseconds(), Status: "skipped",
+				}
 				emitter.emit(FlowEvent{Kind: EventStepSkip, StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block})
 				continue
 			}
@@ -238,9 +262,23 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 			go func() {
 				defer wg.Done()
 				res := StepResult{StageIndex: stageIndex, StepID: step.ID, StepName: stepDisplayName(step), Block: step.Block, ProviderID: stepProvs[i].ID}
+				hs := HistoryStep{
+					StageIndex:   stageIndex,
+					StepID:       step.ID,
+					StepName:     res.StepName,
+					Block:        step.Block,
+					ProviderID:   stepProvs[i].ID,
+					ProviderName: stepProvs[i].Name,
+					Model:        stepProvs[i].Model,
+					StartMs:      time.Since(start).Milliseconds(),
+					InputText:    currentText,
+				}
 				if step.Provider != "" && !stepHasProv[i] {
 					res.Err = errors.New("步骤指定的服务商不存在")
+					hs.Status = "error"
+					hs.ErrText = res.Err.Error()
 					results[i] = res
+					stageHist[i] = hs
 					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Err: res.Err})
 					return
 				}
@@ -252,13 +290,30 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 				} else {
 					emitter.emit(FlowEvent{Kind: EventStepStart, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block})
 					stepStart := time.Now()
-					in := fe.blockInput(input, currentText, target, cfg.OCREngine, stepOutputs, step, stepProvs[i], stepHasProv[i], spec.Streaming, emitter, stageIndex)
+					hs.StartMs = stepStart.Sub(start).Milliseconds()
+					in := fe.blockInput(input, currentText, target, cfg.OCREngine, stepOutputs, step, stepProvs[i], stepHasProv[i], spec.Streaming, emitter, stageIndex, func(pr string) {
+						hs.Prompt = pr
+					})
 					output, runErr := handler(ctx, in)
 					res.Elapsed = time.Since(stepStart)
 					res.Output = output
 					res.Err = runErr
 				}
+				hs.ElapsedMs = res.Elapsed.Milliseconds()
+				hs.OutputText = res.Output
+				if res.Err != nil {
+					hs.Status = "error"
+					hs.ErrText = res.Err.Error()
+				} else {
+					hs.Status = "ok"
+					if step.Block == "ocr" && strings.Contains(hs.Prompt, "system OCR") {
+						hs.ProviderID = ""
+						hs.ProviderName = "macOS Vision"
+						hs.Model = "system-ocr"
+					}
+				}
 				results[i] = res
+				stageHist[i] = hs
 				if res.Err != nil {
 					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Elapsed: res.Elapsed, Err: res.Err})
 				} else {
@@ -268,6 +323,15 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		}
 		wg.Wait()
 		result.Steps = append(result.Steps, results...)
+		histSteps = append(histSteps, stageHist...)
+		if histOCRIn == "" {
+			for _, sh := range stageHist {
+				if sh.Block == "ocr" && sh.Status == "ok" && strings.TrimSpace(sh.OutputText) != "" {
+					histOCRIn = sh.OutputText
+					break
+				}
+			}
+		}
 
 		if err := ctx.Err(); err != nil {
 			return finish(err)
@@ -308,4 +372,78 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	}
 	result.FinalText = finalText
 	return finish(nil)
+}
+
+func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, target, ocrIn string, steps []HistoryStep, result FlowResult, runErr error) {
+	kind := HistoryKindFlow
+	switch {
+	case input.Source.Origin == OriginExternal:
+		kind = HistoryKindExternal
+	case f.ID == "builtin.translate":
+		kind = HistoryKindTranslate
+	case f.ID == "builtin.rewrite":
+		kind = HistoryKindRewrite
+	case f.Input == MediaImage || input.Source.Origin == OriginCapture:
+		kind = HistoryKindOCR
+	}
+
+	status := HistoryStatusOK
+	errText := ""
+	if runErr != nil {
+		errText = runErr.Error()
+		if errors.Is(runErr, context.Canceled) {
+			status = HistoryStatusCanceled
+		} else {
+			status = HistoryStatusError
+		}
+	} else {
+		for _, st := range steps {
+			if st.Status == "error" {
+				status = HistoryStatusPartial
+				break
+			}
+		}
+	}
+
+	var provID, provName, model string
+	for i := len(steps) - 1; i >= 0; i-- {
+		if steps[i].Status != "skipped" && steps[i].Model != "" && steps[i].Model != "system-ocr" {
+			provID, provName, model = steps[i].ProviderID, steps[i].ProviderName, steps[i].Model
+			break
+		}
+	}
+	if model == "" {
+		for i := len(steps) - 1; i >= 0; i-- {
+			if steps[i].Status != "skipped" && steps[i].Model != "" {
+				provID, provName, model = steps[i].ProviderID, steps[i].ProviderName, steps[i].Model
+				break
+			}
+		}
+	}
+
+	inText := input.Text
+	if strings.TrimSpace(inText) == "" && ocrIn != "" {
+		inText = ocrIn
+	}
+	title := strings.TrimSpace(f.Name)
+	if title == "" {
+		title = f.ID
+	}
+
+	fe.history.Append(HistoryEntry{
+		Kind:         kind,
+		Status:       status,
+		Title:        title,
+		FlowID:       f.ID,
+		TargetLang:   target,
+		Source:       input.Source,
+		ProviderID:   provID,
+		ProviderName: provName,
+		Model:        model,
+		ElapsedMs:    result.Elapsed.Milliseconds(),
+		InputText:    inText,
+		OutputText:   result.FinalText,
+		ErrText:      errText,
+		Steps:        steps,
+	}, input.Image, cfg)
 }

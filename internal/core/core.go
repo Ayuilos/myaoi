@@ -163,6 +163,17 @@ type Admin interface {
 	GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onProgress func(LocaleGenProgress)) (LocaleGenResult, error)
 	SetBetaUpdates(on bool) error
 	SetOnboarded(done bool) error
+
+	ListHistory(q HistoryQuery) []HistoryEntry
+	GetHistory(id string) (HistoryEntry, bool)
+	HistoryStats() HistoryStats
+	SetHistoryStarred(id string, starred bool) error
+	DeleteHistory(id string) error
+	ClearHistory(filter string) error
+	ReadHistoryImage(id string) ([]byte, error)
+	ExportHistoryMarkdown(entries []HistoryEntry) string
+	SetHistorySettings(s HistorySettings) error
+	SubscribeHistory(fn func()) (unsubscribe func())
 }
 
 // Core is the in-process headless kernel. It implements both Workspace and
@@ -172,6 +183,7 @@ type Core struct {
 	engine           *engine
 	registry         *BlockRegistry
 	flowEngine       *FlowEngine
+	history          *historyStore
 	catalog          *modelCatalog
 	disableDiscovery bool
 	discoveryClient  *http.Client
@@ -202,12 +214,15 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 	store := newStore(cfg, opts.DataDir, opts.Secrets)
 	store.blocks = registry.Blocks
 	engine := newEngine(store, opts)
+	history := newHistoryStore(opts.DataDir)
+	_ = history.Prune(cfg)
 	catalog := newModelCatalog(opts.DataDir, opts.CatalogURL, opts.HTTPClient, opts.DisableCatalog)
 	return &Core{
 		store:            store,
 		engine:           engine,
 		registry:         registry,
-		flowEngine:       newFlowEngine(store, engine, registry),
+		flowEngine:       newFlowEngine(store, engine, registry, history),
+		history:          history,
 		catalog:          catalog,
 		disableDiscovery: opts.DisableDiscovery,
 		discoveryClient:  opts.HTTPClient,
@@ -272,14 +287,30 @@ func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func
 	if !cfg.ValidTargetLang(target) {
 		return RunResult{}, errInvalidTargetLang
 	}
+	prompt := TranslatePrompt(target)
+	var (
+		p      Provider
+		ok     bool
+		res    RunResult
+		err    error
+		start  = time.Now()
+	)
 	if req.ProviderID != "" {
-		return c.engine.run(ctx, req.ProviderID, TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
+		p, ok = cfg.Provider(req.ProviderID)
+		res, err = c.engine.run(ctx, req.ProviderID, prompt, req.Text, nil, "译文 · "+target, onDelta)
+	} else {
+		p, ok = cfg.SceneProvider("text")
+		if !ok {
+			return RunResult{Label: "译文 · " + target, ProviderID: cfg.TextProvider}, ErrNoProvider
+		}
+		res, err = c.engine.runWithProvider(ctx, p, "", prompt, req.Text, nil, "译文 · "+target, onDelta)
 	}
-	p, ok := cfg.SceneProvider("text")
-	if !ok {
-		return RunResult{Label: "译文 · " + target, ProviderID: cfg.TextProvider}, ErrNoProvider
+	kind := HistoryKindTranslate
+	if req.Source.Origin == OriginExternal {
+		kind = HistoryKindExternal
 	}
-	return c.engine.runWithProvider(ctx, p, "", TranslatePrompt(target), req.Text, nil, "译文 · "+target, onDelta)
+	c.recordDirectCall(cfg, kind, "快捷翻译", "builtin.translate", target, req.Source, p, "translate", "翻译", req.Text, prompt, res.Text, nil, time.Since(start), err)
+	return res, err
 }
 
 // Rewrite runs a rewrite request.
@@ -301,14 +332,30 @@ func (c *Core) Rewrite(ctx context.Context, req RewriteRequest, onDelta func(str
 		}
 		label = "重排结果 · 自定义"
 	}
+	prompt := RewritePrompt(instruction)
+	var (
+		p     Provider
+		ok    bool
+		res   RunResult
+		err   error
+		start = time.Now()
+	)
 	if req.ProviderID != "" {
-		return c.engine.run(ctx, req.ProviderID, RewritePrompt(instruction), req.Text, nil, label, onDelta)
+		p, ok = cfg.Provider(req.ProviderID)
+		res, err = c.engine.run(ctx, req.ProviderID, prompt, req.Text, nil, label, onDelta)
+	} else {
+		p, ok = cfg.SceneProvider("text")
+		if !ok {
+			return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+		}
+		res, err = c.engine.runWithProvider(ctx, p, "", prompt, req.Text, nil, label, onDelta)
 	}
-	p, ok := cfg.SceneProvider("text")
-	if !ok {
-		return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+	kind := HistoryKindRewrite
+	if req.Source.Origin == OriginExternal {
+		kind = HistoryKindExternal
 	}
-	return c.engine.runWithProvider(ctx, p, "", RewritePrompt(instruction), req.Text, nil, label, onDelta)
+	c.recordDirectCall(cfg, kind, label, "builtin.rewrite", "", req.Source, p, "rewrite", "重排", req.Text, prompt, res.Text, nil, time.Since(start), err)
+	return res, err
 }
 
 // RunTemplate runs a saved template or an unsaved inline draft.
@@ -337,14 +384,33 @@ func (c *Core) RunTemplate(ctx context.Context, req TemplateRequest, onDelta fun
 	if label == "" {
 		label = "模板试跑"
 	}
+	var (
+		p     Provider
+		ok    bool
+		res   RunResult
+		err   error
+		start = time.Now()
+	)
 	if t.Provider != "" {
-		return c.engine.run(ctx, t.Provider, system, user, nil, label, onDelta)
+		p, ok = cfg.Provider(t.Provider)
+		res, err = c.engine.run(ctx, t.Provider, system, user, nil, label, onDelta)
+	} else {
+		p, ok = cfg.SceneProvider("text")
+		if !ok {
+			return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+		}
+		res, err = c.engine.runWithProvider(ctx, p, "", system, user, nil, label, onDelta)
 	}
-	p, ok := cfg.SceneProvider("text")
-	if !ok {
-		return RunResult{Label: label, ProviderID: cfg.TextProvider}, ErrNoProvider
+	kind := HistoryKindFlow
+	if req.Source.Origin == OriginExternal {
+		kind = HistoryKindExternal
 	}
-	return c.engine.runWithProvider(ctx, p, "", system, user, nil, label, onDelta)
+	promptSummary := system
+	if promptSummary == "" {
+		promptSummary = t.Prompt
+	}
+	c.recordDirectCall(cfg, kind, label, t.ID, target, req.Source, p, "prompt", label, req.Text, promptSummary, res.Text, nil, time.Since(start), err)
+	return res, err
 }
 
 // DraftTemplate asks the template provider to draft a template.
@@ -358,17 +424,35 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 	if !ok {
 		return Template{}, ErrNoProvider
 	}
+	start := time.Now()
 	result, err := c.engine.runWithProvider(ctx, p, "", TemplateDraftPrompt, ask, nil, "模板草稿", nil)
 	if err != nil {
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, time.Since(start), err)
 		return Template{}, err
 	}
-	return ParseTemplateDraft(result.Text)
+	draft, perr := ParseTemplateDraft(result.Text)
+	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, time.Since(start), perr)
+	return draft, perr
 }
 
 // RecognizeImage reads text from a PNG offline first, falling back to the
 // configured vision model where the platform OCR is unavailable.
 func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
-	return c.engine.recognize(ctx, png)
+	cfg := c.store.Snapshot().Config
+	start := time.Now()
+	text, err := c.engine.recognize(ctx, png)
+	var p Provider
+	if cfg.OCREngine == OCRAI || c.engine.systemOCR == nil {
+		p, _ = cfg.SceneProvider("ocr")
+	} else {
+		p = Provider{Name: "macOS Vision", Model: "system-ocr"}
+	}
+	prompt := ""
+	if p.Model != "system-ocr" {
+		prompt = OCRPrompt
+	}
+	c.recordDirectCall(cfg, HistoryKindOCR, "截图识别", "", "", SourceContext{Origin: OriginCapture}, p, "ocr", "视觉 OCR", text, prompt, text, png, time.Since(start), err)
+	return text, err
 }
 
 // ListModels lists the models of a configured provider.
@@ -1220,4 +1304,142 @@ func (c *Core) RecommendedFastModels(kind, catalogID string) []string {
 		return nil
 	}
 	return c.catalog.RecommendedFastModels(kind, catalogID)
+}
+
+func (c *Core) recordDirectCall(cfg Config, kind HistoryKind, title, flowID, targetLang string, source SourceContext, p Provider, block, stepName, inputText, prompt, outputText string, imagePNG []byte, elapsed time.Duration, err error) {
+	if c.history == nil || cfg.HistoryPaused {
+		return
+	}
+	status := HistoryStatusOK
+	stepStatus := "ok"
+	errText := ""
+	if err != nil {
+		errText = err.Error()
+		stepStatus = "error"
+		if errors.Is(err, context.Canceled) {
+			status = HistoryStatusCanceled
+		} else {
+			status = HistoryStatusError
+		}
+	}
+	ms := elapsed.Milliseconds()
+	c.history.Append(HistoryEntry{
+		Kind:         kind,
+		Status:       status,
+		Title:        title,
+		FlowID:       flowID,
+		TargetLang:   targetLang,
+		Source:       source,
+		ProviderID:   p.ID,
+		ProviderName: p.Name,
+		Model:        p.Model,
+		ElapsedMs:    ms,
+		InputText:    inputText,
+		OutputText:   outputText,
+		ErrText:      errText,
+		Steps: []HistoryStep{{
+			StageIndex:   0,
+			StepID:       block,
+			StepName:     stepName,
+			Block:        block,
+			ProviderID:   p.ID,
+			ProviderName: p.Name,
+			Model:        p.Model,
+			StartMs:      0,
+			ElapsedMs:    ms,
+			Status:       stepStatus,
+			InputText:    inputText,
+			Prompt:       prompt,
+			OutputText:   outputText,
+			ErrText:      errText,
+		}},
+	}, imagePNG, cfg)
+}
+
+func (c *Core) ListHistory(q HistoryQuery) []HistoryEntry {
+	if c.history == nil {
+		return nil
+	}
+	return c.history.Query(q)
+}
+
+func (c *Core) GetHistory(id string) (HistoryEntry, bool) {
+	if c.history == nil {
+		return HistoryEntry{}, false
+	}
+	return c.history.Get(id)
+}
+
+func (c *Core) HistoryStats() HistoryStats {
+	if c.history == nil {
+		return HistoryStats{}
+	}
+	return c.history.Stats(time.Now())
+}
+
+func (c *Core) SetHistoryStarred(id string, starred bool) error {
+	if c.history == nil {
+		return nil
+	}
+	return c.history.SetStarred(id, starred)
+}
+
+func (c *Core) DeleteHistory(id string) error {
+	if c.history == nil {
+		return nil
+	}
+	return c.history.Delete(id)
+}
+
+func (c *Core) ClearHistory(filter string) error {
+	if c.history == nil {
+		return nil
+	}
+	return c.history.Clear(filter)
+}
+
+func (c *Core) ReadHistoryImage(id string) ([]byte, error) {
+	if c.history == nil {
+		return nil, errors.New("历史记录未初始化")
+	}
+	return c.history.ReadImage(id)
+}
+
+func (c *Core) ExportHistoryMarkdown(entries []HistoryEntry) string {
+	return ExportHistoryMarkdown(entries)
+}
+
+func (c *Core) SetHistorySettings(s HistorySettings) error {
+	days := sanitizeHistoryRetentionDays(s.RetentionDays)
+	maxN := sanitizeHistoryMaxEntries(s.MaxEntries)
+	var updatedCfg Config
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.HistoryPaused == s.Paused &&
+			cfg.HistorySaveScreenshots == s.SaveScreenshots &&
+			cfg.HistoryRetentionDays == days &&
+			cfg.HistoryMaxEntries == maxN {
+			updatedCfg = *cfg
+			return false, nil
+		}
+		cfg.HistoryPaused = s.Paused
+		cfg.HistorySaveScreenshots = s.SaveScreenshots
+		cfg.HistoryRetentionDays = days
+		cfg.HistoryMaxEntries = maxN
+		updatedCfg = *cfg
+		return true, nil
+	})
+	if err != nil {
+		return err
+	}
+	if c.history != nil {
+		_ = c.history.Prune(updatedCfg)
+	}
+	return nil
+}
+
+func (c *Core) SubscribeHistory(fn func()) func() {
+	if c.history == nil {
+		return func() {}
+	}
+	return c.history.Subscribe(fn)
 }

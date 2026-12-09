@@ -9139,3 +9139,1119 @@ func ShortcutsDescPanelDefault() string {
 func (msgs Messages) ShortcutsDescPanelDefault() string {
 	return Catalog.Format(msgs.locale, "shortcutsDescPanelDefault", nil)
 }
+
+// TrayHistoryLogs says "History & Logs…"
+// in the language the app shows.
+func TrayHistoryLogs() string {
+	return i18n.Say(func(l string) string { return In(l).TrayHistoryLogs() })
+}
+
+// TrayHistoryLogs says "History & Logs…"
+// in the language of msgs.
+func (msgs Messages) TrayHistoryLogs() string {
+	return Catalog.Format(msgs.locale, "trayHistoryLogs", nil)
+}
+
+// PanelHistoryBtn says "History"
+// in the language the app shows.
+func PanelHistoryBtn() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryBtn() })
+}
+
+// PanelHistoryBtn says "History"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryBtn() string {
+	return Catalog.Format(msgs.locale, "panelHistoryBtn", nil)
+}
+
+// PanelHistorySearch says "Search recent translations and pipeline runs…"
+// in the language the app shows.
+func PanelHistorySearch() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistorySearch() })
+}
+
+// PanelHistorySearch says "Search recent translations and pipeline runs…"
+// in the language of msgs.
+func (msgs Messages) PanelHistorySearch() string {
+	return Catalog.Format(msgs.locale, "panelHistorySearch", nil)
+}
+
+// PanelHistoryFilterAll says "All"
+// in the language the app shows.
+func PanelHistoryFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryFilterAll() })
+}
+
+// PanelHistoryFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryFilterAll() string {
+	return Catalog.Format(msgs.locale, "panelHistoryFilterAll", nil)
+}
+
+// PanelHistoryFilterStarred says "★ Starred"
+// in the language the app shows.
+func PanelHistoryFilterStarred() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryFilterStarred() })
+}
+
+// PanelHistoryFilterStarred says "★ Starred"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryFilterStarred() string {
+	return Catalog.Format(msgs.locale, "panelHistoryFilterStarred", nil)
+}
+
+// PanelHistoryFilterApp says "Only {app}"
+// in the language the app shows.
+func PanelHistoryFilterApp(app string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryFilterApp(app) })
+}
+
+// PanelHistoryFilterApp says "Only {app}"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryFilterApp(app string) string {
+	return Catalog.Format(msgs.locale, "panelHistoryFilterApp", map[string]any{"app": app})
+}
+
+// PanelHistoryEmpty says "No matching history records yet"
+// in the language the app shows.
+func PanelHistoryEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryEmpty() })
+}
+
+// PanelHistoryEmpty says "No matching history records yet"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "panelHistoryEmpty", nil)
+}
+
+// PanelHistoryHint says "↑↓ Switch · Esc Back to panel"
+// in the language the app shows.
+func PanelHistoryHint() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryHint() })
+}
+
+// PanelHistoryHint says "↑↓ Switch · Esc Back to panel"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryHint() string {
+	return Catalog.Format(msgs.locale, "panelHistoryHint", nil)
+}
+
+// PanelHistoryOpenFull says "Open Full Logs {key}"
+// in the language the app shows.
+func PanelHistoryOpenFull(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryOpenFull(key) })
+}
+
+// PanelHistoryOpenFull says "Open Full Logs {key}"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryOpenFull(key string) string {
+	return Catalog.Format(msgs.locale, "panelHistoryOpenFull", map[string]any{"key": key})
+}
+
+// PanelHistoryLoad says "Load into Panel {key}"
+// in the language the app shows.
+func PanelHistoryLoad(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryLoad(key) })
+}
+
+// PanelHistoryLoad says "Load into Panel {key}"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryLoad(key string) string {
+	return Catalog.Format(msgs.locale, "panelHistoryLoad", map[string]any{"key": key})
+}
+
+// PanelHistoryCopy says "Copy Result ↵"
+// in the language the app shows.
+func PanelHistoryCopy() string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistoryCopy() })
+}
+
+// PanelHistoryCopy says "Copy Result ↵"
+// in the language of msgs.
+func (msgs Messages) PanelHistoryCopy() string {
+	return Catalog.Format(msgs.locale, "panelHistoryCopy", nil)
+}
+
+// PanelHistorySourcePrefix says "Source: {text}"
+// in the language the app shows.
+func PanelHistorySourcePrefix(text string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelHistorySourcePrefix(text) })
+}
+
+// PanelHistorySourcePrefix says "Source: {text}"
+// in the language of msgs.
+func (msgs Messages) PanelHistorySourcePrefix(text string) string {
+	return Catalog.Format(msgs.locale, "panelHistorySourcePrefix", map[string]any{"text": text})
+}
+
+// HistoryWindowTitle says "{app} · History & Logs"
+// in the language the app shows.
+func HistoryWindowTitle(app string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryWindowTitle(app) })
+}
+
+// HistoryWindowTitle says "{app} · History & Logs"
+// in the language of msgs.
+func (msgs Messages) HistoryWindowTitle(app string) string {
+	return Catalog.Format(msgs.locale, "historyWindowTitle", map[string]any{"app": app})
+}
+
+// HistorySearchPlaceholder says "Search source, result, pipeline, or source app…"
+// in the language the app shows.
+func HistorySearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySearchPlaceholder() })
+}
+
+// HistorySearchPlaceholder says "Search source, result, pipeline, or source app…"
+// in the language of msgs.
+func (msgs Messages) HistorySearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "historySearchPlaceholder", nil)
+}
+
+// HistoryFilterAll says "All"
+// in the language the app shows.
+func HistoryFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterAll() })
+}
+
+// HistoryFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterAll() string {
+	return Catalog.Format(msgs.locale, "historyFilterAll", nil)
+}
+
+// HistoryFilterStarred says "★ Starred"
+// in the language the app shows.
+func HistoryFilterStarred() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterStarred() })
+}
+
+// HistoryFilterStarred says "★ Starred"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterStarred() string {
+	return Catalog.Format(msgs.locale, "historyFilterStarred", nil)
+}
+
+// HistoryFilterText says "Translate & Rewrite"
+// in the language the app shows.
+func HistoryFilterText() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterText() })
+}
+
+// HistoryFilterText says "Translate & Rewrite"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterText() string {
+	return Catalog.Format(msgs.locale, "historyFilterText", nil)
+}
+
+// HistoryFilterOCR says "Screenshot OCR"
+// in the language the app shows.
+func HistoryFilterOCR() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterOCR() })
+}
+
+// HistoryFilterOCR says "Screenshot OCR"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterOCR() string {
+	return Catalog.Format(msgs.locale, "historyFilterOCR", nil)
+}
+
+// HistoryFilterFlow says "Pipelines"
+// in the language the app shows.
+func HistoryFilterFlow() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterFlow() })
+}
+
+// HistoryFilterFlow says "Pipelines"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterFlow() string {
+	return Catalog.Format(msgs.locale, "historyFilterFlow", nil)
+}
+
+// HistoryFilterSystem says "System & External"
+// in the language the app shows.
+func HistoryFilterSystem() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryFilterSystem() })
+}
+
+// HistoryFilterSystem says "System & External"
+// in the language of msgs.
+func (msgs Messages) HistoryFilterSystem() string {
+	return Catalog.Format(msgs.locale, "historyFilterSystem", nil)
+}
+
+// HistoryExportBtn says "Export Markdown"
+// in the language the app shows.
+func HistoryExportBtn() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryExportBtn() })
+}
+
+// HistoryExportBtn says "Export Markdown"
+// in the language of msgs.
+func (msgs Messages) HistoryExportBtn() string {
+	return Catalog.Format(msgs.locale, "historyExportBtn", nil)
+}
+
+// HistoryExported says "Exported {count} records to Markdown"
+// in the language the app shows.
+func HistoryExported(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryExported(count) })
+}
+
+// HistoryExported says "Exported {count} records to Markdown"
+// in the language of msgs.
+func (msgs Messages) HistoryExported(count string) string {
+	return Catalog.Format(msgs.locale, "historyExported", map[string]any{"count": count})
+}
+
+// HistoryExportCopied says "Copied {count} records as Markdown"
+// in the language the app shows.
+func HistoryExportCopied(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryExportCopied(count) })
+}
+
+// HistoryExportCopied says "Copied {count} records as Markdown"
+// in the language of msgs.
+func (msgs Messages) HistoryExportCopied(count string) string {
+	return Catalog.Format(msgs.locale, "historyExportCopied", map[string]any{"count": count})
+}
+
+// HistoryPrivacyPause says "Privacy Pause"
+// in the language the app shows.
+func HistoryPrivacyPause() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryPrivacyPause() })
+}
+
+// HistoryPrivacyPause says "Privacy Pause"
+// in the language of msgs.
+func (msgs Messages) HistoryPrivacyPause() string {
+	return Catalog.Format(msgs.locale, "historyPrivacyPause", nil)
+}
+
+// HistoryPrivacyPaused says "Paused"
+// in the language the app shows.
+func HistoryPrivacyPaused() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryPrivacyPaused() })
+}
+
+// HistoryPrivacyPaused says "Paused"
+// in the language of msgs.
+func (msgs Messages) HistoryPrivacyPaused() string {
+	return Catalog.Format(msgs.locale, "historyPrivacyPaused", nil)
+}
+
+// HistoryHideStats says "Hide Stats"
+// in the language the app shows.
+func HistoryHideStats() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryHideStats() })
+}
+
+// HistoryHideStats says "Hide Stats"
+// in the language of msgs.
+func (msgs Messages) HistoryHideStats() string {
+	return Catalog.Format(msgs.locale, "historyHideStats", nil)
+}
+
+// HistoryShowStats says "Show Stats"
+// in the language the app shows.
+func HistoryShowStats() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryShowStats() })
+}
+
+// HistoryShowStats says "Show Stats"
+// in the language of msgs.
+func (msgs Messages) HistoryShowStats() string {
+	return Catalog.Format(msgs.locale, "historyShowStats", nil)
+}
+
+// HistoryStats7dTitle says "Last 7 Days · {count} runs"
+// in the language the app shows.
+func HistoryStats7dTitle(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStats7dTitle(count) })
+}
+
+// HistoryStats7dTitle says "Last 7 Days · {count} runs"
+// in the language of msgs.
+func (msgs Messages) HistoryStats7dTitle(count string) string {
+	return Catalog.Format(msgs.locale, "historyStats7dTitle", map[string]any{"count": count})
+}
+
+// HistoryStats7dLegend says "Translate · OCR · Pipelines · System"
+// in the language the app shows.
+func HistoryStats7dLegend() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStats7dLegend() })
+}
+
+// HistoryStats7dLegend says "Translate · OCR · Pipelines · System"
+// in the language of msgs.
+func (msgs Messages) HistoryStats7dLegend() string {
+	return Catalog.Format(msgs.locale, "historyStats7dLegend", nil)
+}
+
+// HistoryStatsPerfTitle says "Performance"
+// in the language the app shows.
+func HistoryStatsPerfTitle() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsPerfTitle() })
+}
+
+// HistoryStatsPerfTitle says "Performance"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsPerfTitle() string {
+	return Catalog.Format(msgs.locale, "historyStatsPerfTitle", nil)
+}
+
+// HistoryStatsAvgLatency says "Avg {sec}s"
+// in the language the app shows.
+func HistoryStatsAvgLatency(sec string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsAvgLatency(sec) })
+}
+
+// HistoryStatsAvgLatency says "Avg {sec}s"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsAvgLatency(sec string) string {
+	return Catalog.Format(msgs.locale, "historyStatsAvgLatency", map[string]any{"sec": sec})
+}
+
+// HistoryStatsSuccessRate says "Success {rate}% · Today {today}"
+// in the language the app shows.
+func HistoryStatsSuccessRate(rate string, today string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsSuccessRate(rate, today) })
+}
+
+// HistoryStatsSuccessRate says "Success {rate}% · Today {today}"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsSuccessRate(rate string, today string) string {
+	return Catalog.Format(msgs.locale, "historyStatsSuccessRate", map[string]any{"rate": rate, "today": today})
+}
+
+// HistoryStatsModelsTitle says "Top Models"
+// in the language the app shows.
+func HistoryStatsModelsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsModelsTitle() })
+}
+
+// HistoryStatsModelsTitle says "Top Models"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsModelsTitle() string {
+	return Catalog.Format(msgs.locale, "historyStatsModelsTitle", nil)
+}
+
+// HistoryStatsOther says "Other"
+// in the language the app shows.
+func HistoryStatsOther() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsOther() })
+}
+
+// HistoryStatsOther says "Other"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsOther() string {
+	return Catalog.Format(msgs.locale, "historyStatsOther", nil)
+}
+
+// HistoryStatsEmpty says "No runs yet"
+// in the language the app shows.
+func HistoryStatsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatsEmpty() })
+}
+
+// HistoryStatsEmpty says "No runs yet"
+// in the language of msgs.
+func (msgs Messages) HistoryStatsEmpty() string {
+	return Catalog.Format(msgs.locale, "historyStatsEmpty", nil)
+}
+
+// HistoryGroupToday says "Today"
+// in the language the app shows.
+func HistoryGroupToday() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryGroupToday() })
+}
+
+// HistoryGroupToday says "Today"
+// in the language of msgs.
+func (msgs Messages) HistoryGroupToday() string {
+	return Catalog.Format(msgs.locale, "historyGroupToday", nil)
+}
+
+// HistoryGroupYesterday says "Yesterday"
+// in the language the app shows.
+func HistoryGroupYesterday() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryGroupYesterday() })
+}
+
+// HistoryGroupYesterday says "Yesterday"
+// in the language of msgs.
+func (msgs Messages) HistoryGroupYesterday() string {
+	return Catalog.Format(msgs.locale, "historyGroupYesterday", nil)
+}
+
+// HistoryGroupEarlier says "Earlier"
+// in the language the app shows.
+func HistoryGroupEarlier() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryGroupEarlier() })
+}
+
+// HistoryGroupEarlier says "Earlier"
+// in the language of msgs.
+func (msgs Messages) HistoryGroupEarlier() string {
+	return Catalog.Format(msgs.locale, "historyGroupEarlier", nil)
+}
+
+// HistoryTabResult says "Result"
+// in the language the app shows.
+func HistoryTabResult() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTabResult() })
+}
+
+// HistoryTabResult says "Result"
+// in the language of msgs.
+func (msgs Messages) HistoryTabResult() string {
+	return Catalog.Format(msgs.locale, "historyTabResult", nil)
+}
+
+// HistoryTabTrace says "Trace & Steps ({count})"
+// in the language the app shows.
+func HistoryTabTrace(count string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTabTrace(count) })
+}
+
+// HistoryTabTrace says "Trace & Steps ({count})"
+// in the language of msgs.
+func (msgs Messages) HistoryTabTrace(count string) string {
+	return Catalog.Format(msgs.locale, "historyTabTrace", map[string]any{"count": count})
+}
+
+// HistoryBadgeRedacted says "Secrets Redacted"
+// in the language the app shows.
+func HistoryBadgeRedacted() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBadgeRedacted() })
+}
+
+// HistoryBadgeRedacted says "Secrets Redacted"
+// in the language of msgs.
+func (msgs Messages) HistoryBadgeRedacted() string {
+	return Catalog.Format(msgs.locale, "historyBadgeRedacted", nil)
+}
+
+// HistoryBadgeSavedImage says "Original PNG"
+// in the language the app shows.
+func HistoryBadgeSavedImage() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBadgeSavedImage() })
+}
+
+// HistoryBadgeSavedImage says "Original PNG"
+// in the language of msgs.
+func (msgs Messages) HistoryBadgeSavedImage() string {
+	return Catalog.Format(msgs.locale, "historyBadgeSavedImage", nil)
+}
+
+// HistoryBadgeSystem says "System"
+// in the language the app shows.
+func HistoryBadgeSystem() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBadgeSystem() })
+}
+
+// HistoryBadgeSystem says "System"
+// in the language of msgs.
+func (msgs Messages) HistoryBadgeSystem() string {
+	return Catalog.Format(msgs.locale, "historyBadgeSystem", nil)
+}
+
+// HistoryBadgeExternal says "External"
+// in the language the app shows.
+func HistoryBadgeExternal() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryBadgeExternal() })
+}
+
+// HistoryBadgeExternal says "External"
+// in the language of msgs.
+func (msgs Messages) HistoryBadgeExternal() string {
+	return Catalog.Format(msgs.locale, "historyBadgeExternal", nil)
+}
+
+// HistoryActionStar says "Star"
+// in the language the app shows.
+func HistoryActionStar() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionStar() })
+}
+
+// HistoryActionStar says "Star"
+// in the language of msgs.
+func (msgs Messages) HistoryActionStar() string {
+	return Catalog.Format(msgs.locale, "historyActionStar", nil)
+}
+
+// HistoryActionStarred says "★ Starred"
+// in the language the app shows.
+func HistoryActionStarred() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionStarred() })
+}
+
+// HistoryActionStarred says "★ Starred"
+// in the language of msgs.
+func (msgs Messages) HistoryActionStarred() string {
+	return Catalog.Format(msgs.locale, "historyActionStarred", nil)
+}
+
+// HistoryActionLoad says "Load in Panel"
+// in the language the app shows.
+func HistoryActionLoad() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionLoad() })
+}
+
+// HistoryActionLoad says "Load in Panel"
+// in the language of msgs.
+func (msgs Messages) HistoryActionLoad() string {
+	return Catalog.Format(msgs.locale, "historyActionLoad", nil)
+}
+
+// HistoryActionCopy says "Copy Result"
+// in the language the app shows.
+func HistoryActionCopy() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionCopy() })
+}
+
+// HistoryActionCopy says "Copy Result"
+// in the language of msgs.
+func (msgs Messages) HistoryActionCopy() string {
+	return Catalog.Format(msgs.locale, "historyActionCopy", nil)
+}
+
+// HistoryActionDelete says "Delete"
+// in the language the app shows.
+func HistoryActionDelete() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionDelete() })
+}
+
+// HistoryActionDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) HistoryActionDelete() string {
+	return Catalog.Format(msgs.locale, "historyActionDelete", nil)
+}
+
+// HistoryActionConfirmDelete says "Confirm Delete"
+// in the language the app shows.
+func HistoryActionConfirmDelete() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryActionConfirmDelete() })
+}
+
+// HistoryActionConfirmDelete says "Confirm Delete"
+// in the language of msgs.
+func (msgs Messages) HistoryActionConfirmDelete() string {
+	return Catalog.Format(msgs.locale, "historyActionConfirmDelete", nil)
+}
+
+// HistorySectionSource says "Source Text"
+// in the language the app shows.
+func HistorySectionSource() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionSource() })
+}
+
+// HistorySectionSource says "Source Text"
+// in the language of msgs.
+func (msgs Messages) HistorySectionSource() string {
+	return Catalog.Format(msgs.locale, "historySectionSource", nil)
+}
+
+// HistorySectionSourceOCR says "Source (OCR)"
+// in the language the app shows.
+func HistorySectionSourceOCR() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionSourceOCR() })
+}
+
+// HistorySectionSourceOCR says "Source (OCR)"
+// in the language of msgs.
+func (msgs Messages) HistorySectionSourceOCR() string {
+	return Catalog.Format(msgs.locale, "historySectionSourceOCR", nil)
+}
+
+// HistorySectionScreenshot says "Original Screenshot PNG"
+// in the language the app shows.
+func HistorySectionScreenshot() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionScreenshot() })
+}
+
+// HistorySectionScreenshot says "Original Screenshot PNG"
+// in the language of msgs.
+func (msgs Messages) HistorySectionScreenshot() string {
+	return Catalog.Format(msgs.locale, "historySectionScreenshot", nil)
+}
+
+// HistorySectionShowImage says "Preview Image"
+// in the language the app shows.
+func HistorySectionShowImage() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionShowImage() })
+}
+
+// HistorySectionShowImage says "Preview Image"
+// in the language of msgs.
+func (msgs Messages) HistorySectionShowImage() string {
+	return Catalog.Format(msgs.locale, "historySectionShowImage", nil)
+}
+
+// HistorySectionHideImage says "Hide Image"
+// in the language the app shows.
+func HistorySectionHideImage() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionHideImage() })
+}
+
+// HistorySectionHideImage says "Hide Image"
+// in the language of msgs.
+func (msgs Messages) HistorySectionHideImage() string {
+	return Catalog.Format(msgs.locale, "historySectionHideImage", nil)
+}
+
+// HistorySectionBranches says "Parallel Branch Results"
+// in the language the app shows.
+func HistorySectionBranches() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionBranches() })
+}
+
+// HistorySectionBranches says "Parallel Branch Results"
+// in the language of msgs.
+func (msgs Messages) HistorySectionBranches() string {
+	return Catalog.Format(msgs.locale, "historySectionBranches", nil)
+}
+
+// HistorySectionOutput says "Output"
+// in the language the app shows.
+func HistorySectionOutput() string {
+	return i18n.Say(func(l string) string { return In(l).HistorySectionOutput() })
+}
+
+// HistorySectionOutput says "Output"
+// in the language of msgs.
+func (msgs Messages) HistorySectionOutput() string {
+	return Catalog.Format(msgs.locale, "historySectionOutput", nil)
+}
+
+// HistoryTraceTimeline says "Execution Timeline"
+// in the language the app shows.
+func HistoryTraceTimeline() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceTimeline() })
+}
+
+// HistoryTraceTimeline says "Execution Timeline"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceTimeline() string {
+	return Catalog.Format(msgs.locale, "historyTraceTimeline", nil)
+}
+
+// HistoryTraceParallelStage says "∥ Parallel Stage"
+// in the language the app shows.
+func HistoryTraceParallelStage() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceParallelStage() })
+}
+
+// HistoryTraceParallelStage says "∥ Parallel Stage"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceParallelStage() string {
+	return Catalog.Format(msgs.locale, "historyTraceParallelStage", nil)
+}
+
+// HistoryTraceStepDetail says "Step Detail · {name}"
+// in the language the app shows.
+func HistoryTraceStepDetail(name string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceStepDetail(name) })
+}
+
+// HistoryTraceStepDetail says "Step Detail · {name}"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceStepDetail(name string) string {
+	return Catalog.Format(msgs.locale, "historyTraceStepDetail", map[string]any{"name": name})
+}
+
+// HistoryTraceInput says "Input Text"
+// in the language the app shows.
+func HistoryTraceInput() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceInput() })
+}
+
+// HistoryTraceInput says "Input Text"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceInput() string {
+	return Catalog.Format(msgs.locale, "historyTraceInput", nil)
+}
+
+// HistoryTracePrompt says "System Prompt"
+// in the language the app shows.
+func HistoryTracePrompt() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTracePrompt() })
+}
+
+// HistoryTracePrompt says "System Prompt"
+// in the language of msgs.
+func (msgs Messages) HistoryTracePrompt() string {
+	return Catalog.Format(msgs.locale, "historyTracePrompt", nil)
+}
+
+// HistoryTracePromptRedacted says "Redacted · No API Key"
+// in the language the app shows.
+func HistoryTracePromptRedacted() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTracePromptRedacted() })
+}
+
+// HistoryTracePromptRedacted says "Redacted · No API Key"
+// in the language of msgs.
+func (msgs Messages) HistoryTracePromptRedacted() string {
+	return Catalog.Format(msgs.locale, "historyTracePromptRedacted", nil)
+}
+
+// HistoryTraceOutput says "Step Output"
+// in the language the app shows.
+func HistoryTraceOutput() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceOutput() })
+}
+
+// HistoryTraceOutput says "Step Output"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceOutput() string {
+	return Catalog.Format(msgs.locale, "historyTraceOutput", nil)
+}
+
+// HistoryTraceCopyStep says "Copy Step Output"
+// in the language the app shows.
+func HistoryTraceCopyStep() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceCopyStep() })
+}
+
+// HistoryTraceCopyStep says "Copy Step Output"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceCopyStep() string {
+	return Catalog.Format(msgs.locale, "historyTraceCopyStep", nil)
+}
+
+// HistoryTraceTokens says "Est. {in} → {out} tokens"
+// in the language the app shows.
+func HistoryTraceTokens(in string, out string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryTraceTokens(in, out) })
+}
+
+// HistoryTraceTokens says "Est. {in} → {out} tokens"
+// in the language of msgs.
+func (msgs Messages) HistoryTraceTokens(in string, out string) string {
+	return Catalog.Format(msgs.locale, "historyTraceTokens", map[string]any{"in": in, "out": out})
+}
+
+// HistoryStatusOK says "Succeeded"
+// in the language the app shows.
+func HistoryStatusOK() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatusOK() })
+}
+
+// HistoryStatusOK says "Succeeded"
+// in the language of msgs.
+func (msgs Messages) HistoryStatusOK() string {
+	return Catalog.Format(msgs.locale, "historyStatusOK", nil)
+}
+
+// HistoryStatusPartial says "Partial"
+// in the language the app shows.
+func HistoryStatusPartial() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatusPartial() })
+}
+
+// HistoryStatusPartial says "Partial"
+// in the language of msgs.
+func (msgs Messages) HistoryStatusPartial() string {
+	return Catalog.Format(msgs.locale, "historyStatusPartial", nil)
+}
+
+// HistoryStatusError says "Failed"
+// in the language the app shows.
+func HistoryStatusError() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatusError() })
+}
+
+// HistoryStatusError says "Failed"
+// in the language of msgs.
+func (msgs Messages) HistoryStatusError() string {
+	return Catalog.Format(msgs.locale, "historyStatusError", nil)
+}
+
+// HistoryStatusCanceled says "Canceled"
+// in the language the app shows.
+func HistoryStatusCanceled() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryStatusCanceled() })
+}
+
+// HistoryStatusCanceled says "Canceled"
+// in the language of msgs.
+func (msgs Messages) HistoryStatusCanceled() string {
+	return Catalog.Format(msgs.locale, "historyStatusCanceled", nil)
+}
+
+// HistoryEmptyTitle says "No History Yet"
+// in the language the app shows.
+func HistoryEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryEmptyTitle() })
+}
+
+// HistoryEmptyTitle says "No History Yet"
+// in the language of msgs.
+func (msgs Messages) HistoryEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "historyEmptyTitle", nil)
+}
+
+// HistoryEmptyHint says "Translations, screenshot OCR, pipelines, AI localization, and CLI/MCP runs will appear here automatically."
+// in the language the app shows.
+func HistoryEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryEmptyHint() })
+}
+
+// HistoryEmptyHint says "Translations, screenshot OCR, pipelines, AI localization, and CLI/MCP runs will appear here automatically."
+// in the language of msgs.
+func (msgs Messages) HistoryEmptyHint() string {
+	return Catalog.Format(msgs.locale, "historyEmptyHint", nil)
+}
+
+// HistoryCharSummary says "In {in} → Out {out} chars"
+// in the language the app shows.
+func HistoryCharSummary(in string, out string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryCharSummary(in, out) })
+}
+
+// HistoryCharSummary says "In {in} → Out {out} chars"
+// in the language of msgs.
+func (msgs Messages) HistoryCharSummary(in string, out string) string {
+	return Catalog.Format(msgs.locale, "historyCharSummary", map[string]any{"in": in, "out": out})
+}
+
+// HistoryJustNow says "Just now"
+// in the language the app shows.
+func HistoryJustNow() string {
+	return i18n.Say(func(l string) string { return In(l).HistoryJustNow() })
+}
+
+// HistoryJustNow says "Just now"
+// in the language of msgs.
+func (msgs Messages) HistoryJustNow() string {
+	return Catalog.Format(msgs.locale, "historyJustNow", nil)
+}
+
+// HistoryMinsAgo says "{n}m ago"
+// in the language the app shows.
+func HistoryMinsAgo(n string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryMinsAgo(n) })
+}
+
+// HistoryMinsAgo says "{n}m ago"
+// in the language of msgs.
+func (msgs Messages) HistoryMinsAgo(n string) string {
+	return Catalog.Format(msgs.locale, "historyMinsAgo", map[string]any{"n": n})
+}
+
+// HistoryHoursAgo says "{n}h ago"
+// in the language the app shows.
+func HistoryHoursAgo(n string) string {
+	return i18n.Say(func(l string) string { return In(l).HistoryHoursAgo(n) })
+}
+
+// HistoryHoursAgo says "{n}h ago"
+// in the language of msgs.
+func (msgs Messages) HistoryHoursAgo(n string) string {
+	return Catalog.Format(msgs.locale, "historyHoursAgo", map[string]any{"n": n})
+}
+
+// AdvancedHistoryTitle says "History & Logs"
+// in the language the app shows.
+func AdvancedHistoryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryTitle() })
+}
+
+// AdvancedHistoryTitle says "History & Logs"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryTitle() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryTitle", nil)
+}
+
+// AdvancedHistoryOpenBtn says "Open History & Logs"
+// in the language the app shows.
+func AdvancedHistoryOpenBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryOpenBtn() })
+}
+
+// AdvancedHistoryOpenBtn says "Open History & Logs"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryOpenBtn() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryOpenBtn", nil)
+}
+
+// AdvancedHistoryEnable says "Record AI & pipeline history locally"
+// in the language the app shows.
+func AdvancedHistoryEnable() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryEnable() })
+}
+
+// AdvancedHistoryEnable says "Record AI & pipeline history locally"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryEnable() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryEnable", nil)
+}
+
+// AdvancedHistoryEnableNote says "Saves translations, rewrites, OCR, pipelines, AI localization, and CLI/MCP logs locally (never stores API keys or tok…"
+// in the language the app shows.
+func AdvancedHistoryEnableNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryEnableNote() })
+}
+
+// AdvancedHistoryEnableNote says "Saves translations, rewrites, OCR, pipelines, AI localization, and CLI/MCP logs locally (never stores API keys or tok…"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryEnableNote() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryEnableNote", nil)
+}
+
+// AdvancedHistorySaveShot says "Save original screenshot PNGs"
+// in the language the app shows.
+func AdvancedHistorySaveShot() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistorySaveShot() })
+}
+
+// AdvancedHistorySaveShot says "Save original screenshot PNGs"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistorySaveShot() string {
+	return Catalog.Format(msgs.locale, "advancedHistorySaveShot", nil)
+}
+
+// AdvancedHistorySaveShotNote says "When enabled, saves raw screenshot images alongside OCR text for preview and re-running (uses extra disk space). When…"
+// in the language the app shows.
+func AdvancedHistorySaveShotNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistorySaveShotNote() })
+}
+
+// AdvancedHistorySaveShotNote says "When enabled, saves raw screenshot images alongside OCR text for preview and re-running (uses extra disk space). When…"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistorySaveShotNote() string {
+	return Catalog.Format(msgs.locale, "advancedHistorySaveShotNote", nil)
+}
+
+// AdvancedHistoryRetentionDays says "Retention period"
+// in the language the app shows.
+func AdvancedHistoryRetentionDays() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryRetentionDays() })
+}
+
+// AdvancedHistoryRetentionDays says "Retention period"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryRetentionDays() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryRetentionDays", nil)
+}
+
+// AdvancedHistoryMaxEntries says "Maximum records"
+// in the language the app shows.
+func AdvancedHistoryMaxEntries() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryMaxEntries() })
+}
+
+// AdvancedHistoryMaxEntries says "Maximum records"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryMaxEntries() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryMaxEntries", nil)
+}
+
+// AdvancedHistoryForever says "Keep forever"
+// in the language the app shows.
+func AdvancedHistoryForever() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryForever() })
+}
+
+// AdvancedHistoryForever says "Keep forever"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryForever() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryForever", nil)
+}
+
+// AdvancedHistoryUnlimited says "Unlimited"
+// in the language the app shows.
+func AdvancedHistoryUnlimited() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryUnlimited() })
+}
+
+// AdvancedHistoryUnlimited says "Unlimited"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryUnlimited() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryUnlimited", nil)
+}
+
+// AdvancedHistoryDaysOption says "{days} days"
+// in the language the app shows.
+func AdvancedHistoryDaysOption(days string) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryDaysOption(days) })
+}
+
+// AdvancedHistoryDaysOption says "{days} days"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryDaysOption(days string) string {
+	return Catalog.Format(msgs.locale, "advancedHistoryDaysOption", map[string]any{"days": days})
+}
+
+// AdvancedHistoryEntriesOption says "{count} records"
+// in the language the app shows.
+func AdvancedHistoryEntriesOption(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryEntriesOption(count) })
+}
+
+// AdvancedHistoryEntriesOption says "{count} records"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryEntriesOption(count string) string {
+	return Catalog.Format(msgs.locale, "advancedHistoryEntriesOption", map[string]any{"count": count})
+}
+
+// AdvancedHistoryClearTitle says "Clear local history"
+// in the language the app shows.
+func AdvancedHistoryClearTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryClearTitle() })
+}
+
+// AdvancedHistoryClearTitle says "Clear local history"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryClearTitle() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryClearTitle", nil)
+}
+
+// AdvancedHistoryClearCount says "Currently storing {count} records locally"
+// in the language the app shows.
+func AdvancedHistoryClearCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryClearCount(count) })
+}
+
+// AdvancedHistoryClearCount says "Currently storing {count} records locally"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryClearCount(count string) string {
+	return Catalog.Format(msgs.locale, "advancedHistoryClearCount", map[string]any{"count": count})
+}
+
+// AdvancedHistoryClearBtn says "Clear All History"
+// in the language the app shows.
+func AdvancedHistoryClearBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryClearBtn() })
+}
+
+// AdvancedHistoryClearBtn says "Clear All History"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryClearBtn() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryClearBtn", nil)
+}
+
+// AdvancedHistoryClearConfirm says "Confirm Clear All"
+// in the language the app shows.
+func AdvancedHistoryClearConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryClearConfirm() })
+}
+
+// AdvancedHistoryClearConfirm says "Confirm Clear All"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryClearConfirm() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryClearConfirm", nil)
+}
+
+// AdvancedHistoryCleared says "All history records cleared"
+// in the language the app shows.
+func AdvancedHistoryCleared() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedHistoryCleared() })
+}
+
+// AdvancedHistoryCleared says "All history records cleared"
+// in the language of msgs.
+func (msgs Messages) AdvancedHistoryCleared() string {
+	return Catalog.Format(msgs.locale, "advancedHistoryCleared", nil)
+}

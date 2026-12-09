@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // FlowComposerPrompt is the system prompt of the built-in AI flow composer.
@@ -146,12 +147,16 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 	if !ok {
 		return Flow{}, ErrNoProvider
 	}
-	result, err := c.engine.runWithProvider(ctx, p, "", FlowComposerPrompt(c.registry.Blocks()), user, nil, "流水线草稿", nil)
+	start := time.Now()
+	sysPrompt := FlowComposerPrompt(c.registry.Blocks())
+	result, err := c.engine.runWithProvider(ctx, p, "", sysPrompt, user, nil, "流水线草稿", nil)
 	if err != nil {
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), err)
 		return Flow{}, err
 	}
 	draft, err := ParseFlowDraft(result.Text)
 	if err != nil {
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), err)
 		return Flow{}, err
 	}
 	if strings.HasPrefix(draft.ID, "builtin.") {
@@ -162,7 +167,10 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 		}
 	}
 	if err := ValidateFlow(c.registry, draft, false); err != nil {
-		return Flow{}, fmt.Errorf("AI 草稿未通过静态校验：%w", err)
+		verr := fmt.Errorf("AI 草稿未通过静态校验：%w", err)
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), verr)
+		return Flow{}, verr
 	}
+	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", draft.ID, "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), nil)
 	return draft, nil
 }

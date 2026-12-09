@@ -144,6 +144,13 @@ type settingsState struct {
 	discoveredApps           *ui.Signal[[]desktopApp]
 	appIconTick              *ui.Signal[int]
 	appsLoaded               bool
+	histEnabled              *ui.Signal[bool]
+	histSaveShot             *ui.Signal[bool]
+	histRetDaysLabel         *ui.Signal[string]
+	histMaxLabel             *ui.Signal[string]
+	histCount                *ui.Signal[int]
+	histConfirmClear         *ui.Signal[bool]
+	histStatus               *ui.Signal[string]
 	ocrEngine, theme, fontSz *ui.Signal[int]
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
@@ -290,6 +297,13 @@ func newSettingsState(a *app) *settingsState {
 		blockSearch:       ui.NewSignal(""),
 		discoveredApps:    ui.NewSignalFunc[[]desktopApp](nil, slices.Equal),
 		appIconTick:       ui.NewSignal(0),
+		histEnabled:       ui.NewSignal(!cfg.HistoryPaused),
+		histSaveShot:      ui.NewSignal(cfg.HistorySaveScreenshots),
+		histRetDaysLabel:  ui.NewSignal(historyRetentionDaysLabel(cfg.HistorySettings().RetentionDays)),
+		histMaxLabel:      ui.NewSignal(historyMaxEntriesLabel(cfg.HistorySettings().MaxEntries)),
+		histCount:         ui.NewSignal(a.kernel.HistoryStats().TotalAll),
+		histConfirmClear:  ui.NewSignal(false),
+		histStatus:        ui.NewSignal(""),
 		ocrEngine:         ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:             ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
 		uiChosenLocale:    ui.NewSignal(chosenLoc),
@@ -1144,6 +1158,82 @@ func (a *app) advancedTab(st *settingsState) {
 			})
 		})
 	})
+
+	// Tier 1b: Local History & Logs Policy (user controls screenshot PNG retention & pruning)
+	ui.Row().Style(sectionHeadRow).Children(func() {
+		ui.Text(locales.AdvancedHistoryTitle).Style(sectionHeadText)
+		ui.Spacer()
+		ui.Button(locales.AdvancedHistoryOpenBtn).Style(smallButton).OnClick(func() {
+			if a.openHistory != nil {
+				a.openHistory()
+			}
+		})
+	})
+	ui.Column().Style(group).Children(func() {
+		settingRowView(locales.AdvancedHistoryEnable, locales.AdvancedHistoryEnableNote, func() {
+			ui.Switch(st.histEnabled, "").Label(locales.AdvancedHistoryEnable)
+		})
+		ui.Divider()
+		settingRowView(locales.AdvancedHistorySaveShot, locales.AdvancedHistorySaveShotNote, func() {
+			ui.Switch(st.histSaveShot, "").Label(locales.AdvancedHistorySaveShot)
+		})
+		ui.Divider()
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Column().Style(rowLabel).Children(func() {
+				ui.Text(locales.AdvancedHistoryRetentionDays).Style(s.FontSize(13))
+			})
+			ui.Select(st.histRetDaysLabel, historyRetentionDaysOptions).Label(locales.AdvancedHistoryRetentionDays).Style(s.MinWidth(130), s.FontSize(12))
+			ui.Column().Style(s.Padding(0, 0, 0, 12)).Children(func() {
+				ui.Text(locales.AdvancedHistoryMaxEntries).Style(s.FontSize(13))
+			})
+			ui.Select(st.histMaxLabel, historyMaxEntriesOptions).Label(locales.AdvancedHistoryMaxEntries).Style(s.MinWidth(120), s.FontSize(12))
+		})
+		ui.Divider()
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Column().Style(rowLabel).Children(func() {
+				ui.Text(locales.AdvancedHistoryClearTitle).Style(s.FontSize(13))
+				ui.Text(func() string {
+					if msg := st.histStatus.Get(); msg != "" {
+						return msg
+					}
+					return locales.AdvancedHistoryClearCount(strconv.Itoa(st.histCount.Get()))
+				}).Style(caption)
+			})
+			ui.Show(st.histConfirmClear, func() {
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6)).Children(func() {
+					ui.Button(locales.AdvancedHistoryClearConfirm).Style(dangerBtnSolid).OnClick(func() {
+						_ = a.kernel.ClearHistory("all")
+						st.histConfirmClear.Set(false)
+						st.histCount.Set(a.kernel.HistoryStats().TotalAll)
+						st.histStatus.Set(locales.AdvancedHistoryCleared())
+					})
+					ui.Button(locales.ProvidersCancel).Style(smallButton).OnClick(func() {
+						st.histConfirmClear.Set(false)
+					})
+				})
+			}, func() {
+				ui.Button(locales.AdvancedHistoryClearBtn).Style(dangerBtnText).OnClick(func() {
+					st.histConfirmClear.Set(true)
+					st.histStatus.Set("")
+				})
+			})
+		})
+	})
+	saveHist := func() {
+		hs := core.HistorySettings{
+			Paused:          !st.histEnabled.Peek(),
+			SaveScreenshots: st.histSaveShot.Peek(),
+			RetentionDays:   parseHistoryRetentionDaysLabel(st.histRetDaysLabel.Peek()),
+			MaxEntries:      parseHistoryMaxEntriesLabel(st.histMaxLabel.Peek()),
+		}
+		if err := a.kernel.SetHistorySettings(hs); err == nil {
+			st.histCount.Set(a.kernel.HistoryStats().TotalAll)
+		}
+	}
+	ui.Watch(st.histEnabled.Get, func(_, _ bool) { saveHist() })
+	ui.Watch(st.histSaveShot.Get, func(_, _ bool) { saveHist() })
+	ui.Watch(st.histRetDaysLabel.Get, func(_, _ string) { saveHist() })
+	ui.Watch(st.histMaxLabel.Get, func(_, _ string) { saveHist() })
 
 	// Tier 2: Local External CLI / Agent Integration (medium risk, amber caution card)
 	ui.Row().Style(sectionHeadRow).Children(func() {
@@ -2571,6 +2661,14 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	}
 	if st.extEnabled != nil {
 		st.extEnabled.Set(cfg.ExternalAPIEnabled)
+	}
+	if st.histEnabled != nil {
+		hs := cfg.HistorySettings()
+		st.histEnabled.Set(!hs.Paused)
+		st.histSaveShot.Set(hs.SaveScreenshots)
+		st.histRetDaysLabel.Set(historyRetentionDaysLabel(hs.RetentionDays))
+		st.histMaxLabel.Set(historyMaxEntriesLabel(hs.MaxEntries))
+		st.histCount.Set(a.kernel.HistoryStats().TotalAll)
 	}
 	if st.extProviders != nil {
 		st.extProviders.Set(append([]string(nil), cfg.ExternalProviders...))

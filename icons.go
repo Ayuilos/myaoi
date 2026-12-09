@@ -145,6 +145,37 @@ var (
 			`<circle cx="6.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>` +
 			`<circle cx="9.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>`,
 	)
+	iconHistory = svgIcon(
+		`<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>` +
+			`<polyline points="3 3 3 8 8 8"/>` +
+			`<polyline points="12 7 12 12 15.5 14"/>`,
+	)
+	iconStar = svgIcon(
+		`<polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.8 12 17.8 6.2 20.8 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/>`,
+	)
+	iconStarFilled = svgIcon(
+		`<polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.8 12 17.8 6.2 20.8 7.3 14.4 2.6 9.8 9.1 8.9 12 3" fill="currentColor"/>`,
+	)
+	iconDownload = svgIcon(
+		`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>` +
+			`<polyline points="7 10 12 15 17 10"/>` +
+			`<line x1="12" y1="15" x2="12" y2="3"/>`,
+	)
+	iconEyeOff = svgIcon(
+		`<path d="M17.94 17.94A10.9 10.9 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.06-5.94"/>` +
+			`<path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>` +
+			`<line x1="2" y1="2" x2="22" y2="22"/>`,
+	)
+	iconChart = svgIcon(
+		`<line x1="6" y1="20" x2="6" y2="14"/>` +
+			`<line x1="12" y1="20" x2="12" y2="6"/>` +
+			`<line x1="18" y1="20" x2="18" y2="10"/>`,
+	)
+	iconImage = svgIcon(
+		`<rect x="3" y="4" width="18" height="16" rx="2"/>` +
+			`<circle cx="8.5" cy="9.5" r="1.5"/>` +
+			`<polyline points="21 15 16 10 5 20"/>`,
+	)
 )
 
 var allIcons = map[string]*ui.SVG{
@@ -172,6 +203,13 @@ var allIcons = map[string]*ui.SVG{
 	"columns":     iconColumns,
 	"tabs":        iconTabs,
 	"appWindow":   iconAppWindow,
+	"history":     iconHistory,
+	"star":        iconStar,
+	"starFilled":  iconStarFilled,
+	"download":    iconDownload,
+	"eyeOff":      iconEyeOff,
+	"chart":       iconChart,
+	"image":       iconImage,
 }
 
 func navIcon(svg *ui.SVG) {

@@ -204,6 +204,14 @@ type panel struct {
 	ocrKeys           *ui.Signal[string]
 	ocrShortcutFlowID *ui.Signal[string]
 
+	// Inline Quick History mode (⌘H, Stitch Round 11 23c).
+	historyOpen       *ui.Signal[bool]
+	historyQuery      *ui.Signal[string]
+	historyFilter     *ui.Signal[string] // "all" | "starred" | "app"
+	historyItems      *ui.Signal[[]core.HistoryEntry]
+	historySelectedID *ui.Signal[string]
+	historySearch     *ui.TextInputElement
+
 	// sharedInput is the common text buffer shared across all InputShared slots.
 	sharedInput         string
 	sharedFromSelection bool
@@ -267,7 +275,12 @@ func newPanel(cfg config) *panel {
 		fontSize:          ui.NewSignal(cfg.FontSize),
 		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
 		ocrShortcutFlowID: ui.NewSignal(cfg.OCRShortcutFlowID),
-		sessions: map[string]*slotSession{},
+		historyOpen:       ui.NewSignal(false),
+		historyQuery:      ui.NewSignal(""),
+		historyFilter:     ui.NewSignal("all"),
+		historyItems:      ui.NewSignalFunc[[]core.HistoryEntry](nil, nil),
+		historySelectedID: ui.NewSignal(""),
+		sessions:          map[string]*slotSession{},
 	}
 	p.post = func(fn func()) { fn() }
 	return p
@@ -984,17 +997,22 @@ func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
 	if !ok {
 		return
 	}
-	if sl.ID == p.activeSlotID.Peek() {
+	wasHistory := p.historyOpen.Peek()
+	if wasHistory {
+		p.historyOpen.Set(false)
+	}
+	isShot := sl.InputSource.Kind == core.InputScreenshot || (sl.Kind == core.SlotKindFlow && flowIsImage(p.flows.Peek(), sl.FlowID))
+	if sl.ID == p.activeSlotID.Peek() && p.ephemeralFlowID.Peek() == "" {
 		if sl.Kind == core.SlotKindLibrary && p.template.Peek() != "" {
 			p.activateSlotState(sl.ID, false)
 			return
 		}
-		if sl.InputSource.Kind == core.InputScreenshot && p.isSlotEmptyScreenshot(sl) && triggerCaptureIfEmpty {
+		if isShot && triggerCaptureIfEmpty && !wasHistory {
 			a.startCaptureForSlot(sl.ID, "")
 		}
 		return
 	}
-	if sl.InputSource.Kind == core.InputScreenshot && p.isSlotEmptyScreenshot(sl) && triggerCaptureIfEmpty {
+	if isShot && p.isSlotEmptyScreenshot(sl) && triggerCaptureIfEmpty {
 		a.startCaptureForSlot(sl.ID, "")
 		return
 	}
@@ -1002,7 +1020,7 @@ func (a *app) activateSlot(slotID string, triggerCaptureIfEmpty bool) {
 	if !ok {
 		return
 	}
-	if sl.Kind == core.SlotKindFlow && sl.InputSource.Kind != core.InputScreenshot {
+	if sl.Kind == core.SlotKindFlow && !isShot {
 		a.runIfInput()
 	}
 }
@@ -1232,7 +1250,7 @@ func (a *app) panelView() {
 		}
 	})
 	targetHeight := ui.NewMemo(func() int {
-		if p.listShown() {
+		if p.historyOpen.Get() || p.listShown() {
 			return panelHeight
 		}
 		if p.result.Get() != "" || p.busy.Get() {
@@ -1278,6 +1296,12 @@ func (a *app) panelView() {
 	})
 	ui.Shortcut(0, ui.KeyEscape, a.escape)
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings(tabGeneral, "") })
+	ui.Shortcut(ui.Cmd, ui.KeyY, a.toggleQuickHistory)
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyY, func() {
+		if a.openHistory != nil {
+			a.openHistory()
+		}
+	})
 	ui.Shortcut(ui.Cmd, ui.KeyR, a.regenerate)
 	ui.Shortcut(ui.Cmd, ui.KeyC, func() {
 		// The input copies its own selection; without one the result.
@@ -1309,33 +1333,57 @@ func (a *app) panelView() {
 		})
 	}
 
+	ui.Watch(p.historyQuery.Get, func(_, _ string) {
+		if p.historyOpen.Peek() {
+			a.refreshQuickHistory()
+		}
+	})
+	ui.Watch(p.historyFilter.Get, func(_, _ string) {
+		if p.historyOpen.Peek() {
+			a.refreshQuickHistory()
+		}
+	})
+	unsubHist := a.kernel.SubscribeHistory(func() {
+		if !p.historyOpen.Peek() {
+			return
+		}
+		a.onPanel(func() {
+			if p.historyOpen.Peek() {
+				a.refreshQuickHistory()
+			}
+		})
+	})
+	ui.OnCleanup(unsubHist)
+
 	ui.Column().Style(page).Children(func() {
 		a.headerView()
-		a.ephemeralContextStrip()
-		ui.Show(func() bool {
-			if p.listShown() {
-				return false
-			}
-			f, ok := p.activeFlow()
-			return ok && core.FlowUsesRuntimeRewriteStyle(f)
-		}, a.stylesView)
-		ui.Show(func() bool {
-			if p.listShown() || p.ephemeralFlowID.Get() != "" {
-				return false
-			}
-			sl, ok := p.activeSlot()
-			if !ok {
-				return false
-			}
-			if sl.InputSource.Kind == core.InputScreenshot {
-				return true
-			}
-			f, ok := p.activeFlow()
-			return ok && core.FlowIsImageInput(f)
-		}, a.ocrControlsView)
-		ui.Show(p.listShown, a.templateListView, a.workView)
-		ui.Divider()
-		a.footerView()
+		ui.Show(p.historyOpen, a.quickHistoryView, func() {
+			a.ephemeralContextStrip()
+			ui.Show(func() bool {
+				if p.listShown() {
+					return false
+				}
+				f, ok := p.activeFlow()
+				return ok && core.FlowUsesRuntimeRewriteStyle(f)
+			}, a.stylesView)
+			ui.Show(func() bool {
+				if p.listShown() || p.ephemeralFlowID.Get() != "" {
+					return false
+				}
+				sl, ok := p.activeSlot()
+				if !ok {
+					return false
+				}
+				if sl.InputSource.Kind == core.InputScreenshot {
+					return true
+				}
+				f, ok := p.activeFlow()
+				return ok && core.FlowIsImageInput(f)
+			}, a.ocrControlsView)
+			ui.Show(p.listShown, a.templateListView, a.workView)
+			ui.Divider()
+			a.footerView()
+		})
 	})
 }
 
@@ -1432,6 +1480,17 @@ func (a *app) headerView() {
 		}, func() {
 			ui.Select(p.target, p.targetLangs.Get).Label(locales.PanelTargetLang).Style(s.MinWidth(88), s.MaxWidth(150), s.FontSize(12), s.NoShrink(true))
 		})
+		ui.Button("").Label(locales.PanelHistoryBtn).Style(s.Dynamic(func() s.Attr {
+			if p.historyOpen.Get() {
+				return s.Of(settingsGhostBtn, s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderColor(s.Palette.Accent.Alpha(0.45)), s.BorderWidth(1), s.TextColor(s.Palette.Accent))
+			}
+			return settingsGhostBtn
+		})).Children(func() {
+			btnIcon(iconHistory)
+			ui.Show(func() bool { return p.historyOpen.Get() || cmdHeld(c) }, func() {
+				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyY)).Style(kbdBadge)
+			})
+		}).OnClick(a.toggleQuickHistory)
 		ui.Button("").Label(locales.PanelSettings).Style(settingsGhostBtn).Children(func() {
 			btnIcon(iconSettings)
 			ui.Text(locales.PanelSettings).Style(s.NoWrap(true), s.MaxLines(1))
@@ -2918,6 +2977,9 @@ func (a *app) escape() {
 	p := a.panel
 	sl, ok := p.activeSlotPeek()
 	switch {
+	case p.historyOpen.Peek():
+		p.historyOpen.Set(false)
+		p.focus()
 	case p.busy.Peek() && p.cancel != nil:
 		p.cancel()
 	case ok && sl.Kind == core.SlotKindLibrary && p.template.Peek() != "":
@@ -2978,4 +3040,309 @@ func (a *app) replaceSource() {
 			})
 		}
 	}()
+}
+
+// toggleQuickHistory switches the panel between its normal work view and the
+// inline Quick History browser (⌘H, Stitch Round 11 23c).
+func (a *app) toggleQuickHistory() {
+	p := a.panel
+	next := !p.historyOpen.Peek()
+	p.historyOpen.Set(next)
+	if next {
+		a.refreshQuickHistory()
+		if p.historySearch != nil {
+			p.historySearch.Focus()
+		}
+	} else {
+		p.focus()
+	}
+}
+
+func (a *app) refreshQuickHistory() {
+	p := a.panel
+	q := core.HistoryQuery{
+		Text:  p.historyQuery.Peek(),
+		Limit: 40,
+	}
+	switch p.historyFilter.Peek() {
+	case "starred":
+		q.Filter = "starred"
+	case "app":
+		if p.source.AppID != "" {
+			q.AppID = p.source.AppID
+		} else if p.source.AppName != "" {
+			q.AppName = p.source.AppName
+		}
+	default:
+		q.Filter = "all"
+	}
+	items := a.kernel.ListHistory(q)
+	p.historyItems.Set(items)
+	sel := p.historySelectedID.Peek()
+	if sel == "" || !slices.ContainsFunc(items, func(e core.HistoryEntry) bool { return e.ID == sel }) {
+		if len(items) > 0 {
+			p.historySelectedID.Set(items[0].ID)
+		} else {
+			p.historySelectedID.Set("")
+		}
+	}
+}
+
+func (a *app) selectedQuickHistoryPeek() (core.HistoryEntry, bool) {
+	p := a.panel
+	sel := p.historySelectedID.Peek()
+	for _, e := range p.historyItems.Peek() {
+		if e.ID == sel {
+			return e, true
+		}
+	}
+	return core.HistoryEntry{}, false
+}
+
+func (a *app) quickHistoryKey(k ui.TextKey) bool {
+	p := a.panel
+	items := p.historyItems.Peek()
+	switch {
+	case k.Key == ui.KeyDown || k.Key == ui.KeyUp:
+		if len(items) == 0 {
+			return true
+		}
+		idx := slices.IndexFunc(items, func(e core.HistoryEntry) bool { return e.ID == p.historySelectedID.Peek() })
+		if idx < 0 {
+			idx = 0
+		} else if k.Key == ui.KeyDown {
+			idx = min(idx+1, len(items)-1)
+		} else {
+			idx = max(idx-1, 0)
+		}
+		p.historySelectedID.Set(items[idx].ID)
+		return true
+	case k.Key == ui.KeyEnter && k.Mods == ui.Cmd:
+		if e, ok := a.selectedQuickHistoryPeek(); ok {
+			a.loadHistoryEntryIntoPanel(e)
+		}
+		return true
+	case k.Key == ui.KeyEnter && k.Mods == 0:
+		if e, ok := a.selectedQuickHistoryPeek(); ok && strings.TrimSpace(e.OutputText) != "" {
+			p.clip.SetText(e.OutputText)
+			a.flashCopied()
+		}
+		return true
+	case k.Key == ui.KeyEscape:
+		p.historyOpen.Set(false)
+		p.focus()
+		return true
+	}
+	return false
+}
+
+// loadHistoryEntryIntoPanel restores a history entry's source text (and saved
+// screenshot PNG if present) into the central panel so the user can re-run it
+// with another target language or pipeline.
+func (a *app) loadHistoryEntryIntoPanel(entry core.HistoryEntry) {
+	p := a.panel
+	var img []byte
+	if entry.ImageFile != "" {
+		if raw, err := a.kernel.ReadHistoryImage(entry.ID); err == nil && len(raw) > 0 {
+			img = raw
+		}
+	}
+	a.onPanel(func() {
+		p.historyOpen.Set(false)
+		if entry.Kind == core.HistoryKindOCR || len(img) > 0 {
+			if sl, _, ok := p.findScreenshotSlot(); ok {
+				p.activateSlotState(sl.ID, false)
+			}
+			p.lastImage = img
+			p.lastOCRText = entry.InputText
+		} else {
+			if sl, _, ok := p.findSlotForSelection(); ok {
+				p.activateSlotState(sl.ID, false)
+			}
+		}
+		p.source = entry.Source
+		p.sourceAppName.Set(entry.Source.AppName)
+		p.input.Set(entry.InputText)
+		p.fromSelection.Set(false)
+		p.sourceOpen.Set(true)
+		p.err.Set("")
+		p.status.Set("")
+		p.saveActiveSession()
+		a.show()
+	})
+}
+
+func (a *app) quickHistoryView() {
+	p := a.panel
+	ui.Column().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
+		ui.Divider()
+		// Inline search bar + quick filter chips
+		ui.Row().Style(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+			p.historySearch = ui.TextInput(p.historyQuery).Placeholder(locales.PanelHistorySearch).Search().
+				OnTextKey(func(k ui.TextKey) bool { return a.quickHistoryKey(k) })
+			p.historySearch.Label(locales.PanelHistorySearch).Style(s.Grow(1), s.FontSize(13), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent))).AutoFocus()
+
+			ui.Button(locales.PanelHistoryFilterAll).Style(s.Dynamic(func() s.Attr {
+				if p.historyFilter.Get() == "all" {
+					return chipOn
+				}
+				return chip
+			})).OnClick(func() { p.historyFilter.Set("all") })
+
+			ui.Button(locales.PanelHistoryFilterStarred).Style(s.Dynamic(func() s.Attr {
+				if p.historyFilter.Get() == "starred" {
+					return chipOn
+				}
+				return chip
+			})).OnClick(func() { p.historyFilter.Set("starred") })
+
+			ui.Show(func() bool { return p.sourceAppName.Get() != "" }, func() {
+				ui.Button(func() string { return locales.PanelHistoryFilterApp(p.sourceAppName.Get()) }).Style(s.Dynamic(func() s.Attr {
+					if p.historyFilter.Get() == "app" {
+						return chipOn
+					}
+					return chip
+				})).OnClick(func() { p.historyFilter.Set("app") })
+			})
+		})
+		ui.Divider()
+
+		// Two-column quick browse body (42% list / 58% preview)
+		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
+			// Left list
+			ui.ScrollView().Style(s.Width(275), s.NoShrink(true), s.Height(s.Fill), s.Padding(8, 8), s.Gap(4), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Dynamic(func() {
+					items := p.historyItems.Get()
+					selID := p.historySelectedID.Get()
+					if len(items) == 0 {
+						ui.Text(locales.PanelHistoryEmpty()).Style(hint, s.Padding(16, 10))
+						return
+					}
+					now := time.Now()
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						for _, item := range items {
+							e := item
+							rowSt := s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Radius(8), s.Gap(3), s.Align(s.Start), s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)))
+							if e.ID == selID {
+								rowSt = s.Of(rowSt, s.Background(s.Palette.Accent.Alpha(0.11)), s.BorderColor(s.Palette.Accent.Alpha(0.45)))
+							}
+							metaParts := []string{e.Title}
+							if orig := historyOriginBadge(e); orig != "" {
+								metaParts = append(metaParts, orig)
+							}
+							metaParts = append(metaParts, historyRelativeTime(e.CreatedAt, now))
+							metaLine := strings.Join(metaParts, " · ")
+
+							ui.Button("").Label(e.Title).Style(rowSt).Children(func() {
+								ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+									ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Width(s.Fill)).Children(func() {
+										ui.Text(metaLine).Style(caption, s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+										if e.Starred {
+											ui.Icon(iconStarFilled).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+										}
+									})
+									if src := firstLine(e.InputText); src != "" {
+										ui.Text(src).Style(caption, s.SingleLine(true))
+									}
+									outPrev := firstLine(e.OutputText)
+									if outPrev == "" && e.ErrText != "" {
+										outPrev = e.ErrText
+									}
+									ui.Text(outPrev).Style(s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true))
+								})
+							}).OnClick(func() {
+								p.historySelectedID.Set(e.ID)
+							})
+						}
+					})
+				})
+			})
+
+			// Right preview
+			ui.Column().Style(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 14), s.Gap(8)).Children(func() {
+				ui.Dynamic(func() {
+					selID := p.historySelectedID.Get()
+					var cur core.HistoryEntry
+					found := false
+					for _, e := range p.historyItems.Get() {
+						if e.ID == selID {
+							cur = e
+							found = true
+							break
+						}
+					}
+					if !found {
+						ui.Text(locales.PanelHistoryEmpty()).Style(hint, s.Padding(12, 0))
+						return
+					}
+					var meta []string
+					if orig := historyOriginBadge(cur); orig != "" {
+						meta = append(meta, orig)
+					}
+					meta = append(meta, cur.Title)
+					if cur.Model != "" {
+						meta = append(meta, cur.Model)
+					}
+					meta = append(meta, formatElapsedShort(cur.ElapsedMs))
+
+					ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Width(s.Fill)).Children(func() {
+						ui.Text(strings.Join(meta, " · ")).Style(caption, s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						ui.Button("").Label(locales.HistoryActionStar).Style(linkButton).Children(func() {
+							if cur.Starred {
+								btnIcon(iconStarFilled)
+							} else {
+								btnIcon(iconStar)
+							}
+						}).OnClick(func() {
+							_ = a.kernel.SetHistoryStarred(cur.ID, !cur.Starred)
+							a.refreshQuickHistory()
+						})
+					})
+					if src := firstLine(cur.InputText); src != "" {
+						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(s.Palette.Surface), s.Width(s.Fill))
+					}
+					ui.ScrollView().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
+						body := cur.OutputText
+						if strings.TrimSpace(body) == "" && cur.ErrText != "" {
+							body = cur.ErrText
+						}
+						ui.Text(body).Selectable().Style(s.Dynamic(func() s.Attr {
+							return s.Of(s.FontSize(resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]), s.LineHeight(1.55))
+						}))
+					})
+				})
+			})
+		})
+
+		ui.Divider()
+		// Quick History Footer
+		ui.Row().Style(footer).Children(func() {
+			ui.Text(locales.PanelHistoryHint).Style(hint, s.Grow(1), s.SingleLine(true))
+			ui.Button(func() string {
+				return locales.PanelHistoryOpenFull(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyY))
+			}).Style(linkButton, s.NoShrink(true)).OnClick(func() {
+				if a.openHistory != nil {
+					a.openHistory()
+				}
+			})
+			ui.Button(func() string {
+				return locales.PanelHistoryLoad(ui.ShortcutText(ui.Cmd, ui.KeyEnter))
+			}).Style(smallButton, s.NoShrink(true)).OnClick(func() {
+				if e, ok := a.selectedQuickHistoryPeek(); ok {
+					a.loadHistoryEntryIntoPanel(e)
+				}
+			})
+			ui.PrimaryButton(func() string {
+				if p.copied.Get() {
+					return locales.PanelCopied()
+				}
+				return locales.PanelHistoryCopy()
+			}).Style(smallButton, s.NoShrink(true)).OnClick(func() {
+				if e, ok := a.selectedQuickHistoryPeek(); ok && strings.TrimSpace(e.OutputText) != "" {
+					p.clip.SetText(e.OutputText)
+					a.flashCopied()
+				}
+			})
+		})
+	})
 }

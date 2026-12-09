@@ -166,10 +166,14 @@ type Config struct {
 	PanelSlots          []PanelSlot `json:"panelSlots,omitempty"`
 	AllowExternalBlocks bool        `json:"allowExternalBlocks,omitempty"`
 	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
-	ExternalAPIEnabled  bool       `json:"externalAPIEnabled,omitempty"`
-	ExternalProviders   []string   `json:"externalProviders,omitempty"`
-	BetaUpdates         bool       `json:"betaUpdates,omitempty"`
-	Onboarded           bool       `json:"onboarded"`
+	ExternalAPIEnabled     bool       `json:"externalAPIEnabled,omitempty"`
+	ExternalProviders      []string   `json:"externalProviders,omitempty"`
+	HistoryPaused          bool       `json:"historyPaused,omitempty"`
+	HistorySaveScreenshots bool       `json:"historySaveScreenshots,omitempty"`
+	HistoryRetentionDays   int        `json:"historyRetentionDays,omitempty"`
+	HistoryMaxEntries      int        `json:"historyMaxEntries,omitempty"`
+	BetaUpdates            bool       `json:"betaUpdates,omitempty"`
+	Onboarded              bool       `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to
 	// migrate it.
@@ -178,9 +182,47 @@ type Config struct {
 }
 
 const (
-	DefaultPanelShortcut = "Alt+M"
-	DefaultOCRShortcut   = "Alt+Shift+M"
+	DefaultPanelShortcut        = "Alt+M"
+	DefaultOCRShortcut          = "Alt+Shift+M"
+	DefaultHistoryRetentionDays = 90
+	DefaultHistoryMaxEntries    = 2000
 )
+
+// HistorySettings bundles the user-configurable history recording and retention options.
+type HistorySettings struct {
+	Paused          bool
+	SaveScreenshots bool
+	RetentionDays   int
+	MaxEntries      int
+}
+
+// HistorySettings returns the normalized history configuration of c.
+func (c Config) HistorySettings() HistorySettings {
+	return HistorySettings{
+		Paused:          c.HistoryPaused,
+		SaveScreenshots: c.HistorySaveScreenshots,
+		RetentionDays:   sanitizeHistoryRetentionDays(c.HistoryRetentionDays),
+		MaxEntries:      sanitizeHistoryMaxEntries(c.HistoryMaxEntries),
+	}
+}
+
+func sanitizeHistoryRetentionDays(v int) int {
+	switch v {
+	case 7, 30, 90, 365, -1:
+		return v
+	default:
+		return DefaultHistoryRetentionDays
+	}
+}
+
+func sanitizeHistoryMaxEntries(v int) int {
+	switch v {
+	case 500, 1000, 2000, 5000, -1:
+		return v
+	default:
+		return DefaultHistoryMaxEntries
+	}
+}
 
 // DefaultConfig returns the configuration of a first run.
 func DefaultConfig() Config {
@@ -199,8 +241,10 @@ func DefaultConfig() Config {
 		FontSize:          1,
 		Templates:         []Template{},
 		Flows:             []Flow{},
-		OCRFlowID:         "builtin.ocr_translate",
-		PanelSlots:        DefaultPanelSlots(),
+		OCRFlowID:            "builtin.ocr_translate",
+		PanelSlots:           DefaultPanelSlots(),
+		HistoryRetentionDays: DefaultHistoryRetentionDays,
+		HistoryMaxEntries:    DefaultHistoryMaxEntries,
 	}
 }
 
@@ -382,6 +426,8 @@ func (c *Config) sanitize() {
 		c.OCRShortcutFlowID = ""
 	}
 	c.PanelSlots = sanitizePanelSlots(c.PanelSlots, c.OCRFlowID, flows)
+	c.HistoryRetentionDays = sanitizeHistoryRetentionDays(c.HistoryRetentionDays)
+	c.HistoryMaxEntries = sanitizeHistoryMaxEntries(c.HistoryMaxEntries)
 	if len(c.ExternalProviders) > 0 {
 		seen := map[string]bool{}
 		clean := make([]string, 0, len(c.ExternalProviders))

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"time"
 )
 
 // LocaleEntry is one source message to translate into a UI language pack.
@@ -106,6 +107,9 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 	totalKeys := len(pending)
 	totalBatches := (totalKeys + localeBatchSize - 1) / localeBatchSize
 	system := localeGenSystemPrompt(tag, targetName)
+	runStart := time.Now()
+	batchSteps := make([]HistoryStep, totalBatches)
+	batchRecorded := make([]bool, totalBatches)
 
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
@@ -149,9 +153,28 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 					return
 				}
 
+				batchStart := time.Now()
 				parsed, runRes, err := c.runLocaleBatch(runCtx, p, system, userPrompt)
+				batchElapsed := time.Since(batchStart)
 				if err != nil {
 					mu.Lock()
+					batchSteps[batchIdx] = HistoryStep{
+						StageIndex:   0,
+						StepID:       fmt.Sprintf("batch_%d", batchIdx+1),
+						StepName:     fmt.Sprintf("批次 %d/%d (%d 条)", batchIdx+1, totalBatches, len(batch)),
+						Block:        "locale_batch",
+						ProviderID:   p.ID,
+						ProviderName: p.Name,
+						Model:        p.Model,
+						StartMs:      batchStart.Sub(runStart).Milliseconds(),
+						ElapsedMs:    batchElapsed.Milliseconds(),
+						Status:       "error",
+						Prompt:       system,
+						InputChars:   len([]rune(userPrompt)),
+						OutputChars:  len([]rune(runRes.Text)),
+						ErrText:      err.Error(),
+					}
+					batchRecorded[batchIdx] = true
 					if firstErr == nil {
 						if ctxErr := ctx.Err(); ctxErr != nil {
 							firstErr = ctxErr
@@ -165,6 +188,23 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 				}
 
 				mu.Lock()
+				batchSteps[batchIdx] = HistoryStep{
+					StageIndex:   0,
+					StepID:       fmt.Sprintf("batch_%d", batchIdx+1),
+					StepName:     fmt.Sprintf("批次 %d/%d (%d 条)", batchIdx+1, totalBatches, len(batch)),
+					Block:        "locale_batch",
+					ProviderID:   p.ID,
+					ProviderName: p.Name,
+					Model:        p.Model,
+					StartMs:      batchStart.Sub(runStart).Milliseconds(),
+					ElapsedMs:    batchElapsed.Milliseconds(),
+					Status:       "ok",
+					Prompt:       system,
+					InputChars:   len([]rune(userPrompt)),
+					OutputChars:  len([]rune(runRes.Text)),
+					OutputText:   fmt.Sprintf("已翻译 %d 条词条", len(batch)),
+				}
+				batchRecorded[batchIdx] = true
 				if runRes.ProviderID != "" {
 					res.ProviderID = runRes.ProviderID
 				}
@@ -200,14 +240,55 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 	}
 	wg.Wait()
 
+	var finalErr error
 	if firstErr != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return res, ctxErr
+			finalErr = ctxErr
+		} else {
+			finalErr = firstErr
 		}
-		return res, firstErr
+	} else if ctxErr := ctx.Err(); ctxErr != nil {
+		finalErr = ctxErr
 	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return res, ctxErr
+
+	if c.history != nil && !cfg.HistoryPaused {
+		steps := make([]HistoryStep, 0, totalBatches)
+		for i, ok := range batchRecorded {
+			if ok {
+				steps = append(steps, batchSteps[i])
+			}
+		}
+		status := HistoryStatusOK
+		errText := ""
+		if finalErr != nil {
+			errText = finalErr.Error()
+			if errors.Is(finalErr, context.Canceled) {
+				status = HistoryStatusCanceled
+			} else if res.TranslatedCount > 0 {
+				status = HistoryStatusPartial
+			} else {
+				status = HistoryStatusError
+			}
+		}
+		c.history.Append(HistoryEntry{
+			Kind:         HistoryKindSystem,
+			Status:       status,
+			Title:        fmt.Sprintf("AI 界面本地化 · %s (%s)", targetName, tag),
+			TargetLang:   targetName,
+			Source:       SourceContext{AppName: "系统后台", Origin: "system"},
+			ProviderID:   p.ID,
+			ProviderName: p.Name,
+			Model:        p.Model,
+			ElapsedMs:    time.Since(runStart).Milliseconds(),
+			InputText:    fmt.Sprintf("%s (%s) · %d 条待翻译词条（%d 批次 · %d 路并发）", targetName, tag, totalKeys, totalBatches, workers),
+			OutputText:   fmt.Sprintf("已翻译 %d 条，跳过 %d 条", res.TranslatedCount, res.SkippedCount),
+			ErrText:      errText,
+			Steps:        steps,
+		}, nil, cfg)
+	}
+
+	if finalErr != nil {
+		return res, finalErr
 	}
 	return res, nil
 }

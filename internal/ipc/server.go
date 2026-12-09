@@ -349,6 +349,9 @@ func (s *Server) handleTranslate(w http.ResponseWriter, r *http.Request) {
 	defer release()
 
 	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
 	creq := core.TranslateRequest{
 		Text:       req.Text,
 		TargetLang: req.TargetLang,
@@ -407,6 +410,9 @@ func (s *Server) handleRewrite(w http.ResponseWriter, r *http.Request) {
 	defer release()
 
 	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
 	res, err := s.ws.Rewrite(r.Context(), core.RewriteRequest{
 		Text:              req.Text,
 		StyleIndex:        req.StyleIndex,
@@ -503,6 +509,9 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
 	freq := core.FlowRequest{
 		FlowID: req.FlowID,
 		Inline: req.Inline,

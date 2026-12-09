@@ -63,6 +63,8 @@ type app struct {
 	panelWin    *mygo.Window
 	settingsWin *mygo.Window
 	settings    *settingsState
+	historyWin  *mygo.Window
+	history     *historyState
 	onboardWin  *mygo.Window
 	trigger     *trigger
 	captureHUD  *captureHUD
@@ -98,6 +100,7 @@ type app struct {
 	hideCaptureHUD  func()
 	visible         func() bool
 	openSettings    func(tab int, template string)
+	openHistory     func()
 	registerKeys    func() []string
 	loginState      func() bool
 	setLogin        func(bool) error
@@ -142,6 +145,10 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 		a.panelBeforeSettings = a.visible()
 		a.hide()
 		a.showSettingsWith(tab, template)
+	}
+	a.openHistory = func() {
+		a.hide()
+		a.showHistory()
 	}
 	a.registerKeys = a.registerShortcuts
 	a.loginState = mygo.App.OpenAtLogin
@@ -217,6 +224,9 @@ func (a *app) refreshLocaleChrome() {
 	}
 	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
 		a.settingsWin.SetTitle(locales.SettingsWindowTitle(appName()))
+	}
+	if a.historyWin != nil && !a.historyWin.IsDestroyed() {
+		a.historyWin.SetTitle(locales.HistoryWindowTitle(appName()))
 	}
 	if a.onboardWin != nil && !a.onboardWin.IsDestroyed() {
 		a.onboardWin.SetTitle(locales.OnboardWindowTitle(appName()))
@@ -298,7 +308,7 @@ func (a *app) coreChanged(snap core.Snapshot) {
 // applyTheme is safe there; a window closed before the update runs is left
 // alone.
 func (a *app) syncWindowThemes(theme int) {
-	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.onboardWin}
+	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.historyWin, a.onboardWin}
 	if a.captureHUD != nil {
 		wins = append(wins, a.captureHUD.hudWin, a.captureHUD.frameWin)
 	}
@@ -979,6 +989,7 @@ func (a *app) trayMenu() *mygo.Menu {
 			}},
 		mygo.Separator(),
 		{Label: locales.TrayCurrentModel(label), Disabled: true},
+		{Label: locales.TrayHistoryLogs(), Accelerator: "CmdOrCtrl+Shift+Y", Click: func(*mygo.MenuItem, *mygo.Window) { a.showHistory() }},
 		{Label: locales.TrayPreferences(), Accelerator: "CmdOrCtrl+Comma", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabGeneral) }},
 		{Label: locales.TrayAboutApp(name), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabAbout) }},
 		{Label: locales.TrayCheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {

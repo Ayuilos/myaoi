@@ -50,6 +50,7 @@ type BlockInput struct {
 	StepOutputs      map[string]string
 	Params           map[string]any
 	EmitDelta        func(string)
+	RecordPrompt     func(string)
 	RunLLM           func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
 	SystemOCR        func(ctx context.Context, image []byte) (string, error)
 	HTTPClient       *http.Client
@@ -432,6 +433,9 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	}
 	useSystem := mode == "system" || (mode == "auto" && in.DefaultOCREngine != OCRAI)
 	if useSystem && in.SystemOCR != nil {
+		if in.RecordPrompt != nil {
+			in.RecordPrompt("macOS Vision (system OCR)")
+		}
 		text, err := in.SystemOCR(ctx, in.Image)
 		if err == nil {
 			text = strings.TrimSpace(text)
@@ -449,6 +453,9 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	prompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))
 	if prompt == "" {
 		prompt = OCRPrompt
+	}
+	if in.RecordPrompt != nil {
+		in.RecordPrompt(prompt)
 	}
 	result, err := in.RunLLM(ctx, "", prompt, in.Image, nil)
 	text, err2 := llmText(result, err)
@@ -471,6 +478,9 @@ func handleTranslateBlock(ctx context.Context, in BlockInput) (string, error) {
 	if glossary := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "glossary"), in)); glossary != "" {
 		system += "\n\nUse these glossary entries consistently where they apply:\n" + glossary
 	}
+	if in.RecordPrompt != nil {
+		in.RecordPrompt(system)
+	}
 	result, err := in.RunLLM(ctx, system, in.Text, nil, in.EmitDelta)
 	return llmText(result, err)
 }
@@ -489,7 +499,11 @@ func handleRewriteBlock(ctx context.Context, in BlockInput) (string, error) {
 	if instruction == "" {
 		instruction = "Improve its clarity and structure."
 	}
-	result, err := in.RunLLM(ctx, RewritePrompt(instruction), in.Text, nil, in.EmitDelta)
+	prompt := RewritePrompt(instruction)
+	if in.RecordPrompt != nil {
+		in.RecordPrompt(prompt)
+	}
+	result, err := in.RunLLM(ctx, prompt, in.Text, nil, in.EmitDelta)
 	return llmText(result, err)
 }
 
@@ -530,6 +544,13 @@ func interpolateFlowText(template string, in BlockInput) string {
 func handlePromptBlock(ctx context.Context, in BlockInput) (string, error) {
 	system := interpolateFlowText(stringParam(in.Params, "system"), in)
 	user := interpolateFlowText(stringParam(in.Params, "prompt"), in)
+	if in.RecordPrompt != nil {
+		if system != "" {
+			in.RecordPrompt(system)
+		} else {
+			in.RecordPrompt(stringParam(in.Params, "prompt"))
+		}
+	}
 	var image []byte
 	if boolParam(in.Params, "include_image") {
 		image = in.Image
@@ -546,8 +567,14 @@ func handleTransformBlock(ctx context.Context, in BlockInput) (string, error) {
 	}
 	switch op := stringParam(in.Params, "op"); op {
 	case "trim":
+		if in.RecordPrompt != nil {
+			in.RecordPrompt("transform: trim")
+		}
 		return strings.TrimSpace(in.Text), nil
 	case "unwrap_lines":
+		if in.RecordPrompt != nil {
+			in.RecordPrompt("transform: unwrap_lines")
+		}
 		return UnwrapLines(in.Text), nil
 	case "regex_replace":
 		re, err := regexp.Compile(stringParam(in.Params, "pattern"))

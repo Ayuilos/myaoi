@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 (Myaoi) — 快捷历史记录</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#004f4f",
+            "surface-container-high": "#e9e8e6",
+            "background": "#faf9f7",
+            "secondary-fixed": "#ffdbd0",
+            "on-surface": "#1a1c1b",
+            "on-primary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-highest": "#e3e2e0",
+            "primary-container": "#b75a39",
+            "on-error-container": "#93000a",
+            "outline": "#89726b",
+            "primary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "tertiary": "#006767",
+            "surface-variant": "#e3e2e0",
+            "on-tertiary-fixed": "#002020",
+            "secondary-fixed-dim": "#f5b9a5",
+            "primary": "#984223",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#7a4c3d",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#55423c",
+            "surface-container": "#efeeec",
+            "on-primary-fixed": "#390c00",
+            "secondary-container": "#fec1ad",
+            "on-error": "#ffffff",
+            "on-background": "#1a1c1b",
+            "tertiary-container": "#008282",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#ffb59c",
+            "error-container": "#ffdad6",
+            "tertiary-fixed": "#89f4f3",
+            "on-secondary-fixed": "#321207",
+            "surface-dim": "#dbdad8",
+            "on-tertiary-container": "#f3fffe",
+            "inverse-primary": "#ffb59c",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-bright": "#faf9f7",
+            "surface-tint": "#9b4425",
+            "inverse-surface": "#2f3130",
+            "secondary": "#815343",
+            "outline-variant": "#dcc1b9",
+            "surface": "#faf9f7",
+            "surface-container-low": "#f4f3f1",
+            "on-primary-container": "#fffbff",
+            "tertiary-fixed-dim": "#6cd7d7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.16), 0 8px 24px -6px rgba(152, 66, 35, 0.08), 0 0 0 1px rgba(220, 193, 185, 0.6);
+    }
+    /* Custom subtle scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(137, 114, 107, 0.25);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(137, 114, 107, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center bg-surface-container-high relative overflow-hidden select-none">
+<!-- Soft subtle warm blurred macOS desktop backdrop -->
+<div class="fixed inset-0 pointer-events-none">
+<div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-primary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/3 -right-24 w-[28rem] h-[28rem] rounded-full bg-secondary-fixed/35 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-surface-container-lowest/70 blur-3xl"></div>
+</div>
+<!-- Floating macOS Spotlight-style Central Panel (~720px wide, ~460px tall, 16px rounded corners) -->
+<main class="relative z-10 w-[720px] h-[460px] rounded-2xl bg-surface/90 backdrop-blur-2xl spotlight-shadow flex flex-col overflow-hidden text-on-surface">
+<!-- 1. Panel Top Header -->
+<header class="flex items-center justify-between px-4 py-2.5 border-b border-outline-variant/50 shrink-0">
+<!-- Left: Book-Cat Mascot + Horizontal Capsule Mode Tabs -->
+<div class="flex items-center gap-3">
+<!-- Minimalist Book-Cat Mascot Icon (cream pages, terracotta cover, cat ears, NO rice bowl) -->
+<div class="flex items-center justify-center w-7 h-7 rounded-lg bg-surface-container-low border border-outline-variant/40 shrink-0" title="喵译 Myaoi">
+<svg fill="none" height="18" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears -->
+<path d="M5.5 8.5L7 4.5L10 7.5" fill="#984223" stroke="#984223" stroke-linejoin="round" stroke-width="1.2"></path>
+<path d="M18.5 8.5L17 4.5L14 7.5" fill="#984223" stroke="#984223" stroke-linejoin="round" stroke-width="1.2"></path>
+<!-- Terracotta Book Cover -->
+<rect fill="#b75a39" height="12.5" rx="2.5" width="16" x="4" y="7.5"></rect>
+<!-- Cream Pages -->
+<path d="M6 9.5C6 9.5 9.5 9 12 10.5C14.5 9 18 9.5 18 9.5V17.5C18 17.5 14.5 17 12 18.5C9.5 17 6 17.5 6 17.5V9.5Z" fill="#ffdbd0"></path>
+<!-- Center Spine -->
+<line stroke="#984223" stroke-linecap="round" stroke-width="1.2" x1="12" x2="12" y1="10.5" y2="18.5"></line>
+</svg>
+</div>
+<!-- Capsule Mode Tabs (muted ghost pills) -->
+<nav aria-label="模式切换" class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors">翻译</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors">重排</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors">截图</button>
+<button class="px-2.5 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors">流水线</button>
+</nav>
+</div>
+<!-- Right: Target Language Pill + Active History Button + Settings -->
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant hover:bg-surface-container transition-colors border border-outline-variant/40">
+<span>简体中文</span>
+<span class="text-[10px] leading-none opacity-70">▾</span>
+</button>
+<!-- Active Highlighted History Clock Icon Button with ⌘H badge -->
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/70 text-primary border border-primary/30 text-xs font-medium transition-colors" title="快捷历史记录 (⌘H)">
+<span class="material-symbols-outlined text-[15px] leading-none" style="font-variation-settings: 'FILL' 1;">history</span>
+<kbd class="px-1 py-0.5 text-[10px] font-mono leading-none rounded bg-primary-container text-on-primary-container">⌘H</kbd>
+</button>
+<!-- Subtle Settings Ghost Button -->
+<button class="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-[15px] leading-none">settings</span>
+<span>设置</span>
+</button>
+</div>
+</header>
+<!-- 2. Quick History Bar -->
+<div class="flex items-center justify-between px-4 py-2 border-b border-outline-variant/50 bg-surface-container-lowest/50 shrink-0 gap-3">
+<!-- Inline Borderless Search Input -->
+<div class="flex items-center gap-2 flex-1 min-w-0">
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant/70 shrink-0">search</span>
+<input class="w-full bg-transparent border-0 p-0 text-xs text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 focus:outline-none" id="history-search" placeholder="搜索最近翻译与流水线记录…" type="text"/>
+</div>
+<!-- Compact Filter Chips -->
+<div class="flex items-center gap-1.5 shrink-0" id="filter-chips">
+<button class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-primary-container text-on-primary-container transition-colors" data-filter="all">全部</button>
+<button class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container-low text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="fav">★ 收藏</button>
+<button class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container-low text-on-surface-variant hover:bg-surface-container transition-colors" data-filter="safari">仅看当前应用 · Safari</button>
+</div>
+</div>
+<!-- 3. Compact Two-Column Quick Browse Body -->
+<div class="flex flex-1 min-h-0 overflow-hidden">
+<!-- Left Column (~42% width): 5 Crisp Recent History Items -->
+<aside class="w-[42%] border-r border-outline-variant/50 overflow-y-auto custom-scroll p-2 space-y-1 bg-surface-container-low/40" id="history-list">
+<!-- Items injected/managed by JS for interactive switching -->
+</aside>
+<!-- Right Column (~58% width): Live Readable Preview -->
+<section class="w-[58%] flex flex-col min-h-0 bg-surface-container-lowest/60">
+<!-- Compact Metadata Bar -->
+<div class="flex items-center justify-between px-4 py-2.5 border-b border-outline-variant/30 shrink-0">
+<div class="text-[11px] font-medium text-on-surface-variant flex items-center gap-1.5" id="preview-meta">
+<span>Safari</span>
+<span class="opacity-40">·</span>
+<span>快捷翻译</span>
+<span class="opacity-40">·</span>
+<span class="font-mono text-[10.5px]">gemini-2.5-flash</span>
+<span class="opacity-40">·</span>
+<span class="font-mono text-[10.5px]">0.9s</span>
+</div>
+<button class="text-primary-container hover:scale-110 transition-transform" id="preview-star-btn" title="收藏此记录">
+<span class="material-symbols-outlined text-[17px] leading-none" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+</div>
+<!-- Subtle 1-line Collapsed Source Strip -->
+<div class="px-4 py-2 bg-surface-container-low/70 border-b border-outline-variant/30 shrink-0">
+<p class="text-[11.5px] text-on-surface-variant truncate" id="preview-source">
+<span class="font-medium text-on-surface/70">原文：</span>We introduce a hierarchical attention framework that dynamically allocates compute across token granularities…
+          </p>
+</div>
+<!-- Clean Multi-Paragraph Translated Chinese Text (NO mascot inside result area) -->
+<div class="flex-1 overflow-y-auto custom-scroll px-4 py-3.5 text-[13px] leading-relaxed text-on-surface space-y-3 select-text" id="preview-translation">
+<p>我们提出了一种分层注意力框架，能够在不同词元粒度之间动态分配计算资源，从而在长上下文论文阅读与跨段落推理任务中显著降低冗余计算开销。</p>
+<p>实验结果表明，与标准稠密注意力基线相比，该方法在保持同等语义理解精度的前提下，将端到端推理延迟降低了 38.4%，并在多篇学术基准测试中展现出更稳定的长程依赖捕捉能力。</p>
+</div>
+</section>
+</div>
+<!-- 4. Panel Footer -->
+<footer class="flex items-center justify-between px-4 py-2 border-t border-outline-variant/50 bg-surface-container-low/60 shrink-0">
+<!-- Left: Minimal Keyboard-First Hints -->
+<div class="flex items-center gap-2 text-[11px] text-on-surface-variant">
+<span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant">↑↓</span>
+<span>切换</span>
+<span class="opacity-40">·</span>
+<span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant">Esc</span>
+<span>返回面板</span>
+</div>
+<!-- Right: Action Buttons -->
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors">
+          打开完整日志 <span class="font-mono text-[10.5px] opacity-75 ml-0.5">⌘⇧H</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-container-lowest text-on-surface border border-outline-variant/60 hover:bg-surface-container-low transition-colors">
+          载入面板 <span class="font-mono text-[10.5px] opacity-75 ml-0.5">⌘↵</span>
+</button>
+<button class="px-3 py-1 rounded-lg text-xs font-medium bg-primary-container text-on-primary-container hover:bg-primary transition-colors shadow-sm" id="copy-btn">
+          复制译文 <span class="font-mono text-[10.5px] opacity-90 ml-0.5">↵</span>
+</button>
+</div>
+</footer>
+</main>
+<script>
+    const historyData = [
+      {
+        id: 1,
+        meta: "翻译 · Safari · 2 分钟前",
+        app: "Safari",
+        mode: "快捷翻译",
+        model: "gemini-2.5-flash",
+        latency: "0.9s",
+        starred: true,
+        sourceSnippet: "We introduce a hierarchical…",
+        targetSnippet: "我们提出了一种分层…",
+        fullSource: "We introduce a hierarchical attention framework that dynamically allocates compute across token granularities to reduce redundant overhead in long-context reasoning.",
+        paragraphs: [
+          "我们提出了一种分层注意力框架，能够在不同词元粒度之间动态分配计算资源，从而在长上下文论文阅读与跨段落推理任务中显著降低冗余计算开销。",
+          "实验结果表明，与标准稠密注意力基线相比，该方法在保持同等语义理解精度的前提下，将端到端推理延迟降低了 38.4%，并在多篇学术基准测试中展现出更稳定的长程依赖捕捉能力。"
+        ]
+      },
+      {
+        id: 2,
+        meta: "论文截图精读 · 预览 · 8 分钟前",
+        app: "预览",
+        mode: "截图精读",
+        model: "gemini-2.5-pro",
+        latency: "1.4s",
+        starred: false,
+        sourceSnippet: "Table 2 compares latency…",
+        targetSnippet: "表 2 对比了延迟…",
+        fullSource: "Table 2 compares latency and throughput across three batch sizes on single-GPU inference setups.",
+        paragraphs: [
+          "表 2 对比了单卡推理环境下三种不同批处理规模（Batch Size = 1, 8, 32）的端到端延迟与吞吐量表现。",
+          "在序列长度达到 16K 时，本方法相比基线模型实现了 2.1 倍的吞吐量提升，且显存峰值占用下降约 24%。"
+        ]
+      },
+      {
+        id: 3,
+        meta: "翻译 · Safari · 15 分钟前",
+        app: "Safari",
+        mode: "快捷翻译",
+        model: "gemini-2.5-flash",
+        latency: "0.7s",
+        starred: false,
+        sourceSnippet: "Our ablation confirms…",
+        targetSnippet: "消融实验证实…",
+        fullSource: "Our ablation confirms that removing the gating router degrades accuracy by 4.2 points on average.",
+        paragraphs: [
+          "我们的消融实验证实，移除门控路由器会导致模型在各项基准测试上的平均准确率下降 4.2 个百分点。",
+          "这表明自适应路由机制在筛选关键语义块方面发挥了不可或缺的作用。"
+        ]
+      },
+      {
+        id: 4,
+        meta: "风格重排 · Mail · 32 分钟前",
+        app: "Mail",
+        mode: "风格重排",
+        model: "gemini-2.5-flash",
+        latency: "0.6s",
+        starred: false,
+        sourceSnippet: "更正式 · 会议纪要确认",
+        targetSnippet: "各位同事好，现将本次周会纪要同步如下…",
+        fullSource: "Hey team, just confirming the notes from today's sync so we are all aligned.",
+        paragraphs: [
+          "各位同事好：现将今日项目同步会议的核心纪要整理并确认如下，请各位查阅。",
+          "如对上述时间节点或分工安排有任何补充意见，欢迎在今日下班前随时反馈。"
+        ]
+      },
+      {
+        id: 5,
+        meta: "翻译 · Chrome · 1 小时前",
+        app: "Chrome",
+        mode: "快捷翻译",
+        model: "gemini-2.5-flash",
+        latency: "0.8s",
+        starred: false,
+        sourceSnippet: "In contrast to prior work…",
+        targetSnippet: "与先前工作相比…",
+        fullSource: "In contrast to prior work that relies on fixed windowing, our approach adapts boundaries dynamically.",
+        paragraphs: [
+          "与依赖固定滑动窗口的先前工作不同，我们的方法能够根据语义密度动态调整上下文边界。",
+          "这种设计避免了跨句截断带来的信息损失，尤其适用于结构复杂的学术文献。"
+        ]
+      }
+    ];
+
+    let selectedId = 1;
+    let activeFilter = "all";
+    let searchQuery = "";
+
+    const listEl = document.getElementById("history-list");
+    const previewMetaEl = document.getElementById("preview-meta");
+    const previewSourceEl = document.getElementById("preview-source");
+    const previewTranslationEl = document.getElementById("preview-translation");
+    const previewStarBtn = document.getElementById("preview-star-btn");
+    const searchInput = document.getElementById("history-search");
+    const copyBtn = document.getElementById("copy-btn");
+
+    function getFilteredData() {
+      return historyData.filter(item => {
+        if (activeFilter === "fav" && !item.starred) return false;
+        if (activeFilter === "safari" && item.app !== "Safari") return false;
+        if (searchQuery.trim() !== "") {
+          const q = searchQuery.toLowerCase();
+          return (
+            item.meta.toLowerCase().includes(q) ||
+            item.sourceSnippet.toLowerCase().includes(q) ||
+            item.targetSnippet.toLowerCase().includes(q) ||
+            item.fullSource.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+    }
+
+    function renderList() {
+      const items = getFilteredData();
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-center text-xs text-on-surface-variant">暂无匹配的历史记录</div>`;
+        return;
+      }
+      if (!items.some(i => i.id === selectedId)) {
+        selectedId = items[0].id;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        const isSelected = item.id === selectedId;
+        const containerClass = isSelected
+          ? "bg-primary-fixed/45 border border-primary/25 shadow-sm"
+          : "hover:bg-surface-container-lowest/80 border border-transparent";
+        const starHtml = item.starred
+          ? `<span class="material-symbols-outlined text-[14px] text-primary-container shrink-0" style="font-variation-settings: 'FILL' 1;">star</span>`
+          : "";
+
+        return `
+          <button
+            data-id="${item.id}"
+            class="history-item w-full text-left px-3 py-2 rounded-xl transition-all ${containerClass}"
+          >
+            <div class="flex items-center justify-between gap-1 mb-0.5">
+              <span class="text-[10.5px] font-medium ${isSelected ? 'text-primary' : 'text-on-surface-variant'} truncate">${item.meta}</span>
+              ${starHtml}
+            </div>
+            <div class="text-[11.5px] text-on-surface-variant truncate">${item.sourceSnippet}</div>
+            <div class="text-[12px] font-medium text-on-surface truncate mt-0.5">${item.targetSnippet}</div>
+          </button>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".history-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedId = Number(btn.dataset.id);
+          renderList();
+          renderPreview();
+        });
+      });
+    }
+
+    function renderPreview() {
+      const item = historyData.find(i => i.id === selectedId) || historyData[0];
+      previewMetaEl.innerHTML = `
+        <span>${item.app}</span>
+        <span class="opacity-40">·</span>
+        <span>${item.mode}</span>
+        <span class="opacity-40">·</span>
+        <span class="font-mono text-[10.5px]">${item.model}</span>
+        <span class="opacity-40">·</span>
+        <span class="font-mono text-[10.5px]">${item.latency}</span>
+      `;
+      previewSourceEl.innerHTML = `<span class="font-medium text-on-surface/70">原文：</span>${item.fullSource}`;
+      previewTranslationEl.innerHTML = item.paragraphs.map(p => `<p>${p}</p>`).join("");
+
+      const starIcon = previewStarBtn.querySelector(".material-symbols-outlined");
+      if (item.starred) {
+        starIcon.style.fontVariationSettings = "'FILL' 1";
+        previewStarBtn.classList.add("text-primary-container");
+        previewStarBtn.classList.remove("text-on-surface-variant/50");
+      } else {
+        starIcon.style.fontVariationSettings = "'FILL' 0";
+        previewStarBtn.classList.remove("text-primary-container");
+        previewStarBtn.classList.add("text-on-surface-variant/50");
+      }
+    }
+
+    previewStarBtn.addEventListener("click", () => {
+      const item = historyData.find(i => i.id === selectedId);
+      if (item) {
+        item.starred = !item.starred;
+        renderList();
+        renderPreview();
+      }
+    });
+
+    document.querySelectorAll(".filter-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        activeFilter = chip.dataset.filter;
+        document.querySelectorAll(".filter-chip").forEach(c => {
+          c.classList.remove("bg-primary-container", "text-on-primary-container");
+          c.classList.add("bg-surface-container-low", "text-on-surface-variant");
+        });
+        chip.classList.remove("bg-surface-container-low", "text-on-surface-variant");
+        chip.classList.add("bg-primary-container", "text-on-primary-container");
+        renderList();
+        renderPreview();
+      });
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderList();
+      renderPreview();
+    });
+
+    copyBtn.addEventListener("click", () => {
+      const item = historyData.find(i => i.id === selectedId);
+      if (item && navigator.clipboard) {
+        navigator.clipboard.writeText(item.paragraphs.join("\n\n"));
+      }
+      const originalHtml = copyBtn.innerHTML;
+      copyBtn.innerHTML = `已复制 ✓`;
+      setTimeout(() => {
+        copyBtn.innerHTML = originalHtml;
+      }, 1200);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = getFilteredData();
+        if (items.length === 0) return;
+        const idx = items.findIndex(i => i.id === selectedId);
+        let nextIdx = idx;
+        if (e.key === "ArrowDown") nextIdx = (idx + 1) % items.length;
+        if (e.key === "ArrowUp") nextIdx = (idx - 1 + items.length) % items.length;
+        selectedId = items[nextIdx].id;
+        renderList();
+        renderPreview();
+      }
+    });
+
+    renderList();
+    renderPreview();
+  </script>
+</body></html>
