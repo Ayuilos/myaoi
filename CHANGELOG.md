@@ -3,6 +3,18 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.4] - 2026-12-09
+
+### Added
+- **Default-ON Pre-Send Reversible Privacy Masking**: pure-Go local detector that replaces secrets (Vault secrets, API keys, PEM & PGP private keys including encrypted/truncated blocks, Bearer/JWT tokens, quoted/prose/env/URL passwords), personal data (emails, phone numbers, checksum-verified or context-labeled ID cards & bank cards, internal/server IPv4 addresses, structured Chinese detailed addresses, explicitly labeled names), and custom words with deterministic reversible placeholders across both `system` and `user` prompts before sending to any AI provider, restores them seamlessly while streaming (with tolerant matching and 1-byte UTF-8 safety), and keeps local history logs redacted. Includes an offline preview sandbox and explicit save controls in Settings › Advanced.
+- **Calm Teal Privacy UI & Audit Visualization**:
+  - **Main Panel**: keeps the reading area distraction-free with inline pale-cyan + dotted-underline highlights on restored sensitive values (`ui.RichText`), a quiet `🛡 Masked N` collapsible header chip, and a scrollable inspection drawer offering 1-click **Allow** (strictly restricted to non-secret PII & custom words) and a **View masked text** toggle.
+  - **History & Logs (`⌘Y` / `⌘⇧Y`)**: adds 7-day protected-item stats, list badges, readable `[Email #1]` previews, a Privacy Redaction Summary Banner with inline redacted pills and a **Show raw placeholders** toggle, per-step **Redacted Request Sent to AI** audit blocks with consistent placeholder numbering, persisted `SentImageToAI` warnings when raw screenshots are sent to AI Vision OCR, and redacted-record notices on copy/reload.
+
+### Security & Docs
+- **Hardened Boundaries**: secrets (`API_KEY`, `TOKEN`, `PASSWORD`, `PRIVATE_KEY`) can never be allowlisted into `config.json`; external IPC/MCP responses omit `MaskedItems` and `MaskedInput` (`json:"-"`).
+- **Updated Documentation**: refreshed `README.md`, `README.zh-CN.md`, and the embedded `llms.txt` reference manual.
+
 ## [0.2.3] - 2026-12-09
 
 ### Added
