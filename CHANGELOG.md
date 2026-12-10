@@ -3,6 +3,17 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.6] - 2026-12-10
+
+### Added
+- **Linux Full Support (`amd64` & `arm64`)**: Promoted Linux from preview to full support — native KDE KWin `ScreenShot2` (`native-resolution`) frozen-screen capture and Wayland/X11 capture fallbacks (`grim`, `maim`/`import`/`scrot`, `xdg-desktop-portal`), GTK4 monitor fullscreen / `gtk4-layer-shell` overlay elevation, offline local Tesseract OCR with paragraph layout reconstruction, X11 global mouse selection watcher, native KDE KWin Wayland `frontmostApp()` via D-Bus scripting with XDG `.desktop` identity reconciliation (enabling app blocklist and app-context suggestions without `kdotool`), and interactive `.desktop` app blocklist picker with icons.
+- **Windows Full Support (`amd64` & `arm64`)**: Promoted Windows from preview to full support — pure-Go COM Windows UI Automation (`IUIAutomation` `TextPattern2`/`TextPattern` on a dedicated MTA worker) enabling floating selection trigger (`WH_MOUSE_LL` with off-hook own-process hit-testing and exact 30×30 `WS_POPUP` circular badge), Win32 GDI `BitBlt` frozen-screen capture overlay with topmost elevation, offline `Windows.Media.Ocr` with `MaxImageDimension` scaling and paragraph layout reconstruction, and interactive app blocklist picker with `SHGetFileInfoW` icons.
+
+### Improved & Fixed
+- **Cross-Platform Shell & UI Polish**: Removed the classic in-window "Edit | Window" menu bar on Windows and Linux (kept on macOS), fixed English screenshot HUD flow-chip overflow, enabled non-macOS app-bundle path picking, and converged `coreChanged` window updates onto the UI main thread via `panelWinAtomic`.
+- **Provider Gateway, History & Localization**: Show "Key optional (not set)" instead of "No key needed" for non-loopback keyless custom/Magpie gateways, preserved underlying credential store diagnostics in `VaultKeyError`, localized structured core/flow errors across `en`/`zh-Hans`/`zh-Hant`, mapped History provider names live by `ProviderID` (with snapshot fallback for deleted providers), attributed OCR history steps accurately per platform (`macOS Vision` / `Windows OCR` / `Tesseract OCR` / actual AI fallback provider), and fixed `RecommendedFastModels` token-boundary matching + first-party vendor filtering so Qwen recommends `qwen3.8-flash` (instead of `MiniMax-M4`) and Gemini recommends `gemini-3.8-flash`.
+- **Documentation & Website**: Updated `llms.txt`, `README.md`, `README.zh-CN.md`, and website copy to reflect full macOS, Windows, and Linux support.
+
 ## [0.2.5] - 2026-12-10
 
 ### Improved
