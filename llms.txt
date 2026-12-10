@@ -11,8 +11,9 @@
 Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built with Go + MyGo native UI, zero Electron/WebView overhead).
 
 - **Platform status**:
-  - **macOS (Apple Silicon & Intel)**: Full support — global hotkeys, Accessibility selection capture & in-place replace (with multi-line / paragraph break preservation across browsers, Electron, and PDFs), floating selection trigger icon, frozen-screen interactive screenshot capture overlay, offline Apple Vision OCR (with paragraph layout reconstruction), AI Vision OCR, Spotlight glass panel.
-  - **Windows / Linux**: Experimental preview — native panel, AI providers, pipelines, and AI Vision OCR work; system selection-capture and native OCR are stubs.
+  - **macOS (Apple Silicon & Intel)**: Full support — global hotkeys, Accessibility selection capture & in-place replace (with multi-line / paragraph break preservation across browsers, Electron, and PDFs), floating selection trigger icon, frozen-screen interactive screenshot capture overlay, offline Apple Vision OCR (with paragraph layout reconstruction), AI Vision OCR, interactive app blocklist picker, Spotlight glass panel.
+  - **Windows (`amd64` & `arm64`)**: Full support — global hotkeys (`Alt+M` / `Alt+Shift+M`), selection capture & in-place replace (`SendInput` Ctrl+C/V + clipboard sequence preservation), frozen-screen interactive screenshot capture overlay (Win32 GDI `BitBlt` + topmost elevation), offline `Windows.Media.Ocr` (with paragraph layout reconstruction) & AI Vision OCR, interactive app blocklist picker with exe icons (floating selection trigger pending UI Automation integration).
+  - **Linux (`amd64` & `arm64`)**: Full support — global hotkeys (X11 & Wayland XDG GlobalShortcuts portal), primary-selection / clipboard capture & in-place replace (`wl-paste`/`xclip`, `wtype`/`ydotool`/`dotool`/`xdotool`), frozen-screen interactive screenshot capture overlay on KDE KWin (`ScreenShot2`), wlroots (`grim`), and X11 (`maim`/`import`/`scrot`), with fullscreen top-anchored HUD + interactive `xdg-desktop-portal` fallback on GNOME Wayland, offline local Tesseract OCR (when `tesseract` + language data are installed, with paragraph layout reconstruction) & AI Vision OCR, floating selection trigger on X11, frontmost app detection (Hyprland/Sway/Niri/KDE/X11), and XDG `.desktop` interactive app blocklist picker with icons.
 - **Local-first privacy & pre-send reversible masking**:
   - All API keys and OAuth session tokens live in one AES-256-GCM encrypted file (`vault.enc`) in the user data directory; the OS keychain stores only a single 32-byte master key (`vault.key`).
   - **Pre-Send Reversible Privacy Masking (ON by default, configurable in Settings › Advanced)**:
@@ -52,7 +53,7 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
    - **Screen Recording (屏幕录制)**: required for the frozen-screen interactive screenshot overlay (`⌥⇧M`). Restart Myaoi after granting. When not yet granted, Myaoi automatically falls back to macOS's interactive `screencapture -i` picker.
    - **Stale permission fix**: If macOS System Settings shows Myaoi enabled but Myaoi still reports "Not Granted" (common after replacing an older ad-hoc build), select Myaoi in System Settings, click `-` to remove it, and re-add `/Applications/Myaoi.app`.
 
-### Linux (Experimental Preview — `amd64`/`x86_64` & `arm64`/`aarch64`)
+### Linux (Full Support — `amd64`/`x86_64` & `arm64`/`aarch64`)
 
 There are **two installation paths** on Linux:
 
@@ -89,9 +90,12 @@ There are **two installation paths** on Linux:
    - Debian / Ubuntu: `sudo apt install libwebkitgtk-6.0-4`
    - Fedora: `sudo dnf install webkitgtk6.0`
    - openSUSE: `sudo zypper install libwebkitgtk-6_0-4`
-4. **Preview scope**: Native panel, AI providers, pipelines, and AI Vision OCR work (default shortcut `Alt+M`); OS-level selection capture and offline native OCR are stubs.
+4. **Optional enhancements on Linux**:
+   - **Offline local OCR**: Install `tesseract` plus language packs (e.g. Arch: `sudo pacman -S tesseract tesseract-data-chi_sim tesseract-data-eng`; Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-chi-sim`) to enable System OCR in Settings › General (otherwise Myaoi automatically uses AI Vision OCR).
+   - **Wayland floating layer-shell**: Myaoi's fullscreen frozen-screen capture overlay and top HUD work out of the box on KDE Plasma, GNOME, Hyprland, and Sway without extra libraries; installing `gtk4-layer-shell` (e.g. `sudo pacman -S gtk4-layer-shell`) additionally enables layer-shell positioning for floating panels on compositors supporting `wlr-layer-shell`.
+   - **Wayland selection trigger note**: Wayland compositors restrict global pointer sniffing across apps, so use the global shortcut (`Alt+M`) on Wayland; the floating selection trigger is supported on X11 sessions.
 
-### Windows (Experimental Preview — `amd64` & `arm64`)
+### Windows (Full Support — `amd64` & `arm64`)
 
 1. **Path 1 — Graphical `.exe` Installer (NSIS, recommended)**:
    - Download `myaoi-setup-<version>-amd64.exe` (64-bit x86_64) or `myaoi-setup-<version>-arm64.exe` (ARM64) from https://myaoi.ayuilos.me (`https://myaoi-dl.ayuilos.me/v<version>/` or GitHub Releases).
@@ -106,7 +110,7 @@ There are **two installation paths** on Linux:
    ```
    Auto-detects `amd64`/`arm64`, verifies SHA-256 against `SHA256SUMS`, quits any running instance, runs the `.exe` installer silently into `%LOCALAPPDATA%\Programs\Myaoi`, and launches Myaoi. To pull from the primary mirror instead of GitHub, set `$env:MYAOI_DOWNLOAD_URL = "https://myaoi-dl.ayuilos.me/v<version>/"` before invoking `install.ps1`.
 3. **Path 3 — Portable `.tar.gz` archive**: Download `myaoi-<version>-windows-amd64.tar.gz` or `myaoi-<version>-windows-arm64.tar.gz`, extract, and run `Myaoi.exe`.
-4. **Preview scope**: Native panel, AI providers, pipelines, and AI Vision OCR work (default shortcut `Alt+M`); OS-level selection capture and offline native OCR are stubs.
+4. **Full capabilities**: Global hotkeys (`Alt+M` / `Alt+Shift+M`), selection capture & in-place replace, frozen-screen interactive capture overlay, offline `Windows.Media.Ocr` & AI Vision OCR, and interactive app blocklist picker work out of the box (floating selection trigger is pending Windows UI Automation integration).
 
 ## 3. Panel Behavior, Screenshot Overlay & Keyboard Shortcuts
 

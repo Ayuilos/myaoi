@@ -9,6 +9,7 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
+	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -20,6 +21,8 @@ import (
 )
 
 const minCaptureSelSize float32 = 8
+
+var errFreezeCaptureUnavailable = errors.New("freeze capture unavailable")
 
 // captureRect is a selection rectangle in logical display points.
 type captureRect struct {
@@ -167,6 +170,40 @@ func nudgeCaptureRect(r captureRect, dx, dy, maxW, maxH float32) captureRect {
 	nx := clampFloat32(r.X+dx, 0, max(0, maxW-r.W))
 	ny := clampFloat32(r.Y+dy, 0, max(0, maxH-r.H))
 	return captureRect{X: nx, Y: ny, W: r.W, H: r.H}
+}
+
+func approxTextWidth(str string, fontSize float32) float32 {
+	var w float32
+	for _, r := range str {
+		if r > 0x2e7f {
+			w += fontSize
+		} else {
+			w += fontSize * 0.62
+		}
+	}
+	return w
+}
+
+// captureOverlayHUDWidth computes a comfortable top HUD width for the active
+// locale and OCR flow names while staying strictly inside the display bounds.
+func captureOverlayHUDWidth(maxW float32, flows []core.Flow) float32 {
+	titleW := approxTextWidth(locales.CaptureHUDTitle(appName()), 12)
+	hintW := max(
+		approxTextWidth(locales.CaptureOverlayHintDraw(), 11),
+		approxTextWidth(locales.CaptureOverlayHintAdjust(), 11),
+	)
+	var flowsW float32
+	for i, f := range flows {
+		if i > 0 {
+			flowsW += 4
+		}
+		flowsW += min(float32(210), approxTextWidth(f.Name, 11)+24)
+	}
+	// padding(28) + mascot(18) + divider(1) + gaps(40) + small breathing room(16)
+	want := 103 + titleW + hintW + flowsW
+	capW := min(float32(980), max(float32(420), maxW-32))
+	minW := min(float32(560), capW)
+	return clampFloat32(want, minW, capW)
 }
 
 // cropFrozenPNG crops sel (in logical display points) out of a lossless
@@ -515,12 +552,16 @@ func (p *captureDisplayPane) view() {
 
 		// Layer 4: Top branded HUD pill (hidden while actively dragging so top edge is unobstructed)
 		ui.Show(func() bool { return !p.dragging.Get() }, func() {
-			hudW := min(float32(680), max(float32(420), maxW-32))
-			hudX := (maxW - hudW) / 2
 			ui.Row().Style(
-				s.Position(s.Absolute), s.Top(hudTop), s.Left(hudX), s.Width(hudW), s.Height(44),
+				s.Position(s.Absolute), s.Top(hudTop), s.Height(44),
+				s.Dynamic(func() s.Attr {
+					_ = c.Locale()
+					hudW := captureOverlayHUDWidth(maxW, p.flows)
+					hudX := (maxW - hudW) / 2
+					return s.Of(s.Left(hudX), s.Width(hudW))
+				}),
 				s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
-				s.Radius(22),
+				s.Radius(22), s.Overflow(s.Clip), s.Cursor(s.CursorDefault),
 				s.Background(s.RGB(24, 24, 26).Alpha(0.88)),
 				s.BorderWidth(1), s.BorderColor(s.RGB(255, 255, 255).Alpha(0.16)),
 			).Children(func() {
@@ -540,18 +581,20 @@ func (p *captureDisplayPane) view() {
 						for _, f := range p.flows {
 							fid := f.ID
 							fname := f.Name
-							ui.Button(fname).Style(s.Dynamic(func() s.Attr {
+							ui.Button("").Label(fname).Tooltip(fname).Style(s.Dynamic(func() s.Attr {
 								if p.activeFlowID.Get() == fid {
-									return s.Of(s.Padding(3, 9), s.Radius(999), s.FontSize(11), s.FontWeight(s.Bold),
+									return s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(11), s.FontWeight(s.Bold),
 										s.Background(terracotta), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)),
 										s.Hover(s.Background(s.Hex("#B45A3A"))), s.Pressed(s.Background(s.Hex("#9E4E32"))),
-										s.SingleLine(true), s.MaxWidth(116), s.MinHeight(0))
+										s.MaxWidth(210), s.Overflow(s.Clip), s.NoShrink(true), s.MinHeight(0))
 								}
-								return s.Of(s.Padding(3, 9), s.Radius(999), s.FontSize(11),
+								return s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(11),
 									s.Background(s.RGB(255, 255, 255).Alpha(0.10)), s.BorderColor(s.Transparent), s.TextColor(s.RGB(225, 225, 228)),
 									s.Hover(s.Background(s.RGB(255, 255, 255).Alpha(0.18))),
-									s.SingleLine(true), s.MaxWidth(116), s.MinHeight(0))
-							})).OnClick(func() {
+									s.MaxWidth(210), s.Overflow(s.Clip), s.NoShrink(true), s.MinHeight(0))
+							})).Children(func() {
+								ui.Text(fname).Style(s.SingleLine(true), s.MinWidth(0))
+							}).OnClick(func() {
 								p.activeFlowID.Set(fid)
 							})
 						}
@@ -762,7 +805,13 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			raw, err := dc.captureDisplay(ctx, d.Bounds)
+			var raw []byte
+			var err error
+			if dic, ok := dc.(displayInfoCapturer); ok {
+				raw, err = dic.captureDisplayInfo(ctx, d)
+			} else {
+				raw, err = dc.captureDisplay(ctx, d.Bounds)
+			}
 			shots[i] = shot{d: d, png: raw, err: err}
 		}()
 	}
@@ -808,7 +857,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	if len(panes) == 0 {
 		co.clearIfActive(sess)
 		if firstErr != nil {
-			return nil, activeFlowID, firstErr
+			return nil, activeFlowID, fmt.Errorf("%w: %v", errFreezeCaptureUnavailable, firstErr)
 		}
 		return nil, activeFlowID, errCaptureCanceled
 	}
@@ -881,7 +930,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 					Hidden:        true,
 					Frameless:     true,
 					DisableShadow: true,
-					DisableResize: true,
+					DisableResize: runtime.GOOS != "linux",
 					AlwaysOnTop:   true,
 					X:             pane.display.Bounds.X,
 					Y:             pane.display.Bounds.Y,
@@ -891,7 +940,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 				})
 				pane.win = w
 				created = append(created, w)
-				elevateCaptureOverlayWindow(w, pane.display.Bounds)
+				elevateCaptureOverlayWindow(w, pane.display)
 				if pane.display.ID == cursorDisplay.ID || focusWin == nil {
 					focusWin = w
 				}
@@ -917,7 +966,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 					} else {
 						p.win.ShowInactive()
 					}
-					if p.win.Bounds() != p.display.Bounds {
+					if !(runtime.GOOS == "linux" && p.win.IsFullScreen()) && p.win.Bounds() != p.display.Bounds {
 						p.win.SetBounds(p.display.Bounds)
 					}
 				}

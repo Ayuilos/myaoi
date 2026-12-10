@@ -161,6 +161,8 @@ func (d *fakeDesktop) inspectAppBundle(path string) (desktopApp, bool) {
 }
 
 func (d *fakeDesktop) appIconPNG(string) []byte { return nil }
+func (d *fakeDesktop) supportsMouseWatch() bool { return true }
+func (d *fakeDesktop) supportsSystemOCR() bool  { return true }
 
 func (d *fakeDesktop) setUntrusted(v bool) {
 	d.mu.Lock()

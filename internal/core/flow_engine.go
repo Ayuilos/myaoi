@@ -11,6 +11,24 @@ import (
 	"unicode/utf8"
 )
 
+// StageError reports that every runnable branch of a pipeline stage failed.
+type StageError struct {
+	Stage int
+	Err   error
+}
+
+func (e *StageError) Error() string {
+	return fmt.Sprintf("流水线第 %d 阶段全部失败：%v", e.Stage, e.Err)
+}
+
+func (e *StageError) Unwrap() error { return e.Err }
+
+var (
+	ErrNoBranchesRun        = errors.New("阶段内所有分支均未执行")
+	ErrFlowNeedsImage       = errors.New("图像流水线需要截图输入")
+	ErrStepProviderNotFound = errors.New("步骤指定的服务商不存在")
+)
+
 // FlowEngine executes stage-branch pipelines. Stages are serial; the steps
 // inside one stage are concurrent, with deterministic result ordering.
 type FlowEngine struct {
@@ -204,13 +222,13 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 	}
 	needsExt, needsSys := FlowTrustNeeds(fe.registry, f)
 	if needsExt && (!allowElevated || !cfg.AllowExternalBlocks) {
-		return result, errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+		return result, ErrHTTPBlockDisabled
 	}
 	if needsSys && (!allowElevated || !cfg.AllowSystemBlocks) {
-		return result, errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+		return result, ErrCommandBlockDisabled
 	}
 	if f.Input == MediaImage && len(input.Image) == 0 {
-		return result, errors.New("图像流水线需要截图输入")
+		return result, ErrFlowNeedsImage
 	}
 	target := targetOrDefault(cfg.TargetLang, input.TargetLang)
 	if !cfg.ValidTargetLang(target) {
@@ -286,7 +304,7 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 					InputText:    currentText,
 				}
 				if step.Provider != "" && !stepHasProv[i] {
-					res.Err = errors.New("步骤指定的服务商不存在")
+					res.Err = ErrStepProviderNotFound
 					hs.Status = "error"
 					hs.ErrText = res.Err.Error()
 					results[i] = res
@@ -332,11 +350,11 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 					hs.ErrText = res.Err.Error()
 				} else {
 					hs.Status = "ok"
-					if step.Block == "ocr" && strings.Contains(hs.Prompt, "system OCR") {
-						hs.ProviderID = ""
-						hs.ProviderName = "macOS Vision"
-						hs.Model = "system-ocr"
-					}
+				}
+				if step.Block == "ocr" && strings.Contains(hs.Prompt, "system OCR") {
+					hs.ProviderID = ""
+					hs.ProviderName = systemOCRName()
+					hs.Model = "system-ocr"
 				}
 				results[i] = res
 				stageHist[i] = hs
@@ -400,9 +418,9 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		result.Branches = copyStepResults(results)
 		if successful == 0 {
 			if firstErr == nil {
-				firstErr = errors.New("阶段内所有分支均未执行")
+				firstErr = ErrNoBranchesRun
 			}
-			return finish(fmt.Errorf("流水线第 %d 阶段全部失败：%w", stageIndex+1, firstErr))
+			return finish(&StageError{Stage: stageIndex + 1, Err: firstErr})
 		}
 		currentText = mainOutput
 		currentKind = MediaText

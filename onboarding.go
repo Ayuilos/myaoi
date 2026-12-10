@@ -1240,10 +1240,11 @@ func (a *app) modelStep(o *onboarding) {
 				ui.TextInput(o.key).Password(true).Placeholder("API Key").Label("API Key").Style(fieldStyle)
 			})
 
-			// Magpie local gateway (keyless by default).
+			// Magpie gateway (keyless on localhost; optional API key for remote/LAN gateways).
 			ui.Show(func() bool { return kind() == kindMagpie }, func() {
 				ui.Text(locales.OnboardBlurbMagpie).Style(caption)
 				ui.TextInput(o.base).Placeholder(core.MagpieDefaultBaseURL).Label(locales.ProvidersBaseURL()).Style(fieldStyle)
+				ui.TextInput(o.key).Password(true).Placeholder(locales.ProvidersKeyOptionalPlaceholder).Label("API Key").Style(fieldStyle)
 			})
 
 			// Custom OpenAI-compatible endpoint (including models.dev catalog picks).
@@ -1753,7 +1754,7 @@ func (a *app) shortcutsStep(o *onboarding) {
 				ui.Select(o.targetLang, func() []string { return a.config().AllTargetLanguages() }).Label(locales.PanelTargetLang)
 			})
 			ui.Divider()
-			if runtime.GOOS == "darwin" {
+			if desktopSupportsMouseWatch(a.desk) {
 				settingRowView(locales.GeneralSelectionTrigger, locales.GeneralSelectionTriggerNote, func() {
 					ui.Switch(o.trigger, "").Label(locales.GeneralSelectionTrigger)
 				})

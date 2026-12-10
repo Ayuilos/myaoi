@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -167,7 +168,8 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	a.chosenLocale = mygo.App.ChosenLocale
 	a.setLocale = mygo.App.SetLocale
 	a.relaunch = func() { mygo.App.Relaunch() }
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		a.pickAppPaths = func(parent *mygo.Window) []string {
 			// Omit Filters: macOS UTType.typeWithFilenameExtension("app") defaults
 			// to conformingTo: UTTypeData, which mismatches .app packages
@@ -176,6 +178,34 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 				Parent:      parent,
 				Title:       locales.AdvancedBlocklistPickTitle(),
 				DefaultPath: "/Applications",
+				Multiple:    true,
+			})
+			if err != nil {
+				return nil
+			}
+			return paths
+		}
+	case "linux":
+		a.pickAppPaths = func(parent *mygo.Window) []string {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Parent:      parent,
+				Title:       locales.AdvancedBlocklistPickTitle(),
+				DefaultPath: "/usr/share/applications",
+				Multiple:    true,
+			})
+			if err != nil {
+				return nil
+			}
+			return paths
+		}
+	case "windows":
+		a.pickAppPaths = func(parent *mygo.Window) []string {
+			defaultDir := os.Getenv("ProgramFiles")
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Parent:      parent,
+				Title:       locales.AdvancedBlocklistPickTitle(),
+				DefaultPath: defaultDir,
+				Filters:     []mygo.FileFilter{{Name: "Applications", Extensions: []string{"exe"}}},
 				Multiple:    true,
 			})
 			if err != nil {
@@ -300,6 +330,13 @@ func (a *app) coreChanged(snap core.Snapshot) {
 		settingsPost(func() { a.applySettingsSnapshot(a.kernel.Snapshot()) })
 	} else if panelPost == nil {
 		a.applySettingsSnapshot(a.kernel.Snapshot())
+	}
+	if hw, hs := a.historyWin, a.history; hw != nil && !hw.IsDestroyed() && hs != nil {
+		hw.Update(func() {
+			if a.historyWin == hw && !hw.IsDestroyed() && a.history == hs {
+				hs.refresh(a)
+			}
+		})
 	}
 	a.syncWindowThemes(snap.Config.Theme)
 }
@@ -492,7 +529,11 @@ func (a *app) summoning() bool {
 
 // ownApp reports whether app is Myaoi itself.
 func ownApp(app appInfo) bool {
-	return strings.HasPrefix(app.ID, "me.ayuilos.myaoi") || strings.EqualFold(app.Name, "Myaoi")
+	return strings.HasPrefix(app.ID, "me.ayuilos.myaoi") ||
+		strings.EqualFold(app.ID, "com.ayuilos.myaoi") ||
+		strings.EqualFold(app.ID, "myaoi") ||
+		strings.EqualFold(app.ID, "myaoi.exe") ||
+		strings.EqualFold(app.Name, "Myaoi")
 }
 
 // summon toggles the panel: shown with the text selected in the app the
@@ -752,6 +793,13 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 		)
 		if useFreezeOverlay && a.captureOverlay != nil {
 			img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, hudFlows)
+			if errors.Is(err, errFreezeCaptureUnavailable) && ctx.Err() == nil {
+				if a.showCaptureHUD != nil {
+					a.onPanel(func() { a.showCaptureHUD(resolvedFlow.ID, hudFlows) })
+				}
+				chosenFlowID = resolvedFlow.ID
+				img, err = a.desk.captureRegion(ctx)
+			}
 		} else {
 			img, err = a.desk.captureRegion(ctx)
 		}
@@ -770,7 +818,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 					} else if targetID != "" {
 						a.panel.activateSlotState(targetID, false)
 					}
-					a.panel.err.Set(locales.PanelErrCaptureFailed(err.Error()))
+					a.panel.err.Set(locales.PanelErrCaptureFailed(localizeCoreError(err)))
 					a.show()
 				} else if wasVisible {
 					a.show()
@@ -1028,11 +1076,12 @@ func (a *app) trayMenu() *mygo.Menu {
 
 func (a *app) setUpTray() {
 	icon := trayColorPNG
-	if runtime.GOOS == "darwin" {
+	isTemplate := runtime.GOOS == "darwin"
+	if isTemplate {
 		icon = trayTemplatePNG
 	}
 	var err error
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{Icon: icon, IconIsTemplate: true, ToolTip: appName()})
+	a.tray, err = mygo.NewTray(mygo.TrayOptions{Icon: icon, IconIsTemplate: isTemplate, ToolTip: appName()})
 	if err != nil {
 		log.Print("no tray icon: ", err)
 		return

@@ -65,7 +65,10 @@ func localizedProviderBadge(ps core.ProviderStatus) string {
 		return locales.ProvidersBadgeKeySaved(ps.MaskedKey)
 	}
 	if ps.Provider.Kind == kindCustom || ps.Provider.Kind == kindMagpie {
-		return locales.ProvidersBadgeKeyless()
+		if core.IsLoopbackBaseURL(ps.Provider.BaseURL) {
+			return locales.ProvidersBadgeKeyless()
+		}
+		return locales.ProvidersBadgeKeyOptional()
 	}
 	return locales.ProvidersBadgeNoKey()
 }
@@ -213,6 +216,26 @@ func localizeCoreError(err error) string {
 	if err == nil {
 		return ""
 	}
+	var stageErr *core.StageError
+	if errors.As(err, &stageErr) {
+		return locales.ErrFlowStageFailed(stageErr.Stage, localizeCoreError(stageErr.Err))
+	}
+	var saveKeyErr *core.SaveAPIKeyError
+	if errors.As(err, &saveKeyErr) {
+		return locales.ErrSaveAPIKeyFailed(localizeCoreError(saveKeyErr.Err))
+	}
+	var vaultErr *core.VaultKeyError
+	if errors.As(err, &vaultErr) {
+		if vaultErr.Err != nil {
+			return locales.ErrNoVaultKeyDetail(vaultErr.Err.Error())
+		}
+		return locales.ErrNoVaultKey()
+	}
+	var wbRefreshErr *core.WBRefreshError
+	if errors.As(err, &wbRefreshErr) {
+		return locales.ErrWBRefreshFailed(localizeCoreError(wbRefreshErr.Err))
+	}
+
 	settingsKey := ui.ShortcutText(ui.Cmd, ui.KeyComma)
 	switch {
 	case errors.Is(err, core.ErrNoAPIKey):
@@ -229,6 +252,32 @@ func localizeCoreError(err error) string {
 		return locales.ErrInvalidTargetLang()
 	case errors.Is(err, core.ErrInvalidCustomTargetLang):
 		return locales.ErrInvalidCustomTargetLang()
+	case errors.Is(err, core.ErrNoBranchesRun):
+		return locales.ErrFlowNoBranchesRun()
+	case errors.Is(err, core.ErrFlowNeedsImage):
+		return locales.ErrFlowNeedsImage()
+	case errors.Is(err, core.ErrFlowNotFound):
+		return locales.ErrFlowNotFound()
+	case errors.Is(err, core.ErrStepProviderNotFound):
+		return locales.ErrStepProviderNotFound()
+	case errors.Is(err, core.ErrHTTPBlockDisabled):
+		return locales.ErrHTTPBlockDisabled()
+	case errors.Is(err, core.ErrCommandBlockDisabled):
+		return locales.ErrCommandBlockDisabled()
+	case errors.Is(err, core.ErrNoVaultKey):
+		return locales.ErrNoVaultKey()
+	case errors.Is(err, core.ErrWBExpired):
+		return locales.ErrWBExpired()
+	case errors.Is(err, core.ErrWBNotSignedIn):
+		return locales.ErrWBNotSignedIn()
+	case errors.Is(err, core.ErrInvalidBaseURL):
+		return locales.ErrInvalidBaseURL()
+	case errors.Is(err, core.ErrProviderNotFound):
+		return locales.ErrProviderNotFound()
+	case errors.Is(err, core.ErrKeepOneProvider):
+		return locales.ErrKeepOneProvider()
+	case errors.Is(err, errNoCaptureTool):
+		return locales.ErrLinuxNoCaptureTool()
 	default:
 		return err.Error()
 	}

@@ -189,7 +189,9 @@ func (macDesktop) clipboardChangeCount() (int64, bool) {
 	return count, ok
 }
 
-func (macDesktop) trusted() bool { return loadMac() == nil && axIsProcessTrusted() }
+func (macDesktop) trusted() bool            { return loadMac() == nil && axIsProcessTrusted() }
+func (macDesktop) supportsMouseWatch() bool { return true }
+func (macDesktop) supportsSystemOCR() bool  { return true }
 
 func axStringAttr(elem, attr uintptr) string {
 	var val uintptr
@@ -410,10 +412,11 @@ func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]
 // constrainFrameRect:toScreen: does not clamp the overlay below the macOS top
 // menu bar, raises it to NSScreenSaverWindowLevel (1000), and sets the exact
 // full display bounds in a single atomic call.
-func elevateCaptureOverlayWindow(win *mygo.Window, bounds mygo.Rectangle) {
+func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 	if win == nil || win.IsDestroyed() {
 		return
 	}
+	bounds := display.Bounds
 	mygo.RunOnMain(func() {
 		if win.IsDestroyed() {
 			return

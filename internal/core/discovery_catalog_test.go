@@ -130,6 +130,44 @@ func TestMagpieKeylessOnboardingAndAuth(t *testing.T) {
 	if snap.Providers[idx].AuthState != "keyless" || !snap.Providers[idx].Usable {
 		t.Fatalf("magpie provider status = %+v, want keyless+usable", snap.Providers[idx])
 	}
+	if snap.Providers[idx].BadgeText != "无需密钥" {
+		t.Fatalf("local magpie badge = %q, want 无需密钥", snap.Providers[idx].BadgeText)
+	}
+}
+
+func TestIsLoopbackBaseURLAndRemoteGatewayBadge(t *testing.T) {
+	for _, u := range []string{
+		"http://127.0.0.1:3425/v1",
+		"http://localhost:11434/v1",
+		"http://[::1]:3425/v1",
+		"http://foo.localhost:8080/v1",
+	} {
+		if !IsLoopbackBaseURL(u) {
+			t.Errorf("IsLoopbackBaseURL(%q) = false, want true", u)
+		}
+	}
+	for _, u := range []string{
+		"http://100.64.0.3:3425/v1",
+		"http://192.168.1.20:3425/v1",
+		"https://api.openai.com/v1",
+		"",
+	} {
+		if IsLoopbackBaseURL(u) {
+			t.Errorf("IsLoopbackBaseURL(%q) = true, want false", u)
+		}
+	}
+
+	remote := Provider{Kind: KindCustom, BaseURL: "http://100.64.0.3:3425/v1"}
+	if got := providerBadge(remote, "", nil); got != "未填密钥（可选）" {
+		t.Fatalf("remote custom badge = %q, want 未填密钥（可选）", got)
+	}
+	if got := providerBadge(remote, "sk-1234567890", nil); !strings.HasPrefix(got, "已保存密钥 ") {
+		t.Fatalf("remote custom saved-key badge = %q, want prefix 已保存密钥", got)
+	}
+	remoteMagpie := Provider{Kind: KindMagpie, BaseURL: "http://100.64.0.3:3425/v1"}
+	if got := providerBadge(remoteMagpie, "", nil); got != "未填密钥（可选）" {
+		t.Fatalf("remote magpie badge = %q, want 未填密钥（可选）", got)
+	}
 }
 
 func TestModelCatalogRefreshCacheSearchAndFastModels(t *testing.T) {

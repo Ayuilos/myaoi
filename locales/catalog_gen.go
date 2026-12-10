@@ -1722,13 +1722,13 @@ func (msgs Messages) GeneralSelectionTriggerNote() string {
 	return Catalog.Format(msgs.locale, "generalSelectionTriggerNote", nil)
 }
 
-// GeneralSelectionTriggerMacOnly says "Currently macOS only"
+// GeneralSelectionTriggerMacOnly says "Not available in this desktop session (e.g. Wayland); use the global shortcut instead"
 // in the language the app shows.
 func GeneralSelectionTriggerMacOnly() string {
 	return i18n.Say(func(l string) string { return In(l).GeneralSelectionTriggerMacOnly() })
 }
 
-// GeneralSelectionTriggerMacOnly says "Currently macOS only"
+// GeneralSelectionTriggerMacOnly says "Not available in this desktop session (e.g. Wayland); use the global shortcut instead"
 // in the language of msgs.
 func (msgs Messages) GeneralSelectionTriggerMacOnly() string {
 	return Catalog.Format(msgs.locale, "generalSelectionTriggerMacOnly", nil)
@@ -1890,13 +1890,13 @@ func (msgs Messages) GeneralOCREngineNote() string {
 	return Catalog.Format(msgs.locale, "generalOCREngineNote", nil)
 }
 
-// GeneralOCREngineNonMacNote says "This platform uses AI Vision and requires an image-capable model"
+// GeneralOCREngineNonMacNote says "Local system OCR is unavailable (install tesseract on Linux) — using AI Vision instead"
 // in the language the app shows.
 func GeneralOCREngineNonMacNote() string {
 	return i18n.Say(func(l string) string { return In(l).GeneralOCREngineNonMacNote() })
 }
 
-// GeneralOCREngineNonMacNote says "This platform uses AI Vision and requires an image-capable model"
+// GeneralOCREngineNonMacNote says "Local system OCR is unavailable (install tesseract on Linux) — using AI Vision instead"
 // in the language of msgs.
 func (msgs Messages) GeneralOCREngineNonMacNote() string {
 	return Catalog.Format(msgs.locale, "generalOCREngineNonMacNote", nil)
@@ -3066,6 +3066,18 @@ func AdvancedBlocklistPickFinderBtn() string {
 // in the language of msgs.
 func (msgs Messages) AdvancedBlocklistPickFinderBtn() string {
 	return Catalog.Format(msgs.locale, "advancedBlocklistPickFinderBtn", nil)
+}
+
+// AdvancedBlocklistPickAppBtn says "Choose App…"
+// in the language the app shows.
+func AdvancedBlocklistPickAppBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedBlocklistPickAppBtn() })
+}
+
+// AdvancedBlocklistPickAppBtn says "Choose App…"
+// in the language of msgs.
+func (msgs Messages) AdvancedBlocklistPickAppBtn() string {
+	return Catalog.Format(msgs.locale, "advancedBlocklistPickAppBtn", nil)
 }
 
 // AdvancedBlocklistPickTitle says "Choose Applications to Block"
@@ -4626,6 +4638,18 @@ func ProvidersBadgeKeyless() string {
 // in the language of msgs.
 func (msgs Messages) ProvidersBadgeKeyless() string {
 	return Catalog.Format(msgs.locale, "providersBadgeKeyless", nil)
+}
+
+// ProvidersBadgeKeyOptional says "Key optional (not set)"
+// in the language the app shows.
+func ProvidersBadgeKeyOptional() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersBadgeKeyOptional() })
+}
+
+// ProvidersBadgeKeyOptional says "Key optional (not set)"
+// in the language of msgs.
+func (msgs Messages) ProvidersBadgeKeyOptional() string {
+	return Catalog.Format(msgs.locale, "providersBadgeKeyOptional", nil)
 }
 
 // ProvidersBadgeNoKey says "No API key"
@@ -8850,6 +8874,210 @@ func ErrInvalidCustomTargetLang() string {
 // in the language of msgs.
 func (msgs Messages) ErrInvalidCustomTargetLang() string {
 	return Catalog.Format(msgs.locale, "errInvalidCustomTargetLang", nil)
+}
+
+// ErrFlowStageFailed says "Pipeline stage {stage} failed: {err}"
+// in the language the app shows.
+func ErrFlowStageFailed(stage int, err string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrFlowStageFailed(stage, err) })
+}
+
+// ErrFlowStageFailed says "Pipeline stage {stage} failed: {err}"
+// in the language of msgs.
+func (msgs Messages) ErrFlowStageFailed(stage int, err string) string {
+	return Catalog.Format(msgs.locale, "errFlowStageFailed", map[string]any{"stage": stage, "err": err})
+}
+
+// ErrFlowNoBranchesRun says "No branches ran in this stage"
+// in the language the app shows.
+func ErrFlowNoBranchesRun() string {
+	return i18n.Say(func(l string) string { return In(l).ErrFlowNoBranchesRun() })
+}
+
+// ErrFlowNoBranchesRun says "No branches ran in this stage"
+// in the language of msgs.
+func (msgs Messages) ErrFlowNoBranchesRun() string {
+	return Catalog.Format(msgs.locale, "errFlowNoBranchesRun", nil)
+}
+
+// ErrFlowNeedsImage says "This image pipeline requires a screenshot input"
+// in the language the app shows.
+func ErrFlowNeedsImage() string {
+	return i18n.Say(func(l string) string { return In(l).ErrFlowNeedsImage() })
+}
+
+// ErrFlowNeedsImage says "This image pipeline requires a screenshot input"
+// in the language of msgs.
+func (msgs Messages) ErrFlowNeedsImage() string {
+	return Catalog.Format(msgs.locale, "errFlowNeedsImage", nil)
+}
+
+// ErrFlowNotFound says "Pipeline not found"
+// in the language the app shows.
+func ErrFlowNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).ErrFlowNotFound() })
+}
+
+// ErrFlowNotFound says "Pipeline not found"
+// in the language of msgs.
+func (msgs Messages) ErrFlowNotFound() string {
+	return Catalog.Format(msgs.locale, "errFlowNotFound", nil)
+}
+
+// ErrStepProviderNotFound says "The provider assigned to this step does not exist"
+// in the language the app shows.
+func ErrStepProviderNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).ErrStepProviderNotFound() })
+}
+
+// ErrStepProviderNotFound says "The provider assigned to this step does not exist"
+// in the language of msgs.
+func (msgs Messages) ErrStepProviderNotFound() string {
+	return Catalog.Format(msgs.locale, "errStepProviderNotFound", nil)
+}
+
+// ErrHTTPBlockDisabled says "External HTTP block is disabled — enable it in Settings › Advanced › Danger Zone"
+// in the language the app shows.
+func ErrHTTPBlockDisabled() string {
+	return i18n.Say(func(l string) string { return In(l).ErrHTTPBlockDisabled() })
+}
+
+// ErrHTTPBlockDisabled says "External HTTP block is disabled — enable it in Settings › Advanced › Danger Zone"
+// in the language of msgs.
+func (msgs Messages) ErrHTTPBlockDisabled() string {
+	return Catalog.Format(msgs.locale, "errHTTPBlockDisabled", nil)
+}
+
+// ErrCommandBlockDisabled says "Local Command block is disabled — enable it in Settings › Advanced › Danger Zone"
+// in the language the app shows.
+func ErrCommandBlockDisabled() string {
+	return i18n.Say(func(l string) string { return In(l).ErrCommandBlockDisabled() })
+}
+
+// ErrCommandBlockDisabled says "Local Command block is disabled — enable it in Settings › Advanced › Danger Zone"
+// in the language of msgs.
+func (msgs Messages) ErrCommandBlockDisabled() string {
+	return Catalog.Format(msgs.locale, "errCommandBlockDisabled", nil)
+}
+
+// ErrSaveAPIKeyFailed says "Failed to save API Key: {err}"
+// in the language the app shows.
+func ErrSaveAPIKeyFailed(err string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrSaveAPIKeyFailed(err) })
+}
+
+// ErrSaveAPIKeyFailed says "Failed to save API Key: {err}"
+// in the language of msgs.
+func (msgs Messages) ErrSaveAPIKeyFailed(err string) string {
+	return Catalog.Format(msgs.locale, "errSaveAPIKeyFailed", map[string]any{"err": err})
+}
+
+// ErrNoVaultKey says "Vault master key not found in system credential store"
+// in the language the app shows.
+func ErrNoVaultKey() string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoVaultKey() })
+}
+
+// ErrNoVaultKey says "Vault master key not found in system credential store"
+// in the language of msgs.
+func (msgs Messages) ErrNoVaultKey() string {
+	return Catalog.Format(msgs.locale, "errNoVaultKey", nil)
+}
+
+// ErrNoVaultKeyDetail says "Vault master key unavailable: {err}"
+// in the language the app shows.
+func ErrNoVaultKeyDetail(err string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrNoVaultKeyDetail(err) })
+}
+
+// ErrNoVaultKeyDetail says "Vault master key unavailable: {err}"
+// in the language of msgs.
+func (msgs Messages) ErrNoVaultKeyDetail(err string) string {
+	return Catalog.Format(msgs.locale, "errNoVaultKeyDetail", map[string]any{"err": err})
+}
+
+// ErrWBExpired says "WorkBuddy session expired — please sign in again in Settings"
+// in the language the app shows.
+func ErrWBExpired() string {
+	return i18n.Say(func(l string) string { return In(l).ErrWBExpired() })
+}
+
+// ErrWBExpired says "WorkBuddy session expired — please sign in again in Settings"
+// in the language of msgs.
+func (msgs Messages) ErrWBExpired() string {
+	return Catalog.Format(msgs.locale, "errWBExpired", nil)
+}
+
+// ErrWBNotSignedIn says "WorkBuddy not signed in — sign in or enter an API Key in Settings"
+// in the language the app shows.
+func ErrWBNotSignedIn() string {
+	return i18n.Say(func(l string) string { return In(l).ErrWBNotSignedIn() })
+}
+
+// ErrWBNotSignedIn says "WorkBuddy not signed in — sign in or enter an API Key in Settings"
+// in the language of msgs.
+func (msgs Messages) ErrWBNotSignedIn() string {
+	return Catalog.Format(msgs.locale, "errWBNotSignedIn", nil)
+}
+
+// ErrWBRefreshFailed says "WorkBuddy session refresh failed: {err}"
+// in the language the app shows.
+func ErrWBRefreshFailed(err string) string {
+	return i18n.Say(func(l string) string { return In(l).ErrWBRefreshFailed(err) })
+}
+
+// ErrWBRefreshFailed says "WorkBuddy session refresh failed: {err}"
+// in the language of msgs.
+func (msgs Messages) ErrWBRefreshFailed(err string) string {
+	return Catalog.Format(msgs.locale, "errWBRefreshFailed", map[string]any{"err": err})
+}
+
+// ErrInvalidBaseURL says "Base URL must start with https:// or http://"
+// in the language the app shows.
+func ErrInvalidBaseURL() string {
+	return i18n.Say(func(l string) string { return In(l).ErrInvalidBaseURL() })
+}
+
+// ErrInvalidBaseURL says "Base URL must start with https:// or http://"
+// in the language of msgs.
+func (msgs Messages) ErrInvalidBaseURL() string {
+	return Catalog.Format(msgs.locale, "errInvalidBaseURL", nil)
+}
+
+// ErrProviderNotFound says "Provider not found"
+// in the language the app shows.
+func ErrProviderNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).ErrProviderNotFound() })
+}
+
+// ErrProviderNotFound says "Provider not found"
+// in the language of msgs.
+func (msgs Messages) ErrProviderNotFound() string {
+	return Catalog.Format(msgs.locale, "errProviderNotFound", nil)
+}
+
+// ErrKeepOneProvider says "Keep at least one provider"
+// in the language the app shows.
+func ErrKeepOneProvider() string {
+	return i18n.Say(func(l string) string { return In(l).ErrKeepOneProvider() })
+}
+
+// ErrKeepOneProvider says "Keep at least one provider"
+// in the language of msgs.
+func (msgs Messages) ErrKeepOneProvider() string {
+	return Catalog.Format(msgs.locale, "errKeepOneProvider", nil)
+}
+
+// ErrLinuxNoCaptureTool says "No screenshot tool found — install spectacle, gnome-screenshot, flameshot, maim, or grim + slurp"
+// in the language the app shows.
+func ErrLinuxNoCaptureTool() string {
+	return i18n.Say(func(l string) string { return In(l).ErrLinuxNoCaptureTool() })
+}
+
+// ErrLinuxNoCaptureTool says "No screenshot tool found — install spectacle, gnome-screenshot, flameshot, maim, or grim + slurp"
+// in the language of msgs.
+func (msgs Messages) ErrLinuxNoCaptureTool() string {
+	return Catalog.Format(msgs.locale, "errLinuxNoCaptureTool", nil)
 }
 
 // CaptureHUDTitle says "{app} · Screenshot OCR"

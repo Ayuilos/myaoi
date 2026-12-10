@@ -729,7 +729,30 @@ func matchesHistoryText(e HistoryEntry, lowerQ string) bool {
 	return false
 }
 
+func resolveProviderName(names map[string]string, id, fallback string) string {
+	if len(names) > 0 && id != "" {
+		if live := strings.TrimSpace(names[id]); live != "" {
+			return live
+		}
+	}
+	return fallback
+}
+
+func applyHistoryProviderNames(e *HistoryEntry, names map[string]string) {
+	if e == nil || len(names) == 0 {
+		return
+	}
+	e.ProviderName = resolveProviderName(names, e.ProviderID, e.ProviderName)
+	for i := range e.Steps {
+		e.Steps[i].ProviderName = resolveProviderName(names, e.Steps[i].ProviderID, e.Steps[i].ProviderName)
+	}
+}
+
 func (h *historyStore) Query(q HistoryQuery) []HistoryEntry {
+	return h.QueryWithProviders(q, nil)
+}
+
+func (h *historyStore) QueryWithProviders(q HistoryQuery, providerNames map[string]string) []HistoryEntry {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	lowerQ := strings.ToLower(strings.TrimSpace(q.Text))
@@ -744,10 +767,12 @@ func (h *historyStore) Query(q HistoryQuery) []HistoryEntry {
 		if q.AppName != "" && !strings.EqualFold(e.Source.AppName, q.AppName) {
 			continue
 		}
-		if !matchesHistoryText(e, lowerQ) {
+		cp := copyHistoryEntry(e)
+		applyHistoryProviderNames(&cp, providerNames)
+		if !matchesHistoryText(cp, lowerQ) {
 			continue
 		}
-		out = append(out, copyHistoryEntry(e))
+		out = append(out, cp)
 		if q.Limit > 0 && len(out) >= q.Limit {
 			break
 		}
@@ -756,11 +781,17 @@ func (h *historyStore) Query(q HistoryQuery) []HistoryEntry {
 }
 
 func (h *historyStore) Get(id string) (HistoryEntry, bool) {
+	return h.GetWithProviders(id, nil)
+}
+
+func (h *historyStore) GetWithProviders(id string, providerNames map[string]string) (HistoryEntry, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for _, e := range h.entries {
 		if e.ID == id {
-			return copyHistoryEntry(e), true
+			cp := copyHistoryEntry(e)
+			applyHistoryProviderNames(&cp, providerNames)
+			return cp, true
 		}
 	}
 	return HistoryEntry{}, false
@@ -873,6 +904,10 @@ func (h *historyStore) ReadImage(id string) ([]byte, error) {
 }
 
 func (h *historyStore) Stats(now time.Time) HistoryStats {
+	return h.StatsWithProviders(now, nil)
+}
+
+func (h *historyStore) StatsWithProviders(now time.Time, providerNames map[string]string) HistoryStats {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	localNow := now.Local()
@@ -925,7 +960,8 @@ func (h *historyStore) Stats(now time.Time) HistoryStats {
 				okCount7d++
 			}
 			if e.Model != "" {
-				modelCounts[modelKey{e.ProviderName, e.Model}]++
+				provName := resolveProviderName(providerNames, e.ProviderID, e.ProviderName)
+				modelCounts[modelKey{provName, e.Model}]++
 			}
 		}
 	}
@@ -939,7 +975,8 @@ func (h *historyStore) Stats(now time.Time) HistoryStats {
 				okCount7d++
 			}
 			if e.Model != "" {
-				modelCounts[modelKey{e.ProviderName, e.Model}]++
+				provName := resolveProviderName(providerNames, e.ProviderID, e.ProviderName)
+				modelCounts[modelKey{provName, e.Model}]++
 			}
 		}
 	}

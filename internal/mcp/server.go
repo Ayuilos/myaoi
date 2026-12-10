@@ -399,7 +399,7 @@ func (s *Server) handleToolsList() map[string]any {
 			},
 			{
 				"name":        "myaoi_ocr",
-				"description": "Recognize text from a local PNG file or base64 PNG image (prefers local macOS Vision OCR offline).",
+				"description": "Recognize text from a local PNG file or base64 PNG image (prefers local system OCR offline).",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{

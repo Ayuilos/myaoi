@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -748,7 +749,7 @@ func (a *app) generalTab(st *settingsState) {
 
 	ui.Text(locales.GeneralSelectionTitle).Style(sectionTitle)
 	ui.Column().Style(group).Children(func() {
-		mouse := runtime.GOOS == "darwin"
+		mouse := desktopSupportsMouseWatch(a.desk)
 		note := locales.GeneralSelectionTriggerNote
 		if !mouse {
 			note = locales.GeneralSelectionTriggerMacOnly
@@ -811,15 +812,15 @@ func (a *app) generalTab(st *settingsState) {
 		return ns
 	}
 	ui.Column().Style(group).Children(func() {
-		mac := runtime.GOOS == "darwin"
+		sysOCR := desktopSupportsSystemOCR(a.desk)
 		note := locales.GeneralOCREngineNote
-		if !mac {
+		if !sysOCR {
 			note = locales.GeneralOCREngineNonMacNote
 		}
 		settingRowView(locales.GeneralOCREngine, note, func() {
 			ui.Dynamic(func() {
 				_ = c.Locale()
-				ui.Segmented(st.ocrEngine, locales.GeneralOCREngineSystem(), locales.GeneralOCREngineAI()).Label(locales.GeneralOCREngine).Disabled(!mac)
+				ui.Segmented(st.ocrEngine, locales.GeneralOCREngineSystem(), locales.GeneralOCREngineAI()).Label(locales.GeneralOCREngine).Disabled(!sysOCR)
 			})
 		})
 		settingRowView(locales.GeneralDefaultOCRFlow, locales.GeneralDefaultOCRFlowNote, func() {
@@ -962,7 +963,11 @@ func (a *app) advancedTab(st *settingsState) {
 		ui.Text(locales.AdvancedBlocklistBadge).Style(badge)
 		ui.Spacer()
 		if a.pickAppPaths != nil {
-			ui.Button(locales.AdvancedBlocklistPickFinderBtn).Style(smallButton).OnClick(func() {
+			pickLabel := locales.AdvancedBlocklistPickAppBtn
+			if runtime.GOOS == "darwin" {
+				pickLabel = locales.AdvancedBlocklistPickFinderBtn
+			}
+			ui.Button(pickLabel).Style(smallButton).OnClick(func() {
 				a.pickBlockedAppsFromFinder(st, c.Post)
 			})
 		}
@@ -1121,7 +1126,11 @@ func (a *app) advancedTab(st *settingsState) {
 				// Picker footer bar.
 				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Width(s.Fill), s.Padding(4, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
 					if a.pickAppPaths != nil {
-						ui.Button(locales.AdvancedBlocklistPickFinderBtn).Style(smallButton).OnClick(func() {
+						pickLabel := locales.AdvancedBlocklistPickAppBtn
+						if runtime.GOOS == "darwin" {
+							pickLabel = locales.AdvancedBlocklistPickFinderBtn
+						}
+						ui.Button(pickLabel).Style(smallButton).OnClick(func() {
 							a.pickBlockedAppsFromFinder(st, c.Post)
 						})
 					}
@@ -1707,13 +1716,16 @@ func (a *app) pickBlockedAppsFromFinder(st *settingsState, post func(func())) {
 		var picked []desktopApp
 		for _, p := range paths {
 			p = strings.TrimSpace(p)
-			if !strings.HasSuffix(strings.ToLower(p), ".app") {
+			if p == "" {
+				continue
+			}
+			if runtime.GOOS == "darwin" && !strings.HasSuffix(strings.ToLower(p), ".app") {
 				continue
 			}
 			if info, ok := inspectDesktopApp(a.desk, p); ok {
 				picked = append(picked, info)
-			} else if base := strings.TrimSuffix(p, ".app"); base != "" {
-				picked = append(picked, desktopApp{Name: base, Path: p})
+			} else if base := strings.TrimSuffix(filepath.Base(p), ".app"); base != "" {
+				picked = append(picked, desktopApp{ID: base, Name: base, Path: p})
 			}
 		}
 		if len(picked) == 0 {

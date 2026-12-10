@@ -10,7 +10,7 @@
 <br/>
 
 [![Release](https://img.shields.io/github/v/release/ayuilos/myaoi?style=flat-square&color=C76644)](https://github.com/ayuilos/myaoi/releases)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Win%20%2F%20Linux%20(preview)-5B544D?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-5B544D?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
 [![Built with Go + MyGo](https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-1C1A17?style=flat-square)](https://github.com/egoist/mygo)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6E665E?style=flat-square)](LICENSE)
 
@@ -64,7 +64,8 @@ Download the latest build from **[GitHub Releases](https://github.com/ayuilos/my
 | Platform | Status | Notes |
 |---|---|---|
 | **macOS** (Apple Silicon & Intel) | **Full Support** | Global hotkeys, Accessibility selection capture & in-place replace, floating trigger icon, frozen-screen interactive capture overlay, offline Apple Vision OCR, AI Vision OCR, pre-send privacy masking, local History & Logs |
-| **Windows / Linux** | **Experimental Preview** | Native panel, providers, pipelines, and AI Vision OCR; OS-level selection capture and native OCR are still in progress |
+| **Windows** (`amd64` & `arm64`) | **Full Support** | Global hotkeys (`Alt+M` / `Alt+Shift+M`), selection capture & in-place replace, frozen-screen interactive capture overlay, offline Windows OCR & AI Vision OCR, app blocklist picker |
+| **Linux** (`amd64` & `arm64`) | **Full Support** | Global hotkeys (X11 & Wayland portal), primary/clipboard selection capture, frozen-screen interactive capture overlay (KDE KWin / wlroots / X11; GNOME Wayland via interactive portal fallback), local Tesseract OCR & AI Vision OCR, X11 floating trigger, XDG app blocklist picker |
 
 > **macOS first-open tip**: Releases are currently self-signed (not Apple-notarized). If macOS warns that the app cannot be verified or appears damaged after dragging to `/Applications`, run once:
 > ```bash

@@ -395,3 +395,42 @@ func TestCaptureOverlayLifecycleCancelAndDoubleRun(t *testing.T) {
 		closeWg.Wait()
 	})
 }
+
+func TestCaptureOverlayHUDNoOverflowInEnglish(t *testing.T) {
+	disp := mygo.Display{
+		ID:       1,
+		Bounds:   mygo.Rectangle{X: 0, Y: 0, Width: 1280, Height: 800},
+		WorkArea: mygo.Rectangle{X: 0, Y: 0, Width: 1280, Height: 800},
+	}
+	flows := []core.Flow{
+		{ID: "builtin.ocr_translate", Name: "Screenshot OCR & Translate"},
+		{ID: "builtin.ocr_academic", Name: "Academic Paper Reader"},
+	}
+	pane := newCaptureDisplayPane(disp, nil, nil, 1280, 800, "builtin.ocr_translate", flows)
+	tt := ui.NewTester(pane.view, 1280, 800)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("en")
+	tt.Frame()
+
+	r1, ok1 := tt.Find("Screenshot OCR & Translate")
+	r2, ok2 := tt.Find("Academic Paper Reader")
+	if !ok1 || !ok2 {
+		t.Fatalf("expected both English OCR flow pills in HUD, got ok1=%v ok2=%v texts=%q", ok1, ok2, tt.Texts())
+	}
+	if r1.W < 150 || r2.W < 130 {
+		t.Fatalf("English OCR flow pills unexpectedly truncated: r1=%+v r2=%+v", r1, r2)
+	}
+	if r1.X+r1.W > r2.X+0.5 {
+		t.Fatalf("English OCR flow pills overlap: r1=%+v r2=%+v", r1, r2)
+	}
+	if r2.X+r2.W > 1280-16 {
+		t.Fatalf("English OCR flow pill overflows display right edge: r2=%+v", r2)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked reads in English HUD: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Fatalf("static effects in English HUD: %v", se)
+	}
+}

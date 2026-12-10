@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +14,17 @@ import (
 
 // engine is the core's execution engine: request preparation, streaming,
 // OCR routing, model listing and WorkBuddy session renewal.
+var (
+	ErrWBExpired     = errors.New("WorkBuddy 登录已过期，请在设置里重新登录")
+	ErrWBNotSignedIn = errors.New("WorkBuddy 未登录：请在设置里登录或填写 API Key")
+)
+
+// WBRefreshError wraps a WorkBuddy session refresh failure.
+type WBRefreshError struct{ Err error }
+
+func (e *WBRefreshError) Error() string { return fmt.Sprintf("WorkBuddy 登录续期失败：%v", e.Err) }
+func (e *WBRefreshError) Unwrap() error { return e.Err }
+
 type engine struct {
 	store          *Store
 	client         *http.Client
@@ -89,7 +101,7 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 		if sess.expired() || sess.aged() {
 			if !sess.refreshable() {
 				if sess.expired() {
-					return req, errors.New("WorkBuddy 登录已过期，请在设置里重新登录")
+					return req, ErrWBExpired
 				}
 			} else {
 				// Refresh tokens are single-use. Serialize renewal per provider and
@@ -125,7 +137,7 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 					_ = e.store.touch()
 				}
 				if refreshErr != nil {
-					return req, fmt.Errorf("WorkBuddy 登录续期失败：%w", refreshErr)
+					return req, &WBRefreshError{Err: refreshErr}
 				}
 			}
 		}
@@ -140,7 +152,7 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 		req.Headers = wbHeaders(nil, key)
 		return req, nil
 	}
-	return req, errors.New("WorkBuddy 未登录：请在设置里登录或填写 API Key")
+	return req, ErrWBNotSignedIn
 }
 
 // run executes one streaming request through the provider of id.
@@ -267,22 +279,42 @@ func (e *engine) listModels(ctx context.Context, p Provider, tempAPIKey string) 
 	return e.defaultFetchModels(ctx, p, key)
 }
 
+// systemOCRName returns the human-readable name of the current platform's
+// local/system OCR engine for execution history attribution.
+func systemOCRName() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "macOS Vision"
+	case "windows":
+		return "Windows OCR"
+	case "linux":
+		return "Tesseract OCR"
+	default:
+		return "System OCR"
+	}
+}
+
 // recognize reads the text of a screenshot, with the system OCR first and
 // the configured vision model where the system cannot.
 func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
+	text, _, err := e.recognizeWithSource(ctx, png)
+	return text, err
+}
+
+func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (string, bool, error) {
 	cfg := e.store.Snapshot().Config
 	if cfg.OCREngine != OCRAI && e.systemOCR != nil {
 		text, err := e.systemOCR(ctx, png)
 		if err == nil || !errors.Is(err, errors.ErrUnsupported) {
-			return text, err
+			return text, true, err
 		}
 	}
 	p, ok := cfg.SceneProvider("ocr")
 	if !ok {
-		return "", ErrNoProvider
+		return "", false, ErrNoProvider
 	}
 	result, err := e.runWithProvider(ctx, p, "", "", OCRPrompt, png, "截图识别", nil)
-	return strings.TrimSpace(result.Text), err
+	return strings.TrimSpace(result.Text), false, err
 }
 
 // signInWorkBuddy runs WorkBuddy's browser sign-in and stores the session

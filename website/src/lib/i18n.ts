@@ -165,18 +165,18 @@ const zh: Copy = {
   navGithub: "访问 GitHub 仓库",
   navDownloadForOs: (os) =>
     os === "windows"
-      ? "下载 Windows 预览版"
+      ? "下载 Windows 版"
       : os === "linux"
-        ? "下载 Linux 预览版"
+        ? "下载 Linux 版"
         : "下载 macOS 版",
   heroTitle: "划词即译，一呼即达。",
   heroSubtitle:
     "轻快顺手的桌面 AI 翻译与截屏助手。随时呼出、原地替换文字，内容直连你自己的 AI，不经过第三方服务器。",
   heroCtaForOs: (os) =>
     os === "windows"
-      ? `下载 Windows 预览版 · ${RELEASE_TAG}`
+      ? `下载 Windows 版 · ${RELEASE_TAG}`
       : os === "linux"
-        ? `下载 Linux 预览版 · ${RELEASE_TAG}`
+        ? `下载 Linux 版 · ${RELEASE_TAG}`
         : `下载 macOS 版 · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub 备用下载",
   heroIntelMac: "Intel 芯片版",
@@ -184,12 +184,12 @@ const zh: Copy = {
   heroLinuxRpm: "RPM / 压缩包",
   heroOtherPlatforms: (os) =>
     os === "macos"
-      ? "Windows / Linux 预览"
+      ? "Windows / Linux 版"
       : os === "windows"
         ? "macOS / Linux 版"
         : "macOS / Windows 版",
-  heroMeta: "macOS 正式支持 · Windows / Linux 预览 · 个人与职场免费使用",
-  mobileDesktopNotice: "仅支持桌面端 · macOS 正式版 / Win & Linux 预览",
+  heroMeta: "macOS · Windows · Linux 全面支持 · 个人与职场免费使用",
+  mobileDesktopNotice: "仅支持桌面端 · macOS / Windows / Linux 全平台支持",
   heroHint: "试试直接划选本页任意文字，或按下 ⌥M 随时唤出面板体验。",
   docTitle: "阅读试样",
   docTapHint: "划词或点击句子",
@@ -271,10 +271,10 @@ const zh: Copy = {
   s5AdvancedHint: "进阶 · 命令行与 AI 工具接入",
   s5CopyCmd: "复制命令",
   footerBrand: "Myaoi by Miffan",
-  footerLegal: "个人与职场免费使用 · PolyForm Noncommercial 1.0.0 · Windows / Linux 预览版",
+  footerLegal: "个人与职场免费使用 · PolyForm Noncommercial 1.0.0 · macOS / Windows / Linux",
   footerMac: "macOS",
-  footerWin: "Windows 预览",
-  footerLinux: "Linux 预览",
+  footerWin: "Windows",
+  footerLinux: "Linux",
   footerGithubFallback: "GitHub 备用下载",
   footerMacHelpTrigger: "macOS 打不开？",
   footerMacHelpTitle: "macOS 首次打开提示",
@@ -329,7 +329,7 @@ const zh: Copy = {
   dlPageTitle: `正在下载 Myaoi 喵译 · ${RELEASE_TAG}`,
   dlPlatformTabsLabel: "选择操作系统",
   dlOsTabLabel: (os) =>
-    os === "macos" ? "macOS" : os === "windows" ? "Windows（预览）" : "Linux（预览）",
+    os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux",
   dlTargetLabel: (id) => {
     switch (id) {
       case "mac-arm64":
@@ -367,18 +367,18 @@ const zh: Copy = {
   dlWinStep2Title: "若弹出「Windows 已保护你的电脑」",
   dlWinStep2Desc:
     "因为独立开源安装包尚未购买商业代码签名，Windows SmartScreen 首次运行可能会提示。点击弹窗左侧的「更多信息」，再点「仍要运行」即可正常安装。",
-  dlWinStep3Badge: "预览版说明",
-  dlWinStep3Title: "当前支持范围（按 Alt+M 呼出）",
+  dlWinStep3Badge: "快速上手",
+  dlWinStep3Title: "全功能就绪（按 Alt+M 呼出）",
   dlWinStep3Desc:
-    "原生翻译面板、多 AI 服务商、自定义功能区与 AI 识图均已可用；跨应用划词自动抓取与系统离线识图仍在持续完善中。",
+    "支持全局快捷键划词翻译、原地替换、划词悬浮球、全屏定格截屏翻译、本机与 AI 双模式识图以及隐私保护，打开填好模型密钥即可使用。",
   dlLinuxStep1Title: "安装软件包",
   dlLinuxStep1Desc: "下载完成后，在下载目录打开终端运行下面一行命令即可安装或解压：",
   dlLinuxScriptNote: "Arch Linux 或其他发行版（无原生安装包）可直接运行一键安装脚本：",
   dlLinuxCopyScript: "复制安装脚本",
-  dlLinuxStep2Badge: "预览版说明",
-  dlLinuxStep2Title: "当前支持范围（按 Alt+M 呼出）",
+  dlLinuxStep2Badge: "快速上手",
+  dlLinuxStep2Title: "全功能就绪（按 Alt+M 呼出）",
   dlLinuxStep2Desc:
-    "原生翻译面板、多 AI 服务商、自定义功能区与 AI 识图均已可用；跨应用划词自动抓取与系统离线识图仍在持续完善中。",
+    "支持 X11 / Wayland 全局快捷键、全屏定格截屏翻译、多 AI 服务商与隐私保护；安装 tesseract 后还可直接使用本机离线识图。",
   dlLinuxStep3Title: "首次启动接入你的 AI",
   dlLinuxStep3Desc:
     "打开 Myaoi 后按引导填入你的 AI 服务商密钥即可开始使用，隐私保护默认自动开启。",
@@ -394,18 +394,18 @@ const en: Copy = {
   navGithub: "Open GitHub repository",
   navDownloadForOs: (os) =>
     os === "windows"
-      ? "Download for Windows (Preview)"
+      ? "Download for Windows"
       : os === "linux"
-        ? "Download for Linux (Preview)"
+        ? "Download for Linux"
         : "Download for macOS",
   heroTitle: "Select, summon, translated.",
   heroSubtitle:
     "A fast, quiet desktop AI translator and screen reader. Summon it anywhere, replace text in place, and talk straight to your own AI.",
   heroCtaForOs: (os) =>
     os === "windows"
-      ? `Download Windows Preview · ${RELEASE_TAG}`
+      ? `Download for Windows · ${RELEASE_TAG}`
       : os === "linux"
-        ? `Download Linux Preview · ${RELEASE_TAG}`
+        ? `Download for Linux · ${RELEASE_TAG}`
         : `Download for macOS · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub Mirror",
   heroIntelMac: "Intel Mac",
@@ -413,12 +413,12 @@ const en: Copy = {
   heroLinuxRpm: "RPM / Tarball",
   heroOtherPlatforms: (os) =>
     os === "macos"
-      ? "Windows / Linux Preview"
+      ? "Windows / Linux"
       : os === "windows"
         ? "macOS / Linux"
         : "macOS / Windows",
-  heroMeta: "Full macOS support · Windows / Linux preview · Free for personal & work use",
-  mobileDesktopNotice: "Desktop only · macOS release / Win & Linux preview",
+  heroMeta: "Full macOS · Windows · Linux support · Free for personal & work use",
+  mobileDesktopNotice: "Desktop only · macOS, Windows & Linux",
   heroHint: "Highlight any text on this page, or press ⌥M anytime to summon the live panel.",
   docTitle: "Reading Sample",
   docTapHint: "Select or click a sentence",
@@ -500,10 +500,10 @@ const en: Copy = {
   s5AdvancedHint: "Advanced · CLI & AI Tool Integration",
   s5CopyCmd: "Copy command",
   footerBrand: "Myaoi by Miffan",
-  footerLegal: "Free for personal & work use · PolyForm Noncommercial 1.0.0 · Win / Linux preview",
+  footerLegal: "Free for personal & work use · PolyForm Noncommercial 1.0.0 · macOS / Windows / Linux",
   footerMac: "macOS",
-  footerWin: "Windows Preview",
-  footerLinux: "Linux Preview",
+  footerWin: "Windows",
+  footerLinux: "Linux",
   footerGithubFallback: "GitHub Mirror",
   footerMacHelpTrigger: "Can't open on macOS?",
   footerMacHelpTitle: "Opening on macOS for the first time",
@@ -561,7 +561,7 @@ const en: Copy = {
   dlPageTitle: `Downloading Myaoi · ${RELEASE_TAG}`,
   dlPlatformTabsLabel: "Choose operating system",
   dlOsTabLabel: (os) =>
-    os === "macos" ? "macOS" : os === "windows" ? "Windows (Preview)" : "Linux (Preview)",
+    os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux",
   dlTargetLabel: (id) => {
     switch (id) {
       case "mac-arm64":
@@ -600,20 +600,20 @@ const en: Copy = {
   dlWinStep2Title: "If Windows SmartScreen warns you",
   dlWinStep2Desc:
     "Because this open-source build isn't signed with a commercial certificate yet, click \"More info\" on the blue dialog, then click \"Run anyway\".",
-  dlWinStep3Badge: "Preview notes",
-  dlWinStep3Title: "What works today (press Alt+M)",
+  dlWinStep3Badge: "Ready to go",
+  dlWinStep3Title: "All features ready (press Alt+M)",
   dlWinStep3Desc:
-    "The native panel, AI providers, custom actions, and AI screen recognition are ready. System-wide selection capture and offline OCR are still in progress.",
+    "Selection translation, in-place replace, floating trigger, freeze-screen OCR capture, offline Windows & AI recognition, and local privacy protection all work out of the box.",
   dlLinuxStep1Title: "Install the package",
   dlLinuxStep1Desc:
     "Open a terminal in your Downloads folder and run this command:",
   dlLinuxScriptNote:
     "On Arch Linux or other distros without native packages, run the one-line installer:",
   dlLinuxCopyScript: "Copy script",
-  dlLinuxStep2Badge: "Preview notes",
-  dlLinuxStep2Title: "What works today (press Alt+M)",
+  dlLinuxStep2Badge: "Ready to go",
+  dlLinuxStep2Title: "All features ready (press Alt+M)",
   dlLinuxStep2Desc:
-    "The native panel, AI providers, custom actions, and AI screen recognition are ready. System-wide selection capture and offline OCR are still in progress.",
+    "X11 & Wayland global shortcuts, freeze-screen OCR capture, custom actions, and local privacy protection are ready. Install tesseract if you also want offline local OCR.",
   dlLinuxStep3Title: "Connect your AI on first launch",
   dlLinuxStep3Desc:
     "Follow the quick first-run setup to add your AI provider key — local privacy protection is enabled by default.",

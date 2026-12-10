@@ -484,3 +484,155 @@ func TestHistoryConcurrentAppendAndQuery(t *testing.T) {
 		t.Fatalf("expected 80 entries after concurrent appends, got %d", got)
 	}
 }
+
+func TestHistoryResolvesLiveProviderNameAndFallsBackWhenDeleted(t *testing.T) {
+	dir := t.TempDir()
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{
+		{ID: "custom", Kind: KindCustom, Name: "Old Gateway", BaseURL: "http://100.64.0.3:3425/v1", Model: "deepseek-v4.1-flash"},
+		{ID: "backup", Kind: KindCustom, Name: "Backup", BaseURL: "http://127.0.0.1:11434/v1", Model: "qwen3"},
+	}
+	cfg.TextProvider = "custom"
+	c, err := NewWithConfig(cfg, Options{
+		DataDir:          dir,
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+		Stream: func(_ context.Context, _ ChatRequest, onDelta func(string)) error {
+			onDelta("译文")
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Translate(context.Background(), TranslateRequest{Text: "hello", TargetLang: "简体中文"}, nil); err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+
+	// Rename provider "custom" -> "Magpie LAN".
+	if _, err := c.SaveProvider(Provider{
+		ID: "custom", Kind: KindCustom, Name: "Magpie LAN", BaseURL: "http://100.64.0.3:3425/v1", Model: "deepseek-v4.1-flash",
+	}, ""); err != nil {
+		t.Fatalf("SaveProvider rename: %v", err)
+	}
+
+	// ListHistory & search by the new name should resolve live name.
+	list := c.ListHistory(HistoryQuery{Text: "Magpie LAN"})
+	if len(list) != 1 || list[0].ProviderName != "Magpie LAN" {
+		t.Fatalf("ListHistory after rename = %+v, want ProviderName=Magpie LAN", list)
+	}
+	if len(list[0].Steps) == 0 || list[0].Steps[0].ProviderName != "Magpie LAN" {
+		t.Fatalf("step ProviderName after rename = %+v, want Magpie LAN", list[0].Steps)
+	}
+
+	// GetHistory should also resolve live name.
+	got, ok := c.GetHistory(list[0].ID)
+	if !ok || got.ProviderName != "Magpie LAN" || got.Steps[0].ProviderName != "Magpie LAN" {
+		t.Fatalf("GetHistory after rename = (%+v, %v), want Magpie LAN", got, ok)
+	}
+
+	// HistoryStats should aggregate under the renamed provider name.
+	stats := c.HistoryStats()
+	if len(stats.Models) == 0 || stats.Models[0].ProviderName != "Magpie LAN" {
+		t.Fatalf("HistoryStats models after rename = %+v, want Magpie LAN", stats.Models)
+	}
+
+	// ExportHistoryMarkdown should also use the live provider name even if passed raw entries.
+	raw := c.history.Query(HistoryQuery{})
+	if md := c.ExportHistoryMarkdown(raw); !strings.Contains(md, "Magpie LAN") {
+		t.Fatalf("ExportHistoryMarkdown missing renamed provider: %s", md)
+	}
+
+	// Deleting the provider must gracefully fall back to the recorded snapshot name ("Old Gateway").
+	if err := c.DeleteProvider("custom"); err != nil {
+		t.Fatalf("DeleteProvider: %v", err)
+	}
+	afterDel := c.ListHistory(HistoryQuery{})
+	if len(afterDel) != 1 || afterDel[0].ProviderName != "Old Gateway" {
+		t.Fatalf("ListHistory after delete = %+v, want fallback Old Gateway", afterDel)
+	}
+}
+
+func TestHistoryRecognizeImageAttributesActualFallbackProvider(t *testing.T) {
+	dir := t.TempDir()
+	cfg := DefaultConfig()
+	cfg.OCREngine = OCRSystem
+	cfg.Providers = []Provider{
+		{ID: "vision-p", Kind: KindCustom, Name: "Vision Gateway", BaseURL: "http://127.0.0.1:3425/v1", Model: "gpt-vision"},
+	}
+	cfg.TextProvider = "vision-p"
+	cfg.OCRProvider = "vision-p"
+
+	c, err := NewWithConfig(cfg, Options{
+		DataDir:          dir,
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "", errors.ErrUnsupported
+		},
+		Stream: func(_ context.Context, _ ChatRequest, onDelta func(string)) error {
+			onDelta("recognized via AI")
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.RecognizeImage(context.Background(), []byte("\x89PNG\r\n\x1a\n"))
+	if err != nil || got != "recognized via AI" {
+		t.Fatalf("RecognizeImage = (%q, %v), want recognized via AI", got, err)
+	}
+	items := c.ListHistory(HistoryQuery{})
+	if len(items) != 1 {
+		t.Fatalf("expected 1 OCR history entry, got %d", len(items))
+	}
+	if items[0].ProviderID != "vision-p" || items[0].ProviderName != "Vision Gateway" || items[0].Model != "gpt-vision" {
+		t.Fatalf("OCR fallback misattributed: %+v", items[0])
+	}
+}
+
+func TestHistoryFlowSystemOCRUsesPlatformName(t *testing.T) {
+	dir := t.TempDir()
+	cfg := DefaultConfig()
+	cfg.OCREngine = OCRSystem
+	cfg.Providers = []Provider{
+		{ID: "text-p", Kind: KindCustom, Name: "Local Gateway", BaseURL: "http://127.0.0.1:3425/v1", Model: "mini"},
+	}
+	cfg.TextProvider = "text-p"
+	cfg.OCRProvider = "text-p"
+
+	c, err := NewWithConfig(cfg, Options{
+		DataDir:          dir,
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "hello from local ocr", nil
+		},
+		Stream: func(_ context.Context, _ ChatRequest, onDelta func(string)) error {
+			onDelta("translated text")
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.RunFlow(context.Background(), FlowRequest{
+		FlowID: "builtin.ocr_translate",
+		Input:  FlowInput{Image: []byte("\x89PNG\r\n\x1a\n"), TargetLang: "简体中文"},
+	}, nil)
+	if err != nil {
+		t.Fatalf("RunFlow: %v", err)
+	}
+	if res.FinalText != "translated text" {
+		t.Fatalf("FinalText = %q, want translated text", res.FinalText)
+	}
+	items := c.ListHistory(HistoryQuery{})
+	if len(items) != 1 || len(items[0].Steps) < 1 {
+		t.Fatalf("expected 1 flow history entry with steps, got %+v", items)
+	}
+	ocrStep := items[0].Steps[0]
+	if ocrStep.ProviderID != "" || ocrStep.ProviderName != systemOCRName() || ocrStep.Model != "system-ocr" {
+		t.Fatalf("OCR step attribution = (%q, %q, %q), want (%q, %q, %q)",
+			ocrStep.ProviderID, ocrStep.ProviderName, ocrStep.Model, "", systemOCRName(), "system-ocr")
+	}
+}

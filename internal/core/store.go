@@ -282,7 +282,10 @@ func providerBadge(p Provider, key string, sess *wbSession) string {
 		return "已保存密钥 " + MaskKey(key)
 	}
 	if p.Kind == KindCustom || p.Kind == KindMagpie {
-		return "无需密钥"
+		if IsLoopbackBaseURL(p.BaseURL) {
+			return "无需密钥"
+		}
+		return "未填密钥（可选）"
 	}
 	return "未填写密钥"
 }

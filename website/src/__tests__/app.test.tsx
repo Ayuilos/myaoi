@@ -104,14 +104,14 @@ describe("Myaoi website interactive flows", () => {
       DOWNLOADS.macAmd64.cf
     )
 
-    await user.click(screen.getByRole("tab", { name: "Windows（预览）" }))
+    await user.click(screen.getByRole("tab", { name: "Windows" }))
     expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
       DOWNLOAD_TARGETS["win-amd64"].cf
     )
     expect(screen.getByText(/Windows 已保护你的电脑/)).toBeTruthy()
     expect(screen.queryByText(/Cloudflare/i)).toBeNull()
 
-    await user.click(screen.getByRole("tab", { name: "Linux（预览）" }))
+    await user.click(screen.getByRole("tab", { name: "Linux" }))
     expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
       DOWNLOAD_TARGETS["linux-deb-amd64"].cf
     )
@@ -144,7 +144,7 @@ describe("Myaoi website interactive flows", () => {
     try {
       render(() => <App />)
       const winCta = screen.getByRole("link", {
-        name: new RegExp(`下载 Windows 预览版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+        name: new RegExp(`下载 Windows 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
       })
       expect(winCta.getAttribute("href")).toBe("/download?target=win-amd64")
     } finally {

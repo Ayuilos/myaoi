@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,21 @@ func NewVault(backing SecretStore, file string) *Vault {
 
 const vaultKeyName = "vault.key"
 
+// ErrNoVaultKey indicates the vault master key could not be loaded from the OS credential store.
+var ErrNoVaultKey = errors.New("没有 vault 密钥")
+
+// VaultKeyError wraps the underlying credential store error when loading vault.key fails.
+type VaultKeyError struct{ Err error }
+
+func (e *VaultKeyError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("没有 vault 密钥: %v", e.Err)
+	}
+	return ErrNoVaultKey.Error()
+}
+func (e *VaultKeyError) Unwrap() error { return e.Err }
+func (e *VaultKeyError) Is(target error) bool { return target == ErrNoVaultKey }
+
 func (v *Vault) cachedKey() []byte {
 	v.mu.Lock()
 	var k []byte
@@ -53,7 +69,8 @@ func (v *Vault) ensureKey(create bool) ([]byte, error) {
 	if k := v.cachedKey(); len(k) == 32 {
 		return k, nil
 	}
-	if k, err := v.backing.Get(vaultKeyName); err == nil && len(k) == 32 {
+	k, err := v.backing.Get(vaultKeyName)
+	if err == nil && len(k) == 32 {
 		cp := append([]byte(nil), k...)
 		v.mu.Lock()
 		if len(v.key) != 32 {
@@ -65,9 +82,9 @@ func (v *Vault) ensureKey(create bool) ([]byte, error) {
 		return cp, nil
 	}
 	if !create {
-		return nil, errors.New("没有 vault 密钥")
+		return nil, &VaultKeyError{Err: err}
 	}
-	k := make([]byte, 32)
+	k = make([]byte, 32)
 	if _, err := rand.Read(k); err != nil {
 		return nil, err
 	}

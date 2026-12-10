@@ -16,11 +16,22 @@ import (
 // User-visible error sentinels. Their Chinese text is part of the UI's
 // compatibility contract and must not change casually.
 var (
-	ErrNoAPIKey   = errors.New("还没有填写 API Key，请先打开设置")
-	ErrNoModel    = errors.New("还没有选择模型，请先打开设置")
-	ErrNoProvider = errors.New("还没有配置 AI 服务商，请先打开设置")
-	ErrEmptyOCR   = errors.New("没有在截图里找到文字")
+	ErrNoAPIKey             = errors.New("还没有填写 API Key，请先打开设置")
+	ErrNoModel              = errors.New("还没有选择模型，请先打开设置")
+	ErrNoProvider           = errors.New("还没有配置 AI 服务商，请先打开设置")
+	ErrEmptyOCR             = errors.New("没有在截图里找到文字")
+	ErrHTTPBlockDisabled    = errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+	ErrCommandBlockDisabled = errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+	ErrFlowNotFound         = errors.New("流水线不存在")
+	ErrProviderNotFound     = errors.New("服务商不存在")
+	ErrKeepOneProvider      = errors.New("至少保留一个服务商")
 )
+
+// SaveAPIKeyError wraps an underlying secret-store error when persisting an API key.
+type SaveAPIKeyError struct{ Err error }
+
+func (e *SaveAPIKeyError) Error() string { return fmt.Sprintf("保存 API Key 失败：%v", e.Err) }
+func (e *SaveAPIKeyError) Unwrap() error { return e.Err }
 
 type SystemOCRFunc func(ctx context.Context, png []byte) (string, error)
 type StreamFunc func(ctx context.Context, req ChatRequest, onDelta func(string)) error
@@ -469,15 +480,13 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
 	cfg := c.store.Snapshot().Config
 	start := time.Now()
-	text, err := c.engine.recognize(ctx, png)
+	text, usedSystem, err := c.engine.recognizeWithSource(ctx, png)
 	var p Provider
-	if cfg.OCREngine == OCRAI || c.engine.systemOCR == nil {
-		p, _ = cfg.SceneProvider("ocr")
-	} else {
-		p = Provider{Name: "macOS Vision", Model: "system-ocr"}
-	}
 	prompt := ""
-	if p.Model != "system-ocr" {
+	if usedSystem {
+		p = Provider{Name: systemOCRName(), Model: "system-ocr"}
+	} else {
+		p, _ = cfg.SceneProvider("ocr")
 		prompt = OCRPrompt
 	}
 	c.recordDirectCall(cfg, HistoryKindOCR, "截图识别", "", "", SourceContext{Origin: OriginCapture}, p, "ocr", "视觉 OCR", text, prompt, text, png, time.Since(start), err)
@@ -523,10 +532,10 @@ func (c *Core) ValidateFlowAdmin(f Flow) error {
 	}
 	needsExt, needsSys := FlowTrustNeeds(c.registry, f)
 	if needsExt && !cfg.AllowExternalBlocks {
-		return errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+		return ErrHTTPBlockDisabled
 	}
 	if needsSys && !cfg.AllowSystemBlocks {
-		return errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+		return ErrCommandBlockDisabled
 	}
 	return nil
 }
@@ -539,7 +548,7 @@ func (c *Core) resolveFlow(req FlowRequest) (Flow, error) {
 	flows := AllFlows(cfg.Flows, cfg.Templates)
 	i := slices.IndexFunc(flows, func(x Flow) bool { return x.ID == req.FlowID })
 	if i < 0 {
-		return Flow{}, errors.New("流水线不存在")
+		return Flow{}, ErrFlowNotFound
 	}
 	return flows[i], nil
 }
@@ -595,10 +604,10 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 		if allowElevated {
 			needsExt, needsSys := FlowTrustNeeds(c.registry, f)
 			if needsExt && !cfg.AllowExternalBlocks {
-				return false, errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+				return false, ErrHTTPBlockDisabled
 			}
 			if needsSys && !cfg.AllowSystemBlocks {
-				return false, errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
+				return false, ErrCommandBlockDisabled
 			}
 		}
 		if i := slices.IndexFunc(cfg.Flows, func(x Flow) bool { return x.ID == f.ID }); i >= 0 {
@@ -633,7 +642,7 @@ func (c *Core) DeleteFlow(id string) error {
 		before := len(cfg.Flows)
 		cfg.Flows = slices.DeleteFunc(cfg.Flows, func(f Flow) bool { return f.ID == id })
 		if len(cfg.Flows) == before {
-			return false, errors.New("流水线不存在")
+			return false, ErrFlowNotFound
 		}
 		if cfg.OCRFlowID == id {
 			cfg.OCRFlowID = DefaultConfig().OCRFlowID
@@ -657,7 +666,7 @@ func (c *Core) SetOCRFlow(flowID string) error {
 		flows := AllFlows(cfg.Flows, cfg.Templates)
 		i := slices.IndexFunc(flows, func(f Flow) bool { return f.ID == flowID })
 		if i < 0 {
-			return false, errors.New("流水线不存在")
+			return false, ErrFlowNotFound
 		}
 		if flows[i].Input != MediaImage && flows[i].Input != MediaAny {
 			return false, errors.New("截图识别流水线必须接受图像输入")
@@ -929,7 +938,7 @@ func (c *Core) SaveProvider(p Provider, newAPIKey string) (Provider, error) {
 		}
 		if newAPIKey != "" {
 			if err := c.store.setAPIKey(p, newAPIKey); err != nil {
-				return false, fmt.Errorf("保存 API Key 失败：%w", err)
+				return false, &SaveAPIKeyError{Err: err}
 			}
 		}
 		if i := slices.IndexFunc(cfg.Providers, func(x Provider) bool { return x.ID == p.ID }); i >= 0 {
@@ -1020,11 +1029,11 @@ func (c *Core) DeleteProvider(id string) error {
 	var victim Provider
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
 		if len(cfg.Providers) <= 1 {
-			return false, errors.New("至少保留一个服务商")
+			return false, ErrKeepOneProvider
 		}
 		p, ok := cfg.ProviderExact(id)
 		if !ok {
-			return false, errors.New("服务商不存在")
+			return false, ErrProviderNotFound
 		}
 		victim = p
 		cfg.Providers = slices.DeleteFunc(cfg.Providers, func(x Provider) bool { return x.ID == id })
@@ -1136,7 +1145,7 @@ func (c *Core) SignOutWorkBuddy(providerID string) error {
 	c.store.warmVault(false)
 	p, ok := c.store.Snapshot().Config.ProviderExact(providerID)
 	if !ok {
-		return errors.New("服务商不存在")
+		return ErrProviderNotFound
 	}
 	c.store.dropSession(p)
 	return c.store.touch()
@@ -1159,12 +1168,12 @@ func (c *Core) ConnectOpenRouter(ctx context.Context, saveToProviderID string, o
 	}
 	p, ok := c.store.Snapshot().Config.ProviderExact(saveToProviderID)
 	if !ok {
-		return key, errors.New("服务商不存在")
+		return key, ErrProviderNotFound
 	}
 	c.store.warmVault(true)
 	return key, c.store.mutate(func(*Config) (bool, error) {
 		if err := c.store.setAPIKey(p, key); err != nil {
-			return false, fmt.Errorf("密钥保存失败：%w", err)
+			return false, &SaveAPIKeyError{Err: err}
 		}
 		return true, nil
 	})
@@ -1216,10 +1225,10 @@ func (c *Core) SetShortcutTargets(panelFlowID, ocrFlowID string) error {
 	return c.store.mutate(func(cfg *Config) (bool, error) {
 		flows := AllFlows(cfg.Flows, cfg.Templates)
 		if panelFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == panelFlowID }) {
-			return false, errors.New("流水线不存在")
+			return false, ErrFlowNotFound
 		}
 		if ocrFlowID != "" && !slices.ContainsFunc(flows, func(f Flow) bool { return f.ID == ocrFlowID }) {
-			return false, errors.New("流水线不存在")
+			return false, ErrFlowNotFound
 		}
 		if cfg.PanelShortcutFlowID == panelFlowID && cfg.OCRShortcutFlowID == ocrFlowID {
 			return false, nil
@@ -1385,25 +1394,39 @@ func (c *Core) recordDirectCall(cfg Config, kind HistoryKind, title, flowID, tar
 	}, imagePNG, cfg)
 }
 
+func (c *Core) providerNameMap() map[string]string {
+	provs := c.store.Snapshot().Config.Providers
+	if len(provs) == 0 {
+		return nil
+	}
+	names := make(map[string]string, len(provs))
+	for _, p := range provs {
+		if p.ID != "" && strings.TrimSpace(p.Name) != "" {
+			names[p.ID] = p.Name
+		}
+	}
+	return names
+}
+
 func (c *Core) ListHistory(q HistoryQuery) []HistoryEntry {
 	if c.history == nil {
 		return nil
 	}
-	return c.history.Query(q)
+	return c.history.QueryWithProviders(q, c.providerNameMap())
 }
 
 func (c *Core) GetHistory(id string) (HistoryEntry, bool) {
 	if c.history == nil {
 		return HistoryEntry{}, false
 	}
-	return c.history.Get(id)
+	return c.history.GetWithProviders(id, c.providerNameMap())
 }
 
 func (c *Core) HistoryStats() HistoryStats {
 	if c.history == nil {
 		return HistoryStats{}
 	}
-	return c.history.Stats(time.Now())
+	return c.history.StatsWithProviders(time.Now(), c.providerNameMap())
 }
 
 func (c *Core) SetHistoryStarred(id string, starred bool) error {
@@ -1435,7 +1458,16 @@ func (c *Core) ReadHistoryImage(id string) ([]byte, error) {
 }
 
 func (c *Core) ExportHistoryMarkdown(entries []HistoryEntry) string {
-	return ExportHistoryMarkdown(entries)
+	names := c.providerNameMap()
+	if len(names) == 0 || len(entries) == 0 {
+		return ExportHistoryMarkdown(entries)
+	}
+	resolved := make([]HistoryEntry, len(entries))
+	for i := range entries {
+		resolved[i] = copyHistoryEntry(entries[i])
+		applyHistoryProviderNames(&resolved[i], names)
+	}
+	return ExportHistoryMarkdown(resolved)
 }
 
 func (c *Core) SetHistorySettings(s HistorySettings) error {

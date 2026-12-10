@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 
 	core "github.com/ayuilos/myaoi/internal/core"
@@ -23,7 +24,11 @@ func TestCaptureHUDViewRendersCleanly(t *testing.T) {
 	tt.SetLocale("")
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
-	for _, want := range []string{"喵译 · 截图识别", "拖拽框选区域", "截图翻译", "仅提文字", "解释代码", "Space", "Esc"} {
+	wants := []string{"喵译 · 截图识别", "拖拽框选区域", "截图翻译", "仅提文字", "解释代码", "Esc"}
+	if runtime.GOOS == "darwin" {
+		wants = append(wants, "Space")
+	}
+	for _, want := range wants {
 		if !tt.HasText(want) {
 			t.Errorf("HUD missing %q in %q", want, tt.Texts())
 		}

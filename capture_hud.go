@@ -1,6 +1,8 @@
 package main
 
 import (
+	"runtime"
+
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
@@ -8,8 +10,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func useUnifiedFullscreenHUD() bool {
+	return runtime.GOOS == "linux"
+}
+
 const (
-	captureHUDWidth  = 740
+	captureHUDWidth  = 900
 	captureHUDHeight = 46
 )
 
@@ -51,13 +57,14 @@ var (
 		s.NoShrink(true),
 	)
 	captureHUDPill = s.Of(
-		s.Padding(3, 9),
+		s.Padding(3, 10),
 		s.Radius(999),
 		s.FontSize(11),
 		s.Background(s.Palette.Surface),
 		s.TextColor(s.Palette.TextMuted),
 		s.SingleLine(true),
-		s.MaxWidth(116),
+		s.MaxWidth(210),
+		s.Overflow(s.Clip),
 		s.NoShrink(true),
 	)
 	captureHUDPillOn = s.Of(
@@ -102,6 +109,7 @@ func newCaptureHUD(a *app) *captureHUD {
 }
 
 func (h *captureHUD) ensureWindows() {
+	unified := useUnifiedFullscreenHUD()
 	if h.frameWin == nil {
 		h.frameWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:             appName(),
@@ -113,14 +121,14 @@ func (h *captureHUD) ensureWindows() {
 			DisableFocus:      true,
 			AlwaysOnTop:       true,
 			IgnoreMouseEvents: true,
-			DisableResize:     true,
+			DisableResize:     !unified,
 			Width:             800,
 			Height:            600,
 			Content:           ui.View(h.frameView),
 		})
 		h.frameWin.SetContentProtection(true)
 	}
-	if h.hudWin == nil {
+	if !unified && h.hudWin == nil {
 		h.hudWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:             appName(),
 			Panel:             true,
@@ -144,6 +152,19 @@ func (h *captureHUD) ensureWindows() {
 func (h *captureHUD) show(activeFlowID string, flows []core.Flow) {
 	h.ensureWindows()
 	copied := append([]core.Flow(nil), flows...)
+	if useUnifiedFullscreenHUD() {
+		h.frameWin.Update(func() {
+			h.activeFlowID.Set(activeFlowID)
+			h.flows.Set(copied)
+		})
+		d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+		if d.Bounds.Width > 0 && d.Bounds.Height > 0 {
+			h.frameWin.SetBounds(d.Bounds)
+		}
+		elevateCaptureOverlayWindow(h.frameWin, d)
+		h.frameWin.ShowInactive()
+		return
+	}
 	h.hudWin.Update(func() {
 		h.activeFlowID.Set(activeFlowID)
 		h.flows.Set(copied)
@@ -178,19 +199,27 @@ func (h *captureHUD) hudView() {
 	c := ui.Current()
 	applyTheme(h.a.config().Theme)
 	c.Root().Style(s.Background(s.Transparent))
-	vibrant := c.Vibrancy()
-	ui.Row().Style(
-		s.Width(s.Fill),
-		s.Height(s.Fill),
+	h.hudPillView(c.Vibrancy(), true)
+}
+
+func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
+	attrs := []s.Attr{
+		s.Height(captureHUDHeight),
 		s.Padding(0, 14),
 		s.Gap(10),
 		s.Align(s.Center),
-		s.Radius(captureHUDHeight/2),
+		s.Radius(captureHUDHeight / 2),
 		s.Background(s.Palette.Background),
 		s.When(vibrant.Get, s.Background(s.Palette.Background.Alpha(0.88))),
 		s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border),
-	).Children(func() {
+	}
+	if fill {
+		attrs = append(attrs, s.Width(s.Fill), s.Height(s.Fill))
+	} else {
+		attrs = append(attrs, s.MaxWidth(captureHUDWidth), s.Overflow(s.Clip))
+	}
+	ui.Row().Style(attrs...).Children(func() {
 		// Left: Myaoi book-cat brand anchor + drag status.
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Box().Style(captureHUDMascotBox).Children(func() {
@@ -219,12 +248,14 @@ func (h *captureHUD) hudView() {
 
 		ui.Box().Style(captureHUDDivider)
 
-		// Right: Compact macOS keycap hints.
+		// Right: Compact keycap hints.
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				ui.Text("Space").Style(captureHUDKeycap)
-				ui.Text(locales.CaptureHUDSpaceWindow).Style(captureHUDHint)
-			})
+			if runtime.GOOS == "darwin" {
+				ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+					ui.Text("Space").Style(captureHUDKeycap)
+					ui.Text(locales.CaptureHUDSpaceWindow).Style(captureHUDHint)
+				})
+			}
 			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Text("Esc").Style(captureHUDKeycap)
 				ui.Text(locales.CaptureHUDEscCancel).Style(captureHUDHint)
@@ -237,6 +268,7 @@ func (h *captureHUD) frameView() {
 	c := ui.Current()
 	applyTheme(h.a.config().Theme)
 	c.Root().Style(s.Background(s.Transparent))
+	vibrant := c.Vibrancy()
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(6), s.Background(s.Transparent)).Children(func() {
 		ui.Box().Style(
 			s.Width(s.Fill),
@@ -255,6 +287,15 @@ func (h *captureHUD) frameView() {
 				s.Radius(10), s.BorderWidth(0, 0, 2.5, 2.5), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
 			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Right(0), s.Width(corner), s.Height(corner),
 				s.Radius(10), s.BorderWidth(0, 2.5, 2.5, 0), s.BorderColor(s.Palette.Accent), s.Background(s.Transparent))
+			if useUnifiedFullscreenHUD() {
+				ui.Row().Style(
+					s.Position(s.Absolute), s.Top(12), s.Left(16), s.Right(16),
+					s.Justify(s.Center), s.Align(s.Center),
+					s.Background(s.Transparent),
+				).Children(func() {
+					h.hudPillView(vibrant, false)
+				})
+			}
 		})
 	})
 }

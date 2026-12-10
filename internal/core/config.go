@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -26,6 +27,27 @@ const (
 
 	MagpieDefaultBaseURL = "http://127.0.0.1:3425/v1"
 )
+
+// IsLoopbackBaseURL reports whether rawURL points to the local loopback
+// interface (localhost, *.localhost, 127.0.0.0/8, or ::1). Remote LAN,
+// Tailscale, and public endpoints return false.
+func IsLoopbackBaseURL(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "" {
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
+}
 
 // Provider groups of the onboarding and the settings: "cn" are the
 // services reachable in mainland China, "global" those of elsewhere, and
@@ -496,11 +518,14 @@ func SaveConfig(path string, c Config) error {
 	return os.Rename(tmp, path)
 }
 
+// ErrInvalidBaseURL reports a provider base URL that does not use http:// or https://.
+var ErrInvalidBaseURL = errors.New("接口地址需要以 https:// 或 http:// 开头")
+
 // ValidateBaseURL rejects endpoints that are not HTTP or HTTPS URLs.
 func ValidateBaseURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return errors.New("接口地址需要以 https:// 或 http:// 开头")
+		return ErrInvalidBaseURL
 	}
 	return nil
 }

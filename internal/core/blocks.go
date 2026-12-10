@@ -434,7 +434,7 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	useSystem := mode == "system" || (mode == "auto" && in.DefaultOCREngine != OCRAI)
 	if useSystem && in.SystemOCR != nil {
 		if in.RecordPrompt != nil {
-			in.RecordPrompt("macOS Vision (system OCR)")
+			in.RecordPrompt(systemOCRName() + " (system OCR)")
 		}
 		text, err := in.SystemOCR(ctx, in.Image)
 		if err == nil {

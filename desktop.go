@@ -44,6 +44,7 @@ type desktop interface {
 var (
 	errCaptureCanceled      = errors.New("capture canceled")
 	errSelectionUnavailable = errors.New("selection unavailable")
+	errNoCaptureTool        = errors.New("没有找到截图工具：请安装 spectacle、gnome-screenshot、flameshot、maim 或 grim + slurp")
 )
 
 // clipboardCounter is an optional interface implemented by desktops or
@@ -64,6 +65,38 @@ type warmer interface {
 // interactive region capture overlay.
 type displayCapturer interface {
 	captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error)
+}
+
+// displayInfoCapturer is an optional richer display capture interface that
+// receives the full mygo.Display descriptor (ID / HMONITOR / scale factor).
+type displayInfoCapturer interface {
+	captureDisplayInfo(ctx context.Context, d mygo.Display) ([]byte, error)
+}
+
+// mouseWatchCapability is an optional interface reporting whether the current
+// desktop session supports global mouse selection watching (划词悬浮).
+type mouseWatchCapability interface {
+	supportsMouseWatch() bool
+}
+
+// systemOCRCapability is an optional interface reporting whether the current
+// desktop has a usable local/system OCR engine.
+type systemOCRCapability interface {
+	supportsSystemOCR() bool
+}
+
+func desktopSupportsMouseWatch(d desktop) bool {
+	if c, ok := d.(mouseWatchCapability); ok {
+		return c.supportsMouseWatch()
+	}
+	return false
+}
+
+func desktopSupportsSystemOCR(d desktop) bool {
+	if c, ok := d.(systemOCRCapability); ok {
+		return c.supportsSystemOCR()
+	}
+	return false
 }
 
 // screenCaptureAccessChecker is an optional interface implemented by desktops
