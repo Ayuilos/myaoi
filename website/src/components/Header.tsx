@@ -1,7 +1,14 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Toggle } from "@ui-sdk/solid/toggle"
 import { GITHUB_URL } from "../lib/demoData"
-import { DOWNLOADS } from "../lib/downloads"
+import { defaultTargetForOs } from "../lib/downloads"
+import { detectVisitorOs } from "../lib/platform"
+import {
+  downloadHref,
+  handleSpaNav,
+  navigateHome,
+  navigateToDownload,
+} from "../lib/router"
 import {
   copy,
   locale,
@@ -13,10 +20,17 @@ import {
 import { BookCatMark } from "./BookCatMark"
 
 export function Header() {
+  const visitorOs = detectVisitorOs()
+  const primaryTarget = defaultTargetForOs(visitorOs)
+
   return (
     <header class="site-header">
       <div class="container header-inner">
-        <a href="#top" class="brand-lockup">
+        <a
+          href="/"
+          class="brand-lockup"
+          onClick={(e) => handleSpaNav(e, () => navigateHome())}
+        >
           <BookCatMark class="brand-mark" />
           <span>{copy().brandName}</span>
         </a>
@@ -106,10 +120,14 @@ export function Header() {
           <Button
             class="btn btn-primary header-download-cta"
             render={(props) => (
-              <a {...props} href={DOWNLOADS.macArm64.cf} />
+              <a
+                {...props}
+                href={downloadHref(primaryTarget)}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload(primaryTarget))}
+              />
             )}
           >
-            <span>{copy().navDownload}</span>
+            <span>{copy().navDownloadForOs(visitorOs)}</span>
           </Button>
         </div>
       </div>

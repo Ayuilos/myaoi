@@ -1,6 +1,16 @@
+import type { DownloadTargetId } from "./downloads"
+import type { DesktopOs } from "./platform"
 import type { MaskKind } from "./privacyMask"
 
 export type Locale = "zh" | "en"
+
+export type MobileFeatureId = "select" | "split" | "privacy" | "ocr"
+
+export interface MobileFeatureItem {
+  id: MobileFeatureId
+  title: string
+  desc: string
+}
 
 export interface Copy {
   brandName: string
@@ -9,13 +19,15 @@ export interface Copy {
   navThemeLight: string
   navThemeDark: string
   navGithub: string
-  navDownload: string
+  navDownloadForOs: (os: DesktopOs) => string
   heroTitle: string
   heroSubtitle: string
-  heroCta: string
-  heroChannelNote: string
+  heroCtaForOs: (os: DesktopOs) => string
   heroGithubFallback: string
   heroIntelMac: string
+  heroWinArm: string
+  heroLinuxRpm: string
+  heroOtherPlatforms: (os: DesktopOs) => string
   heroMeta: string
   mobileDesktopNotice: string
   heroHint: string
@@ -78,10 +90,17 @@ export interface Copy {
   s5CopyCmd: string
   footerBrand: string
   footerLegal: string
-  footerMacArm: string
-  footerMacIntel: string
+  footerMac: string
+  footerWin: string
+  footerLinux: string
   footerGithubFallback: string
-  footerCopyXattr: string
+  footerMacHelpTrigger: string
+  footerMacHelpTitle: string
+  footerMacHelpDesc: string
+  footerMacHelpStep1: string
+  footerMacHelpStep2: string
+  footerMacHelpCopy: string
+  footerMacHelpClose: string
   freezeModeTranslate: string
   freezeModeExtract: string
   freezeHints: string
@@ -96,6 +115,42 @@ export interface Copy {
   toastReplaced: string
   toastRestored: string
   toastOcrDone: string
+  mobileCopySiteUrl: string
+  mobileCopiedSiteUrl: string
+  mobileDirectDownload: string
+  miffanBadge: string
+  miffanTitle: string
+  miffanDesc: string
+  miffanCta: string
+  mobileFeatures: MobileFeatureItem[]
+  dlPageTitle: string
+  dlPlatformTabsLabel: string
+  dlOsTabLabel: (os: DesktopOs) => string
+  dlTargetLabel: (id: DownloadTargetId) => string
+  dlManualPrefix: string
+  dlManualLink: string
+  dlStep1Title: string
+  dlStep1Desc: string
+  dlStep2Badge: string
+  dlStep2Title: string
+  dlStep2Desc: string
+  dlStep3Title: string
+  dlStep3Desc: string
+  dlWinStep1Title: string
+  dlWinStep1Desc: string
+  dlWinStep2Title: string
+  dlWinStep2Desc: string
+  dlWinStep3Badge: string
+  dlWinStep3Title: string
+  dlWinStep3Desc: string
+  dlLinuxStep1Title: string
+  dlLinuxStep1Desc: string
+  dlLinuxStep2Badge: string
+  dlLinuxStep2Title: string
+  dlLinuxStep2Desc: string
+  dlLinuxStep3Title: string
+  dlLinuxStep3Desc: string
+  dlBackHome: string
 }
 
 const zh: Copy = {
@@ -105,14 +160,31 @@ const zh: Copy = {
   navThemeLight: "切换到浅色主题",
   navThemeDark: "切换到深色主题",
   navGithub: "访问 GitHub 仓库",
-  navDownload: "下载 macOS 版",
+  navDownloadForOs: (os) =>
+    os === "windows"
+      ? "下载 Windows 预览版"
+      : os === "linux"
+        ? "下载 Linux 预览版"
+        : "下载 macOS 版",
   heroTitle: "划词即译，一呼即达。",
   heroSubtitle:
     "轻快顺手的桌面 AI 翻译与截屏助手。随时呼出、原地替换文字，内容直连你自己的 AI，不经过第三方服务器。",
-  heroCta: "下载 macOS 版 · v0.2.4",
-  heroChannelNote: "默认 Cloudflare 加速下载",
+  heroCtaForOs: (os) =>
+    os === "windows"
+      ? "下载 Windows 预览版 · v0.2.4"
+      : os === "linux"
+        ? "下载 Linux 预览版 · v0.2.4"
+        : "下载 macOS 版 · v0.2.4",
   heroGithubFallback: "GitHub 备用下载",
   heroIntelMac: "Intel 芯片版",
+  heroWinArm: "ARM64 版",
+  heroLinuxRpm: "RPM / 压缩包",
+  heroOtherPlatforms: (os) =>
+    os === "macos"
+      ? "Windows / Linux 预览"
+      : os === "windows"
+        ? "macOS / Linux 版"
+        : "macOS / Windows 版",
   heroMeta: "macOS 正式支持 · Windows / Linux 预览 · 个人与职场免费使用",
   mobileDesktopNotice: "仅支持桌面端 · macOS 正式版 / Win & Linux 预览",
   heroHint: "试试直接划选本页任意文字，或按下 ⌥M 随时唤出面板体验。",
@@ -197,10 +269,17 @@ const zh: Copy = {
   s5CopyCmd: "复制命令",
   footerBrand: "Myaoi by Miffan",
   footerLegal: "个人与职场免费使用 · PolyForm Noncommercial 1.0.0 · Windows / Linux 预览版",
-  footerMacArm: "macOS Apple 芯片（Cloudflare）",
-  footerMacIntel: "macOS Intel（Cloudflare）",
+  footerMac: "macOS",
+  footerWin: "Windows 预览",
+  footerLinux: "Linux 预览",
   footerGithubFallback: "GitHub 备用下载",
-  footerCopyXattr: "复制 macOS 首次打开解锁命令",
+  footerMacHelpTrigger: "macOS 打不开？",
+  footerMacHelpTitle: "macOS 首次打开提示",
+  footerMacHelpDesc: "如系统提示「无法验证开发者」或「已损坏」，可用下面任一方式放行：",
+  footerMacHelpStep1: "方式一：点下方复制命令，按 ⌘Space 搜「终端」打开后粘贴回车",
+  footerMacHelpStep2: "方式二：打开「系统设置 › 隐私与安全性」，拉到底部点「仍要打开」",
+  footerMacHelpCopy: "一键复制命令",
+  footerMacHelpClose: "知道了",
   freezeModeTranslate: "截屏并翻译",
   freezeModeExtract: "只提取文字",
   freezeHints: "方向键微调 · Shift 10px · Esc 退出",
@@ -215,6 +294,90 @@ const zh: Copy = {
   toastReplaced: "已原地替换网页中的选中句子",
   toastRestored: "已恢复英文原文",
   toastOcrDone: "定格截屏识别完成，已在面板中打开",
+  mobileCopySiteUrl: "复制网址，在电脑打开",
+  mobileCopiedSiteUrl: "已复制网址 myaoi.ayuilos.me，发送到电脑浏览器即可打开",
+  mobileDirectDownload: "查看全部安装包 (v0.2.4)",
+  miffanBadge: "Android",
+  miffanTitle: "Miffan（米饭）",
+  miffanDesc: "手机上的 AI 助手，同样轻快顺手。",
+  miffanCta: "去试试",
+  mobileFeatures: [
+    {
+      id: "select",
+      title: "划词即译，原地替换",
+      desc: "在电脑任意网页或文档选中文字，按 ⌥M 立刻浮出译文；按 ⌘↵ 直接替换原文，不打断阅读与写作。",
+    },
+    {
+      id: "split",
+      title: "拖一拖排序，一次同时看译文和要点",
+      desc: "常用功能自由置顶、拖动排序；长段落自动整理换行，一次操作即可同时查看译文与重点摘要。",
+    },
+    {
+      id: "privacy",
+      title: "发给 AI 之前，先在本地把隐私藏起来",
+      desc: "账号钥匙只锁在自己电脑里。发送前自动隐藏邮箱、手机号、证件号与密钥，返回时自动还原。",
+    },
+    {
+      id: "ocr",
+      title: "定格屏幕框选翻译，记录本地随时找回",
+      desc: "视频字幕、图片文字或选不中的界面，按 ⌥⇧M 定格框选即刻识别翻译；查过的每一条都安静保存在本机。",
+    },
+  ],
+  dlPageTitle: "正在下载 Myaoi 喵译 · v0.2.4",
+  dlPlatformTabsLabel: "选择操作系统",
+  dlOsTabLabel: (os) =>
+    os === "macos" ? "macOS" : os === "windows" ? "Windows（预览）" : "Linux（预览）",
+  dlTargetLabel: (id) => {
+    switch (id) {
+      case "mac-arm64":
+        return "Apple 芯片 (.dmg)"
+      case "mac-amd64":
+        return "Intel 芯片 (.dmg)"
+      case "win-amd64":
+        return "64 位安装包 (.exe)"
+      case "win-arm64":
+        return "ARM64 安装包 (.exe)"
+      case "linux-deb-amd64":
+        return "Ubuntu / Debian (.deb)"
+      case "linux-rpm-amd64":
+        return "Fedora / RHEL (.rpm)"
+      case "linux-tar-amd64":
+        return "通用压缩包 (.tar.gz)"
+      case "linux-deb-arm64":
+        return "ARM64 (.deb)"
+    }
+  },
+  dlManualPrefix: "如果没有自动开始，",
+  dlManualLink: "点此手动下载",
+  dlStep1Title: "拖进「应用程序」",
+  dlStep1Desc:
+    "双击刚下载的 .dmg 安装包，把 Myaoi 拖进右侧的 Applications（应用程序）文件夹即可完成安装。",
+  dlStep2Badge: "重要提示",
+  dlStep2Title: "首次打开若提示「无法验证开发者」或「已损坏」",
+  dlStep2Desc:
+    "因为应用暂未做苹果官方公证，macOS 首次打开可能会拦截，用下面任一办法即可立刻放行：",
+  dlStep3Title: "首次启动后开启两项权限",
+  dlStep3Desc:
+    "打开应用后会引导你开启「辅助功能」（用于划词抓取与原地替换）和「屏幕录制」（用于定格截屏翻译），完成后按 ⌥M 随时可用。",
+  dlWinStep1Title: "运行安装向导",
+  dlWinStep1Desc: "双击刚下载的 .exe 安装文件，按向导提示几秒即可完成安装。",
+  dlWinStep2Title: "若弹出「Windows 已保护你的电脑」",
+  dlWinStep2Desc:
+    "因为独立开源安装包尚未购买商业代码签名，Windows SmartScreen 首次运行可能会提示。点击弹窗左侧的「更多信息」，再点「仍要运行」即可正常安装。",
+  dlWinStep3Badge: "预览版说明",
+  dlWinStep3Title: "当前支持范围（按 Alt+M 呼出）",
+  dlWinStep3Desc:
+    "原生翻译面板、多 AI 服务商、自定义功能区与 AI 识图均已可用；跨应用划词自动抓取与系统离线识图仍在持续完善中。",
+  dlLinuxStep1Title: "安装软件包",
+  dlLinuxStep1Desc: "下载完成后，在下载目录打开终端运行下面一行命令即可安装或解压：",
+  dlLinuxStep2Badge: "预览版说明",
+  dlLinuxStep2Title: "当前支持范围（按 Alt+M 呼出）",
+  dlLinuxStep2Desc:
+    "原生翻译面板、多 AI 服务商、自定义功能区与 AI 识图均已可用；跨应用划词自动抓取与系统离线识图仍在持续完善中。",
+  dlLinuxStep3Title: "首次启动接入你的 AI",
+  dlLinuxStep3Desc:
+    "打开 Myaoi 后按引导填入你的 AI 服务商密钥即可开始使用，隐私保护默认自动开启。",
+  dlBackHome: "返回官网首页",
 }
 
 const en: Copy = {
@@ -224,14 +387,31 @@ const en: Copy = {
   navThemeLight: "Switch to light theme",
   navThemeDark: "Switch to dark theme",
   navGithub: "Open GitHub repository",
-  navDownload: "Download for macOS",
+  navDownloadForOs: (os) =>
+    os === "windows"
+      ? "Download for Windows (Preview)"
+      : os === "linux"
+        ? "Download for Linux (Preview)"
+        : "Download for macOS",
   heroTitle: "Select, summon, translated.",
   heroSubtitle:
     "A fast, quiet desktop AI translator and screen reader. Summon it anywhere, replace text in place, and talk straight to your own AI.",
-  heroCta: "Download for macOS · v0.2.4",
-  heroChannelNote: "Fast download via Cloudflare",
+  heroCtaForOs: (os) =>
+    os === "windows"
+      ? "Download Windows Preview · v0.2.4"
+      : os === "linux"
+        ? "Download Linux Preview · v0.2.4"
+        : "Download for macOS · v0.2.4",
   heroGithubFallback: "GitHub Mirror",
   heroIntelMac: "Intel Mac",
+  heroWinArm: "ARM64",
+  heroLinuxRpm: "RPM / Tarball",
+  heroOtherPlatforms: (os) =>
+    os === "macos"
+      ? "Windows / Linux Preview"
+      : os === "windows"
+        ? "macOS / Linux"
+        : "macOS / Windows",
   heroMeta: "Full macOS support · Windows / Linux preview · Free for personal & work use",
   mobileDesktopNotice: "Desktop only · macOS release / Win & Linux preview",
   heroHint: "Highlight any text on this page, or press ⌥M anytime to summon the live panel.",
@@ -316,10 +496,20 @@ const en: Copy = {
   s5CopyCmd: "Copy command",
   footerBrand: "Myaoi by Miffan",
   footerLegal: "Free for personal & work use · PolyForm Noncommercial 1.0.0 · Win / Linux preview",
-  footerMacArm: "macOS Apple Silicon (Cloudflare)",
-  footerMacIntel: "macOS Intel (Cloudflare)",
+  footerMac: "macOS",
+  footerWin: "Windows Preview",
+  footerLinux: "Linux Preview",
   footerGithubFallback: "GitHub Mirror",
-  footerCopyXattr: "Copy macOS first-open unlock command",
+  footerMacHelpTrigger: "Can't open on macOS?",
+  footerMacHelpTitle: "Opening on macOS for the first time",
+  footerMacHelpDesc:
+    "If macOS warns that the app can't be verified or appears damaged, use either quick fix:",
+  footerMacHelpStep1:
+    "Option 1: Copy the command below, open Terminal via ⌘Space, paste and press Enter",
+  footerMacHelpStep2:
+    "Option 2: Open System Settings › Privacy & Security, scroll down and click Open Anyway",
+  footerMacHelpCopy: "Copy command",
+  footerMacHelpClose: "Done",
   freezeModeTranslate: "Capture & Translate",
   freezeModeExtract: "Extract Text Only",
   freezeHints: "Arrows nudge · Shift 10px · Esc exit",
@@ -334,6 +524,92 @@ const en: Copy = {
   toastReplaced: "Replaced selected sentence directly in page",
   toastRestored: "Restored original English sentence",
   toastOcrDone: "Screen capture complete — opened in panel",
+  mobileCopySiteUrl: "Copy link to open on desktop",
+  mobileCopiedSiteUrl: "Copied myaoi.ayuilos.me — open it on your computer",
+  mobileDirectDownload: "Browse all downloads (v0.2.4)",
+  miffanBadge: "Android",
+  miffanTitle: "Miffan",
+  miffanDesc: "A calm, fast AI workspace for Android.",
+  miffanCta: "Try it",
+  mobileFeatures: [
+    {
+      id: "select",
+      title: "Select to translate, replace in place",
+      desc: "Highlight text anywhere on desktop, press ⌥M for instant translation, and press ⌘↵ to replace it without breaking focus.",
+    },
+    {
+      id: "split",
+      title: "Drag tabs to reorder, read summaries side by side",
+      desc: "Pin your favorite actions to the top bar, clean messy line breaks automatically, and view translation alongside key points.",
+    },
+    {
+      id: "privacy",
+      title: "Hide private details locally before sending",
+      desc: "Your keys stay locked on your computer. Emails, phones, IDs, and secret keys are swapped for placeholders before reaching AI.",
+    },
+    {
+      id: "ocr",
+      title: "Freeze the screen to translate images, keep local history",
+      desc: "Press ⌥⇧M to freeze videos, charts, or unselectable menus and translate any region; every lookup stays saved privately on your machine.",
+    },
+  ],
+  dlPageTitle: "Downloading Myaoi · v0.2.4",
+  dlPlatformTabsLabel: "Choose operating system",
+  dlOsTabLabel: (os) =>
+    os === "macos" ? "macOS" : os === "windows" ? "Windows (Preview)" : "Linux (Preview)",
+  dlTargetLabel: (id) => {
+    switch (id) {
+      case "mac-arm64":
+        return "Apple Silicon (.dmg)"
+      case "mac-amd64":
+        return "Intel (.dmg)"
+      case "win-amd64":
+        return "64-bit Installer (.exe)"
+      case "win-arm64":
+        return "ARM64 Installer (.exe)"
+      case "linux-deb-amd64":
+        return "Ubuntu / Debian (.deb)"
+      case "linux-rpm-amd64":
+        return "Fedora / RHEL (.rpm)"
+      case "linux-tar-amd64":
+        return "Portable (.tar.gz)"
+      case "linux-deb-arm64":
+        return "ARM64 (.deb)"
+    }
+  },
+  dlManualPrefix: "Download didn't start? ",
+  dlManualLink: "Click to download manually",
+  dlStep1Title: "Drag to Applications",
+  dlStep1Desc:
+    "Open the downloaded .dmg file and drag Myaoi into the Applications folder.",
+  dlStep2Badge: "Important",
+  dlStep2Title: "If macOS says the app can't be verified or is damaged",
+  dlStep2Desc:
+    "Myaoi isn't Apple-notarized yet, so macOS may block the first launch. Either quick fix unlocks it:",
+  dlStep3Title: "Grant two permissions on first launch",
+  dlStep3Desc:
+    "Onboarding will guide you through Accessibility (selection & in-place replace) and Screen Recording (freeze capture). Then press ⌥M anywhere.",
+  dlWinStep1Title: "Run the installer",
+  dlWinStep1Desc:
+    "Double-click the downloaded .exe installer and follow the quick setup wizard.",
+  dlWinStep2Title: "If Windows SmartScreen warns you",
+  dlWinStep2Desc:
+    "Because this open-source build isn't signed with a commercial certificate yet, click \"More info\" on the blue dialog, then click \"Run anyway\".",
+  dlWinStep3Badge: "Preview notes",
+  dlWinStep3Title: "What works today (press Alt+M)",
+  dlWinStep3Desc:
+    "The native panel, AI providers, custom actions, and AI screen recognition are ready. System-wide selection capture and offline OCR are still in progress.",
+  dlLinuxStep1Title: "Install the package",
+  dlLinuxStep1Desc:
+    "Open a terminal in your Downloads folder and run this command:",
+  dlLinuxStep2Badge: "Preview notes",
+  dlLinuxStep2Title: "What works today (press Alt+M)",
+  dlLinuxStep2Desc:
+    "The native panel, AI providers, custom actions, and AI screen recognition are ready. System-wide selection capture and offline OCR are still in progress.",
+  dlLinuxStep3Title: "Connect your AI on first launch",
+  dlLinuxStep3Desc:
+    "Follow the quick first-run setup to add your AI provider key — local privacy protection is enabled by default.",
+  dlBackHome: "Back to home",
 }
 
 export const COPY: Record<Locale, Copy> = { zh, en }

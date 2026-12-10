@@ -2,7 +2,13 @@ import { Button } from "@ui-sdk/solid/button"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { For, Show } from "solid-js"
 import { HERO_SENTENCES, type SlotId } from "../lib/demoData"
-import { DOWNLOADS } from "../lib/downloads"
+import {
+  defaultTargetForOs,
+  DOWNLOAD_TARGETS,
+  type DownloadTargetId,
+} from "../lib/downloads"
+import { detectVisitorOs } from "../lib/platform"
+import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
 import {
   activeSentenceId,
   copy,
@@ -22,6 +28,23 @@ import {
 import { BookCatMark } from "./BookCatMark"
 
 export function HeroPlayground() {
+  const visitorOs = detectVisitorOs()
+  const primaryTarget = defaultTargetForOs(visitorOs)
+  const altTarget: DownloadTargetId =
+    visitorOs === "windows"
+      ? "win-arm64"
+      : visitorOs === "linux"
+        ? "linux-rpm-amd64"
+        : "mac-amd64"
+  const otherOsTarget: DownloadTargetId =
+    visitorOs === "macos" ? "win-amd64" : "mac-arm64"
+  const altLabel = () =>
+    visitorOs === "windows"
+      ? copy().heroWinArm
+      : visitorOs === "linux"
+        ? copy().heroLinuxRpm
+        : copy().heroIntelMac
+
   const isReplaced = () => Boolean(replacedSentenceIds()[activeSentenceId()])
 
   const copyResult = async () => {
@@ -48,25 +71,39 @@ export function HeroPlayground() {
             <Button
               class="btn btn-primary hero-cta"
               render={(props) => (
-                <a {...props} href={DOWNLOADS.macArm64.cf} />
+                <a
+                  {...props}
+                  href={downloadHref(primaryTarget)}
+                  onClick={(e) => handleSpaNav(e, () => navigateToDownload(primaryTarget))}
+                />
               )}
             >
-              <span>{copy().heroCta}</span>
+              <span>{copy().heroCtaForOs(visitorOs)}</span>
             </Button>
             <div class="download-fallback-row">
-              <span>{copy().heroChannelNote}</span>
+              <a
+                class="download-alt-link"
+                href={downloadHref(altTarget)}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload(altTarget))}
+              >
+                {altLabel()}
+              </a>
               <span aria-hidden="true">·</span>
               <a
                 class="download-alt-link"
-                href={DOWNLOADS.macArm64.github}
+                href={downloadHref(otherOsTarget)}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload(otherOsTarget))}
+              >
+                {copy().heroOtherPlatforms(visitorOs)}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                class="download-alt-link"
+                href={DOWNLOAD_TARGETS[primaryTarget].github}
                 target="_blank"
                 rel="noreferrer"
               >
                 {copy().heroGithubFallback}
-              </a>
-              <span aria-hidden="true">·</span>
-              <a class="download-alt-link" href={DOWNLOADS.macAmd64.cf}>
-                {copy().heroIntelMac}
               </a>
             </div>
             <p class="hero-meta">{copy().heroMeta}</p>

@@ -2,6 +2,7 @@ import { render } from "@solidjs/testing-library"
 import { createAgent, registerTools } from "@ui-sdk/solid/agent"
 import { beforeEach, describe, expect, it } from "vitest"
 import { App } from "../App"
+import { navigateHome, navigateToDownload } from "../lib/router"
 import {
   setFreezeOpen,
   setLocale,
@@ -14,6 +15,7 @@ const agent = createAgent({ allow: () => true })
 
 describe("ui-sdk agent & WebMCP readiness", () => {
   beforeEach(() => {
+    navigateHome()
     setLocale("zh")
     setTheme("light")
     setSpotlightOpen(false)
@@ -79,5 +81,27 @@ describe("ui-sdk agent & WebMCP readiness", () => {
     expect(tools.has("snapshot")).toBe(true)
     expect(await tools.get("snapshot")!.execute({})).toBeInstanceOf(Array)
     unregister()
+  })
+
+  it("names every control cleanly on the /download page", () => {
+    navigateToDownload("win-amd64")
+    render(() => <App />)
+
+    const components = agent
+      .snapshot()
+      .filter(
+        (entry) =>
+          !entry.offPage &&
+          entry.component !== "more" &&
+          entry.component !== "closed"
+      )
+
+    for (const entry of components) {
+      expect(
+        entry.label,
+        `${entry.component} ${entry.ref} has no name`
+      ).toBeTruthy()
+    }
+    expect(components.map((c) => c.label)).toContain("选择操作系统")
   })
 })

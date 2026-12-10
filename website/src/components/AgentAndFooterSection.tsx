@@ -1,4 +1,12 @@
 import { Button } from "@ui-sdk/solid/button"
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@ui-sdk/solid/popover"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { createSignal } from "solid-js"
 import {
@@ -9,6 +17,7 @@ import {
   XATTR_CMD,
 } from "../lib/demoData"
 import { DOWNLOADS } from "../lib/downloads"
+import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
 import { appendTrace, copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
 
@@ -118,18 +127,40 @@ export function AgentAndFooterSection() {
             <Button
               class="btn btn-primary btn-sm"
               render={(props) => (
-                <a {...props} href={DOWNLOADS.macArm64.cf} />
+                <a
+                  {...props}
+                  href={downloadHref("mac-arm64")}
+                  onClick={(e) => handleSpaNav(e, () => navigateToDownload("mac-arm64"))}
+                />
               )}
             >
-              <span>{copy().footerMacArm}</span>
+              <span>{copy().footerMac}</span>
             </Button>
             <Button
               class="btn btn-sm"
               render={(props) => (
-                <a {...props} href={DOWNLOADS.macAmd64.cf} />
+                <a
+                  {...props}
+                  href={downloadHref("win-amd64")}
+                  onClick={(e) => handleSpaNav(e, () => navigateToDownload("win-amd64"))}
+                />
               )}
             >
-              <span>{copy().footerMacIntel}</span>
+              <span>{copy().footerWin}</span>
+            </Button>
+            <Button
+              class="btn btn-sm"
+              render={(props) => (
+                <a
+                  {...props}
+                  href={downloadHref("linux-deb-amd64")}
+                  onClick={(e) =>
+                    handleSpaNav(e, () => navigateToDownload("linux-deb-amd64"))
+                  }
+                />
+              )}
+            >
+              <span>{copy().footerLinux}</span>
             </Button>
             <Button
               class="btn btn-sm"
@@ -144,13 +175,40 @@ export function AgentAndFooterSection() {
             >
               <span>{copy().footerGithubFallback}</span>
             </Button>
-            <Button
-              class="btn btn-sm xattr-btn"
-              aria-label={copy().footerCopyXattr}
-              onClick={() => copyText(XATTR_CMD, copy().toastCopiedXattr)}
-            >
-              <code>{XATTR_CMD}</code>
-            </Button>
+            <Popover>
+              <PopoverTrigger class="btn btn-ghost btn-sm">
+                <span>{copy().footerMacHelpTrigger}</span>
+              </PopoverTrigger>
+              <PopoverContent
+                class="mac-help-popover"
+                side="top"
+                align="end"
+                sideOffset={8}
+              >
+                <PopoverTitle class="mac-help-title">
+                  {copy().footerMacHelpTitle}
+                </PopoverTitle>
+                <PopoverDescription class="mac-help-desc">
+                  {copy().footerMacHelpDesc}
+                </PopoverDescription>
+                <ol class="mac-help-steps">
+                  <li>{copy().footerMacHelpStep1}</li>
+                  <li>{copy().footerMacHelpStep2}</li>
+                </ol>
+                <code class="mac-help-code">{XATTR_CMD}</code>
+                <div class="mac-help-actions">
+                  <Button
+                    class="btn btn-primary btn-sm"
+                    onClick={() => copyText(XATTR_CMD, copy().toastCopiedXattr)}
+                  >
+                    <span>{copy().footerMacHelpCopy}</span>
+                  </Button>
+                  <PopoverClose class="btn btn-ghost btn-sm">
+                    <span>{copy().footerMacHelpClose}</span>
+                  </PopoverClose>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
       </footer>

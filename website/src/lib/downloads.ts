@@ -1,5 +1,11 @@
+import type { DesktopOs } from "./platform"
+
 export const RELEASE_VERSION = "0.2.4"
 export const RELEASE_TAG = `v${RELEASE_VERSION}`
+
+export const SITE_URL = "https://myaoi.ayuilos.me"
+export const MIFFAN_SITE_URL = "https://miffan.ayuilos.me"
+export const MIFFAN_GITHUB_URL = "https://github.com/Ayuilos/Miffan/releases/latest"
 
 const DEFAULT_CF_BASE = "https://myaoi-dl.ayuilos.me"
 
@@ -17,26 +23,105 @@ function githubAssetUrl(filename: string) {
   return `${GITHUB_RELEASE_BASE}/download/${RELEASE_TAG}/${filename}`
 }
 
+export type DownloadTargetId =
+  | "mac-arm64"
+  | "mac-amd64"
+  | "win-amd64"
+  | "win-arm64"
+  | "linux-deb-amd64"
+  | "linux-rpm-amd64"
+  | "linux-tar-amd64"
+  | "linux-deb-arm64"
+
+export interface DownloadTarget {
+  id: DownloadTargetId
+  os: DesktopOs
+  filename: string
+  cf: string
+  github: string
+  installCmd?: string
+}
+
+function makeTarget(
+  id: DownloadTargetId,
+  os: DesktopOs,
+  filename: string,
+  installCmd?: string
+): DownloadTarget {
+  return {
+    id,
+    os,
+    filename,
+    cf: cfAssetUrl(filename),
+    github: githubAssetUrl(filename),
+    installCmd,
+  }
+}
+
+export const DOWNLOAD_TARGETS: Record<DownloadTargetId, DownloadTarget> = {
+  "mac-arm64": makeTarget("mac-arm64", "macos", `myaoi-${RELEASE_VERSION}-arm64.dmg`),
+  "mac-amd64": makeTarget("mac-amd64", "macos", `myaoi-${RELEASE_VERSION}-amd64.dmg`),
+  "win-amd64": makeTarget("win-amd64", "windows", `myaoi-setup-${RELEASE_VERSION}-amd64.exe`),
+  "win-arm64": makeTarget("win-arm64", "windows", `myaoi-setup-${RELEASE_VERSION}-arm64.exe`),
+  "linux-deb-amd64": makeTarget(
+    "linux-deb-amd64",
+    "linux",
+    `myaoi_${RELEASE_VERSION}_amd64.deb`,
+    `sudo apt install ./myaoi_${RELEASE_VERSION}_amd64.deb`
+  ),
+  "linux-rpm-amd64": makeTarget(
+    "linux-rpm-amd64",
+    "linux",
+    `myaoi-${RELEASE_VERSION}-1.x86_64.rpm`,
+    `sudo dnf install ./myaoi-${RELEASE_VERSION}-1.x86_64.rpm`
+  ),
+  "linux-tar-amd64": makeTarget(
+    "linux-tar-amd64",
+    "linux",
+    `myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`,
+    `tar -xzf myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`
+  ),
+  "linux-deb-arm64": makeTarget(
+    "linux-deb-arm64",
+    "linux",
+    `myaoi_${RELEASE_VERSION}_arm64.deb`,
+    `sudo apt install ./myaoi_${RELEASE_VERSION}_arm64.deb`
+  ),
+}
+
+export const OS_TARGETS: Record<DesktopOs, DownloadTargetId[]> = {
+  macos: ["mac-arm64", "mac-amd64"],
+  windows: ["win-amd64", "win-arm64"],
+  linux: ["linux-deb-amd64", "linux-rpm-amd64", "linux-tar-amd64", "linux-deb-arm64"],
+}
+
+export function defaultTargetForOs(os: DesktopOs): DownloadTargetId {
+  return OS_TARGETS[os][0]
+}
+
+export function isDownloadTargetId(value: string | null): value is DownloadTargetId {
+  return value !== null && value in DOWNLOAD_TARGETS
+}
+
 export const DOWNLOADS = {
-  macArm64: {
-    filename: `myaoi-${RELEASE_VERSION}-arm64.dmg`,
-    cf: cfAssetUrl(`myaoi-${RELEASE_VERSION}-arm64.dmg`),
-    github: githubAssetUrl(`myaoi-${RELEASE_VERSION}-arm64.dmg`),
-  },
-  macAmd64: {
-    filename: `myaoi-${RELEASE_VERSION}-amd64.dmg`,
-    cf: cfAssetUrl(`myaoi-${RELEASE_VERSION}-amd64.dmg`),
-    github: githubAssetUrl(`myaoi-${RELEASE_VERSION}-amd64.dmg`),
-  },
-  winAmd64: {
-    filename: `myaoi-setup-${RELEASE_VERSION}-amd64.exe`,
-    cf: cfAssetUrl(`myaoi-setup-${RELEASE_VERSION}-amd64.exe`),
-    github: githubAssetUrl(`myaoi-setup-${RELEASE_VERSION}-amd64.exe`),
-  },
-  linuxDeb: {
-    filename: `myaoi_${RELEASE_VERSION}_amd64.deb`,
-    cf: cfAssetUrl(`myaoi_${RELEASE_VERSION}_amd64.deb`),
-    github: githubAssetUrl(`myaoi_${RELEASE_VERSION}_amd64.deb`),
-  },
+  macArm64: DOWNLOAD_TARGETS["mac-arm64"],
+  macAmd64: DOWNLOAD_TARGETS["mac-amd64"],
+  winAmd64: DOWNLOAD_TARGETS["win-amd64"],
+  winArm64: DOWNLOAD_TARGETS["win-arm64"],
+  linuxDeb: DOWNLOAD_TARGETS["linux-deb-amd64"],
+  linuxRpm: DOWNLOAD_TARGETS["linux-rpm-amd64"],
   githubReleasesPage: `${GITHUB_RELEASE_BASE}/tag/${RELEASE_TAG}`,
 } as const
+
+export function triggerFileDownload(url: string) {
+  if (typeof document === "undefined") return
+  // Avoid jsdom's unimplemented navigation warning during unit tests.
+  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return
+  const link = document.createElement("a")
+  link.href = url
+  link.download = ""
+  link.style.display = "none"
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}

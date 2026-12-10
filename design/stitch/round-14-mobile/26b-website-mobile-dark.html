@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 划词即译，一呼即达</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#1C1B19",
+            "surface": "#1C1B19",
+            "surface-container": "#24221F",
+            "surface-container-low": "#24221F",
+            "surface-container-lowest": "#24221F",
+            "surface-container-high": "#2D2A26",
+            "on-background": "#F2EDE6",
+            "on-surface": "#F2EDE6",
+            "on-surface-variant": "#A39C93",
+            "outline-variant": "#3A3631",
+            "primary": "#D97A57",
+            "primary-container": "#D97A57",
+            "on-primary-container": "#1C1B19",
+            "primary-fixed": "#D97A57",
+            "on-primary-fixed": "#1C1B19",
+            "on-primary-fixed-variant": "#D97A57"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+    html, body {
+      overflow-x: hidden;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#1C1B19] text-[#F2EDE6] font-body antialiased selection:bg-[#D97A57]/30 selection:text-[#F2EDE6]">
+<div class="max-w-[390px] mx-auto min-h-screen flex flex-col bg-[#1C1B19]">
+<!-- 1. Compact Mobile Header -->
+<header class="sticky top-0 z-30 bg-[#1C1B19]/85 backdrop-blur-xl border-b border-[#3A3631] px-5 py-3.5 flex items-center justify-between">
+<a class="flex items-center gap-2.5 group active:scale-[0.98] transition-transform" href="#">
+<!-- Minimal Open-Book Cat Monogram -->
+<svg aria-hidden="true" fill="none" height="26" viewbox="0 0 28 28" width="26" xmlns="http://www.w3.org/2000/svg">
+<!-- Terracotta Cover & Cat Ears -->
+<path d="M5 9.5L7.5 4.5L11.5 7.5H16.5L20.5 4.5L23 9.5V21.5C23 22.3284 22.3284 23 21.5 23H6.5C5.67157 23 5 22.3284 5 21.5V9.5Z" fill="#D97A57"></path>
+<!-- Cream Open Pages -->
+<path d="M7 10.5C7 9.94772 7.44772 9.5 8 9.5H13.5V21H8C7.44772 21 7 20.5523 7 20V10.5Z" fill="#F6DE9C"></path>
+<path d="M14.5 9.5H20C20.5523 9.5 21 9.94772 21 10.5V20C21 20.5523 20.5523 21 20 21H14.5V9.5Z" fill="#F6DE9C"></path>
+<!-- Center Spine -->
+<line stroke="#D97A57" stroke-width="1.2" x1="14" x2="14" y1="9.5" y2="21.5"></line>
+</svg>
+<span class="text-base font-semibold tracking-tight text-[#F2EDE6]">Myaoi 喵译</span>
+</a>
+<div class="flex items-center gap-1.5">
+<button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A39C93] hover:bg-[#24221F] active:scale-[0.97] transition-all" id="lang-toggle" type="button">
+          中 / EN
+        </button>
+<button aria-label="切换主题" class="w-9 h-9 rounded-lg flex items-center justify-center text-[#A39C93] hover:bg-[#24221F] active:scale-[0.97] transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">light_mode</span>
+</button>
+<a aria-label="GitHub" class="w-9 h-9 rounded-lg flex items-center justify-center text-[#A39C93] hover:bg-[#24221F] active:scale-[0.97] transition-all" href="https://github.com" rel="noopener noreferrer" target="_blank">
+<svg aria-hidden="true" fill="currentColor" height="18" viewbox="0 0 24 24" width="18">
+<path clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fill-rule="evenodd"></path>
+</svg>
+</a>
+</div>
+</header>
+<main class="flex-1">
+<!-- 2. Serene Mobile Hero -->
+<section class="px-5 pt-10 pb-8">
+<div class="inline-flex items-center px-3 py-1 rounded-full bg-[#24221F] border border-[#3A3631] text-xs font-medium text-[#A39C93] mb-5">
+          电脑端应用 · macOS 正式支持 / Windows &amp; Linux 预览
+        </div>
+<h1 class="text-[30px] font-semibold tracking-tight text-[#F2EDE6] leading-[1.22] mb-4">
+          划词即译，一呼即达。
+        </h1>
+<p class="text-[15px] leading-[1.65] text-[#A39C93] mb-7">
+          轻快顺手的电脑端 AI 翻译与截屏助手。随时呼出、原地替换文字，内容直连你自己的 AI，不经过第三方服务器。
+        </p>
+<button class="w-full py-3.5 px-5 rounded-xl bg-[#D97A57] text-[#1C1B19] font-semibold text-[15px] shadow-sm hover:bg-[#e38664] active:scale-[0.98] transition-all flex items-center justify-center gap-2" id="copy-url-btn" type="button">
+<span class="material-symbols-outlined text-[19px]">content_copy</span>
+<span id="copy-url-text">复制网址，在电脑打开</span>
+</button>
+<div class="mt-3.5 text-center">
+<a class="inline-block text-xs text-[#A39C93]/80 hover:text-[#D97A57] transition-colors py-1" href="#releases">
+            查看 v0.2.4 安装包 · Cloudflare / GitHub
+          </a>
+</div>
+</section>
+<!-- 3. Miffan Android Sibling App Recommendation Card -->
+<section class="px-5 pb-8">
+<div class="bg-[#24221F] border border-[#3A3631] rounded-2xl p-5 shadow-sm">
+<div class="mb-3.5">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#D97A57]/15 text-[#D97A57] text-[11px] font-medium">
+              手机端推荐 · Android
+            </span>
+</div>
+<div class="flex items-start gap-3.5 mb-5">
+<!-- Friendly Minimal Rice Bowl with Face Icon -->
+<div class="w-11 h-11 rounded-xl bg-[#1C1B19] border border-[#3A3631] flex items-center justify-center shrink-0 mt-0.5">
+<svg aria-hidden="true" fill="none" height="28" viewbox="0 0 28 28" width="28" xmlns="http://www.w3.org/2000/svg">
+<!-- Rice mound -->
+<path d="M7.5 13C7.5 9.68629 10.4101 7 14 7C17.5899 7 20.5 9.68629 20.5 13" stroke="#F2EDE6" stroke-linecap="round" stroke-width="1.5"></path>
+<!-- Bowl -->
+<path d="M5.5 13H22.5C22.5 17.6944 18.6944 21 14 21C9.30558 21 5.5 17.6944 5.5 13Z" stroke="#F2EDE6" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Base -->
+<path d="M11 21L10.5 22.5H17.5L17 21" stroke="#F2EDE6" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Friendly face -->
+<circle cx="11.5" cy="16" fill="#F2EDE6" r="0.9"></circle>
+<circle cx="16.5" cy="16" fill="#F2EDE6" r="0.9"></circle>
+<path d="M12.8 17.5C13.3 18.1 14.7 18.1 15.2 17.5" stroke="#F2EDE6" stroke-linecap="round" stroke-width="1.3"></path>
+</svg>
+</div>
+<div>
+<h2 class="text-base font-semibold text-[#F2EDE6] leading-snug mb-1.5">
+                在手机上，试试 Miffan（米饭）
+              </h2>
+<p class="text-[13.5px] leading-relaxed text-[#A39C93]">
+                同款作者打造的开源 Android AI 工作空间，同样轻快克制、本地优先。现在用手机就能直接装上。
+              </p>
+</div>
+</div>
+<a class="w-full py-3 px-4 rounded-xl bg-[#1C1B19] border border-[#3A3631] text-[#F2EDE6] font-medium text-sm hover:bg-[#2D2A26] active:scale-[0.98] transition-all flex items-center justify-center" href="https://miffan.ayuilos.me" rel="noopener noreferrer" target="_blank">
+            前往 Miffan 官网下载 Android 版 ↗
+          </a>
+<div class="mt-3 text-center">
+<a class="text-xs text-[#A39C93]/80 hover:text-[#D97A57] transition-colors" href="https://miffan.ayuilos.me" rel="noopener noreferrer" target="_blank">
+              miffan.ayuilos.me · GitHub 备用下载
+            </a>
+</div>
+</div>
+</section>
+<!-- 4. Clean Non-Interactive Feature Overview List -->
+<section class="px-5 pb-6">
+<div class="border-t border-[#3A3631] divide-y divide-[#3A3631]">
+<!-- Item 1 -->
+<div class="py-6 flex items-start gap-3.5">
+<span class="material-symbols-outlined text-[22px] text-[#D97A57] shrink-0 mt-0.5">text_select_start</span>
+<div>
+<h3 class="text-[15px] font-semibold text-[#F2EDE6] mb-1.5">
+                划词即译，原地替换
+              </h3>
+<p class="text-[14px] leading-[1.65] text-[#A39C93]">
+                在电脑任意网页或文档选中文字，按 <kbd class="font-mono text-xs px-1.5 py-0.5 rounded bg-[#24221F] border border-[#3A3631] text-[#F2EDE6]">⌥M</kbd> 立刻浮出译文；按 <kbd class="font-mono text-xs px-1.5 py-0.5 rounded bg-[#24221F] border border-[#3A3631] text-[#F2EDE6]">⌘↵</kbd> 直接替换原文，不打断阅读与写作。
+              </p>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="py-6 flex items-start gap-3.5">
+<span class="material-symbols-outlined text-[22px] text-[#D97A57] shrink-0 mt-0.5">view_column_2</span>
+<div>
+<h3 class="text-[15px] font-semibold text-[#F2EDE6] mb-1.5">
+                拖一拖排序，一次同时看译文和要点
+              </h3>
+<p class="text-[14px] leading-[1.65] text-[#A39C93]">
+                常用功能自由置顶、拖动排序；长段落自动整理换行，一次操作即可同时查看译文与重点摘要。
+              </p>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="py-6 flex items-start gap-3.5">
+<span class="material-symbols-outlined text-[22px] text-[#D97A57] shrink-0 mt-0.5">shield</span>
+<div>
+<h3 class="text-[15px] font-semibold text-[#F2EDE6] mb-1.5">
+                发给 AI 之前，先在本地把隐私藏起来
+              </h3>
+<p class="text-[14px] leading-[1.65] text-[#A39C93]">
+                账号钥匙只锁在自己电脑里。发送前自动隐藏邮箱、手机号、证件号与密钥，返回时自动还原。
+              </p>
+</div>
+</div>
+<!-- Item 4 -->
+<div class="py-6 flex items-start gap-3.5">
+<span class="material-symbols-outlined text-[22px] text-[#D97A57] shrink-0 mt-0.5">crop_free</span>
+<div>
+<h3 class="text-[15px] font-semibold text-[#F2EDE6] mb-1.5">
+                定格屏幕框选翻译，记录本地随时找回
+              </h3>
+<p class="text-[14px] leading-[1.65] text-[#A39C93]">
+                视频字幕、图片文字或选不中的界面，按 <kbd class="font-mono text-xs px-1.5 py-0.5 rounded bg-[#24221F] border border-[#3A3631] text-[#F2EDE6]">⌥⇧M</kbd> 定格框选即刻识别翻译；查过的每一条都安静保存在本机。
+              </p>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Compact Ask-Your-AI -->
+<section class="px-5 pb-10">
+<div class="border-t border-[#3A3631] pt-6 flex items-center justify-between gap-3">
+<span class="text-[13.5px] text-[#A39C93]">
+            不会配？直接问你常用的 AI
+          </span>
+<button class="px-3.5 py-2 rounded-xl border border-[#3A3631] bg-[#24221F] text-xs font-medium text-[#F2EDE6] hover:bg-[#2D2A26] active:scale-[0.97] transition-all shrink-0" id="copy-guide-btn" type="button">
+            复制使用指南给 AI
+          </button>
+</div>
+</section>
+</main>
+<!-- Minimal Centered Footer -->
+<footer class="px-5 py-8 border-t border-[#3A3631] text-center">
+<div class="inline-flex items-center justify-center gap-2 mb-2">
+<svg aria-hidden="true" fill="none" height="18" viewbox="0 0 28 28" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 9.5L7.5 4.5L11.5 7.5H16.5L20.5 4.5L23 9.5V21.5C23 22.3284 22.3284 23 21.5 23H6.5C5.67157 23 5 22.3284 5 21.5V9.5Z" fill="#D97A57"></path>
+<path d="M7 10.5C7 9.94772 7.44772 9.5 8 9.5H13.5V21H8C7.44772 21 7 20.5523 7 20V10.5Z" fill="#F6DE9C"></path>
+<path d="M14.5 9.5H20C20.5523 9.5 21 9.94772 21 10.5V20C21 20.5523 20.5523 21 20 21H14.5V9.5Z" fill="#F6DE9C"></path>
+<line stroke="#D97A57" stroke-width="1.2" x1="14" x2="14" y1="9.5" y2="21.5"></line>
+</svg>
+<span class="text-xs font-medium text-[#F2EDE6]">Myaoi by Miffan</span>
+</div>
+<p class="text-[11px] text-[#A39C93]/80">
+        个人与职场免费使用 · PolyForm Noncommercial 1.0.0
+      </p>
+</footer>
+</div>
+<script>
+    const copyUrlBtn = document.getElementById('copy-url-btn');
+    const copyUrlText = document.getElementById('copy-url-text');
+    const copyGuideBtn = document.getElementById('copy-guide-btn');
+
+    copyUrlBtn.addEventListener('click', () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).catch(() => {});
+      }
+      const original = copyUrlText.textContent;
+      copyUrlText.textContent = '已复制网址，请在电脑打开';
+      setTimeout(() => {
+        copyUrlText.textContent = original;
+      }, 2000);
+    });
+
+    copyGuideBtn.addEventListener('click', () => {
+      const guideText = '我正在配置 Myaoi 喵译桌面端 AI 翻译助手，请帮我指引如何填写 API Key 与模型设置。';
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(guideText).catch(() => {});
+      }
+      const original = copyGuideBtn.textContent;
+      copyGuideBtn.textContent = '已复制指南';
+      setTimeout(() => {
+        copyGuideBtn.textContent = original;
+      }, 2000);
+    });
+  </script>
+</body></html>

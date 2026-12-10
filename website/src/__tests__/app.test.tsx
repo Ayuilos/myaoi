@@ -2,7 +2,8 @@ import { render, screen } from "@solidjs/testing-library"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 import { App } from "../App"
-import { DOWNLOADS } from "../lib/downloads"
+import { DOWNLOAD_TARGETS, DOWNLOADS } from "../lib/downloads"
+import { navigateHome } from "../lib/router"
 import {
   setFreezeOpen,
   setLocale,
@@ -13,6 +14,7 @@ import {
 
 describe("Myaoi website interactive flows", () => {
   beforeEach(() => {
+    navigateHome()
     setLocale("zh")
     setTheme("light")
     setSpotlightOpen(false)
@@ -67,17 +69,80 @@ describe("Myaoi website interactive flows", () => {
     expect(screen.queryByRole("dialog", { name: /体验定格截屏/ })).toBeNull()
   })
 
-  it("uses Cloudflare as default download with GitHub fallback and omits numbered eyebrows", () => {
+  it("navigates to /download guide page and switches across macOS, Windows, and Linux", async () => {
+    const user = userEvent.setup()
     render(() => <App />)
 
     const primaryCta = screen.getByRole("link", { name: /下载 macOS 版 · v0\.2\.4/ })
-    expect(primaryCta.getAttribute("href")).toBe(DOWNLOADS.macArm64.cf)
-    expect(DOWNLOADS.macArm64.cf).toContain("myaoi-dl.ayuilos.me/v0.2.4/")
+    expect(primaryCta.getAttribute("href")).toBe("/download?target=mac-arm64")
 
     const githubFallbacks = screen.getAllByRole("link", { name: "GitHub 备用下载" })
     expect(githubFallbacks.length).toBeGreaterThanOrEqual(2)
     expect(githubFallbacks[0].getAttribute("href")).toBe(DOWNLOADS.macArm64.github)
 
     expect(screen.queryByText(/^0[1-4]\s*\//)).toBeNull()
+    expect(screen.queryByText(/Cloudflare/i)).toBeNull()
+
+    await user.click(primaryCta)
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("正在下载 Myaoi 喵译")
+    expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+      DOWNLOADS.macArm64.cf
+    )
+    expect(screen.getByText("xattr -cr /Applications/Myaoi.app")).toBeTruthy()
+    expect(screen.queryByText(/Cloudflare/i)).toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Intel 芯片 (.dmg)" }))
+    expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+      DOWNLOADS.macAmd64.cf
+    )
+
+    await user.click(screen.getByRole("tab", { name: "Windows（预览）" }))
+    expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+      DOWNLOAD_TARGETS["win-amd64"].cf
+    )
+    expect(screen.getByText(/Windows 已保护你的电脑/)).toBeTruthy()
+    expect(screen.queryByText(/Cloudflare/i)).toBeNull()
+
+    await user.click(screen.getByRole("tab", { name: "Linux（预览）" }))
+    expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+      DOWNLOAD_TARGETS["linux-deb-amd64"].cf
+    )
+    expect(screen.getByText(/sudo apt install/)).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Fedora / RHEL (.rpm)" }))
+    expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+      DOWNLOAD_TARGETS["linux-rpm-amd64"].cf
+    )
+    expect(screen.getByText(/sudo dnf install/)).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: /返回官网首页/ }))
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("划词即译")
+  })
+
+  it("auto-detects Windows visitor OS for primary Hero CTA", () => {
+    const origUa = navigator.userAgent
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    })
+    try {
+      render(() => <App />)
+      const winCta = screen.getByRole("link", { name: /下载 Windows 预览版 · v0\.2\.4/ })
+      expect(winCta.getAttribute("href")).toBe("/download?target=win-amd64")
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+    }
+  })
+
+  it("opens the friendly macOS first-open help popover from footer", async () => {
+    const user = userEvent.setup()
+    render(() => <App />)
+
+    await user.click(screen.getByRole("button", { name: "macOS 打不开？" }))
+    expect(screen.getByText("macOS 首次打开提示")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "一键复制命令" })).toBeTruthy()
   })
 })
