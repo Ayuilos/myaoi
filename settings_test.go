@@ -1315,9 +1315,13 @@ func TestSettingsInteractiveBlocklistPicker(t *testing.T) {
 		t.Fatalf("expected com.microsoft.VSCode removed after toggle, got %q", a.config().Blocklist)
 	}
 
-	// Finder picker adds the inspected .app bundle ID.
-	if err := tt.Click("从访达选择…"); err != nil {
-		t.Fatalf("click 从访达选择…: %v", err)
+	// App picker dialog adds the inspected app bundle/executable ID.
+	pickLabel := "选择应用…"
+	if runtime.GOOS == "darwin" {
+		pickLabel = "从访达选择…"
+	}
+	if err := tt.Click(pickLabel); err != nil {
+		t.Fatalf("click %s: %v", pickLabel, err)
 	}
 	h.settle(func() bool { tt.Frame(); return slices.Contains(a.config().Blocklist, "dev.example.custom") })
 	if !tt.HasText("CustomTool") {
