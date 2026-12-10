@@ -64,7 +64,7 @@
 | 平台 | 支持状态 | 说明 |
 |---|---|---|
 | **macOS**（Apple Silicon / Intel） | **正式支持** | 完整支持全局快捷键、辅助功能划词抓取与原地替换、悬浮球、全屏时停交互截图、本机 Vision OCR、AI 识图、发送前隐私脱敏与本地历史日志 |
-| **Windows**（`amd64` / `arm64`） | **正式支持** | 完整支持全局快捷键（`Alt+M` / `Alt+Shift+M`）、划词抓取与原地替换、全屏时停交互截图、本机 Windows OCR 与 AI 识图、应用黑名单可视化选择 |
+| **Windows**（`amd64` / `arm64`） | **正式支持** | 完整支持全局快捷键（`Alt+M` / `Alt+Shift+M`）、UI Automation 划词抓取与悬浮触发、原地替换、全屏时停交互截图、本机 Windows OCR 与 AI 识图、应用黑名单可视化选择 |
 | **Linux**（`amd64` / `arm64`） | **正式支持** | 完整支持 X11 / Wayland 全局快捷键、选区抓取、全屏时停交互截图（KDE KWin / wlroots / X11；GNOME Wayland 走交互式 Portal 回退）、本机 Tesseract OCR 与 AI 识图、X11 划词悬浮与桌面应用黑名单选择 |
 
 > **macOS 首次打开提示**：当前版本暂未做 Apple 公证，如拖入 `/Applications` 后提示「无法验证开发者」或「已损坏」，在终端执行一次即可：

@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -33,10 +34,14 @@ var (
 	gdi32                        = windows.NewLazySystemDLL("gdi32.dll")
 	shell32                      = windows.NewLazySystemDLL("shell32.dll")
 	kernel32                     = windows.NewLazySystemDLL("kernel32.dll")
+	ole32                        = windows.NewLazySystemDLL("ole32.dll")
+	oleaut32                     = windows.NewLazySystemDLL("oleaut32.dll")
 	procSendInput                = user32.NewProc("SendInput")
 	procGetAsyncKeyState         = user32.NewProc("GetAsyncKeyState")
 	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
+	procGetCursorPos             = user32.NewProc("GetCursorPos")
+	procWindowFromPoint          = user32.NewProc("WindowFromPoint")
 	procGetClipboardSequence     = user32.NewProc("GetClipboardSequenceNumber")
 	procGetMonitorInfoW          = user32.NewProc("GetMonitorInfoW")
 	procGetDC                    = user32.NewProc("GetDC")
@@ -67,6 +72,13 @@ var (
 	procGetObjectW             = gdi32.NewProc("GetObjectW")
 
 	procSHGetFileInfoW = shell32.NewProc("SHGetFileInfoW")
+
+	procCoInitializeEx   = ole32.NewProc("CoInitializeEx")
+	procCoUninitialize   = ole32.NewProc("CoUninitialize")
+	procCoCreateInstance = ole32.NewProc("CoCreateInstance")
+
+	procSysStringLen  = oleaut32.NewProc("SysStringLen")
+	procSysFreeString = oleaut32.NewProc("SysFreeString")
 )
 
 // keyInput is an INPUT of type INPUT_KEYBOARD, as large as the union.
@@ -178,6 +190,19 @@ const (
 
 	shgfiIcon      = 0x000000100
 	shgfiLargeIcon = 0x000000000
+
+	coinitMultithreaded = 0x0
+	clsctxInprocServer  = 0x1
+	uiaTextPatternID    = 10014
+	uiaTextPattern2ID   = 10024
+)
+
+var (
+	// Verified from Windows 11 UIAutomationCore.dll TypeLib & HKCR registry.
+	clsidCUIAutomation           = windows.GUID{Data1: 0xFF48DBA4, Data2: 0x60EF, Data3: 0x4201, Data4: [8]byte{0xAA, 0x87, 0x54, 0x10, 0x3E, 0xEF, 0x59, 0x4E}}
+	iidIUIAutomation             = windows.GUID{Data1: 0x30CBE57D, Data2: 0xD9D0, Data3: 0x452A, Data4: [8]byte{0xAB, 0x13, 0x7A, 0xC5, 0xAC, 0x48, 0x25, 0xEE}}
+	iidIUIAutomationTextPattern  = windows.GUID{Data1: 0x32EBA289, Data2: 0x3583, Data3: 0x42C9, Data4: [8]byte{0x9C, 0x59, 0x3B, 0x6D, 0x9A, 0x1E, 0x9B, 0x6A}}
+	iidIUIAutomationTextPattern2 = windows.GUID{Data1: 0x506A921A, Data2: 0xFCC9, Data3: 0x409F, Data4: [8]byte{0xB2, 0x3B, 0x37, 0xEB, 0x74, 0x10, 0x68, 0x72}}
 )
 
 type winDesktop struct{}
@@ -186,10 +211,7 @@ func newDesktop() desktop { return winDesktop{} }
 
 func (winDesktop) trusted() bool { return true }
 
-// Temporarily disabled until Windows UI Automation (TextPattern.GetSelection)
-// is implemented and live-tested on Windows, so selection trigger never sends
-// synthetic Ctrl+C on arbitrary mouse drags.
-func (winDesktop) supportsMouseWatch() bool { return false }
+func (winDesktop) supportsMouseWatch() bool { return true }
 
 var (
 	winPowerShellOnce sync.Once
@@ -207,7 +229,274 @@ func detectPowerShell() string {
 
 func (winDesktop) supportsSystemOCR() bool { return detectPowerShell() != "" }
 
-func (winDesktop) selectedText() (string, error) { return "", errSelectionUnavailable }
+// comObj is a raw COM interface pointer whose first field points to the
+// interface's virtual method table. Using a typed Go pointer avoids any
+// uintptr-to-unsafe.Pointer conversions (100% go vet clean on amd64 & arm64).
+type comObj struct {
+	vtbl *[96]uintptr
+}
+
+func comRelease(obj *comObj) {
+	if obj != nil && obj.vtbl != nil {
+		syscall.SyscallN(obj.vtbl[2], uintptr(unsafe.Pointer(obj)))
+	}
+}
+
+func bstrToString(bstr *uint16) string {
+	if bstr == nil {
+		return ""
+	}
+	n, _, _ := procSysStringLen.Call(uintptr(unsafe.Pointer(bstr)))
+	if n == 0 {
+		return ""
+	}
+	return string(utf16.Decode(unsafe.Slice(bstr, int(n))))
+}
+
+func packWinPoint(pt winPoint) uintptr {
+	return uintptr(uint64(uint32(pt.X)) | (uint64(uint32(pt.Y)) << 32))
+}
+
+func uiaExtractSelectionFromPattern(pat *comObj) (string, bool) {
+	if pat == nil || pat.vtbl == nil {
+		return "", false
+	}
+	// IUIAutomationTextPattern::GetSelection (slot 5)
+	var arr *comObj
+	hr, _, _ := syscall.SyscallN(pat.vtbl[5], uintptr(unsafe.Pointer(pat)), uintptr(unsafe.Pointer(&arr)))
+	if int32(hr) < 0 || arr == nil {
+		return "", false
+	}
+	defer comRelease(arr)
+
+	// IUIAutomationTextRangeArray::get_Length (slot 3)
+	var count int32
+	hr, _, _ = syscall.SyscallN(arr.vtbl[3], uintptr(unsafe.Pointer(arr)), uintptr(unsafe.Pointer(&count)))
+	if int32(hr) < 0 || count <= 0 {
+		return "", false
+	}
+	if count > 64 {
+		count = 64
+	}
+	var parts []string
+	for i := int32(0); i < count; i++ {
+		// IUIAutomationTextRangeArray::GetElement (slot 4)
+		var rng *comObj
+		hr, _, _ = syscall.SyscallN(arr.vtbl[4], uintptr(unsafe.Pointer(arr)), uintptr(i), uintptr(unsafe.Pointer(&rng)))
+		if int32(hr) < 0 || rng == nil {
+			continue
+		}
+		// IUIAutomationTextRange::GetText (slot 12), maxLength = -1 (full text)
+		var bstr *uint16
+		hr, _, _ = syscall.SyscallN(rng.vtbl[12], uintptr(unsafe.Pointer(rng)), ^uintptr(0), uintptr(unsafe.Pointer(&bstr)))
+		if int32(hr) >= 0 && bstr != nil {
+			s := bstrToString(bstr)
+			procSysFreeString.Call(uintptr(unsafe.Pointer(bstr)))
+			if s != "" {
+				parts = append(parts, s)
+			}
+		}
+		comRelease(rng)
+	}
+	if len(parts) == 0 {
+		return "", false
+	}
+	text := normalizeLineBreaks(strings.Join(parts, "\n"))
+	if strings.TrimSpace(text) == "" {
+		return "", false
+	}
+	return text, true
+}
+
+// uiaReadElementSelection takes ownership of startElem and walks up at most 6
+// ControlView ancestors within expectedPID looking for a TextPattern selection.
+func uiaReadElementSelection(walker, startElem *comObj, expectedPID int32) (string, bool) {
+	cur := startElem
+	for depth := 0; depth < 6 && cur != nil; depth++ {
+		// IUIAutomationElement::get_CurrentProcessId (slot 20)
+		if expectedPID > 0 {
+			var pid int32
+			hr, _, _ := syscall.SyscallN(cur.vtbl[20], uintptr(unsafe.Pointer(cur)), uintptr(unsafe.Pointer(&pid)))
+			if int32(hr) >= 0 && pid > 0 && pid != expectedPID {
+				comRelease(cur)
+				return "", false
+			}
+		}
+
+		// Try TextPattern2 first, then TextPattern (both expose GetSelection at slot 5).
+		// IUIAutomationElement::GetCurrentPatternAs (slot 14)
+		var pat *comObj
+		hr, _, _ := syscall.SyscallN(
+			cur.vtbl[14],
+			uintptr(unsafe.Pointer(cur)),
+			uintptr(uiaTextPattern2ID),
+			uintptr(unsafe.Pointer(&iidIUIAutomationTextPattern2)),
+			uintptr(unsafe.Pointer(&pat)),
+		)
+		if int32(hr) < 0 || pat == nil {
+			pat = nil
+			hr, _, _ = syscall.SyscallN(
+				cur.vtbl[14],
+				uintptr(unsafe.Pointer(cur)),
+				uintptr(uiaTextPatternID),
+				uintptr(unsafe.Pointer(&iidIUIAutomationTextPattern)),
+				uintptr(unsafe.Pointer(&pat)),
+			)
+		}
+		if int32(hr) >= 0 && pat != nil {
+			text, ok := uiaExtractSelectionFromPattern(pat)
+			comRelease(pat)
+			if ok {
+				comRelease(cur)
+				return text, true
+			}
+		}
+
+		if walker == nil {
+			comRelease(cur)
+			return "", false
+		}
+		// IUIAutomationTreeWalker::GetParentElement (slot 3)
+		var parent *comObj
+		hr, _, _ = syscall.SyscallN(walker.vtbl[3], uintptr(unsafe.Pointer(walker)), uintptr(unsafe.Pointer(cur)), uintptr(unsafe.Pointer(&parent)))
+		comRelease(cur)
+		if int32(hr) < 0 || parent == nil {
+			return "", false
+		}
+		cur = parent
+	}
+	if cur != nil {
+		comRelease(cur)
+	}
+	return "", false
+}
+
+type uiaResult struct {
+	text string
+	err  error
+}
+
+type uiaRequest struct {
+	resp chan uiaResult
+}
+
+var (
+	uiaOnce  sync.Once
+	uiaReqCh chan uiaRequest
+)
+
+func ensureUIAWorker() {
+	uiaOnce.Do(func() {
+		uiaReqCh = make(chan uiaRequest, 1)
+		go func() {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+
+			hr, _, _ := procCoInitializeEx.Call(0, coinitMultithreaded)
+			if int32(hr) == 0 || int32(hr) == 1 {
+				defer procCoUninitialize.Call()
+			}
+
+			var uia *comObj
+			hr, _, _ = procCoCreateInstance.Call(
+				uintptr(unsafe.Pointer(&clsidCUIAutomation)),
+				0,
+				clsctxInprocServer,
+				uintptr(unsafe.Pointer(&iidIUIAutomation)),
+				uintptr(unsafe.Pointer(&uia)),
+			)
+			var walker *comObj
+			if int32(hr) >= 0 && uia != nil {
+				defer comRelease(uia)
+				// IUIAutomation::get_ControlViewWalker (slot 14)
+				hrw, _, _ := syscall.SyscallN(uia.vtbl[14], uintptr(unsafe.Pointer(uia)), uintptr(unsafe.Pointer(&walker)))
+				if int32(hrw) >= 0 && walker != nil {
+					defer comRelease(walker)
+				} else {
+					walker = nil
+				}
+			} else {
+				uia = nil
+			}
+
+			myPID := uint32(os.Getpid())
+			for req := range uiaReqCh {
+				if uia == nil {
+					req.resp <- uiaResult{err: errSelectionUnavailable}
+					continue
+				}
+				hwnd, _, _ := procGetForegroundWindow.Call()
+				var fgPID uint32
+				if hwnd != 0 {
+					procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&fgPID)))
+				}
+				if fgPID != 0 && fgPID == myPID {
+					req.resp <- uiaResult{err: errSelectionUnavailable}
+					continue
+				}
+
+				// 1. Focused element (and up to 6 ControlView ancestors within fgPID).
+				var el *comObj
+				if h, _, _ := syscall.SyscallN(uia.vtbl[8], uintptr(unsafe.Pointer(uia)), uintptr(unsafe.Pointer(&el))); int32(h) >= 0 && el != nil {
+					if text, ok := uiaReadElementSelection(walker, el, int32(fgPID)); ok {
+						req.resp <- uiaResult{text: text}
+						continue
+					}
+				}
+
+				// 2. Element under cursor (handles selections in unfocussed panes / viewports).
+				var pt winPoint
+				if okPt, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt))); okPt != 0 {
+					el = nil
+					if h, _, _ := syscall.SyscallN(uia.vtbl[7], uintptr(unsafe.Pointer(uia)), packWinPoint(pt), uintptr(unsafe.Pointer(&el))); int32(h) >= 0 && el != nil {
+						if text, ok := uiaReadElementSelection(walker, el, int32(fgPID)); ok {
+							req.resp <- uiaResult{text: text}
+							continue
+						}
+					}
+				}
+
+				// 3. Foreground window root element (e.g. Notepad / Win32 RichEdit).
+				if hwnd != 0 {
+					el = nil
+					if h, _, _ := syscall.SyscallN(uia.vtbl[6], uintptr(unsafe.Pointer(uia)), hwnd, uintptr(unsafe.Pointer(&el))); int32(h) >= 0 && el != nil {
+						if text, ok := uiaReadElementSelection(walker, el, int32(fgPID)); ok {
+							req.resp <- uiaResult{text: text}
+							continue
+						}
+					}
+				}
+
+				req.resp <- uiaResult{err: errSelectionUnavailable}
+			}
+		}()
+	})
+}
+
+func (winDesktop) warmUp() {
+	ensureUIAWorker()
+}
+
+func (winDesktop) selectedText() (string, error) {
+	ensureUIAWorker()
+	req := uiaRequest{resp: make(chan uiaResult, 1)}
+	timer := time.NewTimer(350 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case uiaReqCh <- req:
+	case <-timer.C:
+		return "", errSelectionUnavailable
+	}
+	select {
+	case res := <-req.resp:
+		if res.err != nil {
+			return "", res.err
+		}
+		return res.text, nil
+	case <-timer.C:
+		return "", errSelectionUnavailable
+	}
+}
 
 func (winDesktop) clipboardChangeCount() (int64, bool) {
 	seq, _, _ := procGetClipboardSequence.Call()
@@ -506,45 +795,48 @@ func (winDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, e
 	return formatOCRLines(lines), nil
 }
 
+type winMouseEvent struct {
+	down bool
+	pt   winPoint
+	at   time.Time
+}
+
 // Low-level mouse hook state (singleton while selection trigger is enabled).
 var (
+	winMyPID       = uint32(os.Getpid())
 	winMouseHookMu sync.Mutex
 	winMouseHookID atomic.Uintptr
-	winMouseEvents atomic.Pointer[chan string]
-	winMouseDblMs  atomic.Int64
-	winMouseDownPt winPoint // accessed only on the single hook OS thread
-	winMouseLastUp time.Time
-	winMouseLastPt winPoint
+	winMouseEvents atomic.Pointer[chan winMouseEvent]
 	winMouseCBOnce sync.Once
 	winMouseCB     uintptr
 )
+
+func winPointHitsOwnProcess(pt winPoint) bool {
+	hwnd, _, _ := procWindowFromPoint.Call(packWinPoint(pt))
+	if hwnd == 0 {
+		return false
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	return pid != 0 && pid == winMyPID
+}
 
 func winMouseHookProc(nCode int32, wParam uintptr, lParam unsafe.Pointer) uintptr {
 	if nCode >= 0 && lParam != nil {
 		info := (*winMSLLHookStruct)(lParam)
 		switch uint32(wParam) {
 		case wmLButtonDown:
-			winMouseDownPt = info.Pt
 			if chPtr := winMouseEvents.Load(); chPtr != nil {
 				select {
-				case *chPtr <- "press":
+				case *chPtr <- winMouseEvent{down: true, pt: info.Pt, at: time.Now()}:
 				default:
 				}
 			}
 		case wmLButtonUp:
-			now := time.Now()
-			dragDist := math.Hypot(float64(info.Pt.X-winMouseDownPt.X), float64(info.Pt.Y-winMouseDownPt.Y))
-			dblWindow := time.Duration(winMouseDblMs.Load()) * time.Millisecond
-			dbl := !winMouseLastUp.IsZero() && now.Sub(winMouseLastUp) <= dblWindow &&
-				math.Hypot(float64(info.Pt.X-winMouseLastPt.X), float64(info.Pt.Y-winMouseLastPt.Y)) <= 8
-			winMouseLastUp = now
-			winMouseLastPt = info.Pt
-			if dragDist > 6 || dbl {
-				if chPtr := winMouseEvents.Load(); chPtr != nil {
-					select {
-					case *chPtr <- "select":
-					default:
-					}
+			if chPtr := winMouseEvents.Load(); chPtr != nil {
+				select {
+				case *chPtr <- winMouseEvent{down: false, pt: info.Pt, at: time.Now()}:
+				default:
 				}
 			}
 		}
@@ -569,9 +861,9 @@ func (winDesktop) watchMouse(fn func(gesture string)) (func(), error) {
 	if dblMs == 0 || dblMs > 1000 {
 		dblMs = 500
 	}
-	winMouseDblMs.Store(int64(dblMs))
+	dblWindow := time.Duration(dblMs) * time.Millisecond
 
-	evCh := make(chan string, 32)
+	evCh := make(chan winMouseEvent, 32)
 	winMouseEvents.Store(&evCh)
 
 	tidCh := make(chan uint32, 1)
@@ -614,13 +906,56 @@ func (winDesktop) watchMouse(fn func(gesture string)) (func(), error) {
 
 	stopDispatch := make(chan struct{})
 	go func() {
+		var (
+			downSeen bool
+			downOwn  bool
+			downPt   winPoint
+			lastUp   time.Time
+			lastPt   winPoint
+		)
+		dispatch := func(gesture string) {
+			select {
+			case <-stopDispatch:
+				return
+			default:
+			}
+			mygo.RunOnMain(func() { fn(gesture) })
+		}
 		for {
 			select {
 			case <-stopDispatch:
 				return
-			case g := <-evCh:
-				gesture := g
-				mygo.RunOnMain(func() { fn(gesture) })
+			case ev := <-evCh:
+				if ev.down {
+					downSeen = true
+					if winPointHitsOwnProcess(ev.pt) {
+						downOwn = true
+						continue
+					}
+					downOwn = false
+					downPt = ev.pt
+					dispatch("press")
+					continue
+				}
+				if !downSeen {
+					continue
+				}
+				downSeen = false
+				if downOwn {
+					downOwn = false
+					continue
+				}
+				if winPointHitsOwnProcess(ev.pt) {
+					continue
+				}
+				dragDist := math.Hypot(float64(ev.pt.X-downPt.X), float64(ev.pt.Y-downPt.Y))
+				dbl := !lastUp.IsZero() && ev.at.Sub(lastUp) <= dblWindow &&
+					math.Hypot(float64(ev.pt.X-lastPt.X), float64(ev.pt.Y-lastPt.Y)) <= 8
+				lastUp = ev.at
+				lastPt = ev.pt
+				if dragDist > 6 || dbl {
+					dispatch("select")
+				}
 			}
 		}
 	}()

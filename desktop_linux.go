@@ -370,7 +370,27 @@ callDBus(%q, "/probe", %q, "Active", %q + payload);
 		return nil, false
 	}
 	scriptPath := f.Name()
-	defer os.Remove(scriptPath)
+	loadAttempted := false
+	defer func() {
+		if !loadAttempted {
+			_ = os.Remove(scriptPath)
+			return
+		}
+		// Unload and remove the temporary KWin script asynchronously so hotkey
+		// summon never blocks waiting for KWin teardown, and always unload even
+		// if loadScript timed out or ID parsing failed.
+		go func(path, plugin string) {
+			uCtx, uCancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			defer uCancel()
+			_ = exec.CommandContext(uCtx, "gdbus", "call", "--session",
+				"--dest", "org.kde.KWin",
+				"--object-path", "/Scripting",
+				"--method", "org.kde.kwin.Scripting.unloadScript",
+				plugin,
+			).Run()
+			_ = os.Remove(path)
+		}(scriptPath, tok)
+	}()
 	if _, err := f.WriteString(js); err != nil {
 		f.Close()
 		return nil, false
@@ -379,6 +399,7 @@ callDBus(%q, "/probe", %q, "Active", %q + payload);
 		return nil, false
 	}
 
+	loadAttempted = true
 	loadOut, err := exec.CommandContext(ctx, "gdbus", "call", "--session",
 		"--dest", "org.kde.KWin",
 		"--object-path", "/Scripting",
@@ -392,16 +413,6 @@ callDBus(%q, "/probe", %q, "Active", %q + payload);
 	if !ok {
 		return nil, false
 	}
-	defer func() {
-		uCtx, uCancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-		defer uCancel()
-		_ = exec.CommandContext(uCtx, "gdbus", "call", "--session",
-			"--dest", "org.kde.KWin",
-			"--object-path", "/Scripting",
-			"--method", "org.kde.kwin.Scripting.unloadScript",
-			tok,
-		).Run()
-	}()
 
 	// Plasma 6 runs scripts at /Scripting/Script<id>; Plasma 5 uses /<id>.
 	runErr := exec.CommandContext(ctx, "gdbus", "call", "--session",
@@ -638,7 +649,13 @@ func captureKWinArea(ctx context.Context, bounds mygo.Rectangle) ([]byte, error)
 	}()
 
 	waitErr := cmd.Wait()
-	res := <-readCh
+	var res readRes
+	select {
+	case res = <-readCh:
+	case <-cctx.Done():
+		_ = rPipe.Close()
+		return nil, cctx.Err()
+	}
 	if waitErr != nil {
 		return nil, fmt.Errorf("kwin CaptureArea: %w (%s)", waitErr, strings.TrimSpace(stderr.String()))
 	}
@@ -790,9 +807,8 @@ func capturePortalInteractive(ctx context.Context) ([]byte, error) {
 						if m := rePortalURI.FindStringSubmatch(line); len(m) >= 2 {
 							u, uerr := url.Parse(m[1])
 							if uerr == nil && u.Scheme == "file" {
-								p, _ := url.PathUnescape(u.Path)
-								data, derr := os.ReadFile(p)
-								_ = os.Remove(p)
+								data, derr := os.ReadFile(u.Path)
+								_ = os.Remove(u.Path)
 								return data, derr
 							}
 						}

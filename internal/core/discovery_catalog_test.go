@@ -226,3 +226,35 @@ func TestModelCatalogRefreshCacheSearchAndFastModels(t *testing.T) {
 		t.Fatalf("cached reload failed: %+v", hits2)
 	}
 }
+
+func TestRecommendedFastModelsQwenAndTokenBoundaries(t *testing.T) {
+	mc := newModelCatalog("", "", nil, true)
+	mc.providers = map[string]CatalogProvider{
+		"alibaba-cn": {
+			ID:   "alibaba-cn",
+			Name: "Alibaba (China)",
+			Models: []CatalogModel{
+				{ID: "MiniMax/MiniMax-M4", Name: "MiniMax-M4", ReleaseDate: "2026-12-03", Vision: true, InputCost: 0.748},
+				{ID: "MiniMax/MiniMax-M3.1-Flash", Name: "MiniMax-M3.1-Flash", ReleaseDate: "2026-10-19", Vision: true, InputCost: 0.149},
+				{ID: "qwen4-max", Name: "Qwen4 Max", ReleaseDate: "2026-11-16", Vision: true, InputCost: 1.497},
+				{ID: "qwen3.8-omni-flash", Name: "Qwen3.8 Omni Flash", ReleaseDate: "2026-09-17", Vision: true, InputCost: 0.113},
+				{ID: "qwen3.8-flash", Name: "Qwen3.8 Flash", ReleaseDate: "2026-08-26", Vision: true, InputCost: 0.118},
+			},
+		},
+		"google": {
+			ID:   "google",
+			Name: "Google",
+			Models: []CatalogModel{
+				{ID: "gemini-4-hydrogen", Name: "Gemini 4 Hydrogen", ReleaseDate: "2026-11-12", Vision: true, InputCost: 1.5},
+				{ID: "gemini-3.8-flash", Name: "Gemini 3.8 Flash", ReleaseDate: "2026-09-02", Vision: true, InputCost: 0.75},
+			},
+		},
+	}
+
+	if got := mc.RecommendedFastModels(KindQwen, ""); len(got) != 1 || got[0] != "qwen3.8-flash" {
+		t.Fatalf("RecommendedFastModels(KindQwen) = %v, want [qwen3.8-flash]", got)
+	}
+	if got := mc.RecommendedFastModels(KindGemini, ""); len(got) != 1 || got[0] != "gemini-3.8-flash" {
+		t.Fatalf("RecommendedFastModels(KindGemini) = %v, want [gemini-3.8-flash]", got)
+	}
+}

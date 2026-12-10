@@ -346,7 +346,11 @@ func (mc *modelCatalog) RecommendedFastModels(kind, catalogID string) []string {
 		cp, ok := mc.providers[cid]
 		mc.mu.RUnlock()
 		if ok && len(cp.Models) > 0 {
-			if pick := pickFastModelFromCatalog(cp.Models); pick != "" {
+			models := cp.Models
+			if catalogID == "" || catalogID == CatalogIDForKind(kind) {
+				models = filterFirstPartyModels(kind, models)
+			}
+			if pick := pickFastModelFromCatalog(models); pick != "" {
 				return []string{pick}
 			}
 		}
@@ -357,33 +361,75 @@ func (mc *modelCatalog) RecommendedFastModels(kind, catalogID string) []string {
 	return nil
 }
 
+func modelTokens(id string) []string {
+	return strings.FieldsFunc(strings.ToLower(id), func(r rune) bool {
+		return r == '-' || r == '_' || r == '/' || r == '.' || r == ':' || r == ' '
+	})
+}
+
+func hasAnyModelToken(tokens, targets []string) bool {
+	for _, tok := range tokens {
+		if slices.Contains(targets, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+func filterFirstPartyModels(kind string, models []CatalogModel) []CatalogModel {
+	var prefixes []string
+	switch kind {
+	case KindQwen:
+		prefixes = []string{"qwen"}
+	case KindDeepseek:
+		prefixes = []string{"deepseek"}
+	case KindAnthropic:
+		prefixes = []string{"claude"}
+	case KindGemini:
+		prefixes = []string{"gemini"}
+	case KindOpenAI:
+		prefixes = []string{"gpt", "o1", "o3", "o4"}
+	default:
+		return models
+	}
+	var matched []CatalogModel
+	for _, m := range models {
+		lid := strings.ToLower(strings.TrimSpace(m.ID))
+		for _, p := range prefixes {
+			if strings.HasPrefix(lid, p) {
+				matched = append(matched, m)
+				break
+			}
+		}
+	}
+	if len(matched) > 0 {
+		return matched
+	}
+	return models
+}
+
 func pickFastModelFromCatalog(models []CatalogModel) string {
 	fastTokens := []string{"flash", "luna", "haiku", "mini", "nano", "lite", "turbo", "fast"}
-	skipTokens := []string{"embed", "rerank", "tts", "whisper", "speech", "audio", "image", "video", "realtime", "transcribe", "moderation", "mt-"}
+	skipTokens := []string{
+		"embed", "embedding", "rerank", "tts", "whisper", "speech", "audio",
+		"asr", "omni", "image", "video", "realtime", "transcribe", "moderation",
+		"mt", "coder", "live", "research",
+	}
+	previewTokens := []string{"preview", "exp", "beta"}
 	var best *CatalogModel
 	bestScore := -1
 	for i := range models {
 		m := &models[i]
-		lid := strings.ToLower(m.ID)
-		skip := false
-		for _, bad := range skipTokens {
-			if strings.Contains(lid, bad) {
-				skip = true
-				break
-			}
-		}
-		if skip {
+		tokens := modelTokens(m.ID)
+		if hasAnyModelToken(tokens, skipTokens) {
 			continue
 		}
 		score := 0
-		for _, tok := range fastTokens {
-			if strings.Contains(lid, tok) {
-				score += 10
-				break
-			}
+		if hasAnyModelToken(tokens, fastTokens) {
+			score += 10
 		}
 		// Prefer clean canonical IDs over dated snapshots or preview suffixes.
-		if !strings.Contains(lid, "preview") && !strings.Contains(lid, "exp") && !strings.Contains(lid, "beta") {
+		if !hasAnyModelToken(tokens, previewTokens) {
 			score += 3
 		}
 		if m.Vision {

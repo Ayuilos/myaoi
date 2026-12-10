@@ -64,7 +64,7 @@ Download the latest build from **[GitHub Releases](https://github.com/ayuilos/my
 | Platform | Status | Notes |
 |---|---|---|
 | **macOS** (Apple Silicon & Intel) | **Full Support** | Global hotkeys, Accessibility selection capture & in-place replace, floating trigger icon, frozen-screen interactive capture overlay, offline Apple Vision OCR, AI Vision OCR, pre-send privacy masking, local History & Logs |
-| **Windows** (`amd64` & `arm64`) | **Full Support** | Global hotkeys (`Alt+M` / `Alt+Shift+M`), selection capture & in-place replace, frozen-screen interactive capture overlay, offline Windows OCR & AI Vision OCR, app blocklist picker |
+| **Windows** (`amd64` & `arm64`) | **Full Support** | Global hotkeys (`Alt+M` / `Alt+Shift+M`), UI Automation selection capture & floating selection trigger, in-place replace, frozen-screen interactive capture overlay, offline Windows OCR & AI Vision OCR, app blocklist picker |
 | **Linux** (`amd64` & `arm64`) | **Full Support** | Global hotkeys (X11 & Wayland portal), primary/clipboard selection capture, frozen-screen interactive capture overlay (KDE KWin / wlroots / X11; GNOME Wayland via interactive portal fallback), local Tesseract OCR & AI Vision OCR, X11 floating trigger, XDG app blocklist picker |
 
 > **macOS first-open tip**: Releases are currently self-signed (not Apple-notarized). If macOS warns that the app cannot be verified or appears damaged after dragging to `/Applications`, run once:

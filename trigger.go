@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"time"
 
@@ -31,6 +32,13 @@ func newTrigger(a *app) *trigger { return &trigger{a: a} }
 // gesture handles a gesture of the mouse in another app, on the main thread.
 func (t *trigger) gesture(g string) {
 	if g == "press" {
+		if t.win != nil && t.win.IsVisible() {
+			pt := mygo.Screen.CursorScreenPoint()
+			b := t.win.Bounds()
+			if pt.X >= b.X-2 && pt.X <= b.X+b.Width+2 && pt.Y >= b.Y-2 && pt.Y <= b.Y+b.Height+2 {
+				return
+			}
+		}
 		t.hide()
 		return
 	}
@@ -67,18 +75,30 @@ func (t *trigger) showAt(text string, preferClipboard bool, at mygo.Point) {
 	t.text = text
 	t.preferClipboard = preferClipboard
 	if t.win == nil {
+		// On Windows, MyGo uses WS_POPUP (avoiding Win32's 136x39 WS_CAPTION
+		// minimum size clamp) only when Frameless && !shadow && !resizable &&
+		// CornerRadius <= 0. Keep native CornerRadius + shadow on macOS while
+		// letting the transparent view draw the circular 30x30 badge elsewhere.
+		cornerRadius := triggerSize / 2
+		disableShadow := false
+		if runtime.GOOS != "darwin" {
+			cornerRadius = 0
+			disableShadow = true
+		}
 		t.win = mygo.NewWindow(mygo.WindowOptions{
-			Title:        appName(),
-			Panel:        true,
-			Hidden:       true,
-			Frameless:    true,
-			Transparent:  true,
-			DisableFocus: true,
-			AlwaysOnTop:  true,
-			CornerRadius: triggerSize / 2,
-			Width:        triggerSize,
-			Height:       triggerSize,
-			Content:      ui.View(t.view),
+			Title:         appName(),
+			Panel:         true,
+			Hidden:        true,
+			Frameless:     true,
+			Transparent:   true,
+			DisableResize: true,
+			DisableShadow: disableShadow,
+			DisableFocus:  true,
+			AlwaysOnTop:   true,
+			CornerRadius:  cornerRadius,
+			Width:         triggerSize,
+			Height:        triggerSize,
+			Content:       ui.View(t.view),
 		})
 	}
 	t.win.SetPosition(at.X+10, at.Y+14)

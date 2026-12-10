@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -60,9 +61,10 @@ type app struct {
 	desk                desktop
 	clip                clipboard
 
-	panel       *panel
-	panelWin    *mygo.Window
-	settingsWin *mygo.Window
+	panel          *panel
+	panelWin       *mygo.Window
+	panelWinAtomic atomic.Pointer[mygo.Window]
+	settingsWin    *mygo.Window
 	settings    *settingsState
 	historyWin  *mygo.Window
 	history     *historyState
@@ -304,15 +306,30 @@ func keysText(accel string) string {
 // queued callback runs, a newer mutation may already have landed, and applying
 // the stale one would make consecutive edits appear to bounce back.
 func (a *app) coreChanged(snap core.Snapshot) {
+	if pw := a.panelWinAtomic.Load(); pw != nil && !pw.IsDestroyed() {
+		pw.Update(func() {
+			latest := a.kernel.Snapshot()
+			a.applyPanelSnapshot(latest)
+			if sw := a.settingsWin; sw != nil && !sw.IsDestroyed() {
+				sw.Update(func() { a.applySettingsSnapshot(a.kernel.Snapshot()) })
+			}
+			if hw, hs := a.historyWin, a.history; hw != nil && !hw.IsDestroyed() && hs != nil {
+				hw.Update(func() {
+					if a.historyWin == hw && !hw.IsDestroyed() && a.history == hs {
+						hs.refresh(a)
+					}
+				})
+			}
+			a.syncWindowThemes(latest.Config.Theme)
+		})
+		return
+	}
+
 	var panelPost, settingsPost func(func())
-	if a.panelWin != nil {
-		panelPost = a.panelWin.Update
-	} else if a.panel != nil && a.panel.post != nil {
+	if a.panel != nil && a.panel.post != nil {
 		panelPost = a.panel.post
 	}
-	if a.settingsWin != nil {
-		settingsPost = a.settingsWin.Update
-	} else if a.settings != nil && a.settings.post != nil {
+	if a.settings != nil && a.settings.post != nil {
 		settingsPost = a.settings.post
 	}
 
@@ -331,14 +348,6 @@ func (a *app) coreChanged(snap core.Snapshot) {
 	} else if panelPost == nil {
 		a.applySettingsSnapshot(a.kernel.Snapshot())
 	}
-	if hw, hs := a.historyWin, a.history; hw != nil && !hw.IsDestroyed() && hs != nil {
-		hw.Update(func() {
-			if a.historyWin == hw && !hw.IsDestroyed() && a.history == hs {
-				hs.refresh(a)
-			}
-		})
-	}
-	a.syncWindowThemes(snap.Config.Theme)
 }
 
 // syncWindowThemes applies an appearance change inside every real window.
@@ -917,6 +926,7 @@ func (a *app) ready() {
 		DisableResize: true,
 		Content:       ui.View(a.panelView),
 	})
+	a.panelWinAtomic.Store(a.panelWin)
 	a.lastPanelHeight = panelHeightCompact
 	a.panelWin.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
@@ -986,6 +996,14 @@ func (a *app) setUpMouse() {
 func (a *app) setUpAppMenu() {
 	if a.copyItem == nil {
 		a.copyItem = a.newCopyItem()
+	}
+	// Only macOS has a global top-of-screen menu bar; installing an application
+	// menu on Windows/Linux attaches a classic "Edit | Window" menu bar to every
+	// decorated window (onboarding, settings, history). Text-field shortcuts and
+	// panel smartCopy (panel.go ui.Shortcut Ctrl+C) work without it.
+	if runtime.GOOS != "darwin" {
+		mygo.App.SetMenu(nil)
+		return
 	}
 	edit := &mygo.MenuItem{Label: locales.MenuEdit(), Submenu: []*mygo.MenuItem{
 		{Role: mygo.RoleUndo}, {Role: mygo.RoleRedo}, mygo.Separator(),
