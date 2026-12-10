@@ -20,6 +20,18 @@ var (
 	pillShadow = s.Shadow(
 		s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(26, 22, 18, 0.10)},
 	)
+	scrollEdgeShadowStrong = s.LightDark(
+		s.RGBA(26, 22, 18, 0.16),
+		s.RGBA(0, 0, 0, 0.40),
+	)
+	scrollEdgeShadowMid = s.LightDark(
+		s.RGBA(26, 22, 18, 0.06),
+		s.RGBA(0, 0, 0, 0.15),
+	)
+	scrollEdgeSeam = s.LightDark(
+		s.RGBA(26, 22, 18, 0.10),
+		s.RGBA(255, 255, 255, 0.08),
+	)
 )
 
 func lightTheme() *ui.Theme {

@@ -108,6 +108,8 @@ describe("Myaoi website interactive flows", () => {
       DOWNLOAD_TARGETS["linux-deb-amd64"].cf
     )
     expect(screen.getByText(/sudo apt install/)).toBeTruthy()
+    expect(screen.getByText(/install\.sh/)).toBeTruthy()
+    expect(screen.queryByText(/Cloudflare/i)).toBeNull()
 
     await user.click(screen.getByRole("button", { name: "Fedora / RHEL (.rpm)" }))
     expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(

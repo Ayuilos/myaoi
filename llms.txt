@@ -1,7 +1,7 @@
 # Myaoi (喵译) — AI Usage & Reference Manual (`llms.txt`)
 
 > Website: https://myaoi.ayuilos.me (`https://myaoi.ayuilos.me/llms.txt`)
-> Downloads: https://myaoi-dl.ayuilos.me/ (Cloudflare primary mirror) · https://github.com/ayuilos/myaoi/releases (GitHub fallback)
+> Downloads: https://myaoi-dl.ayuilos.me/ (primary mirror; latest metadata at https://myaoi-dl.ayuilos.me/latest.json) · https://github.com/ayuilos/myaoi/releases (GitHub fallback)
 > Repository: https://github.com/ayuilos/myaoi
 > License: PolyForm Noncommercial 1.0.0 (free official binaries for personal & workplace use; commercial forks/repackaging prohibited; `Myaoi`/`喵译` & Book-Cat mascot reserved to `ayuilos`)
 > Purpose: Paste or link this document to any LLM so it can accurately answer how to install, configure, automate, or troubleshoot Myaoi.
@@ -24,18 +24,89 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
   - Requests go directly from the user's machine to the user's configured AI provider. There is no Myaoi cloud server, telemetry, or cloud history.
   - Optional local execution history is stored solely on disk in owner-only (`0600`) UTC monthly JSONL files (`history/YYYY-MM.jsonl`), automatically redacted of secrets/tokens (and masked PII when Pre-Send Privacy Masking is enabled), and strictly isolated behind `core.Admin` (never readable by external CLI/MCP).
 
-## 2. Installation & First Launch (macOS)
+## 2. Installation & First Launch
 
-1. Download the `.dmg` from the official website (https://myaoi.ayuilos.me — defaults to the fast Cloudflare R2 mirror `https://myaoi-dl.ayuilos.me/v<version>/`, with GitHub Releases `https://github.com/ayuilos/myaoi/releases` as fallback) and drag `Myaoi.app` to `/Applications`.
-2. **Unsigned / self-signed Gatekeeper notice**: If macOS says the app cannot be verified or appears damaged on first open, run once in Terminal:
+- **Release endpoints**:
+  - Primary mirror: `https://myaoi-dl.ayuilos.me/v<version>/` (programmatic latest-version JSON at `https://myaoi-dl.ayuilos.me/latest.json`).
+  - GitHub Releases fallback & stable `latest` redirect: `https://github.com/ayuilos/myaoi/releases/latest/download/`.
+  - Every release publishes `SHA256SUMS` alongside all installers and archives.
+
+### macOS (Full Support — Apple Silicon `arm64` & Intel `amd64`)
+
+1. **DMG installer (recommended)**: Download `myaoi-<version>-arm64.dmg` (Apple Silicon) or `myaoi-<version>-amd64.dmg` (Intel) from https://myaoi.ayuilos.me (`https://myaoi-dl.ayuilos.me/v<version>/` or GitHub Releases) and drag `Myaoi.app` to `/Applications`.
+2. **One-line install script (`install.sh`)**:
+   ```bash
+   curl -fsSL https://github.com/ayuilos/myaoi/releases/latest/download/install.sh | sh
+   ```
+   Auto-detects Apple Silicon (even under Rosetta), verifies the Ed25519 signature, installs `Myaoi.app` into `/Applications` (or `~/Applications`), and launches it. To uninstall while preserving settings and data:
+   ```bash
+   curl -fsSL https://github.com/ayuilos/myaoi/releases/latest/download/install.sh | sh -s -- --uninstall
+   ```
+3. **Unsigned / self-signed Gatekeeper notice**: If macOS says the app cannot be verified or appears damaged on first open, run once in Terminal (adjust the path to `~/Applications/Myaoi.app` if `install.sh` installed per-user):
    ```bash
    xattr -cr /Applications/Myaoi.app
    ```
-   Or right-click `Myaoi.app` → Open.
-3. **Permissions** (Settings › General › System Permissions, or Onboarding):
+   Or open System Settings › Privacy & Security › Open Anyway (or right-click `Myaoi.app` → Open).
+4. **Permissions** (Settings › General › System Permissions, or Onboarding):
    - **Accessibility (辅助功能)**: required to read selected text from other apps and replace text in place (`⌘↵`).
    - **Screen Recording (屏幕录制)**: required for the frozen-screen interactive screenshot overlay (`⌥⇧M`). Restart Myaoi after granting. When not yet granted, Myaoi automatically falls back to macOS's interactive `screencapture -i` picker.
    - **Stale permission fix**: If macOS System Settings shows Myaoi enabled but Myaoi still reports "Not Granted" (common after replacing an older ad-hoc build), select Myaoi in System Settings, click `-` to remove it, and re-add `/Applications/Myaoi.app`.
+
+### Linux (Experimental Preview — `amd64`/`x86_64` & `arm64`/`aarch64`)
+
+There are **two installation paths** on Linux:
+
+1. **Path 1 — User-space install script (`install.sh`, required for Arch Linux & other non-Debian/RPM distros; also works on any distro without root)**:
+   - **Arch Linux / Manjaro / EndeavourOS notice**: Myaoi does **not** currently publish a native Arch package (`.pkg.tar.zst` or AUR); Arch-based distro users must install via `install.sh`.
+   - **Online one-liner** (run as a **regular user, NOT `root`**; auto-detects `x86_64`/`aarch64`, verifies the Ed25519 signature via OpenSSL 3.0+, installs into `~/.local/myaoi.app`, and creates `~/.local/share/applications/myaoi.desktop`):
+     ```bash
+     curl -fsSL https://github.com/ayuilos/myaoi/releases/latest/download/install.sh | sh
+     ```
+   - **Local archive / mirror install** (recommended when GitHub is slow or OpenSSL < 3.0; note that passing a local archive skips `install.sh`'s online Ed25519 signature check, so verify `SHA256SUMS` first): download `SHA256SUMS`, `install.sh`, and `myaoi-<version>-linux-amd64.tar.gz` (or `linux-arm64.tar.gz`) from `https://myaoi-dl.ayuilos.me/v<version>/` (or GitHub Releases), then verify and install:
+     ```bash
+     curl -fsSL -O https://myaoi-dl.ayuilos.me/v<version>/SHA256SUMS
+     curl -fsSL -O https://myaoi-dl.ayuilos.me/v<version>/install.sh
+     curl -fsSL -O https://myaoi-dl.ayuilos.me/v<version>/myaoi-<version>-linux-amd64.tar.gz
+     sha256sum -c --ignore-missing SHA256SUMS
+     sh install.sh myaoi-<version>-linux-amd64.tar.gz
+     ```
+   - **Uninstall** (keeps user settings and data):
+     ```bash
+     curl -fsSL https://github.com/ayuilos/myaoi/releases/latest/download/install.sh | sh -s -- --uninstall
+     ```
+2. **Path 2 — Native distro packages (`.deb` / `.rpm`)**:
+   - **Debian / Ubuntu** (`amd64` / `arm64`): download `myaoi_<version>_amd64.deb` or `myaoi_<version>_arm64.deb` and run:
+     ```bash
+     sudo apt install ./myaoi_<version>_amd64.deb
+     ```
+   - **Fedora / RHEL / openSUSE** (`x86_64` / `aarch64`): download `myaoi-<version>-1.x86_64.rpm` or `myaoi-<version>-1.aarch64.rpm` and run:
+     ```bash
+     sudo dnf install ./myaoi-<version>-1.x86_64.rpm
+     ```
+     (On openSUSE: `sudo zypper install ./myaoi-<version>-1.x86_64.rpm`.)
+3. **Runtime dependency (`libwebkitgtk-6.0.so.4`)**: `install.sh` checks for WebKitGTK 6.0 automatically. If missing, install it with:
+   - Arch: `sudo pacman -S webkitgtk-6.0`
+   - Debian / Ubuntu: `sudo apt install libwebkitgtk-6.0-4`
+   - Fedora: `sudo dnf install webkitgtk6.0`
+   - openSUSE: `sudo zypper install libwebkitgtk-6_0-4`
+4. **Preview scope**: Native panel, AI providers, pipelines, and AI Vision OCR work (default shortcut `Alt+M`); OS-level selection capture and offline native OCR are stubs.
+
+### Windows (Experimental Preview — `amd64` & `arm64`)
+
+1. **Path 1 — Graphical `.exe` Installer (NSIS, recommended)**:
+   - Download `myaoi-setup-<version>-amd64.exe` (64-bit x86_64) or `myaoi-setup-<version>-arm64.exe` (ARM64) from https://myaoi.ayuilos.me (`https://myaoi-dl.ayuilos.me/v<version>/` or GitHub Releases).
+   - Double-click the `.exe` and follow the setup wizard (installs per-user to `%LOCALAPPDATA%\Programs\Myaoi` by default). Unattended silent install is also supported:
+     ```powershell
+     .\myaoi-setup-<version>-amd64.exe /S /D=C:\path\to\Myaoi
+     ```
+   - **Windows SmartScreen notice**: Because the installer is not commercially code-signed yet, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway**.
+2. **Path 2 — One-line PowerShell installer (`install.ps1`)**:
+   ```powershell
+   irm https://github.com/ayuilos/myaoi/releases/latest/download/install.ps1 | iex
+   ```
+   Auto-detects `amd64`/`arm64`, verifies SHA-256 against `SHA256SUMS`, quits any running instance, runs the `.exe` installer silently into `%LOCALAPPDATA%\Programs\Myaoi`, and launches Myaoi. To pull from the primary mirror instead of GitHub, set `$env:MYAOI_DOWNLOAD_URL = "https://myaoi-dl.ayuilos.me/v<version>/"` before invoking `install.ps1`.
+3. **Path 3 — Portable `.tar.gz` archive**: Download `myaoi-<version>-windows-amd64.tar.gz` or `myaoi-<version>-windows-arm64.tar.gz`, extract, and run `Myaoi.exe`.
+4. **Preview scope**: Native panel, AI providers, pipelines, and AI Vision OCR work (default shortcut `Alt+M`); OS-level selection capture and offline native OCR are stubs.
 
 ## 3. Panel Behavior, Screenshot Overlay & Keyboard Shortcuts
 
@@ -150,7 +221,7 @@ cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
 myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize"
 ```
 
-MCP stdio registration (Claude Desktop / MCP hosts):
+MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi.app/myaoi` from `install.sh` or `myaoi` from `.deb`/`.rpm`; on Windows use `%LOCALAPPDATA%\Programs\Myaoi\Myaoi.exe`):
 ```json
 {
   "mcpServers": {
@@ -173,4 +244,8 @@ Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe fl
 - **Selection not captured in certain apps**: Enable **Settings › General › Copy fallback when selection is unavailable** (briefly borrows and restores the clipboard), check **Settings › Advanced › App Blocklist** (includes an interactive macOS picker for running/installed apps with icons plus Finder `.app` selection), and confirm Accessibility permission is granted.
 - **Accessibility / Screen Recording stuck as "Not Granted"**: Remove Myaoi with `-` in macOS System Settings and re-add `/Applications/Myaoi.app`, then restart Myaoi.
 - **OCR returns empty text**: Ensure Screen Recording permission is granted, or switch OCR Engine to **AI Vision** with a vision-capable model in Settings › Providers & Models.
-- **Where is data stored (macOS)?**: `~/Library/Application Support/Myaoi/` (`config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models.dev.json`, `myaoi.sock`, `updater.json`).
+- **Where is data stored?**:
+  - **macOS**: `~/Library/Application Support/Myaoi/`
+  - **Linux**: `${XDG_CONFIG_HOME:-~/.config}/Myaoi/`
+  - **Windows**: `%AppData%\Myaoi\`
+  (Each holds `config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models.dev.json`, `myaoi.sock`, `updater.json`.)

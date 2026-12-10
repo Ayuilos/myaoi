@@ -1159,3 +1159,185 @@ func TestPanelFooterOCRShortcutReflectsBoundFlow(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestScrollOverflowStrength(t *testing.T) {
+	if l, r := scrollOverflowStrength(0, 0); l != 0 || r != 0 {
+		t.Fatalf("no overflow = (%v, %v), want (0, 0)", l, r)
+	}
+	if l, r := scrollOverflowStrength(0, 1); l != 0 || r != 0 {
+		t.Fatalf("epsilon overflow = (%v, %v), want (0, 0)", l, r)
+	}
+	if l, r := scrollOverflowStrength(0, 4); l != 0 || r < 0.45 {
+		t.Fatalf("small 4px clip = (%v, %v), want left=0 right>=0.45", l, r)
+	}
+	if l, r := scrollOverflowStrength(0, 80); l != 0 || r != 1 {
+		t.Fatalf("start of overflow = (%v, %v), want (0, 1)", l, r)
+	}
+	if l, r := scrollOverflowStrength(40, 80); l <= 0 || r <= 0 {
+		t.Fatalf("middle of overflow = (%v, %v), want both > 0", l, r)
+	}
+	if l, r := scrollOverflowStrength(80, 80); l != 1 || r != 0 {
+		t.Fatalf("end of overflow = (%v, %v), want (1, 0)", l, r)
+	}
+}
+
+func TestHeaderCompactControlsAndDefault4SlotsFit(t *testing.T) {
+	cfg := testConfig()
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	tt.Frame()
+	tt.Frame()
+
+	// Settings button is icon-only (<40 DIPs wide) while still accessible by label.
+	settingsRect, ok := tt.Find("设置")
+	if !ok {
+		t.Fatalf("missing 设置 button")
+	}
+	if settingsRect.W >= 40 {
+		t.Errorf("expected icon-only Settings button < 40 DIPs wide, got %.1f", settingsRect.W)
+	}
+
+	// Target language trigger shows compact code ("简中"), exposes full language
+	// name as its accessibility Value, and opens full-name popup.
+	accessValue := func(label string) string {
+		for _, n := range tt.Access().Nodes {
+			if n.Label == label {
+				return n.Value
+			}
+		}
+		return ""
+	}
+	if !tt.HasText("简中") {
+		t.Fatalf("expected compact target lang label 简中, got %q", tt.Texts())
+	}
+	if got := accessValue("目标语言"); got != "简体中文" {
+		t.Errorf("initial 目标语言 accessibility value = %q, want 简体中文", got)
+	}
+	langRect, ok := tt.Find("目标语言")
+	if !ok {
+		t.Fatalf("missing 目标语言 picker")
+	}
+	if langRect.W >= 80 {
+		t.Errorf("expected compact language picker < 80 DIPs wide, got %.1f", langRect.W)
+	}
+	if err := tt.Click("目标语言"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("English") || !tt.HasText("简体中文") {
+		t.Fatalf("expected full language names in popup, got %q", tt.Texts())
+	}
+	if err := tt.Click("English"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if h.a.panel.target.Peek() != "English" || !tt.HasText("EN") {
+		t.Fatalf("expected target=English with compact trigger EN, got target=%q texts=%q", h.a.panel.target.Peek(), tt.Texts())
+	}
+	if got := accessValue("目标语言"); got != "English" {
+		t.Errorf("updated 目标语言 accessibility value = %q, want English", got)
+	}
+
+	// Default 4 pinned slots should fit cleanly even while holding Cmd!
+	tt.HoldModifiers(ui.Cmd)
+	tt.Frame()
+	tt.Frame()
+	if maxX := h.a.panel.slotScroll.MaxX(); maxX > 1 {
+		t.Errorf("expected 4 default slots to fit with Cmd held, got maxX=%v", maxX)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestHeaderSlotStripOverflowFeedback(t *testing.T) {
+	cfg := testConfig()
+	cfg.PanelSlots = []core.PanelSlot{
+		{ID: "slot.1", Name: "快捷翻译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.2", Name: "学术润色", Kind: core.SlotKindFlow, FlowID: "builtin.rewrite", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.3", Name: "截图识别", Kind: core.SlotKindFlow, FlowID: "builtin.ocr", InputSource: core.SlotInputSource{Kind: core.InputScreenshot}, AllowOCRSwap: true},
+		{ID: "slot.4", Name: "双语对照摘要", Kind: core.SlotKindFlow, FlowID: "builtin.parallel_summary", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.5", Name: "中英邮件改写", Kind: core.SlotKindFlow, FlowID: "builtin.email", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.6", Name: "流水线库", Kind: core.SlotKindLibrary, InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	tt.Frame()
+	tt.Frame()
+
+	sc := h.a.panel.slotScroll
+	baseMaxX := sc.MaxX()
+	if baseMaxX <= 1 {
+		t.Fatalf("expected 6-slot header strip to overflow horizontally, got maxX=%v", baseMaxX)
+	}
+	if l, r := scrollOverflowStrength(sc.X(), baseMaxX); l != 0 || r <= 0 {
+		t.Fatalf("initial overflow strength = (%v, %v), want left=0 right>0", l, r)
+	}
+
+	// Scroll to middle: both left and right shadows active.
+	sc.ScrollTo(baseMaxX/2, 0)
+	tt.Frame()
+	tt.Frame()
+	if l, r := scrollOverflowStrength(sc.X(), sc.MaxX()); l <= 0 || r <= 0 {
+		t.Fatalf("mid-scroll strength (x=%v, maxX=%v) = (%v, %v), want both > 0", sc.X(), sc.MaxX(), l, r)
+	}
+
+	// Scroll to end: left shadow active, right shadow gone.
+	sc.ScrollTo(baseMaxX, 0)
+	tt.Frame()
+	tt.Frame()
+	if l, r := scrollOverflowStrength(sc.X(), sc.MaxX()); l <= 0 || r != 0 {
+		t.Fatalf("end-scroll strength (x=%v, maxX=%v) = (%v, %v), want left>0 right=0", sc.X(), sc.MaxX(), l, r)
+	}
+
+	// Reset to 0 and verify vertical & diagonal wheel over the slot strip scroll horizontally.
+	sc.ScrollTo(0, 0)
+	tt.Frame()
+	tt.Frame()
+	r, ok := tt.Find("快捷翻译")
+	if !ok {
+		t.Fatalf("could not locate first slot capsule bounds")
+	}
+	pt := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	tt.Scroll(pt, 0, 40)
+	tt.Frame()
+	tt.Frame()
+	afterVert := sc.X()
+	if afterVert <= 0 {
+		t.Fatalf("expected vertical wheel over slot strip to scroll horizontally, got x=%v", afterVert)
+	}
+	tt.Scroll(pt, 5, 40)
+	tt.Frame()
+	tt.Frame()
+	if sc.X() <= afterVert {
+		t.Fatalf("expected vertical-dominant diagonal scroll to advance x: before=%v after=%v", afterVert, sc.X())
+	}
+
+	// Holding Cmd widens the header badges and increases maxX; releasing restores it.
+	tt.HoldModifiers(ui.Cmd)
+	tt.Frame()
+	tt.Frame()
+	cmdMaxX := sc.MaxX()
+	if cmdMaxX <= baseMaxX {
+		t.Fatalf("expected Cmd-held badges to increase maxX: base=%v cmd=%v", baseMaxX, cmdMaxX)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+	tt.Frame()
+	if sc.MaxX() >= cmdMaxX {
+		t.Fatalf("expected releasing Cmd to shrink maxX back: cmd=%v after=%v", cmdMaxX, sc.MaxX())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

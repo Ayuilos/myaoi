@@ -175,16 +175,33 @@ jobs:
               ], check=True)
 
           base = f"https://myaoi-dl.ayuilos.me/{tag}"
+          asset_files = {
+              "macArm64": f"myaoi-{ver}-arm64.dmg",
+              "macAmd64": f"myaoi-{ver}-amd64.dmg",
+              "macTarArm64": f"myaoi-{ver}-darwin-arm64.tar.gz",
+              "macTarAmd64": f"myaoi-{ver}-darwin-amd64.tar.gz",
+              "winAmd64": f"myaoi-setup-{ver}-amd64.exe",
+              "winArm64": f"myaoi-setup-{ver}-arm64.exe",
+              "winTarAmd64": f"myaoi-{ver}-windows-amd64.tar.gz",
+              "winTarArm64": f"myaoi-{ver}-windows-arm64.tar.gz",
+              "linuxDeb": f"myaoi_{ver}_amd64.deb",
+              "linuxDebArm64": f"myaoi_{ver}_arm64.deb",
+              "linuxRpm": f"myaoi-{ver}-1.x86_64.rpm",
+              "linuxRpmArm64": f"myaoi-{ver}-1.aarch64.rpm",
+              "linuxTarAmd64": f"myaoi-{ver}-linux-amd64.tar.gz",
+              "linuxTarArm64": f"myaoi-{ver}-linux-arm64.tar.gz",
+              "installSh": "install.sh",
+              "installPs1": "install.ps1",
+              "checksums": "SHA256SUMS",
+          }
           latest = {
               "version": ver,
               "tag": tag,
               "baseUrl": base,
               "assets": {
-                  "macArm64": f"{base}/myaoi-{ver}-arm64.dmg",
-                  "macAmd64": f"{base}/myaoi-{ver}-amd64.dmg",
-                  "winAmd64": f"{base}/myaoi-setup-{ver}-amd64.exe",
-                  "linuxDeb": f"{base}/myaoi_{ver}_amd64.deb",
-                  "checksums": f"{base}/SHA256SUMS",
+                  key: f"{base}/{fname}"
+                  for key, fname in asset_files.items()
+                  if (src / fname).is_file()
               },
           }
           latest_path = src / "latest.json"

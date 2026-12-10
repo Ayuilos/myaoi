@@ -145,6 +145,8 @@ export interface Copy {
   dlWinStep3Desc: string
   dlLinuxStep1Title: string
   dlLinuxStep1Desc: string
+  dlLinuxScriptNote: string
+  dlLinuxCopyScript: string
   dlLinuxStep2Badge: string
   dlLinuxStep2Title: string
   dlLinuxStep2Desc: string
@@ -370,6 +372,8 @@ const zh: Copy = {
     "原生翻译面板、多 AI 服务商、自定义功能区与 AI 识图均已可用；跨应用划词自动抓取与系统离线识图仍在持续完善中。",
   dlLinuxStep1Title: "安装软件包",
   dlLinuxStep1Desc: "下载完成后，在下载目录打开终端运行下面一行命令即可安装或解压：",
+  dlLinuxScriptNote: "Arch Linux 或其他发行版（无原生安装包）可直接运行一键安装脚本：",
+  dlLinuxCopyScript: "复制安装脚本",
   dlLinuxStep2Badge: "预览版说明",
   dlLinuxStep2Title: "当前支持范围（按 Alt+M 呼出）",
   dlLinuxStep2Desc:
@@ -602,6 +606,9 @@ const en: Copy = {
   dlLinuxStep1Title: "Install the package",
   dlLinuxStep1Desc:
     "Open a terminal in your Downloads folder and run this command:",
+  dlLinuxScriptNote:
+    "On Arch Linux or other distros without native packages, run the one-line installer:",
+  dlLinuxCopyScript: "Copy script",
   dlLinuxStep2Badge: "Preview notes",
   dlLinuxStep2Title: "What works today (press Alt+M)",
   dlLinuxStep2Desc:

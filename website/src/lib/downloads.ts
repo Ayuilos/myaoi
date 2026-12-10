@@ -14,6 +14,8 @@ export const CF_DOWNLOAD_BASE =
   DEFAULT_CF_BASE
 
 export const GITHUB_RELEASE_BASE = "https://github.com/ayuilos/myaoi/releases"
+export const LINUX_INSTALL_SH_CMD =
+  "curl -fsSL https://github.com/ayuilos/myaoi/releases/latest/download/install.sh | sh"
 
 function cfAssetUrl(filename: string) {
   return `${CF_DOWNLOAD_BASE}/${RELEASE_TAG}/${filename}`

@@ -5,6 +5,7 @@ import { LLMS_TXT, XATTR_CMD } from "../lib/demoData"
 import {
   defaultTargetForOs,
   DOWNLOAD_TARGETS,
+  LINUX_INSTALL_SH_CMD,
   OS_TARGETS,
   triggerFileDownload,
 } from "../lib/downloads"
@@ -220,6 +221,18 @@ export function DownloadPage() {
                       </div>
                     )}
                   </Show>
+                  <p class="download-step-desc" style="margin-top: 12px;">
+                    {copy().dlLinuxScriptNote}
+                  </p>
+                  <div class="download-cmd-box">
+                    <code class="download-cmd-code">{LINUX_INSTALL_SH_CMD}</code>
+                    <Button
+                      class="btn btn-sm"
+                      onClick={() => copyText(LINUX_INSTALL_SH_CMD, copy().toastCopiedCmd)}
+                    >
+                      <span>{copy().dlLinuxCopyScript}</span>
+                    </Button>
+                  </div>
                 </div>
               </li>
 

@@ -65,6 +65,9 @@ var (
 	resultBox        = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
 	ocrReadyStrip    = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(10), s.Align(s.Center))
 	settingsGhostBtn = s.Of(s.FontSize(12), s.NoShrink(true), s.Gap(5), s.Padding(4, 8), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
+	langTrigger      = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Padding(4, 7), s.Radius(8), s.FontSize(12), s.NoShrink(true), s.Background(s.Palette.Surface.Alpha(0.70)), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.BorderStrong)), s.Pressed(s.Background(s.Palette.SurfacePressed)))
+	langMenu         = s.Of(s.Padding(4), s.Radius(8), s.MinWidth(148), s.Overflow(s.Scroll), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.16)}))
+	langOption       = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Padding(4, 8), s.MinHeight(24), s.Radius(5), s.FontSize(12), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover)), s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
 	smallLogo        = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
 	footer           = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center))
 	hint             = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
@@ -250,6 +253,7 @@ type panel struct {
 	search      *ui.TextInputElement
 	list        *ui.ListElement[core.Flow, string]
 	shown       *ui.Memo[[]core.Flow]
+	slotScroll  *ui.ScrollState
 	post        func(func())
 	clip        ui.Clipboard
 	readClip    func() string
@@ -310,6 +314,7 @@ func newPanel(cfg config) *panel {
 		privacyShowMasked: ui.NewSignal(false),
 		privacyAllowToast: ui.NewSignal(""),
 		sessions:          map[string]*slotSession{},
+		slotScroll:        ui.NewScrollState(),
 	}
 	p.post = func(fn func()) { fn() }
 	return p
@@ -1428,6 +1433,137 @@ func (a *app) panelView() {
 	})
 }
 
+func scrollOverflowStrength(x, maxX float32) (left, right float32) {
+	const (
+		eps  = 1.0
+		ramp = 15.0
+	)
+	if maxX <= eps {
+		return 0, 0
+	}
+	edgeStrength := func(dist float32) float32 {
+		if dist <= eps {
+			return 0
+		}
+		return 0.45 + 0.55*min((dist-eps)/ramp, 1)
+	}
+	return edgeStrength(x), edgeStrength(maxX - x)
+}
+
+func compactTargetLangLabel(lang string) string {
+	switch lang {
+	case "简体中文":
+		return "简中"
+	case "繁體中文":
+		return "繁中"
+	case "English":
+		return "EN"
+	case "日本語":
+		return "JA"
+	case "한국어":
+		return "KO"
+	case "Français":
+		return "FR"
+	case "Deutsch":
+		return "DE"
+	case "Español":
+		return "ES"
+	default:
+		return lang
+	}
+}
+
+func targetLangPicker(p *panel) {
+	sel := ui.SelectBase(p.target)
+	sel.Trigger.Label(locales.PanelTargetLang).Value(p.target).Tooltip(p.target).Style(langTrigger).Children(func() {
+		ui.Text(func() string {
+			return compactTargetLangLabel(p.target.Get())
+		}).Style(s.SingleLine(true), s.MaxWidth(64))
+		ui.Icon(iconChevronDown).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+	})
+	sel.Popup(func(popup ui.Element) {
+		popup.Style(langMenu)
+		for _, opt := range p.targetLangs.Peek() {
+			o := opt
+			sel.Item(o).Label(o).Style(langOption).Children(func() {
+				ui.Text(func() string {
+					if p.target.Get() == o {
+						return "✓"
+					}
+					return ""
+				}).Style(s.Width(12), s.NoShrink(true))
+				ui.Text(o).Style(s.NoWrap(true))
+			})
+		}
+	})
+}
+
+func paintHorizontalScrollShadow(pt *ui.Painter, r ui.Rect, leftAlpha, rightAlpha float32) {
+	shadowW := min(float32(16), r.W/5)
+	shadowY := r.Y + 2
+	shadowH := max(r.H-4, 0)
+	if r.W <= 2 || shadowH <= 0 {
+		return
+	}
+	paintEdge := func(xEdge, xShadow, angle, alpha float32) {
+		pt.FillGradient(
+			ui.Rect{X: xShadow, Y: shadowY, W: shadowW, H: shadowH},
+			ui.LinearGradient{
+				Angle: angle,
+				Stops: []ui.GradientStop{
+					{Color: scrollEdgeShadowStrong.Alpha(alpha), At: 0},
+					{Color: scrollEdgeShadowMid.Alpha(alpha), At: 0.35},
+					{Color: scrollEdgeShadowMid.Alpha(0), At: 1},
+				},
+			},
+			0,
+		)
+		pt.FillGradient(
+			ui.Rect{X: xEdge, Y: shadowY, W: 1, H: shadowH},
+			ui.LinearGradient{
+				Angle: 180,
+				Stops: []ui.GradientStop{
+					{Color: scrollEdgeSeam.Alpha(0), At: 0},
+					{Color: scrollEdgeSeam.Alpha(alpha), At: 0.2},
+					{Color: scrollEdgeSeam.Alpha(alpha), At: 0.8},
+					{Color: scrollEdgeSeam.Alpha(0), At: 1},
+				},
+			},
+			0,
+		)
+	}
+	if leftAlpha > 0 {
+		paintEdge(r.X, r.X, 90, leftAlpha)
+	}
+	if rightAlpha > 0 {
+		paintEdge(r.X+r.W-1, r.X+r.W-shadowW, 270, rightAlpha)
+	}
+}
+
+func applyScrollEdgeMask(el ui.Element, width, leftAlpha, rightAlpha float32) {
+	if leftAlpha <= 0 && rightAlpha <= 0 {
+		el.Mask()
+		return
+	}
+	w := width
+	if w < 40 {
+		w = 240
+	}
+	leftFrac := min(float32(18)/w, 0.14) * leftAlpha
+	rightFrac := min(float32(18)/w, 0.14) * rightAlpha
+	solid := s.RGB(0, 0, 0)
+	stops := make([]ui.GradientStop, 0, 4)
+	stops = append(stops, ui.GradientStop{Color: solid.Alpha(1 - 0.78*leftAlpha), At: 0})
+	if leftFrac > 0 {
+		stops = append(stops, ui.GradientStop{Color: solid, At: leftFrac})
+	}
+	if rightFrac > 0 {
+		stops = append(stops, ui.GradientStop{Color: solid, At: 1 - rightFrac})
+	}
+	stops = append(stops, ui.GradientStop{Color: solid.Alpha(1 - 0.78*rightAlpha), At: 1})
+	el.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 90, Stops: stops}})
+}
+
 func (a *app) headerView() {
 	p := a.panel
 	c := ui.Current()
@@ -1439,11 +1575,35 @@ func (a *app) headerView() {
 		}
 		return core.PanelSlot{}, -1, false
 	}
+	var slotWrapEl, slotStripEl ui.Element
+	var curX, curMaxX, leftFade, rightFade float32
 	ui.Row().Style(header).Children(func() {
 		ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
 		// Horizontally scrollable functional slot strip so 1..9 slots never
 		// push right-hand controls (target language & Settings) off-screen.
-		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+		ui.Row().Ref(&slotWrapEl).Style(s.Grow(1), s.Width(0), s.Align(s.Center)).DrawOver(func(pt *ui.Painter, r ui.Rect) {
+			paintHorizontalScrollShadow(pt, r, leftFade, rightFade)
+		}).Children(func() {
+			ui.Row().Ref(&slotStripEl).TrackScroll(p.slotScroll).Style(
+				s.Direction(s.Horizontal), s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX),
+			).Scrollbars(false).OnScroll(func(ev ui.ScrollEvent) bool {
+				absDY, absDX := ev.DY, ev.DX
+				if absDY < 0 {
+					absDY = -absDY
+				}
+				if absDX < 0 {
+					absDX = -absDX
+				}
+				if absDY > absDX && curMaxX > 0.5 {
+					next := max(0, min(curX+ev.DY, curMaxX))
+					if next != curX {
+						curX = next
+						p.slotScroll.ScrollTo(next, 0)
+						return true
+					}
+				}
+				return false
+			}).Children(func() {
 			// Ephemeral shortcut tab (Option 1A) appears FIRST so it is always
 			// visible even when the user has 7–9 pinned tabs.
 			ui.Show(func() bool { return p.ephemeralFlowID.Get() != "" }, func() {
@@ -1507,6 +1667,7 @@ func (a *app) headerView() {
 					})
 				}).OnClick(func() { a.selectSlot(slotID) })
 			})
+			})
 		})
 		ui.Show(func() bool {
 			sl, ok := p.activeSlot()
@@ -1519,9 +1680,9 @@ func (a *app) headerView() {
 			f, ok := p.activeFlow()
 			return ok && core.FlowUsesRuntimeTargetLang(f)
 		}, func() {
-			ui.Select(p.target, p.targetLangs.Get).Label(locales.PanelTargetLang).Style(s.MinWidth(88), s.MaxWidth(150), s.FontSize(12), s.NoShrink(true))
+			targetLangPicker(p)
 		})
-		ui.Button("").Label(locales.PanelHistoryBtn).Style(s.Dynamic(func() s.Attr {
+		ui.Button("").Label(locales.PanelHistoryBtn).Tooltip(locales.PanelHistoryBtn).Style(s.Dynamic(func() s.Attr {
 			if p.historyOpen.Get() {
 				return s.Of(settingsGhostBtn, s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderColor(s.Palette.Accent.Alpha(0.45)), s.BorderWidth(1), s.TextColor(s.Palette.Accent))
 			}
@@ -1532,13 +1693,25 @@ func (a *app) headerView() {
 				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyY)).Style(kbdBadge)
 			})
 		}).OnClick(a.toggleQuickHistory)
-		ui.Button("").Label(locales.PanelSettings).Style(settingsGhostBtn).Children(func() {
+		ui.Button("").Label(locales.PanelSettings).Tooltip(locales.PanelSettings).Style(settingsGhostBtn).Children(func() {
 			btnIcon(iconSettings)
-			ui.Text(locales.PanelSettings).Style(s.NoWrap(true), s.MaxLines(1))
 			ui.Show(func() bool { return cmdHeld(c) }, func() {
 				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyComma)).Style(kbdBadge)
 			})
 		}).OnClick(func() { a.openSettings(tabGeneral, "") })
+	})
+	stripSize := slotStripEl.Size()
+	var maskWidth float32
+	ui.Effect(func() {
+		x, maxX := p.slotScroll.X(), p.slotScroll.MaxX()
+		w := stripSize.Get().Width
+		curX, curMaxX = x, maxX
+		l, r := scrollOverflowStrength(x, maxX)
+		if l != leftFade || r != rightFade || (w != maskWidth && (l > 0 || r > 0)) {
+			leftFade, rightFade, maskWidth = l, r, w
+			applyScrollEdgeMask(slotStripEl, w, l, r)
+			slotWrapEl.Repaint()
+		}
 	})
 	ui.Watch(p.target.Get, func(t, prev string) {
 		if t != a.config().TargetLang {
