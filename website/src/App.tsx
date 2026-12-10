@@ -1,0 +1,168 @@
+import { Button } from "@ui-sdk/solid/button"
+import { Toast, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast"
+import { createEffect, createSignal, Show } from "solid-js"
+import { AgentAndFooterSection } from "./components/AgentAndFooterSection"
+import { BookCatMark } from "./components/BookCatMark"
+import { FreezeOcrAndTraceSection } from "./components/FreezeOcrAndTraceSection"
+import { FreezeOcrOverlay } from "./components/FreezeOcrOverlay"
+import { Header } from "./components/Header"
+import { HeroPlayground } from "./components/HeroPlayground"
+import { PipelineStudioSection } from "./components/PipelineStudioSection"
+import { PrivacyXRaySection } from "./components/PrivacyXRaySection"
+import { SpotlightDialog } from "./components/SpotlightDialog"
+import {
+  applyThemeToDom,
+  copy,
+  freezeOpen,
+  openSpotlightWith,
+  replaceActiveHeroSentence,
+  setFreezeOpen,
+  setSpotlightOpen,
+  setSpotlightTab,
+  slotOrder,
+  spotlightOpen,
+  theme,
+  toaster,
+} from "./lib/store"
+
+export function App() {
+  const [selectionPopup, setSelectionPopup] = createSignal<{
+    text: string
+    x: number
+    y: number
+  } | null>(null)
+
+  createEffect(
+    () => theme(),
+    (currentTheme) => {
+      applyThemeToDom(currentTheme)
+    }
+  )
+
+  createEffect(
+    () => true,
+    () => {
+      const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const inEditable =
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "INPUT" ||
+        target?.isContentEditable
+
+      if (event.altKey && event.shiftKey && event.code === "KeyM") {
+        event.preventDefault()
+        setSpotlightOpen(false)
+        setFreezeOpen((open) => !open)
+        return
+      }
+
+      if (event.altKey && !event.shiftKey && event.code === "KeyM") {
+        event.preventDefault()
+        if (freezeOpen()) setFreezeOpen(false)
+        const selected = window.getSelection?.()?.toString().trim() ?? ""
+        if (spotlightOpen() && !selected) {
+          setSpotlightOpen(false)
+        } else {
+          openSpotlightWith(selected || undefined)
+        }
+        return
+      }
+
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && spotlightOpen()) {
+        event.preventDefault()
+        replaceActiveHeroSentence()
+        setSpotlightOpen(false)
+        return
+      }
+
+      if ((event.metaKey || event.ctrlKey) && !inEditable && ["1", "2", "3", "4"].includes(event.key)) {
+        const idx = Number(event.key) - 1
+        const slot = slotOrder()[idx]
+        if (slot && spotlightOpen()) {
+          event.preventDefault()
+          setSpotlightTab(slot)
+        }
+        return
+      }
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y" && !inEditable) {
+        event.preventDefault()
+        document.getElementById("session-trace")?.scrollIntoView({ behavior: "smooth" })
+      }
+    }
+
+    const onMouseUp = () => {
+      const sel = window.getSelection?.()
+      const text = sel?.toString().trim() ?? ""
+      if (!sel || text.length < 4 || sel.rangeCount === 0) {
+        setSelectionPopup(null)
+        return
+      }
+      const rect = sel.getRangeAt(0).getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) {
+        setSelectionPopup(null)
+        return
+      }
+      setSelectionPopup({
+        text: text.slice(0, 280),
+        x: Math.max(80, Math.min(window.innerWidth - 80, rect.left + rect.width / 2)),
+        y: Math.max(64, rect.top),
+      })
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    document.addEventListener("mouseup", onMouseUp)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("mouseup", onMouseUp)
+      toaster.dismiss()
+    }
+  }
+  )
+
+  return (
+    <div class="site-shell">
+      <Header />
+
+      <main>
+        <HeroPlayground />
+        <PipelineStudioSection />
+        <PrivacyXRaySection />
+        <FreezeOcrAndTraceSection />
+        <AgentAndFooterSection />
+      </main>
+
+      <Show when={selectionPopup()}>
+        {(popup) => (
+          <Button
+            class="selection-floater"
+            style={{ left: `${popup().x}px`, top: `${popup().y}px` }}
+            aria-label={copy().floatingTriggerLabel}
+            onClick={() => {
+              const text = popup().text
+              setSelectionPopup(null)
+              openSpotlightWith(text, "translate")
+            }}
+          >
+            <BookCatMark />
+            <span>{copy().tabTranslate}</span>
+          </Button>
+        )}
+      </Show>
+
+      <SpotlightDialog />
+      <FreezeOcrOverlay />
+
+      <ToastRegion toaster={toaster}>
+        {() => (
+          <Toast class="site-toast">
+            <div>
+              <ToastTitle />
+              <ToastDescription />
+            </div>
+          </Toast>
+        )}
+      </ToastRegion>
+    </div>
+  )
+}

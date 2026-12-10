@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — Time-Freeze Screenshot OCR (⌥⇧M)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#00201d",
+            "secondary-fixed-dim": "#f2baa6",
+            "outline": "#a38c84",
+            "on-primary-container": "#551700",
+            "on-secondary-container": "#e3ac99",
+            "error": "#ffb4ab",
+            "surface-bright": "#39393d",
+            "on-error-container": "#ffdad6",
+            "on-secondary-fixed-variant": "#643d2f",
+            "tertiary-fixed-dim": "#62d9cb",
+            "on-primary": "#5b1b01",
+            "surface-container-low": "#1b1b1f",
+            "on-primary-fixed-variant": "#793013",
+            "on-surface-variant": "#dbc1b9",
+            "primary-container": "#d97a57",
+            "inverse-on-surface": "#303034",
+            "on-tertiary-fixed-variant": "#005049",
+            "on-surface": "#e4e1e7",
+            "on-secondary": "#4a271a",
+            "tertiary": "#62d9cb",
+            "on-background": "#e4e1e7",
+            "secondary-container": "#673f31",
+            "primary-fixed-dim": "#ffb59b",
+            "surface-container-lowest": "#0e0e12",
+            "error-container": "#93000a",
+            "surface": "#131317",
+            "surface-dim": "#131317",
+            "inverse-surface": "#e4e1e7",
+            "primary": "#ffb59b",
+            "on-tertiary-container": "#00332e",
+            "secondary-fixed": "#ffdbcf",
+            "surface-tint": "#ffb59b",
+            "tertiary-container": "#1aa598",
+            "on-tertiary": "#003732",
+            "background": "#131317",
+            "on-error": "#690005",
+            "outline-variant": "#55433d",
+            "primary-fixed": "#ffdbcf",
+            "secondary": "#f2baa6",
+            "surface-container-high": "#2a2a2e",
+            "on-primary-fixed": "#380d00",
+            "inverse-primary": "#974728",
+            "on-secondary-fixed": "#311307",
+            "surface-container": "#1f1f23",
+            "surface-variant": "#353439",
+            "surface-container-highest": "#353439",
+            "tertiary-fixed": "#80f6e7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC",
+              "sans-serif"
+            ],
+            "mono": [
+              "JetBrains Mono",
+              "monospace"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .selection-scrim {
+      box-shadow: 0 0 0 9999px rgba(14, 14, 18, 0.78);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-fixed overflow-hidden h-screen w-screen relative">
+<!-- 1. FROZEN WEBSITE BACKDROP -->
+<div class="relative w-full h-full flex flex-col justify-between bg-surface" id="frozen-website">
+<!-- Top Navigation Bar -->
+<header class="w-full px-12 py-5 flex items-center justify-between bg-surface/80 backdrop-blur-xl z-0">
+<div class="flex items-center gap-3">
+<!-- Simplified Open-Book Cat Logo Mark -->
+<svg class="shrink-0" fill="none" height="28" viewbox="0 0 32 32" width="28" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat Ears -->
+<path d="M6 11L9 5L14 9" fill="#d97a57"></path>
+<path d="M26 11L23 5L18 9" fill="#d97a57"></path>
+<!-- Terracotta Book Cover -->
+<rect fill="#d97a57" height="17" rx="3" width="24" x="4" y="9"></rect>
+<!-- Cream Pages -->
+<path d="M6.5 11.5C6.5 10.9477 6.94772 10.5 7.5 10.5H15.5V23.5H7.5C6.94772 23.5 6.5 23.0523 6.5 22.5V11.5Z" fill="#ffdbcf"></path>
+<path d="M16.5 10.5H24.5C25.0523 10.5 25.5 10.9477 25.5 11.5V22.5C25.5 23.0523 25.0523 23.5 24.5 23.5H16.5V10.5Z" fill="#ffdbcf"></path>
+<!-- Spine & Minimalist Whiskers/Eyes -->
+<line stroke="#551700" stroke-width="1.2" x1="16" x2="16" y1="10.5" y2="23.5"></line>
+<circle cx="11" cy="16" fill="#551700" r="1.1"></circle>
+<circle cx="21" cy="16" fill="#551700" r="1.1"></circle>
+</svg>
+<span class="text-base font-bold tracking-tight text-on-surface">Myaoi <span class="font-medium text-on-surface-variant ml-0.5">喵译</span></span>
+</div>
+<nav class="hidden md:flex items-center gap-8 text-sm text-on-surface-variant">
+<a class="hover:text-on-surface transition-colors" href="#">核心特性</a>
+<a class="hover:text-on-surface transition-colors" href="#">本地模型</a>
+<a class="hover:text-on-surface transition-colors" href="#">更新日志</a>
+<a class="hover:text-on-surface transition-colors" href="#">定价</a>
+</nav>
+<div class="flex items-center gap-3">
+<button class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container-high text-on-surface border border-outline-variant/40 flex items-center gap-2">
+<span>截图 OCR 演示</span>
+<kbd class="px-1.5 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant font-mono text-[11px]">⌥⇧M</kbd>
+</button>
+<button class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-on-primary-fixed">
+          下载 macOS 版
+        </button>
+</div>
+</header>
+<!-- Main Landing Page Hero Content -->
+<main class="flex-1 max-w-[1280px] w-full mx-auto px-12 grid grid-cols-12 gap-12 items-center pb-12">
+<!-- Left Column: Hero Headline -->
+<div class="col-span-5 flex flex-col gap-6">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container border border-outline-variant/40 w-fit">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="text-xs font-medium text-on-surface-variant">v2.4 · 端侧视觉识别引擎已就绪</span>
+</div>
+<h1 class="text-5xl font-bold tracking-tight text-on-surface leading-[1.15]">
+          定格屏幕任意角落，<br/>
+<span class="text-primary">瞬时</span>读懂外文世界。
+        </h1>
+<p class="text-base text-on-surface-variant leading-relaxed max-w-md">
+          专为开发者与研究者打造的桌面级轻量翻译工具。按下 <span class="font-mono text-on-surface bg-surface-container-high px-1.5 py-0.5 rounded text-xs">⌥⇧M</span> 冻结当前画面，精准框选图表、代码或 PDF 公式，毫秒级完成本地 OCR 与双语对照。
+        </p>
+<div class="flex items-center gap-4 pt-2">
+<button class="px-6 py-3 rounded-xl bg-primary-container text-on-primary-fixed font-semibold text-sm flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>免费下载 (Apple Silicon)</span>
+</button>
+<button class="px-5 py-3 rounded-xl bg-surface-container text-on-surface font-medium text-sm border border-outline-variant/40 flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">play_circle</span>
+<span>体验实时截屏翻译</span>
+</button>
+</div>
+<div class="flex items-center gap-6 pt-4 text-xs text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary">verified_user</span>
+<span>100% 本地离线推理</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary">bolt</span>
+<span>&lt; 40ms 唤醒延迟</span>
+</div>
+</div>
+</div>
+<!-- Right Column: English Architecture Diagram / Slide Snippet Card -->
+<div class="col-span-7 flex justify-end">
+<div class="w-full max-w-[600px] rounded-2xl bg-surface-container border border-outline-variant/50 p-6 shadow-2xl">
+<!-- Slide Header -->
+<div class="flex items-center justify-between pb-4 mb-5 border-b border-outline-variant/30">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+<span class="ml-2 text-xs font-mono text-on-surface-variant">architecture-overview.slide</span>
+</div>
+<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant">FIG 2.1</span>
+</div>
+<!-- English Architecture Diagram (Target of the Illuminated Cutout) -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5" id="diagram-target">
+<div class="flex items-center justify-between mb-4">
+<span class="text-xs font-mono uppercase tracking-wider text-primary font-semibold">Local-First Pipeline</span>
+<span class="text-[11px] font-mono text-on-surface-variant">Zero-Knowledge Sync</span>
+</div>
+<!-- Architecture Nodes -->
+<div class="grid grid-cols-3 gap-3 items-center">
+<!-- Node 1 -->
+<div class="p-3 rounded-lg bg-surface-container-high border border-outline-variant/40 flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-primary">desktop_mac</span>
+<span>Client Capture</span>
+</div>
+<p class="text-[11px] font-mono text-on-surface-variant leading-tight">CGDisplayStream<br/>Frame Buffer</p>
+</div>
+<!-- Node 2 -->
+<div class="p-3 rounded-lg bg-surface-container-high border border-primary-container/50 flex flex-col gap-1 relative">
+<div class="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-tertiary">memory</span>
+<span>Vision OCR</span>
+</div>
+<p class="text-[11px] font-mono text-on-surface-variant leading-tight">Apple Neural Engine<br/>Layout Parser</p>
+</div>
+<!-- Node 3 -->
+<div class="p-3 rounded-lg bg-surface-container-high border border-outline-variant/40 flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-primary">lock</span>
+<span>Local Vault</span>
+</div>
+<p class="text-[11px] font-mono text-on-surface-variant leading-tight">SQLite + AES-256<br/>Offline Cache</p>
+</div>
+</div>
+<!-- Bottom Status Line -->
+<div class="mt-4 pt-3 border-t border-outline-variant/20 flex items-center justify-between text-[11px] font-mono text-on-surface-variant">
+<span>[Client] ──▶ [ANE Inference] ──▶ [Local Vault (AES-256)]</span>
+<span class="text-tertiary">● 18ms</span>
+</div>
+</div>
+<!-- Extra Slide Footer -->
+<div class="mt-4 flex items-center justify-between text-xs text-on-surface-variant">
+<span>All biometric &amp; screen buffers remain strictly in volatile memory.</span>
+<span class="font-mono">2 / 14</span>
+</div>
+</div>
+</div>
+</main>
+<!-- Subtle Bottom Footer -->
+<footer class="w-full px-12 py-4 flex items-center justify-between text-xs text-on-surface-variant/60">
+<span>© 2025 Myaoi 喵译. Crafted for calm focus.</span>
+<span class="font-mono">macOS 14.0+ · Universal Binary</span>
+</footer>
+</div>
+<!-- 2. TOP-CENTER FLOATING BRANDED CAPTURE HUD -->
+<div class="fixed top-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-4 px-3.5 py-2 rounded-full bg-surface-container/90 backdrop-blur-xl border border-outline-variant/50 shadow-2xl" id="capture-hud">
+<!-- Minimal Open-Book Cat Logo Mark -->
+<div class="flex items-center gap-2 pl-1 pr-2 border-r border-outline-variant/40">
+<svg fill="none" height="22" viewbox="0 0 32 32" width="22" xmlns="http://www.w3.org/2000/svg">
+<path d="M6 11L9 5L14 9" fill="#d97a57"></path>
+<path d="M26 11L23 5L18 9" fill="#d97a57"></path>
+<rect fill="#d97a57" height="17" rx="3" width="24" x="4" y="9"></rect>
+<path d="M6.5 11.5C6.5 10.9477 6.94772 10.5 7.5 10.5H15.5V23.5H7.5C6.94772 23.5 6.5 23.0523 6.5 22.5V11.5Z" fill="#ffdbcf"></path>
+<path d="M16.5 10.5H24.5C25.0523 10.5 25.5 10.9477 25.5 11.5V22.5C25.5 23.0523 25.0523 23.5 24.5 23.5H16.5V10.5Z" fill="#ffdbcf"></path>
+<line stroke="#551700" stroke-width="1.2" x1="16" x2="16" y1="10.5" y2="23.5"></line>
+</svg>
+<span class="text-xs font-semibold text-on-surface tracking-tight">Myaoi</span>
+</div>
+<!-- Compact OCR Mode Segmented Switcher -->
+<div class="flex items-center p-0.5 rounded-full bg-surface-container-lowest border border-outline-variant/30">
+<button class="px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-fixed transition-all duration-150" id="mode-translate" onclick="setOcrMode('translate')">
+        截图并翻译
+      </button>
+<button class="px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all duration-150" id="mode-extract" onclick="setOcrMode('extract')">
+        仅提取文字
+      </button>
+</div>
+<!-- Quiet Keyboard Micro-Hints -->
+<div class="hidden sm:flex items-center gap-1.5 text-[11px] text-on-surface-variant pl-1 pr-1.5">
+<span>方向键微调</span>
+<span class="text-outline-variant">·</span>
+<span>Shift 10px</span>
+<span class="text-outline-variant">·</span>
+<span>Esc 退出</span>
+</div>
+</div>
+<!-- 3. ILLUMINATED SELECTION CUTOUT WINDOW -->
+<!-- Positioned over the English architecture diagram in the right half -->
+<div class="fixed z-30 pointer-events-auto" id="selection-cutout" style="top: 306px; right: 108px; width: 552px; height: 212px;">
+<!-- Scrim + Crisp Hairline Border -->
+<div class="w-full h-full selection-scrim border border-primary-container ring-1 ring-on-surface/20 relative">
+<!-- Monospace Dimension Pill (Top-Left) -->
+<div class="absolute -top-7 left-0 px-2 py-0.5 rounded bg-surface-container-high/95 border border-outline-variant/50 text-[11px] font-mono text-on-surface shadow-md flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>460 × 210 px</span>
+</div>
+<!-- 8 Small Square Resize Handles (4 Corners + 4 Midpoints) -->
+<!-- Top-Left -->
+<div class="absolute -top-1 -left-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Top-Center -->
+<div class="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Top-Right -->
+<div class="absolute -top-1 -right-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Middle-Left -->
+<div class="absolute top-1/2 -translate-y-1/2 -left-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Middle-Right -->
+<div class="absolute top-1/2 -translate-y-1/2 -right-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Bottom-Left -->
+<div class="absolute -bottom-1 -left-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Bottom-Center -->
+<div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-on-surface border border-primary-container"></div>
+<!-- Bottom-Right -->
+<div class="absolute -bottom-1 -right-1 w-2 h-2 bg-on-surface border border-primary-container"></div>
+</div>
+<!-- Sleek Compact Two-Step Confirmation Toolbar (Bottom-Right) -->
+<div class="absolute -bottom-12 right-0 flex items-center gap-1.5 p-1.5 rounded-xl bg-surface-container/95 backdrop-blur-xl border border-outline-variant/50 shadow-2xl">
+<button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" onclick="resetSelection()">
+        重新框选
+      </button>
+<button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" onclick="cancelCapture()">
+        取消 Esc
+      </button>
+<button class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-on-primary-fixed hover:brightness-110 active:scale-[0.98] transition-all flex items-center gap-1.5" id="confirm-btn" onclick="triggerOcr()">
+<span>识别并翻译 ↵</span>
+</button>
+</div>
+</div>
+<!-- Minimalist Inline Script for Interactive State -->
+<script>
+    function setOcrMode(mode) {
+      const btnTranslate = document.getElementById('mode-translate');
+      const btnExtract = document.getElementById('mode-extract');
+      const confirmBtn = document.getElementById('confirm-btn');
+
+      if (mode === 'translate') {
+        btnTranslate.className = 'px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-fixed transition-all duration-150';
+        btnExtract.className = 'px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all duration-150';
+        confirmBtn.innerHTML = '<span>识别并翻译 ↵</span>';
+      } else {
+        btnExtract.className = 'px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-fixed transition-all duration-150';
+        btnTranslate.className = 'px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all duration-150';
+        confirmBtn.innerHTML = '<span>仅提取文字 ↵</span>';
+      }
+    }
+
+    function triggerOcr() {
+      const btn = document.getElementById('confirm-btn');
+      const original = btn.innerHTML;
+      btn.innerHTML = '<span>正在本地识别...</span>';
+      setTimeout(() => {
+        btn.innerHTML = original;
+      }, 900);
+    }
+
+    function resetSelection() {
+      const cutout = document.getElementById('selection-cutout');
+      cutout.classList.add('scale-[0.99]');
+      setTimeout(() => cutout.classList.remove('scale-[0.99]'), 150);
+    }
+
+    function cancelCapture() {
+      const cutout = document.getElementById('selection-cutout');
+      const hud = document.getElementById('capture-hud');
+      cutout.classList.toggle('opacity-0');
+      hud.classList.toggle('opacity-0');
+      setTimeout(() => {
+        cutout.classList.remove('opacity-0');
+        hud.classList.remove('opacity-0');
+      }, 600);
+    }
+  </script>
+</body></html>

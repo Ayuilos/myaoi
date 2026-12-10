@@ -1,0 +1,31 @@
+{
+  "name": "myaoi-website",
+  "private": true,
+  "version": "0.2.4",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && cp ../llms.txt dist/llms.txt",
+    "preview": "vite preview",
+    "deploy": "pnpm build && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontpkg/smiley-sans": "^2.0.4",
+    "@solidjs/web": "^2.0.5",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/solid": "0.1.0-beta.24",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

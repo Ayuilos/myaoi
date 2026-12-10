@@ -1,0 +1,45 @@
+name: Website
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "website/**"
+      - "llms.txt"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    name: Test, build & deploy website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck, test, and build
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Deploy to Cloudflare Workers (myaoi.ayuilos.me)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "CLOUDFLARE_API_TOKEN secret is not set; skipping Cloudflare deploy."
+            exit 0
+          fi
+          npx --yes wrangler@4 deploy

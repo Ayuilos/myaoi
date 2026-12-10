@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 划词即译，一呼即达</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary": "#815343",
+            "tertiary": "#006767",
+            "on-secondary-fixed-variant": "#663c2d",
+            "surface-bright": "#faf9f7",
+            "on-primary-container": "#fffbff",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-secondary-container": "#7a4c3d",
+            "primary-fixed-dim": "#ffb59c",
+            "outline": "#89726b",
+            "surface-container-low": "#f4f3f1",
+            "on-background": "#1a1c1b",
+            "secondary-fixed": "#ffdbd0",
+            "surface-tint": "#9b4425",
+            "on-tertiary-container": "#f3fffe",
+            "tertiary-container": "#008282",
+            "on-secondary": "#ffffff",
+            "background": "#faf9f7",
+            "surface-container": "#efeeec",
+            "on-primary": "#ffffff",
+            "on-primary-fixed-variant": "#7c2e10",
+            "on-primary-fixed": "#390c00",
+            "secondary-container": "#fec1ad",
+            "outline-variant": "#dcc1b9",
+            "surface-container-high": "#e9e8e6",
+            "on-secondary-fixed": "#321207",
+            "inverse-surface": "#2f3130",
+            "on-tertiary-fixed": "#002020",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-variant": "#e3e2e0",
+            "surface-dim": "#dbdad8",
+            "inverse-primary": "#ffb59c",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-error": "#ffffff",
+            "on-surface": "#1a1c1b",
+            "primary-container": "#b75a39",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#f1f1ef",
+            "surface": "#faf9f7",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "primary": "#984223",
+            "tertiary-fixed": "#89f4f3",
+            "surface-container-highest": "#e3e2e0",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#ffdbd0",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#55423c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "display": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "body": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ],
+            "label": [
+              "Noto Sans",
+              "Noto Sans SC"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background overflow-x-hidden selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Mobile 390px Container -->
+<div class="max-w-[390px] mx-auto min-h-screen flex flex-col bg-surface">
+<!-- 1. Compact Mobile Header -->
+<header class="sticky top-0 z-30 bg-surface/80 backdrop-blur-xl px-4 py-3 flex items-center justify-between border-b border-outline-variant/40">
+<!-- Left: Open-book cat monogram + Myaoi 喵译 -->
+<a class="flex items-center gap-2.5 active:scale-[0.98] transition-transform" href="#">
+<svg aria-hidden="true" fill="none" height="28" viewbox="0 0 32 32" width="28" xmlns="http://www.w3.org/2000/svg">
+<!-- Terracotta open-book cover with cat ears -->
+<path d="M5 10.5L7.5 5.5L11.5 8.5H20.5L24.5 5.5L27 10.5V24.5C27 25.6046 26.1046 26.5 25 26.5H7C5.89543 26.5 5 25.6046 5 24.5V10.5Z" fill="#C76644"></path>
+<!-- Cream open pages -->
+<path d="M7.5 11.5C7.5 10.9477 7.94772 10.5 8.5 10.5H15.5V23.5H8.5C7.94772 23.5 7.5 23.0523 7.5 22.5V11.5Z" fill="#F6DE9C"></path>
+<path d="M16.5 10.5H23.5C24.0523 10.5 24.5 10.9477 24.5 11.5V22.5C24.5 23.0523 24.0523 23.5 23.5 23.5H16.5V10.5Z" fill="#F6DE9C"></path>
+<!-- Subtle center spine -->
+<rect fill="#C76644" fill-opacity="0.35" height="13" width="1" x="15.5" y="10.5"></rect>
+</svg>
+<span class="text-base font-semibold tracking-tight text-on-surface">Myaoi 喵译</span>
+</a>
+<!-- Right:中/EN pill, moon icon, GitHub / menu -->
+<div class="flex items-center gap-1.5">
+<button class="px-2.5 py-1 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50 hover:bg-surface-container transition-colors active:scale-[0.97]" id="lang-toggle" type="button">
+          中/EN
+        </button>
+<button aria-label="Toggle theme" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors active:scale-[0.97]" type="button">
+<span class="material-symbols-outlined text-[18px]">dark_mode</span>
+</button>
+<a aria-label="GitHub" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors active:scale-[0.97]" href="https://github.com" rel="noopener noreferrer" target="_blank">
+<svg aria-hidden="true" class="w-[18px] h-[18px]" fill="currentColor" viewbox="0 0 24 24">
+<path clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fill-rule="evenodd"></path>
+</svg>
+</a>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 pt-8 pb-12 space-y-10">
+<!-- 2. Clean Mobile Hero -->
+<section class="space-y-5">
+<div class="space-y-3">
+<h1 class="text-[28px] leading-[1.25] font-bold tracking-tight text-on-surface">
+            划词即译，一呼即达。
+          </h1>
+<p class="text-[15px] leading-[1.6] text-on-surface-variant">
+            原生桌面 AI 翻译、时停截屏与模块化流水线。纯 Go + MyGo 构建，无 Electron 负担，不经过云端中转。
+          </p>
+</div>
+<div class="space-y-3 pt-1">
+<a class="w-full py-3.5 px-5 rounded-xl bg-primary-container text-on-primary-container font-medium text-[15px] flex items-center justify-center gap-2 shadow-sm hover:bg-primary transition-colors active:scale-[0.98]" href="https://github.com" rel="noopener noreferrer" target="_blank">
+<span>前往 GitHub Releases (v0.2.4)</span>
+<span class="material-symbols-outlined text-[18px]">arrow_outward</span>
+</a>
+<div class="flex justify-center">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+              仅支持桌面端 · macOS 正式版 / Win &amp; Linux 预览
+            </span>
+</div>
+</div>
+</section>
+<!-- 3. Stacked Interactive Spotlight Preview -->
+<section class="space-y-3">
+<!-- Tap-to-translate English specimen card -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/50 p-4 shadow-sm space-y-2.5">
+<div class="flex items-center justify-between">
+<span class="text-[11px] font-mono font-medium tracking-wider text-on-surface-variant uppercase">ARCHITECTURE-NOTES.MD</span>
+<span class="text-[11px] text-primary font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">touch_app</span>
+              点按划词
+            </span>
+</div>
+<p class="text-[13.5px] leading-[1.6] text-on-surface-variant">
+            Modern desktop utilities should feel instantaneous.
+            <mark class="bg-primary-fixed/80 text-on-primary-fixed px-1 py-0.5 rounded cursor-pointer transition-colors" id="specimen-highlight">Local-first software keeps your data on your own device, eliminating cloud round-trips and staying responsive even offline.</mark>
+</p>
+</div>
+<!-- Compact Myaoi Spotlight result card -->
+<div class="rounded-xl bg-surface-container-lowest/90 backdrop-blur-xl border border-outline-variant/60 p-4 shadow-md space-y-3.5">
+<!-- Tab pills -->
+<div class="flex items-center gap-1.5">
+<button class="spotlight-tab px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-container transition-colors" data-tab="translate" type="button">
+              翻译
+            </button>
+<button class="spotlight-tab px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors" data-tab="bilingual" type="button">
+              双语 // 要点
+            </button>
+<button class="spotlight-tab px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors" data-tab="reflow" type="button">
+              重排
+            </button>
+</div>
+<!-- Source snippet -->
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-xs leading-relaxed text-on-surface-variant">
+            Local-first software keeps your data on your own device, eliminating cloud round-trips and staying responsive even offline.
+          </div>
+<!-- Translation output -->
+<div class="text-[14.5px] leading-[1.65] text-on-surface font-normal" id="spotlight-output">
+            本地优先软件将你的数据保留在自己的设备上，从而消除云端往返延迟，即使在离线状态下也能保持即时响应。
+          </div>
+</div>
+</section>
+<!-- 4. Stacked Privacy Masking Interactive Card -->
+<section class="space-y-4">
+<div class="space-y-1.5">
+<div class="text-[11px] font-mono font-semibold tracking-widest text-primary uppercase">
+            02 / LOCAL-FIRST PRIVACY
+          </div>
+<h2 class="text-xl font-semibold leading-snug text-on-surface">
+            发往 AI 之前，先在本机藏好密钥与隐私
+          </h2>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/50 p-4 shadow-sm space-y-3.5">
+<!-- Compact segmented switch -->
+<div class="inline-flex p-1 rounded-lg bg-surface-container-low border border-outline-variant/40">
+<button class="px-3 py-1.5 rounded-md text-xs font-medium bg-surface-container-lowest text-on-surface shadow-sm transition-all" id="mode-mask" type="button">
+              脱敏请求
+            </button>
+<button class="px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-all" id="mode-restore" type="button">
+              还原结果
+            </button>
+</div>
+<!-- Editable preview text with inline dotted-underlined protected spans -->
+<div class="p-3 rounded-lg bg-surface-container-low/70 border border-outline-variant/40 text-[13.5px] leading-[1.7] text-on-surface font-mono break-all" id="privacy-preview">
+            Please forward the invoice to <span class="privacy-token border-b border-dotted border-primary text-primary font-medium" data-masked="[EMAIL_1]" data-raw="alice@corp.com">[EMAIL_1]</span> or call <span class="privacy-token border-b border-dotted border-primary text-primary font-medium" data-masked="[PHONE_1]" data-raw="138-0013-8000">[PHONE_1]</span>. Use key <span class="privacy-token border-b border-dotted border-primary text-primary font-medium" data-masked="[API_KEY_1]" data-raw="sk-proj-abc1234567890XYZ">[API_KEY_1]</span> for staging.
+          </div>
+<!-- Collapsed disclosure chip with small vector shield icon -->
+<div>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs font-medium text-on-surface-variant hover:bg-surface-container transition-colors" id="privacy-disclosure" type="button">
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-primary" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+</svg>
+<span id="disclosure-label">已脱敏 4 项 ▸</span>
+</button>
+<div class="hidden mt-2.5 p-2.5 rounded-lg bg-surface-container-low/60 border border-outline-variant/40 text-xs text-on-surface-variant space-y-1 font-mono" id="disclosure-list">
+<div class="flex justify-between"><span>[EMAIL_1]</span><span class="text-on-surface">alice@corp.com</span></div>
+<div class="flex justify-between"><span>[PHONE_1]</span><span class="text-on-surface">138-0013-8000</span></div>
+<div class="flex justify-between"><span>[API_KEY_1]</span><span class="text-on-surface">sk-proj-abc...XYZ</span></div>
+<div class="flex justify-between"><span>[IP_ADDR_1]</span><span class="text-on-surface">10.0.42.18</span></div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Ask Your AI -->
+<section class="rounded-xl bg-surface-container-lowest border border-outline-variant/50 p-4 shadow-sm space-y-3">
+<div class="space-y-1">
+<h3 class="text-base font-semibold text-on-surface">不写冗长文档，直接问你的 AI</h3>
+<p class="text-xs leading-relaxed text-on-surface-variant">
+            将精简的架构与 CLI 说明喂给 ChatGPT、Claude 或 Cursor，即可获得精准配置指导。
+          </p>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg bg-surface-container-low border border-outline-variant/60 text-xs font-medium text-on-surface flex items-center justify-center gap-2 hover:bg-surface-container transition-colors active:scale-[0.98]" id="copy-llms-btn" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary">content_copy</span>
+<span id="copy-llms-text">复制 llms.txt 给 AI</span>
+</button>
+</section>
+</main>
+<!-- Minimal Footer -->
+<footer class="px-4 py-6 border-t border-outline-variant/40 text-center space-y-1">
+<div class="text-xs font-medium text-on-surface">Myaoi by Miffan</div>
+<div class="text-[11px] text-on-surface-variant">PolyForm Noncommercial 1.0.0 · Windows &amp; Linux 预览版筹备中</div>
+</footer>
+</div>
+<script>
+    // Spotlight Tab Switching
+    const tabs = document.querySelectorAll('.spotlight-tab');
+    const outputEl = document.getElementById('spotlight-output');
+    const tabContents = {
+      translate: '本地优先软件将你的数据保留在自己的设备上，从而消除云端往返延迟，即使在离线状态下也能保持即时响应。',
+      bilingual: '• 数据保留在本地设备<br>• 消除云端往返延迟<br>• 离线状态下依然保持即时响应',
+      reflow: '本地优先（Local-first）软件将数据存储在用户自己的设备上，彻底消除云端往返延迟，即使在离线状态下也能保持即时响应。'
+    };
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => {
+          t.classList.remove('bg-primary-container', 'text-on-primary-container');
+          t.classList.add('text-on-surface-variant', 'hover:bg-surface-container-low');
+        });
+        tab.classList.add('bg-primary-container', 'text-on-primary-container');
+        tab.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-low');
+        outputEl.innerHTML = tabContents[tab.dataset.tab];
+      });
+    });
+
+    // Privacy Segmented Switch
+    const modeMaskBtn = document.getElementById('mode-mask');
+    const modeRestoreBtn = document.getElementById('mode-restore');
+    const privacyTokens = document.querySelectorAll('.privacy-token');
+
+    function setPrivacyMode(isMasked) {
+      if (isMasked) {
+        modeMaskBtn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        modeMaskBtn.classList.remove('text-on-surface-variant');
+        modeRestoreBtn.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        modeRestoreBtn.classList.add('text-on-surface-variant');
+      } else {
+        modeRestoreBtn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        modeRestoreBtn.classList.remove('text-on-surface-variant');
+        modeMaskBtn.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        modeMaskBtn.classList.add('text-on-surface-variant');
+      }
+      privacyTokens.forEach(token => {
+        token.textContent = isMasked ? token.dataset.masked : token.dataset.raw;
+      });
+    }
+
+    modeMaskBtn.addEventListener('click', () => setPrivacyMode(true));
+    modeRestoreBtn.addEventListener('click', () => setPrivacyMode(false));
+
+    // Privacy Disclosure Toggle
+    const disclosureBtn = document.getElementById('privacy-disclosure');
+    const disclosureList = document.getElementById('disclosure-list');
+    const disclosureLabel = document.getElementById('disclosure-label');
+
+    disclosureBtn.addEventListener('click', () => {
+      const isHidden = disclosureList.classList.contains('hidden');
+      disclosureList.classList.toggle('hidden');
+      disclosureLabel.textContent = isHidden ? '已脱敏 4 项 ▾' : '已脱敏 4 项 ▸';
+    });
+
+    // Copy llms.txt button
+    const copyBtn = document.getElementById('copy-llms-btn');
+    const copyText = document.getElementById('copy-llms-text');
+    copyBtn.addEventListener('click', () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText('https://myaoi.app/llms.txt').catch(() => {});
+      }
+      copyText.textContent = '已复制 llms.txt 链接';
+      setTimeout(() => {
+        copyText.textContent = '复制 llms.txt 给 AI';
+      }, 2000);
+    });
+  </script>
+</body></html>

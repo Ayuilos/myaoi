@@ -1,5 +1,7 @@
 # Myaoi (喵译) — AI Usage & Reference Manual (`llms.txt`)
 
+> Website: https://myaoi.ayuilos.me (`https://myaoi.ayuilos.me/llms.txt`)
+> Downloads: https://myaoi-dl.ayuilos.me/ (Cloudflare primary mirror) · https://github.com/ayuilos/myaoi/releases (GitHub fallback)
 > Repository: https://github.com/ayuilos/myaoi
 > License: PolyForm Noncommercial 1.0.0 (free official binaries for personal & workplace use; commercial forks/repackaging prohibited; `Myaoi`/`喵译` & Book-Cat mascot reserved to `ayuilos`)
 > Purpose: Paste or link this document to any LLM so it can accurately answer how to install, configure, automate, or troubleshoot Myaoi.
@@ -24,7 +26,7 @@ Myaoi (喵译) is a fast, native, local-first desktop AI text & OCR panel (built
 
 ## 2. Installation & First Launch (macOS)
 
-1. Download the `.dmg` from https://github.com/ayuilos/myaoi/releases and drag `Myaoi.app` to `/Applications`.
+1. Download the `.dmg` from the official website (https://myaoi.ayuilos.me — defaults to the fast Cloudflare R2 mirror `https://myaoi-dl.ayuilos.me/v<version>/`, with GitHub Releases `https://github.com/ayuilos/myaoi/releases` as fallback) and drag `Myaoi.app` to `/Applications`.
 2. **Unsigned / self-signed Gatekeeper notice**: If macOS says the app cannot be verified or appears damaged on first open, run once in Terminal:
    ```bash
    xattr -cr /Applications/Myaoi.app

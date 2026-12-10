@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Myaoi 喵译 — 划词即译，一呼即达</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2f3130",
+            "surface-container-high": "#e9e8e6",
+            "on-primary-container": "#fffbff",
+            "outline-variant": "#dcc1b9",
+            "on-secondary-fixed": "#321207",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface": "#faf9f7",
+            "on-primary": "#ffffff",
+            "surface-dim": "#dbdad8",
+            "error": "#ba1a1a",
+            "primary": "#984223",
+            "surface-container": "#efeeec",
+            "secondary-fixed-dim": "#f5b9a5",
+            "secondary": "#815343",
+            "primary-fixed": "#ffdbd0",
+            "inverse-on-surface": "#f1f1ef",
+            "on-background": "#1a1c1b",
+            "primary-container": "#b75a39",
+            "secondary-container": "#fec1ad",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "background": "#faf9f7",
+            "on-tertiary-fixed": "#002020",
+            "surface-bright": "#faf9f7",
+            "secondary-fixed": "#ffdbd0",
+            "on-primary-fixed": "#390c00",
+            "tertiary-container": "#008282",
+            "on-secondary-container": "#7a4c3d",
+            "on-error-container": "#93000a",
+            "surface-tint": "#9b4425",
+            "surface-container-low": "#f4f3f1",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "on-secondary-fixed-variant": "#663c2d",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-surface": "#1a1c1b",
+            "error-container": "#ffdad6",
+            "outline": "#89726b",
+            "tertiary-fixed": "#89f4f3",
+            "surface-variant": "#e3e2e0",
+            "tertiary": "#006767",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#ffb59c",
+            "primary-fixed-dim": "#ffb59c",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-highest": "#e3e2e0",
+            "on-surface-variant": "#55423c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"],
+            "mono": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(26, 28, 27, 0.14), 0 4px 16px -4px rgba(26, 28, 27, 0.06);
+    }
+    .dark .spotlight-shadow {
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.5), 0 4px 16px -4px rgba(0, 0, 0, 0.3);
+    }
+    ::selection {
+      background-color: #ffdbd0;
+      color: #390c00;
+    }
+    .dark ::selection {
+      background-color: #7c2e10;
+      color: #ffdbd0;
+    }
+  </style>
+</head>
+<body class="bg-surface dark:bg-inverse-surface text-on-surface dark:text-inverse-on-surface font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed min-h-screen flex flex-col">
+<!-- Sticky Minimal Navigation Bar -->
+<header class="sticky top-0 z-50 bg-surface/80 dark:bg-inverse-surface/80 backdrop-blur-xl">
+<div class="max-w-[1440px] mx-auto flex items-center justify-between w-full px-8 py-3.5 gap-3">
+<!-- Left: Open-book cat geometric logo mark + Myaoi 喵译 -->
+<a class="flex items-center gap-2.5 group focus:outline-none" href="#">
+<svg class="shrink-0 transition-transform duration-200 group-hover:scale-105" fill="none" height="28" viewbox="0 0 28 28" width="28" xmlns="http://www.w3.org/2000/svg">
+<!-- Terracotta cover -->
+<path d="M4 9.5C4 8.39543 4.89543 7.5 6 7.5H22C23.1046 7.5 24 8.39543 24 9.5V21C24 22.1046 23.1046 23 22 23H6C4.89543 23 4 22.1046 4 21V9.5Z" fill="#C76644"></path>
+<!-- Subtle cat ears on top of the book -->
+<path d="M6.5 7.5L8 3.5L11.5 7.5H6.5Z" fill="#C76644"></path>
+<path d="M21.5 7.5L20 3.5L16.5 7.5H21.5Z" fill="#C76644"></path>
+<!-- Cream open pages -->
+<path d="M6 9.5C6 8.94772 6.44772 8.5 7 8.5H13.5V21H7C6.44772 21 6 20.5523 6 20V9.5Z" fill="#F6DE9C"></path>
+<path d="M22 9.5C22 8.94772 21.5523 8.5 21 8.5H14.5V21H21C21.5523 21 22 20.5523 22 20V9.5Z" fill="#F6DE9C"></path>
+<!-- Center spine -->
+<rect fill="#984223" fill-opacity="0.35" height="12.5" width="1" x="13.5" y="8.5"></rect>
+<!-- Minimalist page lines -->
+<path d="M8 12H11.5M8 14.5H11.5M16.5 12H20M16.5 14.5H19" stroke="#984223" stroke-linecap="round" stroke-opacity="0.45" stroke-width="1.2"></path>
+</svg>
+<span class="text-base font-semibold tracking-tight text-on-surface dark:text-inverse-on-surface">Myaoi 喵译</span>
+</a>
+<!-- Right: Ultra-restrained utility controls -->
+<div class="flex items-center gap-2.5">
+<!-- Interactive keycap trigger pill -->
+<button class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-on-surface-variant dark:text-surface-variant bg-surface-container-low dark:bg-surface-container-highest/10 border border-outline-variant/60 dark:border-outline/30 hover:bg-surface-container dark:hover:bg-surface-container-highest/20 active:scale-[0.98] transition-all duration-150" id="nav-trigger-btn" type="button">
+<kbd class="font-mono text-[11px] text-primary dark:text-inverse-primary">⌥M</kbd>
+<span data-i18n="nav_try">试用面板</span>
+</button>
+<!-- Compact 中 / EN language switch -->
+<button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors" id="lang-toggle-btn" type="button">
+          中 / EN
+        </button>
+<!-- Light/Dark theme icon button -->
+<button aria-label="Toggle theme" class="p-1.5 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors flex items-center justify-center" id="theme-toggle-btn" type="button">
+<span class="material-symbols-outlined text-[19px]" data-icon="dark_mode" id="theme-icon">dark_mode</span>
+</button>
+<!-- GitHub link icon -->
+<a aria-label="GitHub" class="p-1.5 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors flex items-center justify-center" href="https://github.com" rel="noopener noreferrer" target="_blank">
+<svg fill="currentColor" height="18" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<path clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fill-rule="evenodd"></path>
+</svg>
+</a>
+<!-- Primary terracotta button -->
+<a class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-medium bg-primary-container text-on-primary-container hover:bg-primary active:scale-[0.98] transition-all duration-150" data-i18n="nav_download" href="#download">
+          下载 macOS 版
+        </a>
+</div>
+</div>
+</header>
+<!-- Main Asymmetric Two-Column Hero Section -->
+<main class="flex-1 flex items-center">
+<div class="max-w-[1440px] w-full mx-auto px-8 py-12 lg:py-20">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+<!-- Left Column (Editorial Anchor, ~42% width -> 5 of 12 cols) -->
+<div class="lg:col-span-5 flex flex-col items-start">
+<h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-on-surface dark:text-inverse-on-surface leading-[1.15]" data-i18n="hero_title">
+            划词即译，一呼即达。
+          </h1>
+<p class="mt-6 text-base sm:text-lg text-on-surface-variant dark:text-surface-variant leading-relaxed max-w-md" data-i18n="hero_subtitle">
+            原生桌面 AI 翻译、时停截屏与模块化流水线。纯 Go 构建，无 Electron 负担，不经过云端中转。
+          </p>
+<div class="mt-9">
+<a class="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-medium bg-primary-container text-on-primary-container hover:bg-primary active:scale-[0.98] transition-all duration-150 shadow-sm" data-i18n="hero_cta" href="#download">
+              下载 macOS 版 · v0.2.4
+            </a>
+<p class="mt-3.5 text-xs text-on-surface-variant/80 dark:text-surface-variant/70 tracking-wide" data-i18n="hero_meta">
+              macOS 正式支持 · Windows / Linux 预览 · 本地优先开源
+            </p>
+</div>
+</div>
+<!-- Right Column (Interactive "Site IS the App" Playground, ~58% width -> 7 of 12 cols) -->
+<div class="lg:col-span-7 relative pt-6 sm:pt-10">
+<!-- Floating Live Myaoi Spotlight Panel -->
+<div class="relative z-20 mx-auto max-w-[600px] mb-[-44px] sm:mb-[-56px] rounded-2xl bg-surface-container-lowest/85 dark:bg-inverse-surface/90 backdrop-blur-2xl border border-outline-variant/60 dark:border-outline/30 spotlight-shadow transition-all duration-200" id="myaoi-spotlight">
+<!-- Compact Top Bar with Pinned Tabs -->
+<div class="flex items-center justify-between px-3.5 py-2.5 border-b border-outline-variant/40 dark:border-outline/20 gap-2">
+<div class="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist">
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium bg-primary-container text-on-primary-container transition-colors whitespace-nowrap" data-tab="translate" type="button">
+                  翻译
+                </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors whitespace-nowrap" data-tab="bilingual" type="button">
+                  双语 // 要点
+                </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors whitespace-nowrap" data-tab="rewrite" type="button">
+                  重排
+                </button>
+<button class="tab-btn px-3 py-1 rounded-full text-xs font-medium text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-highest/10 transition-colors whitespace-nowrap" data-tab="ocr" type="button">
+                  截图识别
+                </button>
+</div>
+<span class="text-[11px] font-mono text-on-surface-variant/60 dark:text-surface-variant/50 hidden sm:inline">Go + MyGo</span>
+</div>
+<!-- Collapsible Source Excerpt Row -->
+<div class="border-b border-outline-variant/30 dark:border-outline/20">
+<button class="w-full flex items-center justify-between px-4 py-2 text-left text-xs text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low/60 dark:hover:bg-surface-container-highest/10 transition-colors" id="source-toggle-btn" type="button">
+<span class="truncate pr-3 font-mono text-[11px]" id="source-excerpt-preview">
+                  Local-first software keeps your data on your own machine, eliminating cloud round-trips...
+                </span>
+<span class="material-symbols-outlined text-[16px] shrink-0 transition-transform duration-150" data-icon="expand_more" id="source-chevron">expand_more</span>
+</button>
+<div class="hidden px-4 pb-2.5 text-xs text-on-surface-variant/90 dark:text-surface-variant/80 leading-relaxed font-mono bg-surface-container-low/40 dark:bg-surface-container-highest/5" id="source-excerpt-full">
+                Local-first software keeps your data on your own machine, eliminating cloud round-trips and preserving instant responsiveness even offline.
+              </div>
+</div>
+<!-- Clean Streamed Translation Result (Strictly NO mascot inside result area) -->
+<div class="px-4 py-3.5 text-sm leading-relaxed text-on-surface dark:text-inverse-on-surface min-h-[84px]" id="spotlight-result">
+              本地优先软件将你的数据保留在自己的设备上，从而消除云端往返延迟，即使在离线状态下也能保持即时响应。
+            </div>
+<!-- Subtle Keyboard Footer Bar -->
+<div class="flex items-center justify-between px-4 py-2 bg-surface-container-low/60 dark:bg-surface-container-highest/10 rounded-b-2xl border-t border-outline-variant/30 dark:border-outline/20 text-[11px] text-on-surface-variant dark:text-surface-variant">
+<div class="flex items-center gap-3.5">
+<button class="inline-flex items-center gap-1 hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors" id="copy-btn" type="button">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant/60 dark:border-outline/40 text-[10px]">⌘C</kbd>
+<span id="copy-label">复制</span>
+</button>
+<button class="inline-flex items-center gap-1 hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors" type="button">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant/60 dark:border-outline/40 text-[10px]">⌘↵</kbd>
+<span>原地替换网页文字</span>
+</button>
+</div>
+<button class="inline-flex items-center gap-1 hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors" id="esc-close-btn" type="button">
+<kbd class="font-mono px-1.5 py-0.5 rounded bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant/60 dark:border-outline/40 text-[10px]">Esc</kbd>
+<span>关闭</span>
+</button>
+</div>
+</div>
+<!-- Serene Editorial Document Card -->
+<div class="relative z-10 rounded-2xl bg-surface-container-lowest dark:bg-surface-container-highest/5 border border-outline-variant/60 dark:border-outline/30 p-7 sm:p-10 pt-16 sm:pt-20 shadow-sm" id="editorial-card">
+<div class="flex items-center justify-between mb-4 pb-3 border-b border-outline-variant/30 dark:border-outline/20">
+<span class="text-[11px] font-mono uppercase tracking-wider text-on-surface-variant/70 dark:text-surface-variant/60">architecture-notes.md</span>
+<span class="text-[11px] text-on-surface-variant/60 dark:text-surface-variant/50">4 min read</span>
+</div>
+<article class="space-y-4 text-[15px] leading-[1.75] text-on-surface/90 dark:text-inverse-on-surface/90" id="playground-article">
+<p>
+                Modern desktop utilities often trade native speed for cross-platform convenience, wrapping entire browser engines around simple text workflows. When a tool sits between your thought and your screen, every hundred milliseconds of startup latency breaks focus.
+              </p>
+<p>
+<span class="relative inline bg-primary-fixed/80 dark:bg-on-primary-fixed-variant/40 text-on-primary-fixed dark:text-primary-fixed px-1 py-0.5 rounded">Local-first software keeps your data on your own machine, eliminating cloud round-trips and preserving instant responsiveness even offline.</span>
+<!-- Tiny restrained open-book cat floating trigger icon resting quietly beside the selection end -->
+<button class="inline-flex items-center justify-center align-middle ml-1.5 w-6 h-6 rounded-full bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant/70 dark:border-outline/40 shadow-sm hover:scale-110 transition-transform" id="inline-cat-trigger" title="唤出 Myaoi 面板" type="button">
+<svg fill="none" height="14" viewbox="0 0 28 28" width="14" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 9.5C4 8.39543 4.89543 7.5 6 7.5H22C23.1046 7.5 24 8.39543 24 9.5V21C24 22.1046 23.1046 23 22 23H6C4.89543 23 4 22.1046 4 21V9.5Z" fill="#C76644"></path>
+<path d="M6.5 7.5L8 3.5L11.5 7.5H6.5Z" fill="#C76644"></path>
+<path d="M21.5 7.5L20 3.5L16.5 7.5H21.5Z" fill="#C76644"></path>
+<path d="M6 9.5C6 8.94772 6.44772 8.5 7 8.5H13.5V21H7C6.44772 21 6 20.5523 6 20V9.5Z" fill="#F6DE9C"></path>
+<path d="M22 9.5C22 8.94772 21.5523 8.5 21 8.5H14.5V21H21C21.5523 21 22 20.5523 22 20V9.5Z" fill="#F6DE9C"></path>
+</svg>
+</button>
+                By compiling directly to native binaries with Go, memory footprint stays minimal and global shortcuts respond the moment your fingers leave the keys.
+              </p>
+</article>
+</div>
+<!-- Single Quiet Caption Beneath Document Card -->
+<p class="mt-4 text-center text-xs text-on-surface-variant/80 dark:text-surface-variant/70" data-i18n="playground_caption">
+            试试直接划选本页任意文字，或按下 ⌥M 随时唤出真实面板体验。
+          </p>
+</div>
+</div>
+</div>
+</main>
+<script>
+    const spotlight = document.getElementById('myaoi-spotlight');
+    const navTriggerBtn = document.getElementById('nav-trigger-btn');
+    const inlineCatTrigger = document.getElementById('inline-cat-trigger');
+    const escCloseBtn = document.getElementById('esc-close-btn');
+    const sourceToggleBtn = document.getElementById('source-toggle-btn');
+    const sourceExcerptFull = document.getElementById('source-excerpt-full');
+    const sourceExcerptPreview = document.getElementById('source-excerpt-preview');
+    const sourceChevron = document.getElementById('source-chevron');
+    const spotlightResult = document.getElementById('spotlight-result');
+    const copyBtn = document.getElementById('copy-btn');
+    const copyLabel = document.getElementById('copy-label');
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const themeIcon = document.getElementById('theme-icon');
+    const langToggleBtn = document.getElementById('lang-toggle-btn');
+
+    const tabContents = {
+      translate: '本地优先软件将你的数据保留在自己的设备上，从而消除云端往返延迟，即使在离线状态下也能保持即时响应。',
+      bilingual: '• 数据留存本地设备，无需经过云端中转\n• 消除网络往返延迟，离线亦可即时响应\n• 兼顾隐私安全与原生桌面级流畅体验',
+      rewrite: '「本地优先」意味着数据始终留在你自己的设备中——没有云端往返的等待，即使断网也能保持随叫随到的响应速度。',
+      ocr: '已就绪：按下全局快捷键即可冻结当前屏幕画面，框选任意图片、PDF 或视频字幕中的文字并即时送入翻译流水线。'
+    };
+
+    function showSpotlight() {
+      spotlight.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+      spotlight.classList.add('opacity-100', 'translate-y-0');
+    }
+
+    function hideSpotlight() {
+      spotlight.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+      spotlight.classList.remove('opacity-100', 'translate-y-0');
+    }
+
+    navTriggerBtn.addEventListener('click', () => {
+      if (spotlight.classList.contains('opacity-0')) {
+        showSpotlight();
+      } else {
+        hideSpotlight();
+      }
+    });
+
+    inlineCatTrigger.addEventListener('click', showSpotlight);
+    escCloseBtn.addEventListener('click', hideSpotlight);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'm' || e.key === 'M' || e.code === 'KeyM')) {
+        e.preventDefault();
+        if (spotlight.classList.contains('opacity-0')) {
+          showSpotlight();
+        } else {
+          hideSpotlight();
+        }
+      } else if (e.key === 'Escape') {
+        hideSpotlight();
+      }
+    });
+
+    sourceToggleBtn.addEventListener('click', () => {
+      const isHidden = sourceExcerptFull.classList.contains('hidden');
+      sourceExcerptFull.classList.toggle('hidden');
+      sourceChevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach((b) => {
+          b.classList.remove('bg-primary-container', 'text-on-primary-container');
+          b.classList.add('text-on-surface-variant', 'dark:text-surface-variant', 'hover:bg-surface-container-low');
+        });
+        btn.classList.add('bg-primary-container', 'text-on-primary-container');
+        btn.classList.remove('text-on-surface-variant', 'dark:text-surface-variant', 'hover:bg-surface-container-low');
+        const key = btn.getAttribute('data-tab');
+        spotlightResult.innerText = tabContents[key] || tabContents.translate;
+      });
+    });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard?.writeText(spotlightResult.innerText);
+      copyLabel.textContent = '已复制';
+      setTimeout(() => {
+        copyLabel.textContent = '复制';
+      }, 1500);
+    });
+
+    document.getElementById('playground-article').addEventListener('mouseup', () => {
+      const selected = window.getSelection().toString().trim();
+      if (selected.length > 8) {
+        sourceExcerptPreview.textContent = selected;
+        sourceExcerptFull.textContent = selected;
+        showSpotlight();
+      }
+    });
+
+    themeToggleBtn.addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    let currentLang = 'zh';
+    const i18n = {
+      zh: {
+        nav_try: '试用面板',
+        nav_download: '下载 macOS 版',
+        hero_title: '划词即译，一呼即达。',
+        hero_subtitle: '原生桌面 AI 翻译、时停截屏与模块化流水线。纯 Go 构建，无 Electron 负担，不经过云端中转。',
+        hero_cta: '下载 macOS 版 · v0.2.4',
+        hero_meta: 'macOS 正式支持 · Windows / Linux 预览 · 本地优先开源',
+        playground_caption: '试试直接划选本页任意文字，或按下 ⌥M 随时唤出真实面板体验。'
+      },
+      en: {
+        nav_try: 'Try Panel',
+        nav_download: 'Download macOS',
+        hero_title: 'Select, translate, instant.',
+        hero_subtitle: 'Native desktop AI translation, freeze-frame OCR, and modular pipelines. Built in pure Go—zero Electron bloat, zero cloud relay.',
+        hero_cta: 'Download for macOS · v0.2.4',
+        hero_meta: 'macOS Ready · Windows / Linux Preview · Local-First Open Source',
+        playground_caption: 'Try selecting any text on this page, or press ⌥M to summon the live panel.'
+      }
+    };
+
+    langToggleBtn.addEventListener('click', () => {
+      currentLang = currentLang === 'zh' ? 'en' : 'zh';
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[currentLang][key]) {
+          el.textContent = i18n[currentLang][key];
+        }
+      });
+    });
+  </script>
+</body></html>

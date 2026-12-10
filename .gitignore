@@ -2,3 +2,7 @@
 /.mygo/
 mygo_windows_*.syso
 /myaoi
+/website/node_modules/
+/website/dist/
+/.wrangler/
+/website/.wrangler/
