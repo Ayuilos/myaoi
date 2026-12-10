@@ -3,6 +3,13 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.5] - 2026-12-10
+
+### Improved
+- **Compact Panel Top Bar & Scroll-Overflow Feedback**: Made the main panel Settings button icon-only (preserving label & tooltip), replaced the wide target-language dropdown with a compact `简中` / `EN` / `JA`… picker (`ui.SelectBase` with full language names in the popup, tooltip, and accessibility `Value`) so 4 default pinned tabs fit comfortably even while holding `⌘` / `Ctrl`. Added directional left/right scroll-overflow feedback combining a reactive GPU alpha-fade mask (`Element.Mask`) with a subtle curved inner shadow & edge seam on `DrawOver`, plus dominant-axis vertical-to-horizontal wheel/trackpad scrolling.
+- **Complete 3-Platform Installation Docs (`llms.txt`)**: Expanded `llms.txt` (also embedded in Settings › About › Copy for AI and served at `https://myaoi.ayuilos.me/llms.txt`) with full macOS (DMG + `install.sh`), Linux (`install.sh` with explicit Arch Linux guidance + `SHA256SUMS` local archive verification, `.deb`, `.rpm`, and WebKitGTK 6.0 dependencies), and Windows (`.exe` NSIS installer + SmartScreen notice, `install.ps1`, and portable `.tar.gz`) installation instructions, plus cross-platform MCP executable paths and data directories.
+- **Official Website & Release Mirroring**: Launched the interactive Solid 2 + `@ui-sdk/solid` website (`https://myaoi.ayuilos.me`) with dedicated non-interactive mobile overview, 3-platform `/download` install guide, `llmstxt.org`-standard `<link rel="describedby" href="/llms.txt">` & HTTP `Link` header, and automated Cloudflare R2 release mirroring (`https://myaoi-dl.ayuilos.me`) with complete 17-asset `latest.json` manifests.
+
 ## [0.2.4] - 2026-12-09
 
 ### Added
