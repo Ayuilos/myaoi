@@ -70,6 +70,12 @@ describe("Myaoi website interactive flows", () => {
   })
 
   it("navigates to /download guide page and switches across macOS, Windows, and Linux", async () => {
+    const origUa = navigator.userAgent
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    })
+    try {
     const user = userEvent.setup()
     render(() => <App />)
 
@@ -121,6 +127,12 @@ describe("Myaoi website interactive flows", () => {
 
     await user.click(screen.getByRole("button", { name: /返回官网首页/ }))
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("划词即译")
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+    }
   })
 
   it("auto-detects Windows visitor OS for primary Hero CTA", () => {
