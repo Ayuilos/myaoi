@@ -1,6 +1,6 @@
 # Myaoi (喵译) — agent notes
 
-Desktop (macOS / Windows / Linux) AI text panel built with MyGo native UI (`github.com/egoist/mygo`, v1.0.0-beta.7, Go 1.27+). PC only; this is not the Android Miffan app, so `~/miffan/AGENTS.md` does not apply here.
+Desktop (macOS / Windows / Linux) AI text panel built with MyGo native UI (`github.com/egoist/mygo`, v1.0.0-beta.10, Go 1.27+). PC only; this is not the Android Miffan app, so `~/miffan/AGENTS.md` does not apply here.
 
 ## Commands
 
@@ -52,6 +52,7 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
 - Background goroutines must snapshot UI signals on the UI thread before spawning, and update signals only via `Post` (captured from `ui.Current()`) or `Window.Update`.
 - Screenshot OCR on macOS uses the frozen-screen interactive overlay (`capture_overlay.go` + `/usr/sbin/screencapture -x -R`, borderless `MyGoPanel` at `NSScreenSaverWindowLevel` covering the top menu bar), automatically falling back to `/usr/sbin/screencapture -i` when `CGPreflightScreenCaptureAccess` reports no Screen Recording permission or on non-macOS.
 - **Keep `llms.txt` up to date**: Whenever adding or changing user-facing features, shortcuts, settings, providers, CLI/MCP commands, storage paths, or troubleshooting steps, update [llms.txt](llms.txt) in the same change (`version.go` embeds it via `//go:embed llms.txt` for Settings › About › Copy for AI, so it ships directly inside the binary).
+- **Pre-release upstream MyGo check**: Before cutting any release (`v*`), always check upstream `github.com/egoist/mygo` for a newer version (`go list -m -versions github.com/egoist/mygo`). If a newer version exists, upgrade `mygo` first (following `.agents/skills/mygo-maintenance/SKILL.md`), verify tests/vet/cross-compile, and then cut the release. Also keep website download version bumps in a follow-up commit *after* `release.yml` finishes mirroring assets to R2 so `https://myaoi.ayuilos.me` never serves 404 download links.
 - Do not commit unless asked — the user reviews first.
 
 ## End-to-end harness

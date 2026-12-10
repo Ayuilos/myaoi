@@ -1238,12 +1238,25 @@ func TestHeaderCompactControlsAndDefault4SlotsFit(t *testing.T) {
 		t.Errorf("updated 目标语言 accessibility value = %q, want English", got)
 	}
 
-	// Default 4 pinned slots should fit cleanly even while holding Cmd!
+	// Without modifiers held, all 4 default slots fit cleanly on every OS.
+	if maxX := h.a.panel.slotScroll.MaxX(); maxX > 1 {
+		t.Errorf("expected 4 default slots to fit without modifiers, got maxX=%v", maxX)
+	}
+
+	// On macOS (short ⌘ badges), all 4 default slots still fit while holding Cmd.
+	// On Linux/Windows (wider Ctrl+ badges), overflow is handled by edge shadows.
 	tt.HoldModifiers(ui.Cmd)
 	tt.Frame()
 	tt.Frame()
-	if maxX := h.a.panel.slotScroll.MaxX(); maxX > 1 {
-		t.Errorf("expected 4 default slots to fit with Cmd held, got maxX=%v", maxX)
+	maxX := h.a.panel.slotScroll.MaxX()
+	if ui.Cmd == ui.Super {
+		if maxX > 1 {
+			t.Errorf("expected 4 default slots to fit with Cmd held on macOS, got maxX=%v", maxX)
+		}
+	} else if maxX > 1 {
+		if l, r := scrollOverflowStrength(0, maxX); l != 0 || r <= 0 {
+			t.Errorf("expected right overflow shadow on non-macOS Ctrl hold (maxX=%v), got (%v, %v)", maxX, l, r)
+		}
 	}
 	tt.HoldModifiers(0)
 	tt.Frame()
