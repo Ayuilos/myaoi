@@ -1,4 +1,5 @@
 import type { DownloadTargetId } from "./downloads"
+import { RELEASE_TAG } from "./downloads"
 import type { DesktopOs } from "./platform"
 import type { MaskKind } from "./privacyMask"
 
@@ -173,10 +174,10 @@ const zh: Copy = {
     "轻快顺手的桌面 AI 翻译与截屏助手。随时呼出、原地替换文字，内容直连你自己的 AI，不经过第三方服务器。",
   heroCtaForOs: (os) =>
     os === "windows"
-      ? "下载 Windows 预览版 · v0.2.4"
+      ? `下载 Windows 预览版 · ${RELEASE_TAG}`
       : os === "linux"
-        ? "下载 Linux 预览版 · v0.2.4"
-        : "下载 macOS 版 · v0.2.4",
+        ? `下载 Linux 预览版 · ${RELEASE_TAG}`
+        : `下载 macOS 版 · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub 备用下载",
   heroIntelMac: "Intel 芯片版",
   heroWinArm: "ARM64 版",
@@ -298,7 +299,7 @@ const zh: Copy = {
   toastOcrDone: "定格截屏识别完成，已在面板中打开",
   mobileCopySiteUrl: "复制网址，在电脑打开",
   mobileCopiedSiteUrl: "已复制网址 myaoi.ayuilos.me，发送到电脑浏览器即可打开",
-  mobileDirectDownload: "查看全部安装包 (v0.2.4)",
+  mobileDirectDownload: `查看全部安装包 (${RELEASE_TAG})`,
   miffanBadge: "Android",
   miffanTitle: "Miffan（米饭）",
   miffanDesc: "手机上的 AI 助手，同样轻快顺手。",
@@ -325,7 +326,7 @@ const zh: Copy = {
       desc: "视频字幕、图片文字或选不中的界面，按 ⌥⇧M 定格框选即刻识别翻译；查过的每一条都安静保存在本机。",
     },
   ],
-  dlPageTitle: "正在下载 Myaoi 喵译 · v0.2.4",
+  dlPageTitle: `正在下载 Myaoi 喵译 · ${RELEASE_TAG}`,
   dlPlatformTabsLabel: "选择操作系统",
   dlOsTabLabel: (os) =>
     os === "macos" ? "macOS" : os === "windows" ? "Windows（预览）" : "Linux（预览）",
@@ -402,10 +403,10 @@ const en: Copy = {
     "A fast, quiet desktop AI translator and screen reader. Summon it anywhere, replace text in place, and talk straight to your own AI.",
   heroCtaForOs: (os) =>
     os === "windows"
-      ? "Download Windows Preview · v0.2.4"
+      ? `Download Windows Preview · ${RELEASE_TAG}`
       : os === "linux"
-        ? "Download Linux Preview · v0.2.4"
-        : "Download for macOS · v0.2.4",
+        ? `Download Linux Preview · ${RELEASE_TAG}`
+        : `Download for macOS · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub Mirror",
   heroIntelMac: "Intel Mac",
   heroWinArm: "ARM64",
@@ -530,7 +531,7 @@ const en: Copy = {
   toastOcrDone: "Screen capture complete — opened in panel",
   mobileCopySiteUrl: "Copy link to open on desktop",
   mobileCopiedSiteUrl: "Copied myaoi.ayuilos.me — open it on your computer",
-  mobileDirectDownload: "Browse all downloads (v0.2.4)",
+  mobileDirectDownload: `Browse all downloads (${RELEASE_TAG})`,
   miffanBadge: "Android",
   miffanTitle: "Miffan",
   miffanDesc: "A calm, fast AI workspace for Android.",
@@ -557,7 +558,7 @@ const en: Copy = {
       desc: "Press ⌥⇧M to freeze videos, charts, or unselectable menus and translate any region; every lookup stays saved privately on your machine.",
     },
   ],
-  dlPageTitle: "Downloading Myaoi · v0.2.4",
+  dlPageTitle: `Downloading Myaoi · ${RELEASE_TAG}`,
   dlPlatformTabsLabel: "Choose operating system",
   dlOsTabLabel: (os) =>
     os === "macos" ? "macOS" : os === "windows" ? "Windows (Preview)" : "Linux (Preview)",

@@ -2,7 +2,7 @@ import { render, screen } from "@solidjs/testing-library"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 import { App } from "../App"
-import { DOWNLOAD_TARGETS, DOWNLOADS } from "../lib/downloads"
+import { DOWNLOAD_TARGETS, DOWNLOADS, RELEASE_TAG } from "../lib/downloads"
 import { navigateHome } from "../lib/router"
 import {
   setFreezeOpen,
@@ -73,7 +73,9 @@ describe("Myaoi website interactive flows", () => {
     const user = userEvent.setup()
     render(() => <App />)
 
-    const primaryCta = screen.getByRole("link", { name: /下载 macOS 版 · v0\.2\.4/ })
+    const primaryCta = screen.getByRole("link", {
+      name: new RegExp(`下载 macOS 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+    })
     expect(primaryCta.getAttribute("href")).toBe("/download?target=mac-arm64")
 
     const githubFallbacks = screen.getAllByRole("link", { name: "GitHub 备用下载" })
@@ -129,7 +131,9 @@ describe("Myaoi website interactive flows", () => {
     })
     try {
       render(() => <App />)
-      const winCta = screen.getByRole("link", { name: /下载 Windows 预览版 · v0\.2\.4/ })
+      const winCta = screen.getByRole("link", {
+        name: new RegExp(`下载 Windows 预览版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+      })
       expect(winCta.getAttribute("href")).toBe("/download?target=win-amd64")
     } finally {
       Object.defineProperty(navigator, "userAgent", {
