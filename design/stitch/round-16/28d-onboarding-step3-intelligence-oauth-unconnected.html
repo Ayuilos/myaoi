@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 Myaoi — 选择智能引擎</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "secondary": "#815343",
+            "inverse-primary": "#ffb59c",
+            "surface": "#faf9f7",
+            "secondary-fixed": "#ffdbd0",
+            "surface-variant": "#e3e2e0",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-secondary-container": "#7a4c3d",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-container-high": "#e9e8e6",
+            "surface-container-highest": "#e3e2e0",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-container": "#fec1ad",
+            "primary-container": "#b75a39",
+            "surface-container": "#efeeec",
+            "on-tertiary-fixed": "#002020",
+            "on-primary-fixed": "#390c00",
+            "on-background": "#1a1c1b",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-secondary-fixed-variant": "#663c2d",
+            "background": "#faf9f7",
+            "tertiary": "#006767",
+            "outline": "#89726b",
+            "on-secondary-fixed": "#321207",
+            "tertiary-container": "#008282",
+            "surface-tint": "#9b4425",
+            "on-surface": "#1a1c1b",
+            "surface-dim": "#dbdad8",
+            "on-error": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "on-primary-container": "#fffbff",
+            "surface-container-low": "#f4f3f1",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "inverse-on-surface": "#f1f1ef",
+            "primary-fixed-dim": "#ffb59c",
+            "outline-variant": "#dcc1b9",
+            "on-surface-variant": "#55423c",
+            "primary": "#984223",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary-fixed": "#ffdbd0",
+            "on-secondary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Noto Sans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-gradient-to-br from-surface via-surface-container-low to-primary-fixed/35 flex items-center justify-center p-6 select-none">
+<!-- Centered Frameless 720x620 Desktop Window Card -->
+<main class="w-[720px] h-[620px] max-w-full bg-surface-container-lowest/85 backdrop-blur-2xl rounded-2xl border border-outline-variant/40 shadow-[0_24px_64px_-16px_rgba(26,28,27,0.12),0_4px_16px_-4px_rgba(26,28,27,0.04)] flex flex-col justify-between px-10 py-7 relative overflow-hidden">
+<!-- Subtle Ambient Top Glow -->
+<div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-primary-fixed/30 blur-3xl"></div>
+<!-- Top Bar -->
+<header class="relative z-10 flex items-center justify-between w-full">
+<button aria-label="返回" class="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="text-[13px] font-medium text-on-surface-variant/70 hover:text-on-surface transition-colors px-2 py-1 rounded-lg hover:bg-surface-container-low active:scale-95" type="button">
+    跳过
+  </button>
+</header>
+<!-- Vertically Centered Main Content -->
+<div class="relative z-10 flex flex-col items-center justify-center flex-1 w-full max-w-[580px] mx-auto my-auto">
+<!-- Header Title, Subtitle & 5 Progress Dots (No Hero Icon) -->
+<section class="flex flex-col items-center text-center mb-6">
+<h1 class="text-[24px] font-semibold tracking-tight text-on-surface leading-tight">
+      选择智能引擎
+    </h1>
+<p class="mt-1.5 text-[13.5px] text-on-surface-variant/80 font-normal leading-relaxed">
+      挑选服务商与默认模型，密钥仅保存在本机。
+    </p>
+<!-- Exactly 5 Tiny Progress Dots (Dot 3 Active) -->
+<div aria-label="引导进度 3/5" class="flex items-center justify-center gap-2 mt-4">
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-2 h-2 rounded-full bg-[#C76644] ring-4 ring-[#C76644]/15"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+</div>
+</section>
+<!-- Step 1: 3-Column Provider Choice -->
+<section class="w-full">
+<div aria-label="AI 服务商选择" class="grid grid-cols-3 gap-3 w-full" role="radiogroup">
+<!-- Tile 1: WorkBuddy (Selected) -->
+<button class="provider-tile group relative flex flex-col items-start justify-between text-left p-3.5 h-[100px] rounded-xl border-[1.5px] border-[#C76644] bg-[#C76644]/[0.06] shadow-sm transition-all duration-150 active:scale-[0.98]" data-provider="workbuddy" type="button">
+<div class="flex items-center justify-between w-full">
+<div class="w-7 h-7 rounded-lg bg-[#C76644]/15 text-[#C76644] flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]" data-icon="bolt">bolt</span>
+</div>
+<span class="px-2 py-0.5 text-[10.5px] font-medium rounded-full bg-[#C76644] text-on-primary">
+            推荐
+          </span>
+</div>
+<div>
+<div class="text-[13.5px] font-semibold text-on-surface">WorkBuddy</div>
+<div class="text-[11px] text-on-surface-variant/75 mt-0.5">免密即用 · 低延迟</div>
+</div>
+</button>
+<!-- Tile 2: OpenRouter -->
+<button class="provider-tile group relative flex flex-col items-start justify-between text-left p-3.5 h-[100px] rounded-xl border border-outline-variant/50 bg-surface-container-lowest/70 hover:bg-surface-container-low/80 hover:border-outline-variant transition-all duration-150 active:scale-[0.98]" data-provider="openrouter" type="button">
+<div class="flex items-center justify-between w-full">
+<div class="w-7 h-7 rounded-lg bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]" data-icon="route">route</span>
+</div>
+</div>
+<div>
+<div class="text-[13.5px] font-semibold text-on-surface">OpenRouter</div>
+<div class="text-[11px] text-on-surface-variant/75 mt-0.5">多模型聚合路由</div>
+</div>
+</button>
+<!-- Tile 3: 本地 / 自定义 -->
+<button class="provider-tile group relative flex flex-col items-start justify-between text-left p-3.5 h-[100px] rounded-xl border border-outline-variant/50 bg-surface-container-lowest/70 hover:bg-surface-container-low/80 hover:border-outline-variant transition-all duration-150 active:scale-[0.98]" data-provider="local" type="button">
+<div class="flex items-center justify-between w-full">
+<div class="w-7 h-7 rounded-lg bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]" data-icon="terminal">terminal</span>
+</div>
+</div>
+<div>
+<div class="text-[13.5px] font-semibold text-on-surface">本地 / 自定义</div>
+<div class="text-[11px] text-on-surface-variant/75 mt-0.5">Ollama · 兼容接口</div>
+</div>
+</button>
+</div>
+</section>
+<!-- Step 2: Contextual Connection + Model Area -->
+<section class="w-full mt-3.5 rounded-xl border border-outline-variant/45 bg-surface-container-low/55 p-4"><div class="flex items-center justify-between w-full">
+<h2 class="text-[13px] font-semibold text-on-surface">2. 连接并选择模型</h2>
+</div>
+<!-- Inline OAuth Connection Row -->
+<div class="flex items-center justify-between gap-3 mt-2.5 px-3 py-2 rounded-lg bg-surface-container-lowest/60 border border-outline-variant/40">
+<span class="text-[11.5px] text-on-surface-variant/80">使用浏览器安全登录，登录后自动获取模型列表</span>
+<button class="px-3 py-1 rounded-full bg-[#C76644] hover:bg-primary-container text-on-primary text-[11.5px] font-medium shadow-xs transition-all duration-150 active:scale-[0.97] shrink-0" type="button">
+    登录 WorkBuddy
+  </button>
+</div>
+<!-- 3 Recommended Model Choice Cards (Soft Preview State) -->
+<div aria-label="默认模型预览" class="grid grid-cols-3 gap-2.5 w-full mt-3">
+<div class="flex flex-col items-start justify-between text-left px-3 py-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest/50 opacity-85">
+<div class="text-[12.5px] font-semibold text-on-surface/85">Kimi</div>
+<div class="text-[10.5px] text-on-surface-variant/70 mt-0.5">中文润色 · 语境自然</div>
+</div>
+<div class="flex flex-col items-start justify-between text-left px-3 py-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest/50 opacity-85">
+<div class="text-[12.5px] font-semibold text-on-surface/85">DeepSeek</div>
+<div class="text-[10.5px] text-on-surface-variant/70 mt-0.5">推理精准 · 响应迅速</div>
+</div>
+<div class="flex flex-col items-start justify-between text-left px-3 py-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest/50 opacity-85">
+<div class="text-[12.5px] font-semibold text-on-surface/85">GLM</div>
+<div class="text-[10.5px] text-on-surface-variant/70 mt-0.5">均衡稳定 · 日常首选</div>
+</div>
+</div>
+<!-- Footer Note & Advanced Options -->
+<div class="flex items-center justify-between mt-2.5">
+<span class="text-[11px] text-on-surface-variant/70">登录后可调整具体模型</span>
+<button class="inline-flex items-center gap-0.5 text-[11.5px] text-on-surface-variant/70 hover:text-on-surface transition-colors py-0.5 px-1.5 rounded hover:bg-surface-container-low" type="button">
+<span>其他模型 / 高级选项</span>
+<span class="text-[13px] leading-none">›</span>
+</button>
+</div></section>
+</div>
+<!-- Footer (No Hard Divider Line) -->
+<footer class="relative z-10 flex items-center justify-between w-full pt-2">
+<button class="text-[13px] font-medium text-on-surface-variant/75 hover:text-on-surface transition-colors px-2 py-1.5 rounded-lg hover:bg-surface-container-low active:scale-95" type="button">
+    上一步
+  </button>
+<button class="px-7 py-2 rounded-full bg-[#C76644] hover:bg-primary-container text-on-primary text-[13.5px] font-medium shadow-sm transition-all duration-150 active:scale-[0.97]" type="button">
+    继续
+  </button>
+</footer>
+</main>
+<script>
+    const providerTiles = document.querySelectorAll('.provider-tile');
+    const authNote = document.getElementById('auth-note');
+    const authNotes = {
+      workbuddy: '内置通道已自动鉴权',
+      openrouter: '使用本机存储的 API Key 连接',
+      local: '连接本地 Ollama 默认端口'
+    };
+
+    providerTiles.forEach(tile => {
+      tile.addEventListener('click', () => {
+        providerTiles.forEach(t => {
+          t.classList.remove('border-[1.5px]', 'border-[#C76644]', 'bg-[#C76644]/[0.06]', 'shadow-sm');
+          t.classList.add('border', 'border-outline-variant/50', 'bg-surface-container-lowest/70');
+        });
+        tile.classList.remove('border', 'border-outline-variant/50', 'bg-surface-container-lowest/70');
+        tile.classList.add('border-[1.5px]', 'border-[#C76644]', 'bg-[#C76644]/[0.06]', 'shadow-sm');
+        const key = tile.getAttribute('data-provider');
+        if (authNote && authNotes[key]) {
+          authNote.textContent = authNotes[key];
+        }
+      });
+    });
+
+    const modelTiles = document.querySelectorAll('.model-tile');
+    modelTiles.forEach(tile => {
+      tile.addEventListener('click', () => {
+        modelTiles.forEach(t => {
+          t.classList.remove('border-[1.5px]', 'border-[#C76644]', 'bg-surface-container-lowest', 'shadow-xs');
+          t.classList.add('border', 'border-outline-variant/50', 'bg-surface-container-lowest/70');
+        });
+        tile.classList.remove('border', 'border-outline-variant/50', 'bg-surface-container-lowest/70');
+        tile.classList.add('border-[1.5px]', 'border-[#C76644]', 'bg-surface-container-lowest', 'shadow-xs');
+      });
+    });
+  </script>
+</body></html>

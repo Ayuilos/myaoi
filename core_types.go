@@ -39,6 +39,8 @@ const (
 	kindAnthropic  = core.KindAnthropic
 	kindGemini     = core.KindGemini
 	kindMagpie     = core.KindMagpie
+	kindOllama     = core.KindOllama
+	kindLMStudio   = core.KindLMStudio
 	kindCustom     = core.KindCustom
 
 	groupCN     = core.GroupCN

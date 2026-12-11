@@ -64,7 +64,7 @@ func localizedProviderBadge(ps core.ProviderStatus) string {
 	if ps.HasKey && ps.MaskedKey != "" {
 		return locales.ProvidersBadgeKeySaved(ps.MaskedKey)
 	}
-	if ps.Provider.Kind == kindCustom || ps.Provider.Kind == kindMagpie {
+	if core.IsKeylessKind(ps.Provider.Kind) {
 		if core.IsLoopbackBaseURL(ps.Provider.BaseURL) {
 			return locales.ProvidersBadgeKeyless()
 		}

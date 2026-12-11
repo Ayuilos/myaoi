@@ -65,7 +65,7 @@ var tabIcons = []*ui.SVG{
 var (
 	sidebar         = s.Of(s.MinWidth(190), s.MaxWidth(240), s.NoShrink(true), s.Height(s.Fill), s.Padding(16, 10), s.Gap(4), s.Background(s.Palette.Surface), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border))
 	sideBrand       = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(4, 8, 14, 8))
-	sideItem        = s.Of(s.Width(s.Fill), s.Justify(s.Start), s.Gap(8), s.Padding(7, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
+	sideItem        = s.Of(s.Width(s.Fill), s.Height(32), s.Justify(s.Start), s.Align(s.Center), s.Gap(8), s.Padding(0, 10), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	sideItemOn      = s.Of(sideItem, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.FontWeight(s.Semibold), s.Hover(s.Background(s.Palette.AccentHover), s.TextColor(s.Palette.AccentText)), pillShadow)
 	sideDot         = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.Accent), s.NoShrink(true))
 	sideDotOn       = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.AccentText), s.NoShrink(true))
@@ -188,6 +188,11 @@ type settingsState struct {
 	origKind, origName, origBase, origMod  *ui.Signal[string]
 	origCatalogID                          *ui.Signal[string]
 	pHasKey                                *ui.Signal[bool]
+	pCatalogOpen                           *ui.Signal[bool]
+	pCatalogQuery                          *ui.Signal[string]
+	pCatalogHits                           *ui.Signal[[]catalogProvider]
+	pCatalogBusy                           *ui.Signal[bool]
+	pCatalogStarted                        bool
 	localGateways                          *ui.Signal[[]localGateway]
 	providersDiscoveryStarted              bool
 	modelList                              *ui.Signal[[]modelOption]
@@ -359,6 +364,10 @@ func newSettingsState(a *app) *settingsState {
 		origMod:       ui.NewSignal(""),
 		origCatalogID: ui.NewSignal(""),
 		pHasKey:       ui.NewSignal(false),
+		pCatalogOpen:  ui.NewSignal(false),
+		pCatalogQuery: ui.NewSignal(""),
+		pCatalogHits:  ui.NewSignalFunc[[]catalogProvider](nil, nil),
+		pCatalogBusy:  ui.NewSignal(false),
 		localGateways: ui.NewSignalFunc[[]localGateway](nil, func(x, y []localGateway) bool {
 			if len(x) != len(y) {
 				return false
@@ -2517,11 +2526,12 @@ func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing
 			clearCancel()
 		}()
 		loggedCheckpointErr := false
+		parseCache := make(map[string]bool, len(entries))
 		res, err := a.kernel.GenerateLocalePack(ctx, req, func(pr core.LocaleGenProgress) {
 			// Checkpoint completed batches atomically to <tag>.json.partial without
 			// touching <tag>.json or locales.Catalog.
 			if len(pr.Messages) > 0 {
-				if _, cpErr := saveUserLocalePartial(a.dataDir, tag, entries, pr.Messages); cpErr != nil && !loggedCheckpointErr {
+				if _, cpErr := saveUserLocalePartialCached(a.dataDir, tag, entries, pr.Messages, parseCache); cpErr != nil && !loggedCheckpointErr {
 					loggedCheckpointErr = true
 					log.Printf("checkpoint locale %s: %v", tag, cpErr)
 				}
@@ -2560,7 +2570,7 @@ func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing
 			}, true)
 			return
 		}
-		hotLoaded, validCount, saveErr := saveUserLocalePack(a.dataDir, tag, entries, res.Messages)
+		hotLoaded, validCount, saveErr := saveUserLocalePackCached(a.dataDir, tag, entries, res.Messages, parseCache)
 		if saveErr != nil {
 			a.publishLocaleJob(aiLocaleJobState{
 				Busy:      false,
@@ -2991,6 +3001,7 @@ func (st *settingsState) isProviderDirtyPeek() bool {
 		strings.TrimSpace(st.pName.Peek()) != strings.TrimSpace(st.origName.Peek()) ||
 		strings.TrimSpace(st.pBase.Peek()) != strings.TrimSpace(st.origBase.Peek()) ||
 		strings.TrimSpace(st.pModel.Peek()) != strings.TrimSpace(st.origMod.Peek()) ||
+		strings.TrimSpace(st.pCatalogID.Peek()) != strings.TrimSpace(st.origCatalogID.Peek()) ||
 		strings.TrimSpace(st.pKey.Peek()) != ""
 }
 
@@ -3029,6 +3040,7 @@ func (a *app) providersTab(st *settingsState) {
 			strings.TrimSpace(st.pName.Get()) != strings.TrimSpace(st.origName.Get()) ||
 			strings.TrimSpace(st.pBase.Get()) != strings.TrimSpace(st.origBase.Get()) ||
 			strings.TrimSpace(st.pModel.Get()) != strings.TrimSpace(st.origMod.Get()) ||
+			strings.TrimSpace(st.pCatalogID.Get()) != strings.TrimSpace(st.origCatalogID.Get()) ||
 			strings.TrimSpace(st.pKey.Get()) != ""
 	})
 	providerIDs := ui.NewMemoFunc(func() []string {
@@ -3215,11 +3227,7 @@ func (a *app) providersTab(st *settingsState) {
 		for _, gw := range gws {
 			already := false
 			for _, ps := range existing {
-				if gw.Kind == kindMagpie && ps.Provider.Kind == kindMagpie {
-					already = true
-					break
-				}
-				if strings.EqualFold(strings.TrimRight(ps.Provider.BaseURL, "/"), strings.TrimRight(gw.BaseURL, "/")) {
+				if core.GatewayMatchesProvider(gw, ps.Provider) {
 					already = true
 					break
 				}
@@ -3432,6 +3440,7 @@ func (st *settingsState) editProvider(a *app, id string) {
 	st.wbAccount.Set(ps.AccountName)
 	st.loggingIn.Set(false)
 	st.testingProvider.Set(false)
+	st.resetCatalogPicker()
 }
 
 func (a *app) startNewProvider(st *settingsState) {
@@ -3470,6 +3479,7 @@ func (a *app) startNewProvider(st *settingsState) {
 	st.wbAccount.Set("")
 	st.loggingIn.Set(false)
 	st.testingProvider.Set(false)
+	st.resetCatalogPicker()
 }
 
 func (a *app) startNewProviderFromGateway(st *settingsState, gw localGateway) {
@@ -3485,7 +3495,7 @@ func (a *app) startNewProviderFromGateway(st *settingsState, gw localGateway) {
 	st.pBase.Set(gw.BaseURL)
 	st.pCatalogID.Set(gw.CatalogID)
 	if len(gw.Models) > 0 {
-		st.pModel.Set(gw.Models[0].ID)
+		st.pModel.Set(core.PickDefaultChatModel(gw.Models))
 	} else {
 		st.pModel.Set("")
 	}
@@ -3505,6 +3515,51 @@ func (a *app) startNewProviderFromGateway(st *settingsState, gw localGateway) {
 	st.wbAccount.Set("")
 	st.loggingIn.Set(false)
 	st.testingProvider.Set(false)
+	st.resetCatalogPicker()
+}
+
+// resetCatalogPicker closes the catalog search of the editor and clears it.
+func (st *settingsState) resetCatalogPicker() {
+	st.pCatalogOpen.Set(false)
+	st.pCatalogQuery.Set("")
+}
+
+func (a *app) ensureSettingsCatalog(st *settingsState) {
+	st.pCatalogHits.Set(a.kernel.SearchCatalogProviders(st.pCatalogQuery.Peek(), 8))
+	if st.pCatalogStarted {
+		return
+	}
+	st.pCatalogStarted = true
+	st.pCatalogBusy.Set(true)
+	post := st.post
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = a.kernel.RefreshCatalog(ctx)
+		if post == nil {
+			return
+		}
+		post(func() {
+			st.pCatalogBusy.Set(false)
+			st.pCatalogHits.Set(a.kernel.SearchCatalogProviders(st.pCatalogQuery.Peek(), 8))
+		})
+	}()
+}
+
+// applySettingsCatalogProvider fills the editor from a service of the catalog.
+// No model is suggested: whoever picks one knows which they want.
+func (a *app) applySettingsCatalogProvider(st *settingsState, cp catalogProvider) {
+	prevBase := strings.TrimSpace(st.pBase.Peek())
+	st.pCatalogID.Set(cp.ID)
+	st.pName.Set(a.uniqueName(cp.Name, st.editing.Peek()))
+	st.pBase.Set(cp.API)
+	if prevBase != strings.TrimSpace(cp.API) {
+		st.modelList.Set(nil)
+		st.pModel.Set("")
+	}
+	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
+	st.pCatalogOpen.Set(false)
 }
 
 func (a *app) requestEditProvider(st *settingsState, id string) {
@@ -3564,6 +3619,7 @@ func (a *app) revertProviderEdits(st *settingsState) {
 	st.pStatus.Set("")
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
+	st.pCatalogOpen.Set(false)
 }
 
 func (a *app) cancelProviderEdit(st *settingsState) {
@@ -3582,6 +3638,7 @@ func (a *app) cancelProviderEdit(st *settingsState) {
 	st.loggingIn.Set(false)
 	st.orConnecting.Set(false)
 	st.testingProvider.Set(false)
+	st.resetCatalogPicker()
 }
 
 // uniqueName returns name, numbered if another provider than id has it.
@@ -3771,6 +3828,11 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		})
 
 		settingRowView(locales.ProvidersType, "", func() { ui.Select(st.pKind, kinds).Label(locales.ProvidersType) })
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindCustom }, func() {
+			catalogProviderPickerView(st.pCatalogOpen, st.pCatalogQuery, st.pCatalogHits, st.pCatalogBusy,
+				func() { a.ensureSettingsCatalog(st) },
+				func(cp catalogProvider) { a.applySettingsCatalogProvider(st, cp) })
+		})
 		labeled(locales.ProvidersName, func() {
 			ui.TextInput(st.pName).Placeholder(locales.ProvidersName).Label(locales.ProvidersName).Style(fieldStyle)
 		})
@@ -3781,6 +3843,12 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindOpenRouter }, func() { a.orConnectEditor(st) })
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindMagpie }, func() {
 			ui.Text(locales.OnboardBlurbMagpie).Style(caption)
+		})
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindOllama }, func() {
+			ui.Text(locales.OnboardBlurbOllama).Style(caption)
+		})
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindLMStudio }, func() {
+			ui.Text(locales.OnboardBlurbLMStudio).Style(caption)
 		})
 		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
 			ui.Text(func() string {
@@ -3795,7 +3863,7 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 				if kindOfLocalized(st.pKind.Get()) == kindWorkbuddy {
 					return locales.ProvidersKeyWBPlaceholder()
 				}
-				if kindOfLocalized(st.pKind.Get()) == kindMagpie {
+				if core.IsKeylessKind(kindOfLocalized(st.pKind.Get())) {
 					return locales.ProvidersKeyOptionalPlaceholder()
 				}
 				if st.pHasKey.Get() {
@@ -3871,6 +3939,11 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 			}).Disabled(func() bool { return !pDirty.Get() }).OnClick(func() { a.saveProvider(st) })
 		})
 	})
+	ui.Watch(st.pCatalogQuery.Get, func(q, prev string) {
+		if q != prev {
+			st.pCatalogHits.Set(a.kernel.SearchCatalogProviders(q, 8))
+		}
+	})
 	ui.Watch(st.pKind.Get, func(k, prev string) {
 		if st.pLoadingEditor {
 			st.pLoadingEditor = false
@@ -3884,6 +3957,7 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		}
 		if kindOfLocalized(k) != kindCustom {
 			st.pCatalogID.Set("")
+			st.pCatalogOpen.Set(false)
 		}
 		if n := st.pName.Peek(); n == "" || strings.HasPrefix(n, prev) {
 			st.pName.Set(a.uniqueName(k, st.editing.Peek()))
@@ -3941,6 +4015,7 @@ func (a *app) saveProvider(st *settingsState) {
 	st.pendingSwitchID.Set("")
 	st.pStatus.Set("")
 	st.pStatusErr.Set(false)
+	st.resetCatalogPicker()
 	st.providersNotice.Set(locales.ProvidersSavedNotice(p.Name))
 }
 
@@ -3956,6 +4031,7 @@ func (a *app) deleteProvider(st *settingsState) {
 	st.editingNew.Set(false)
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
+	st.resetCatalogPicker()
 	if name != "" {
 		st.providersNotice.Set(locales.ProvidersDeletedNotice(name))
 	}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>你好，喵译 — Myaoi</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#4a271a",
+            "on-surface-variant": "#dbc1b9",
+            "secondary-fixed": "#ffdbcf",
+            "on-primary-fixed-variant": "#793013",
+            "on-tertiary-fixed": "#00201d",
+            "on-background": "#e4e1e7",
+            "on-primary-container": "#551700",
+            "inverse-on-surface": "#303034",
+            "error-container": "#93000a",
+            "error": "#ffb4ab",
+            "outline-variant": "#55433d",
+            "inverse-primary": "#974728",
+            "tertiary-container": "#1aa598",
+            "secondary-container": "#673f31",
+            "on-surface": "#e4e1e7",
+            "on-tertiary-container": "#00332e",
+            "primary": "#ffb59b",
+            "inverse-surface": "#e4e1e7",
+            "primary-fixed-dim": "#ffb59b",
+            "on-tertiary-fixed-variant": "#005049",
+            "surface-tint": "#ffb59b",
+            "on-secondary-fixed": "#311307",
+            "on-tertiary": "#003732",
+            "on-secondary-container": "#e3ac99",
+            "primary-container": "#d97a57",
+            "secondary": "#f2baa6",
+            "on-error": "#690005",
+            "surface-variant": "#353439",
+            "on-secondary-fixed-variant": "#643d2f",
+            "tertiary": "#62d9cb",
+            "surface": "#131317",
+            "surface-container-low": "#1b1b1f",
+            "primary-fixed": "#ffdbcf",
+            "tertiary-fixed": "#80f6e7",
+            "background": "#131317",
+            "surface-dim": "#131317",
+            "surface-container": "#1f1f23",
+            "on-error-container": "#ffdad6",
+            "surface-container-highest": "#353439",
+            "on-primary": "#5b1b01",
+            "surface-container-lowest": "#0e0e12",
+            "tertiary-fixed-dim": "#62d9cb",
+            "outline": "#a38c84",
+            "surface-bright": "#39393d",
+            "secondary-fixed-dim": "#f2baa6",
+            "surface-container-high": "#2a2a2e",
+            "on-primary-fixed": "#380d00"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans"],
+            "display": ["Noto Sans"],
+            "body": ["Noto Sans"],
+            "label": ["Noto Sans"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-gradient-to-br from-[#171513] to-[#231B18] flex items-center justify-center p-6 relative overflow-hidden text-[#F2EDE6] select-none">
+<div class="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#D97A57]/10 blur-3xl"></div>
+<div class="pointer-events-none absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-[#C76644]/10 blur-3xl"></div>
+<main class="relative w-[720px] h-[620px] max-w-full rounded-2xl bg-gradient-to-br from-[#24201C]/95 via-[#1E1B18]/95 to-[#231B18]/95 border border-[#36302B] shadow-2xl shadow-black/60 backdrop-blur-xl flex flex-col justify-between px-10 py-8 overflow-hidden">
+<div class="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[480px] h-48 rounded-full bg-[#D97A57]/10 blur-3xl"></div>
+<header class="relative z-10 flex items-center justify-end w-full">
+<button class="text-xs font-medium text-[#A39C93]/80 hover:text-[#F2EDE6] transition-colors px-2 py-1 rounded-lg hover:bg-white/5" type="button">
+        跳过
+      </button>
+</header>
+<section class="relative z-10 flex flex-col items-center text-center my-auto pt-2 pb-4">
+<div class="mb-5 text-[#F2EDE6]">
+<svg aria-hidden="true" fill="none" height="64" viewbox="0 0 64 64" width="64" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 26C18 19.5 23.5 15 32 15C40.5 15 46 19.5 46 26" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+<path d="M20 20L17 12L24.5 16.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<path d="M44 20L47 12L39.5 16.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<circle cx="27" cy="22.5" fill="currentColor" r="1"></circle>
+<circle cx="37" cy="22.5" fill="currentColor" r="1"></circle>
+<path d="M30.5 24.5L32 26L33.5 24.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"></path>
+<path d="M13 28.5H51" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+<path d="M14.5 28.5C14.5 39.5 22 46.5 32 46.5C42 46.5 49.5 39.5 49.5 28.5" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+<path d="M24 46.5L25.5 50.5H38.5L40 46.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<path class="text-[#D97A57]" d="M21 34.5C24.5 37 39.5 37 43 34.5" stroke="currentColor" stroke-linecap="round" stroke-width="1.3"></path>
+</svg>
+</div>
+<h1 class="text-[30px] leading-tight font-semibold tracking-tight text-[#F2EDE6] mb-2.5">
+        你好，喵译
+      </h1>
+<p class="text-sm text-[#A39C93] leading-relaxed max-w-md mb-6">
+        选中、截图、重排——让 AI 静默融入你的阅读流。
+      </p>
+<div aria-label="引导进度 1/4" class="flex items-center justify-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-[#D97A57] transition-all"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#36302B]"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#36302B]"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#36302B]"></span>
+</div>
+</section>
+<section class="relative z-10 grid grid-cols-12 gap-6 items-end w-full max-w-[580px] mx-auto mb-6">
+<div class="col-span-5 flex flex-col gap-2.5">
+<label class="text-xs font-medium text-[#A39C93] pl-1">界面语言</label>
+<div class="relative">
+<button class="w-full h-[54px] px-4 rounded-full bg-[#24201C]/75 backdrop-blur-md border border-[#36302B] hover:border-[#A39C93]/40 hover:bg-[#2A2521]/90 transition-all flex items-center justify-between text-sm font-medium text-[#F2EDE6] shadow-sm" id="lang-btn" type="button">
+<span id="lang-label">简体中文</span>
+<span class="material-symbols-outlined text-[18px] text-[#A39C93]">expand_more</span>
+</button>
+</div>
+</div>
+<div class="col-span-7 flex flex-col gap-2.5">
+<label class="text-xs font-medium text-[#A39C93] pl-1">外观</label>
+<div aria-label="外观模式" class="grid grid-cols-3 gap-2.5" role="radiogroup">
+<button class="theme-card group flex flex-col items-center gap-1.5 p-2 rounded-xl border border-[#36302B] bg-[#24201C]/60 hover:bg-[#2A2521]/85 transition-all" data-theme="light" type="button">
+<div class="w-full h-9 rounded-lg bg-[#FAF9F7] border border-[#DCC1B9]/40 p-1.5 flex flex-col justify-between overflow-hidden shadow-inner">
+<div class="flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#DCC1B9]/80"></span>
+<span class="w-6 h-1 rounded-full bg-[#E9E8E6]"></span>
+</div>
+<div class="w-full h-2.5 rounded bg-[#F4F3F1]"></div>
+</div>
+<span class="text-[11px] font-medium text-[#A39C93] group-hover:text-[#F2EDE6]">浅色</span>
+</button>
+<button class="theme-card group flex flex-col items-center gap-1.5 p-2 rounded-xl border border-[#36302B] bg-[#24201C]/60 hover:bg-[#2A2521]/85 transition-all" data-theme="dark" type="button">
+<div class="w-full h-9 rounded-lg bg-[#171513] border border-[#36302B] p-1.5 flex flex-col justify-between overflow-hidden">
+<div class="flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#A39C93]/40"></span>
+<span class="w-6 h-1 rounded-full bg-[#36302B]"></span>
+</div>
+<div class="w-full h-2.5 rounded bg-[#24201C]"></div>
+</div>
+<span class="text-[11px] font-medium text-[#A39C93] group-hover:text-[#F2EDE6]">深色</span>
+</button>
+<button aria-checked="true" class="theme-card group flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 border-[#D97A57] bg-[#D97A57]/15 transition-all" data-theme="system" type="button">
+<div class="w-full h-9 rounded-lg border border-[#36302B] overflow-hidden grid grid-cols-2">
+<div class="bg-[#FAF9F7] p-1 flex flex-col justify-between">
+<span class="w-3 h-1 rounded-full bg-[#E9E8E6]"></span>
+<span class="w-full h-2 rounded bg-[#F4F3F1]"></span>
+</div>
+<div class="bg-[#171513] p-1 flex flex-col justify-between">
+<span class="w-3 h-1 rounded-full bg-[#36302B]"></span>
+<span class="w-full h-2 rounded bg-[#24201C]"></span>
+</div>
+</div>
+<span class="text-[11px] font-semibold text-[#D97A57]">跟随系统</span>
+</button>
+</div>
+</div>
+</section>
+<footer class="relative z-10 flex items-center justify-between w-full pt-2">
+<p class="text-xs text-[#A39C93]/75">
+        稍后也可在设置中修改
+      </p>
+<button class="px-7 py-2.5 rounded-full bg-[#D97A57] hover:bg-[#C76644] active:scale-[0.98] text-white text-sm font-medium shadow-md shadow-[#D97A57]/20 transition-all" type="button">
+        开始
+      </button>
+</footer>
+</main>
+<script>
+    const themeCards = document.querySelectorAll('.theme-card');
+    themeCards.forEach(card => {
+      card.addEventListener('click', () => {
+        themeCards.forEach(c => {
+          c.setAttribute('aria-checked', 'false');
+          c.classList.remove('border-2', 'border-[#D97A57]', 'bg-[#D97A57]/15');
+          c.classList.add('border', 'border-[#36302B]', 'bg-[#24201C]/60');
+          const label = c.querySelector('span:last-child');
+          label.classList.remove('font-semibold', 'text-[#D97A57]');
+          label.classList.add('font-medium', 'text-[#A39C93]');
+        });
+        card.setAttribute('aria-checked', 'true');
+        card.classList.remove('border', 'border-[#36302B]', 'bg-[#24201C]/60');
+        card.classList.add('border-2', 'border-[#D97A57]', 'bg-[#D97A57]/15');
+        const activeLabel = card.querySelector('span:last-child');
+        activeLabel.classList.remove('font-medium', 'text-[#A39C93]');
+        activeLabel.classList.add('font-semibold', 'text-[#D97A57]');
+      });
+    });
+
+    const langBtn = document.getElementById('lang-btn');
+    const langLabel = document.getElementById('lang-label');
+    const langs = ['简体中文', '繁體中文', 'English'];
+    let currentLang = 0;
+    langBtn.addEventListener('click', () => {
+      currentLang = (currentLang + 1) % langs.length;
+      langLabel.textContent = langs[currentLang];
+    });
+  </script>
+</body></html>

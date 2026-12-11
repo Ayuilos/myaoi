@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 Myaoi — 隐私与权限</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#dbdad8",
+            "on-background": "#1a1c1b",
+            "tertiary-fixed": "#89f4f3",
+            "on-secondary-fixed": "#321207",
+            "on-primary": "#ffffff",
+            "tertiary": "#006767",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "primary-container": "#b75a39",
+            "on-primary-fixed": "#390c00",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-tertiary": "#ffffff",
+            "outline": "#89726b",
+            "surface-container-high": "#e9e8e6",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#e3e2e0",
+            "on-surface-variant": "#55423c",
+            "inverse-on-surface": "#f1f1ef",
+            "secondary-container": "#fec1ad",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-container": "#efeeec",
+            "surface-variant": "#e3e2e0",
+            "surface": "#faf9f7",
+            "inverse-primary": "#ffb59c",
+            "surface-bright": "#faf9f7",
+            "inverse-surface": "#2f3130",
+            "outline-variant": "#dcc1b9",
+            "tertiary-container": "#008282",
+            "primary-fixed": "#ffdbd0",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-error-container": "#93000a",
+            "surface-tint": "#9b4425",
+            "on-primary-container": "#fffbff",
+            "primary-fixed-dim": "#ffb59c",
+            "primary": "#984223",
+            "on-tertiary-container": "#f3fffe",
+            "on-error": "#ffffff",
+            "error": "#ba1a1a",
+            "on-secondary": "#ffffff",
+            "on-surface": "#1a1c1b",
+            "background": "#faf9f7",
+            "secondary": "#815343",
+            "on-tertiary-fixed": "#002020",
+            "on-secondary-container": "#7a4c3d",
+            "secondary-fixed": "#ffdbd0",
+            "surface-container-low": "#f4f3f1"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Noto Sans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-background text-on-surface flex items-center justify-center p-6 relative overflow-hidden select-none">
+<!-- Soft Warm Ambient Gradient Background -->
+<div class="pointer-events-none fixed inset-0 overflow-hidden">
+<div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[620px] rounded-full bg-primary-fixed/40 blur-3xl opacity-70"></div>
+<div class="absolute -bottom-40 right-1/4 w-[680px] h-[520px] rounded-full bg-secondary-fixed/35 blur-3xl opacity-60"></div>
+</div>
+<!-- Centered Frameless 720x620 Desktop Window -->
+<main class="relative z-10 w-[720px] h-[620px] bg-surface-container-lowest/80 backdrop-blur-2xl rounded-2xl border border-outline-variant/50 shadow-[0_24px_60px_-15px_rgba(26,28,27,0.08),0_4px_16px_-4px_rgba(26,28,27,0.04)] flex flex-col justify-between px-10 py-8">
+<!-- Top Bar -->
+<header class="flex items-center justify-between w-full">
+<button aria-label="返回" class="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+<button class="text-[13px] font-medium text-on-surface-variant/75 hover:text-on-surface px-2.5 py-1 rounded-lg hover:bg-surface-container-low transition-colors active:scale-95" type="button">
+        跳过
+      </button>
+</header>
+<!-- Center Hero, Progress & Permissions Group -->
+<section class="flex flex-col items-center text-center max-w-[460px] mx-auto w-full -mt-2">
+<!-- Thin-line Privacy Shield Icon with Soft Terracotta Halo -->
+<div class="relative flex items-center justify-center mb-5">
+<div class="absolute w-16 h-16 rounded-full bg-primary-fixed/65 blur-xl"></div>
+<div class="relative w-14 h-14 rounded-2xl bg-surface-container-lowest/90 border border-outline-variant/40 shadow-sm flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[30px]" style="font-variation-settings: 'FILL' 0, 'wght' 250, 'GRAD' 0, 'opsz' 32;">shield_lock</span>
+</div>
+</div>
+<!-- Headline & Subtitle -->
+<h1 class="text-[24px] font-semibold tracking-tight text-on-surface leading-snug">
+        你的文本，先属于你
+      </h1>
+<p class="mt-2 text-[14px] text-on-surface-variant leading-relaxed">
+        喵译只在需要时读取选中文本。权限可随时在系统设置中调整。
+      </p>
+<!-- 4 Tiny Progress Dots (2nd dot active) -->
+<div aria-label="第 2 步，共 4 步" class="flex items-center justify-center gap-2 mt-5 mb-7">
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+</div>
+<!-- Lightweight Frosted Inset Permissions Group -->
+<div class="w-full bg-surface-container-low/65 backdrop-blur-md rounded-xl border border-outline-variant/45 divide-y divide-outline-variant/30 text-left">
+<!-- Row 1: Accessibility -->
+<div class="flex items-center justify-between px-4 py-3.5">
+<div class="flex items-center gap-2.5">
+<span class="text-[14px] font-medium text-on-surface">辅助功能</span>
+<span class="text-[11px] font-medium text-on-surface-variant/85 bg-surface-container-high/80 px-2 py-0.5 rounded-full">
+              划词必需
+            </span>
+</div>
+<div class="flex items-center gap-1 text-[13px] font-medium text-tertiary">
+<span>✓</span>
+<span>已授权</span>
+</div>
+</div>
+<!-- Row 2: Screen Recording -->
+<div class="flex items-center justify-between px-4 py-3.5">
+<div class="flex items-center gap-2.5">
+<span class="text-[14px] font-medium text-on-surface">屏幕录制</span>
+<span class="text-[11px] font-medium text-on-surface-variant/85 bg-surface-container-high/80 px-2 py-0.5 rounded-full">
+              截图可选
+            </span>
+</div>
+<button class="text-[12.5px] font-medium text-on-surface bg-surface-container-lowest/90 hover:bg-surface-container-lowest border border-outline-variant/70 hover:border-outline rounded-lg px-3 py-1 transition-all active:scale-95" id="screen-recording-btn" type="button">
+            前往授权
+          </button>
+</div>
+</div>
+<!-- Quiet Status Line -->
+<p class="mt-3 text-[12px] text-on-surface-variant/80" id="permission-status">
+        核心权限已就绪，截图权限可稍后再开
+      </p>
+</section>
+<!-- Footer (No Hard Divider) -->
+<footer class="flex items-center justify-between w-full pt-2">
+<button class="text-[13px] font-medium text-on-surface-variant/80 hover:text-on-surface px-2 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors active:scale-95" type="button">
+        稍后设置
+      </button>
+<button class="bg-primary hover:bg-primary-container text-on-primary text-[13.5px] font-medium px-7 py-2 rounded-full shadow-sm transition-all active:scale-[0.97]" type="button">
+        继续
+      </button>
+</footer>
+</main>
+<script>
+    const screenBtn = document.getElementById('screen-recording-btn');
+    const statusText = document.getElementById('permission-status');
+
+    if (screenBtn && statusText) {
+      screenBtn.addEventListener('click', () => {
+        screenBtn.outerHTML = '<div class="flex items-center gap-1 text-[13px] font-medium text-tertiary"><span>✓</span><span>已授权</span></div>';
+        statusText.textContent = '全部权限已就绪，随时可以开始使用';
+      });
+    }
+  </script>
+</body></html>

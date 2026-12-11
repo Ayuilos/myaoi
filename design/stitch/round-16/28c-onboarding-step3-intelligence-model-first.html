@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 Myaoi — 选择智能引擎</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "secondary": "#815343",
+            "inverse-primary": "#ffb59c",
+            "surface": "#faf9f7",
+            "secondary-fixed": "#ffdbd0",
+            "surface-variant": "#e3e2e0",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "on-secondary-container": "#7a4c3d",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-container-high": "#e9e8e6",
+            "surface-container-highest": "#e3e2e0",
+            "tertiary-fixed": "#89f4f3",
+            "secondary-container": "#fec1ad",
+            "primary-container": "#b75a39",
+            "surface-container": "#efeeec",
+            "on-tertiary-fixed": "#002020",
+            "on-primary-fixed": "#390c00",
+            "on-background": "#1a1c1b",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-container": "#f3fffe",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-secondary-fixed-variant": "#663c2d",
+            "background": "#faf9f7",
+            "tertiary": "#006767",
+            "outline": "#89726b",
+            "on-secondary-fixed": "#321207",
+            "tertiary-container": "#008282",
+            "surface-tint": "#9b4425",
+            "on-surface": "#1a1c1b",
+            "surface-dim": "#dbdad8",
+            "on-error": "#ffffff",
+            "inverse-surface": "#2f3130",
+            "on-primary-container": "#fffbff",
+            "surface-container-low": "#f4f3f1",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "inverse-on-surface": "#f1f1ef",
+            "primary-fixed-dim": "#ffb59c",
+            "outline-variant": "#dcc1b9",
+            "on-surface-variant": "#55423c",
+            "primary": "#984223",
+            "surface-bright": "#faf9f7",
+            "on-primary-fixed-variant": "#7c2e10",
+            "primary-fixed": "#ffdbd0",
+            "on-secondary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Noto Sans"
+            ],
+            "display": [
+              "Noto Sans"
+            ],
+            "body": [
+              "Noto Sans"
+            ],
+            "label": [
+              "Noto Sans"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Noto Sans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-gradient-to-br from-surface via-surface-container-low to-primary-fixed/35 flex items-center justify-center p-6 select-none">
+<!-- Centered Frameless 720x620 Desktop Window Card -->
+<main class="w-[720px] h-[620px] max-w-full bg-surface-container-lowest/85 backdrop-blur-2xl rounded-2xl border border-outline-variant/40 shadow-[0_24px_64px_-16px_rgba(26,28,27,0.12),0_4px_16px_-4px_rgba(26,28,27,0.04)] flex flex-col justify-between px-10 py-7 relative overflow-hidden">
+<!-- Subtle Ambient Top Glow -->
+<div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-primary-fixed/30 blur-3xl"></div>
+<!-- Top Bar -->
+<header class="relative z-10 flex items-center justify-between w-full">
+<button aria-label="返回" class="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="text-[13px] font-medium text-on-surface-variant/70 hover:text-on-surface transition-colors px-2 py-1 rounded-lg hover:bg-surface-container-low active:scale-95" type="button">
+        跳过
+      </button>
+</header>
+<!-- Vertically Centered Main Content -->
+<div class="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-[580px] mx-auto my-auto py-2">
+<!-- Center Title & Progress (No Hero Icon) -->
+<section class="flex flex-col items-center text-center">
+<h1 class="text-[24px] font-semibold tracking-tight text-on-surface leading-tight">
+          选择智能引擎
+        </h1>
+<p class="mt-1.5 text-[13.5px] text-on-surface-variant/80 font-normal leading-relaxed max-w-md">
+          已为你连接推荐服务，直接挑选默认模型即可开始。
+        </p>
+<!-- 5 Tiny Progress Dots (3rd Dot Active) -->
+<div aria-label="引导进度 3/5" class="flex items-center justify-center gap-2 mt-4">
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-2 h-2 rounded-full bg-[#C76644] ring-4 ring-[#C76644]/15"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+</div>
+</section>
+<!-- Top Compact Provider Summary / Switcher Bar -->
+<section class="w-full mt-6">
+<div aria-label="AI 服务商切换" class="flex items-center justify-between gap-1.5 p-1.5 rounded-full bg-surface-container/80 border border-outline-variant/40" role="radiogroup">
+<button aria-checked="true" class="provider-pill flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-full text-[12.5px] font-medium bg-[#C76644]/12 text-[#984223] border border-[#C76644]/35 shadow-sm transition-all duration-150" data-provider="workbuddy" role="radio" type="button">
+<span>WorkBuddy · 推荐</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-container-lowest/90 text-tertiary border border-tertiary/20">
+<span>✓</span>
+<span>已连接 · 128ms</span>
+</span>
+</button>
+<button aria-checked="false" class="provider-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium text-on-surface-variant/80 hover:text-on-surface hover:bg-surface-container-lowest/60 border border-transparent transition-all duration-150" data-provider="openrouter" role="radio" type="button">
+            OpenRouter
+          </button>
+<button aria-checked="false" class="provider-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium text-on-surface-variant/80 hover:text-on-surface hover:bg-surface-container-lowest/60 border border-transparent transition-all duration-150" data-provider="local" role="radio" type="button">
+            本地 / 自定义
+          </button>
+</div>
+</section>
+<!-- Prominent Centered "2. 选择模型" 2x2 Grid -->
+<section class="w-full mt-5">
+<div class="flex items-center justify-between px-0.5 mb-2.5">
+<h2 class="text-[13px] font-semibold text-on-surface/90 tracking-tight">
+            2. 选择模型
+          </h2>
+<span class="text-[11.5px] text-on-surface-variant/70">
+            可随时在设置中切换
+          </span>
+</div>
+<div aria-label="推荐模型选择" class="grid grid-cols-2 gap-3 w-full" role="radiogroup">
+<!-- Model 1: Kimi K3.1 Pro (Selected by Default) -->
+<button aria-checked="true" class="model-card group relative flex flex-col justify-between text-left p-3.5 h-[84px] rounded-xl border-[1.5px] border-[#C76644] bg-[#C76644]/[0.07] shadow-sm transition-all duration-150 active:scale-[0.985]" data-model="kimi-k3.1-pro" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="text-[14px] font-semibold text-on-surface">Kimi K3.1 Pro</span>
+<span class="model-check w-5 h-5 rounded-full bg-[#C76644] text-on-primary flex items-center justify-center text-[11px] font-bold">
+                ✓
+              </span>
+</div>
+<div class="flex items-center justify-between w-full mt-1">
+<span class="text-[11.5px] text-on-surface-variant/75">中文语境理解 · 旗舰</span>
+<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[#C76644]/15 text-[#984223]">
+                默认推荐
+              </span>
+</div>
+</button>
+<!-- Model 2: Claude 3.7 Sonnet -->
+<button aria-checked="false" class="model-card group relative flex flex-col justify-between text-left p-3.5 h-[84px] rounded-xl border border-outline-variant/50 bg-surface-container-lowest/75 hover:bg-surface-container-low/80 hover:border-outline-variant transition-all duration-150 active:scale-[0.985]" data-model="claude-3.7-sonnet" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="text-[14px] font-semibold text-on-surface">Claude 3.7 Sonnet</span>
+<span class="model-check hidden w-5 h-5 rounded-full bg-[#C76644] text-on-primary items-center justify-center text-[11px] font-bold">
+                ✓
+              </span>
+</div>
+<div class="flex items-center justify-between w-full mt-1">
+<span class="text-[11.5px] text-on-surface-variant/75">细腻润色 · 语感自然</span>
+<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-surface-container text-on-surface-variant border border-outline-variant/40">
+                长文精译
+              </span>
+</div>
+</button>
+<!-- Model 3: GPT-4o -->
+<button aria-checked="false" class="model-card group relative flex flex-col justify-between text-left p-3.5 h-[84px] rounded-xl border border-outline-variant/50 bg-surface-container-lowest/75 hover:bg-surface-container-low/80 hover:border-outline-variant transition-all duration-150 active:scale-[0.985]" data-model="gpt-4o" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="text-[14px] font-semibold text-on-surface">GPT-4o</span>
+<span class="model-check hidden w-5 h-5 rounded-full bg-[#C76644] text-on-primary items-center justify-center text-[11px] font-bold">
+                ✓
+              </span>
+</div>
+<div class="flex items-center justify-between w-full mt-1">
+<span class="text-[11.5px] text-on-surface-variant/75">全能多语种 · 响应迅捷</span>
+<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-surface-container text-on-surface-variant border border-outline-variant/40">
+                均衡快速
+              </span>
+</div>
+</button>
+<!-- Model 4: DeepSeek V3 -->
+<button aria-checked="false" class="model-card group relative flex flex-col justify-between text-left p-3.5 h-[84px] rounded-xl border border-outline-variant/50 bg-surface-container-lowest/75 hover:bg-surface-container-low/80 hover:border-outline-variant transition-all duration-150 active:scale-[0.985]" data-model="deepseek-v3" role="radio" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="text-[14px] font-semibold text-on-surface">DeepSeek V3</span>
+<span class="model-check hidden w-5 h-5 rounded-full bg-[#C76644] text-on-primary items-center justify-center text-[11px] font-bold">
+                ✓
+              </span>
+</div>
+<div class="flex items-center justify-between w-full mt-1">
+<span class="text-[11.5px] text-on-surface-variant/75">轻量高频 · 成本友好</span>
+<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-surface-container text-on-surface-variant border border-outline-variant/40">
+                高性价比
+              </span>
+</div>
+</button>
+</div>
+<!-- Subtle Collapsed Link Row -->
+<div class="flex justify-center mt-3.5">
+<button class="inline-flex items-center gap-0.5 text-[12px] text-on-surface-variant/70 hover:text-on-surface transition-colors py-1 px-2.5 rounded-lg hover:bg-surface-container-low" type="button">
+<span>其他模型 / 高级选项</span>
+<span class="text-[13px] leading-none">›</span>
+</button>
+</div>
+</section>
+</div>
+<!-- Footer Navigation -->
+<footer class="relative z-10 flex items-center justify-between w-full pt-1">
+<button class="text-[13px] font-medium text-on-surface-variant/75 hover:text-on-surface transition-colors px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low active:scale-95" type="button">
+        上一步
+      </button>
+<button class="px-7 py-2 rounded-full bg-[#C76644] hover:bg-[#b55838] text-on-primary text-[13.5px] font-medium shadow-sm transition-all duration-150 active:scale-[0.97]" type="button">
+        继续
+      </button>
+</footer>
+</main>
+<script>
+    const providerPills = document.querySelectorAll('.provider-pill');
+    providerPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        providerPills.forEach(p => {
+          p.setAttribute('aria-checked', 'false');
+          p.classList.remove('bg-[#C76644]/12', 'text-[#984223]', 'border-[#C76644]/35', 'shadow-sm');
+          p.classList.add('text-on-surface-variant/80', 'hover:text-on-surface', 'hover:bg-surface-container-lowest/60', 'border-transparent');
+        });
+        pill.setAttribute('aria-checked', 'true');
+        pill.classList.remove('text-on-surface-variant/80', 'hover:text-on-surface', 'hover:bg-surface-container-lowest/60', 'border-transparent');
+        pill.classList.add('bg-[#C76644]/12', 'text-[#984223]', 'border-[#C76644]/35', 'shadow-sm');
+      });
+    });
+
+    const modelCards = document.querySelectorAll('.model-card');
+    modelCards.forEach(card => {
+      card.addEventListener('click', () => {
+        modelCards.forEach(c => {
+          c.setAttribute('aria-checked', 'false');
+          c.classList.remove('border-[1.5px]', 'border-[#C76644]', 'bg-[#C76644]/[0.07]', 'shadow-sm');
+          c.classList.add('border', 'border-outline-variant/50', 'bg-surface-container-lowest/75');
+          const check = c.querySelector('.model-check');
+          if (check) {
+            check.classList.add('hidden');
+            check.classList.remove('flex');
+          }
+        });
+        card.setAttribute('aria-checked', 'true');
+        card.classList.remove('border', 'border-outline-variant/50', 'bg-surface-container-lowest/75');
+        card.classList.add('border-[1.5px]', 'border-[#C76644]', 'bg-[#C76644]/[0.07]', 'shadow-sm');
+        const activeCheck = card.querySelector('.model-check');
+        if (activeCheck) {
+          activeCheck.classList.remove('hidden');
+          activeCheck.classList.add('flex');
+        }
+      });
+    });
+  </script>
+</body></html>

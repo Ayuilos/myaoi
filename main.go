@@ -38,6 +38,11 @@ var trayTemplatePNG []byte
 //go:embed resources/tray-color.png
 var trayColorPNG []byte
 
+// secretBacking is the OS credential store in production. Isolated e2e runs
+// and mygo's binding-generation mode replace it with memory secrets, so an
+// unsigned development binary never blocks first launch on a keychain prompt.
+var secretBacking core.SecretStore = mygo.Secrets
+
 type aiLocaleJobState struct {
 	Busy         bool
 	Tag          string
@@ -1131,6 +1136,13 @@ func runMCPCommand(args []string) int {
 }
 
 func main() {
+	// mygo generate runs the app far enough for App.Run to emit bindings.
+	// No window or user interaction exists in that mode, so never touch the
+	// login keychain there; rebuilding an unsigned development binary must
+	// not block catalog generation on a keychain consent prompt.
+	if os.Getenv("MYGO_GENERATE") != "" {
+		secretBacking = nil
+	}
 	if len(os.Args) > 1 && cli.IsSubcommand(os.Args[1]) {
 		if os.Args[1] == "mcp" {
 			os.Exit(runMCPCommand(os.Args[2:]))
@@ -1159,7 +1171,7 @@ func main() {
 		if f, err := os.OpenFile(filepath.Join(dir, "auth-debug.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 			opts.AuthLog = f
 		}
-		k, err := core.OpenDataDir(dir, mygo.Secrets, opts)
+		k, err := core.OpenDataDir(dir, secretBacking, opts)
 		if err != nil {
 			log.Print("core: ", err)
 			// A corrupt config must not turn the app into an unpersisted,
@@ -1167,7 +1179,9 @@ func main() {
 			// same vault backing even though the config itself falls back.
 			fallback := opts
 			fallback.DataDir = dir
-			fallback.Secrets = core.NewVault(mygo.Secrets, core.VaultFile(filepath.Join(dir, "config.json")))
+			if secretBacking != nil {
+				fallback.Secrets = core.NewVault(secretBacking, core.VaultFile(filepath.Join(dir, "config.json")))
+			}
 			k, err = core.NewWithConfig(core.DefaultConfig(), fallback)
 			if err != nil {
 				log.Fatal(err)

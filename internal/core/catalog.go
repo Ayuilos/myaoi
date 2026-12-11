@@ -57,6 +57,10 @@ func CatalogIDForKind(kind string) string {
 		return "alibaba-cn"
 	case KindOpenRouter:
 		return "openrouter"
+	case KindOllama:
+		return "ollama"
+	case KindLMStudio:
+		return "lmstudio"
 	default:
 		return ""
 	}
@@ -334,6 +338,9 @@ func (mc *modelCatalog) SearchProviders(query string, limit int) []CatalogProvid
 // Single-vendor providers return a single fast model; OpenRouter returns fast
 // models across the 4 major labs.
 func (mc *modelCatalog) RecommendedFastModels(kind, catalogID string) []string {
+	if IsLocalKind(kind) {
+		return nil
+	}
 	if kind == KindOpenRouter || catalogID == "openrouter" {
 		return append([]string(nil), fallbackFastModels[KindOpenRouter]...)
 	}

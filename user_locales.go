@@ -271,6 +271,10 @@ func readUserLocaleCheckpoint(dataDir, tag string) map[string]string {
 }
 
 func marshalUserLocalePack(tag string, entries []locales.SourceEntry, msgs map[string]string) (norm string, data []byte, validCount int, err error) {
+	return marshalUserLocalePackCached(tag, entries, msgs, nil)
+}
+
+func marshalUserLocalePackCached(tag string, entries []locales.SourceEntry, msgs map[string]string, parseCache map[string]bool) (norm string, data []byte, validCount int, err error) {
 	norm = i18n.Normalize(tag)
 	if norm == "" || norm != tag || i18n.IsPseudo(norm) || locales.IsBuiltinLanguage(norm) {
 		return "", nil, 0, errInvalidLocaleTag
@@ -288,7 +292,15 @@ func marshalUserLocalePack(tag string, entries []locales.SourceEntry, msgs map[s
 		if v == "" {
 			continue
 		}
-		if _, parseErr := i18n.ParseMessage(v); parseErr != nil {
+		valid, cached := parseCache[v]
+		if !cached {
+			_, parseErr := i18n.ParseMessage(v)
+			valid = parseErr == nil
+			if parseCache != nil {
+				parseCache[v] = valid
+			}
+		}
+		if !valid {
 			continue
 		}
 		payload[k] = v
@@ -324,11 +336,15 @@ func writeAtomicFile(targetPath string, data []byte) error {
 // locales.Catalog, so startup never registers half-translated packs and
 // regenerating an existing pack never degrades the installed file.
 func saveUserLocalePartial(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (validCount int, err error) {
+	return saveUserLocalePartialCached(dataDir, tag, entries, msgs, nil)
+}
+
+func saveUserLocalePartialCached(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string, parseCache map[string]bool) (validCount int, err error) {
 	dir := userLocalesDir(dataDir)
 	if dir == "" {
 		return 0, errors.New("no user data directory")
 	}
-	norm, data, validCount, err := marshalUserLocalePack(tag, entries, msgs)
+	norm, data, validCount, err := marshalUserLocalePackCached(tag, entries, msgs, parseCache)
 	if err != nil {
 		return 0, err
 	}
@@ -346,12 +362,20 @@ func saveUserLocalePack(dataDir, tag string, entries []locales.SourceEntry, msgs
 	return saveUserLocalePackTo(locales.Catalog, dataDir, tag, entries, msgs)
 }
 
+func saveUserLocalePackCached(dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string, parseCache map[string]bool) (hotLoaded bool, validCount int, err error) {
+	return saveUserLocalePackToCached(locales.Catalog, dataDir, tag, entries, msgs, parseCache)
+}
+
 func saveUserLocalePackTo(cat *i18n.Catalog, dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string) (hotLoaded bool, validCount int, err error) {
+	return saveUserLocalePackToCached(cat, dataDir, tag, entries, msgs, nil)
+}
+
+func saveUserLocalePackToCached(cat *i18n.Catalog, dataDir, tag string, entries []locales.SourceEntry, msgs map[string]string, parseCache map[string]bool) (hotLoaded bool, validCount int, err error) {
 	dir := userLocalesDir(dataDir)
 	if dir == "" {
 		return false, 0, errors.New("no user data directory")
 	}
-	norm, data, validCount, err := marshalUserLocalePack(tag, entries, msgs)
+	norm, data, validCount, err := marshalUserLocalePackCached(tag, entries, msgs, parseCache)
 	if err != nil {
 		return false, 0, err
 	}

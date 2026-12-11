@@ -1,0 +1,62 @@
+[
+  {
+    "artifact": "27a-onboarding-step1-hello-light",
+    "screenId": "06729d79e93c46e9823e26f5b95117a0",
+    "screenName": "projects/17455114290053787054/screens/06729d79e93c46e9823e26f5b95117a0",
+    "title": "09a Onboarding（首次启动引导・你好喵译・设置助理风格）",
+    "screenshotFile": "projects/17455114290053787054/files/609ea532e82d45478c53a193594d49ee",
+    "htmlFile": "projects/17455114290053787054/files/57a6beb8cd90460f81c79f5b6493bff1",
+    "width": "2560",
+    "height": "2048"
+  },
+  {
+    "artifact": "27f-onboarding-step1-hello-dark",
+    "screenId": "6530f448ea33496b9919cce1d6c053df",
+    "screenName": "projects/17455114290053787054/screens/6530f448ea33496b9919cce1d6c053df",
+    "title": "09a Onboarding（首次启动引导・你好喵译・深色模式）",
+    "screenshotFile": "projects/17455114290053787054/files/f3ab40707a1c41be9d13ca911418b463",
+    "htmlFile": "projects/17455114290053787054/files/18563c4f5d42494f9f9786b908a426db",
+    "width": "2560",
+    "height": "2048"
+  },
+  {
+    "artifact": "27b-onboarding-step2-privacy-light",
+    "screenId": "e1cb9862d573411e80e6e6778b9325b8",
+    "screenName": "projects/17455114290053787054/screens/e1cb9862d573411e80e6e6778b9325b8",
+    "title": "09b Onboarding（首次启动引导・隐私与权限・设置助理风格）",
+    "screenshotFile": "projects/17455114290053787054/files/ae0f8dfb65fc49dc8df5e0587e03edd7",
+    "htmlFile": "projects/17455114290053787054/files/78858c5b7d9f473fa56ec2c2547f2765",
+    "width": "2560",
+    "height": "2048"
+  },
+  {
+    "artifact": "27c-onboarding-step3-intelligence-light",
+    "screenId": "050974d1d1ea41fa9b02eb92e279d410",
+    "screenName": "projects/17455114290053787054/screens/050974d1d1ea41fa9b02eb92e279d410",
+    "title": "09c Onboarding（首次启动引导・连接你的 AI・设置助理风格）",
+    "screenshotFile": "projects/17455114290053787054/files/c7e3e83b8b8345d686cc188ef1c5fa94",
+    "htmlFile": "projects/17455114290053787054/files/fcc931d128bf4f00a7cfbf1889c14cac",
+    "width": "2560",
+    "height": "2048"
+  },
+  {
+    "artifact": "27d-onboarding-step4-shortcuts-light",
+    "screenId": "b1a4d6b297df4df1b41ba69c2a6c3aa4",
+    "screenName": "projects/17455114290053787054/screens/b1a4d6b297df4df1b41ba69c2a6c3aa4",
+    "title": "09d Onboarding（首次启动引导・快捷键与偏好・极简版・浅色模式・喵译）",
+    "screenshotFile": "projects/17455114290053787054/files/b5f63c803e6a43b09c76932baa5c7eea",
+    "htmlFile": "projects/17455114290053787054/files/6c290b61645b4aa382c1194fa2493ecc",
+    "width": "2560",
+    "height": "2048"
+  },
+  {
+    "artifact": "27e-onboarding-step5-ready-light",
+    "screenId": "c7949c06242f423ab928f99f4955244b",
+    "screenName": "projects/17455114290053787054/screens/c7949c06242f423ab928f99f4955244b",
+    "title": "09e Onboarding（首次启动引导・准备好了・设置助理风格）",
+    "screenshotFile": "projects/17455114290053787054/files/874313cbd9c54f1cb83d267bbda43290",
+    "htmlFile": "projects/17455114290053787054/files/97dec46f9d7b4ed888f89e10c6177442",
+    "width": "2560",
+    "height": "2048"
+  }
+]

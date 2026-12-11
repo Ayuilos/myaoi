@@ -23,10 +23,88 @@ const (
 	KindAnthropic  = "anthropic"
 	KindGemini     = "gemini"
 	KindMagpie     = "magpie"
+	KindOllama     = "ollama"
+	KindLMStudio   = "lmstudio"
 	KindCustom     = "custom"
 
-	MagpieDefaultBaseURL = "http://127.0.0.1:3425/v1"
+	MagpieDefaultBaseURL   = "http://127.0.0.1:3425/v1"
+	OllamaDefaultBaseURL   = "http://127.0.0.1:11434/v1"
+	LMStudioDefaultBaseURL = "http://127.0.0.1:1234/v1"
 )
+
+// IsLocalKind reports whether a kind is a local AI runtime on this machine.
+func IsLocalKind(kind string) bool {
+	return kind == KindOllama || kind == KindLMStudio || kind == KindMagpie
+}
+
+// IsKeylessKind reports whether a kind may be used without an API key.
+func IsKeylessKind(kind string) bool {
+	return kind == KindCustom || IsLocalKind(kind)
+}
+
+// NormalizeLocalBaseURL makes endpoints comparable: lower-case scheme and
+// host, localhost and ::1 as 127.0.0.1, no trailing slash.
+func NormalizeLocalBaseURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return strings.ToLower(strings.TrimRight(raw, "/"))
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || host == "::1" {
+		host = "127.0.0.1"
+	}
+	if port := u.Port(); port != "" {
+		host = net.JoinHostPort(host, port)
+	}
+	path := strings.TrimRight(u.EscapedPath(), "/")
+	return strings.ToLower(u.Scheme) + "://" + host + path
+}
+
+// GatewayMatchesProvider reports whether a discovered local gateway is the
+// service an already saved provider points at.
+func GatewayMatchesProvider(gw LocalGateway, p Provider) bool {
+	if IsLocalKind(gw.Kind) && p.Kind == gw.Kind {
+		return true
+	}
+	if gw.CatalogID != "" && strings.EqualFold(strings.TrimSpace(p.CatalogID), strings.TrimSpace(gw.CatalogID)) {
+		return true
+	}
+	pb := NormalizeLocalBaseURL(p.BaseURL)
+	return pb != "" && pb == NormalizeLocalBaseURL(gw.BaseURL)
+}
+
+// PickDefaultChatModel picks the model to preselect from a list: not an
+// embedding, rerank or speech model, free ones first.
+func PickDefaultChatModel(models []ModelOption) string {
+	if len(models) == 0 {
+		return ""
+	}
+	skip := []string{"embed", "rerank", "whisper", "tts", "bge-"}
+	chat := func(m ModelOption) bool {
+		id := strings.ToLower(m.ID)
+		for _, k := range skip {
+			if strings.Contains(id, k) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, m := range models {
+		if m.Free && chat(m) {
+			return m.ID
+		}
+	}
+	for _, m := range models {
+		if chat(m) {
+			return m.ID
+		}
+	}
+	return models[0].ID
+}
 
 // IsLoopbackBaseURL reports whether rawURL points to the local loopback
 // interface (localhost, *.localhost, 127.0.0.0/8, or ::1). Remote LAN,
@@ -70,8 +148,10 @@ var ProviderKinds = []ProviderKind{
 	{KindOpenAI, "OpenAI", "https://api.openai.com/v1", GroupGlobal},
 	{KindAnthropic, "Anthropic", "https://api.anthropic.com/v1", GroupGlobal},
 	{KindGemini, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", GroupGlobal},
+	{KindOllama, "Ollama", OllamaDefaultBaseURL, GroupCustom},
+	{KindLMStudio, "LM Studio", LMStudioDefaultBaseURL, GroupCustom},
 	{KindMagpie, "Magpie", MagpieDefaultBaseURL, GroupCustom},
-	{KindCustom, "OpenAI 兼容", "http://127.0.0.1:11434/v1", GroupCustom},
+	{KindCustom, "OpenAI 兼容", "http://127.0.0.1:8080/v1", GroupCustom},
 }
 
 // GroupLabel names a provider group in the interface.
@@ -82,7 +162,7 @@ func GroupLabel(group string) string {
 	case GroupGlobal:
 		return "海外"
 	}
-	return "自定义"
+	return "本地 / 自定义"
 }
 
 // KindName is the display name of a provider kind.
@@ -108,11 +188,7 @@ func KindBaseURL(kind string) string {
 // KindUsesKey reports whether a kind signs in with an API key. WorkBuddy
 // may use an account sign-in instead, and a custom endpoint may be open.
 func KindUsesKey(kind string) bool {
-	switch kind {
-	case KindCustom, KindWorkbuddy, KindMagpie:
-		return false
-	}
-	return true
+	return kind != KindWorkbuddy && !IsKeylessKind(kind)
 }
 
 // Provider is a configured AI service. Its API key is kept in the secret

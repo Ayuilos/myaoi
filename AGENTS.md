@@ -10,6 +10,7 @@ go test -race -count=1 ./...
 go vet ./...
 go tool mygo vet .
 GOOS=windows go build -o /dev/null . && GOOS=linux go build -o /dev/null .   # cross-compile check
+go tool mygo generate -o /tmp/myaoi-client.ts .   # regenerate locales/catalog_gen.go after editing locales/*.json
 go tool mygo dev                    # run with live reload
 go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on macOS)
 ```
@@ -33,7 +34,7 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
 - `main.go` — desktop GUI shell lifecycle + top-of-`main()` zero-GUI CLI/MCP subcommand dispatch (before `RequestSingleInstanceLock()`, ignoring macOS `-psn_*`): single instance, wires `core.OpenDataDir` + `Subscribe` to windows/tray/mouse and opt-in `ipc.Server` lifecycle, global shortcuts (⌥M panel, ⌥⇧M screenshot OCR; fallbacks if occupied), selection and `OCRFlowID`-powered screenshot flows.
 - `panel.go` — central panel view consuming `core.Workspace` (and `core.Admin.RunFlowAdmin` only for human-authored opt-in elevated flows): modes 翻译/重排/截图识别/流水线, app-context flow suggestion strip on summon, serial step progress strip & intermediate output inspector, hybrid parallel layout (2-branch default side-by-side split with 1-click toggle to tabs; 3+ auto-tabs), OCR flow switching & edit-rerun, copy/replace/regenerate, collapsible source, lazy-loaded `mascot` bitmap (`sync.OnceValue`).
 - `settings.go`, `settings_templates.go` — settings window (5 tabs: 通用/服务商与模型/流水线与模板/外观/关于) consuming `core.Admin` (and `core.Workspace` for safe flows/templates); includes default OCR flow selector, default-off opt-in toggles for `http`/`command` elevated blocks and external Unix socket CLI/Agent integration (with per-provider authorization, WorkBuddy unchecked by default), unified flow/template management, structured Stage-Branch AI Flow Composer (multi-turn `DraftFlow`, app trigger config, step-by-step dry-run), and redacted `ProviderStatus` from `Snapshot`, never raw secrets.
-- `onboarding.go` — 4-step first-run flow (welcome → provider → shortcuts → done) consuming `core.Admin`.
+- `onboarding.go` — Setup-Assistant-style first-run flow (welcome → macOS permissions → provider → shortcuts → live-sandbox ready; permission step omitted off macOS) consuming `core.Admin`.
 - `history.go` — standalone History & Logs Workbench (`⌘⇧Y`) and shared history/retention UI helpers.
 - `capture_overlay.go` — multi-monitor frozen-screen interactive screenshot overlay (time-freeze, 4-rect dark scrim cutout, 8-handle resize/move/nudge, notch-safe branded HUD with OCR flow switcher, two-step confirmation bar, async session lifecycle, background Retina PNG crop).
 - `core_types.go`, `modes.go`, `appname.go` — shell-side aliases for `core` value types, panel mode enums, localized app name.
@@ -63,7 +64,7 @@ go build -tags e2e -o /tmp/myaoi-e2e .
 mygo-automation open && mygo-automation snapshot   # drive UI: click/fill/key/screenshot
 ```
 
-A fake OpenAI-compatible server on 127.0.0.1:28765 (model `fake-mini`/`fake-pro`) serves deterministic translations; point the e2e config's provider at it. `desktop_darwin_test.go` verifies Vision OCR on a rendered image for real.
+A fake OpenAI-compatible server on 127.0.0.1:28765 (model `fake-mini`/`fake-pro`) serves deterministic translations; point the e2e config's provider at it. E2E builds use memory secrets rather than the login keychain, so rebuilt unsigned test binaries never block on keychain access prompts. `desktop_darwin_test.go` verifies Vision OCR on a rendered image for real.
 
 ## Real-desktop verification (done 2026-12-07, cua-driver)
 

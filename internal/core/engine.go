@@ -89,7 +89,7 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 		if req.APIKey == "" && p.Kind == KindMagpie {
 			req.APIKey = MagpieDefaultKey
 		}
-		if req.APIKey == "" && p.Kind != KindCustom && p.Kind != KindMagpie {
+		if req.APIKey == "" && !IsKeylessKind(p.Kind) {
 			return req, ErrNoAPIKey
 		}
 		return req, nil

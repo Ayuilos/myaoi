@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>喵译 Myaoi — 准备好了</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#008282",
+            "secondary-container": "#fec1ad",
+            "primary-fixed-dim": "#ffb59c",
+            "surface-dim": "#dbdad8",
+            "error-container": "#ffdad6",
+            "secondary": "#815343",
+            "on-error-container": "#93000a",
+            "secondary-fixed": "#ffdbd0",
+            "inverse-primary": "#ffb59c",
+            "surface-bright": "#faf9f7",
+            "tertiary-fixed-dim": "#6cd7d7",
+            "outline": "#89726b",
+            "surface-container": "#efeeec",
+            "secondary-fixed-dim": "#f5b9a5",
+            "on-tertiary-container": "#f3fffe",
+            "primary-fixed": "#ffdbd0",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed": "#002020",
+            "surface-container-highest": "#e3e2e0",
+            "on-primary-fixed-variant": "#7c2e10",
+            "surface-variant": "#e3e2e0",
+            "surface-container-lowest": "#ffffff",
+            "tertiary": "#006767",
+            "error": "#ba1a1a",
+            "on-primary-container": "#fffbff",
+            "on-primary-fixed": "#390c00",
+            "on-surface-variant": "#55423c",
+            "inverse-surface": "#2f3130",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed-variant": "#004f4f",
+            "on-secondary-container": "#7a4c3d",
+            "on-secondary-fixed-variant": "#663c2d",
+            "on-surface": "#1a1c1b",
+            "primary": "#984223",
+            "surface-container-low": "#f4f3f1",
+            "inverse-on-surface": "#f1f1ef",
+            "primary-container": "#b75a39",
+            "background": "#faf9f7",
+            "surface-tint": "#9b4425",
+            "surface": "#faf9f7",
+            "on-secondary-fixed": "#321207",
+            "on-tertiary": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-container-high": "#e9e8e6",
+            "tertiary-fixed": "#89f4f3",
+            "outline-variant": "#dcc1b9",
+            "on-background": "#1a1c1b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "display": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "body": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"],
+            "label": ["Noto Sans", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "PingFang SC", "sans-serif"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Noto Sans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    @keyframes caretBlink {
+      0%, 45% { opacity: 1; }
+      55%, 100% { opacity: 0.15; }
+    }
+    .streaming-caret {
+      animation: caretBlink 1.1s ease-in-out infinite;
+    }
+    @keyframes haloPulse {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50% { transform: scale(1.06); opacity: 0.8; }
+    }
+    .success-halo {
+      animation: haloPulse 4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-surface via-surface-container-low to-secondary-fixed/40 p-6 select-none">
+<!-- Centered Frameless 720x620 Desktop Window -->
+<main class="relative w-[720px] h-[620px] rounded-2xl bg-surface-container-lowest/80 backdrop-blur-2xl border border-outline-variant/40 shadow-[0_24px_64px_-16px_rgba(26,28,27,0.10),0_4px_16px_-4px_rgba(26,28,27,0.04)] flex flex-col justify-between p-8 overflow-hidden">
+<!-- Top-Left: Subtle Back Chevron -->
+<div class="flex items-center justify-start">
+<button aria-label="返回上一步" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container-low/80 active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+</div>
+<!-- Center Hero & Middle Hero Object -->
+<div class="flex-1 flex flex-col items-center justify-center -mt-3">
+<!-- Minimalist Rice-Bowl Cat Line Mascot inside Soft Warm Success Halo -->
+<div class="relative flex items-center justify-center mb-5">
+<div class="success-halo absolute w-24 h-24 rounded-full bg-gradient-to-tr from-primary-fixed/60 via-secondary-fixed/40 to-transparent blur-xl pointer-events-none"></div>
+<div class="relative w-16 h-16 rounded-2xl bg-surface-container-lowest/90 border border-outline-variant/30 shadow-[0_6px_20px_-6px_rgba(152,66,35,0.14)] flex items-center justify-center">
+<!-- Minimalist Line-Art Rice-Bowl Cat -->
+<svg aria-hidden="true" fill="none" height="36" viewbox="0 0 36 36" width="36" xmlns="http://www.w3.org/2000/svg">
+<!-- Cat ears peeking above rice mound -->
+<path d="M11.5 14.5L13.2 9.5L16.5 12.2" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<path d="M24.5 14.5L22.8 9.5L19.5 12.2" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Rice / Cat head dome -->
+<path d="M10 17.5C10 13.8 13.5 11.5 18 11.5C22.5 11.5 26 13.8 26 17.5" stroke="#1a1c1b" stroke-linecap="round" stroke-width="1.5"></path>
+<!-- Minimalist cat eyes & nose -->
+<circle cx="15" cy="15.5" fill="#1a1c1b" r="0.9"></circle>
+<circle cx="21" cy="15.5" fill="#1a1c1b" r="0.9"></circle>
+<path d="M17.2 16.8L18 17.5L18.8 16.8" stroke="#984223" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"></path>
+<!-- Bowl rim & body -->
+<path d="M7.5 18H28.5C28.5 23.5 24 27.5 18 27.5C12 27.5 7.5 23.5 7.5 18Z" stroke="#1a1c1b" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- Bowl base -->
+<path d="M14 27.5L13.5 29.5H22.5L22 27.5" stroke="#1a1c1b" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+</svg>
+</div>
+</div>
+<!-- Headline & Subtitle -->
+<h1 class="text-[26px] font-semibold tracking-tight text-on-surface leading-tight mb-1.5">
+        准备好了
+      </h1>
+<p class="text-[14px] text-on-surface-variant/85 font-normal mb-4">
+        试一句，看看喵译如何安静地工作。
+      </p>
+<!-- Exactly 4 Tiny Progress Dots (4th is Terracotta) -->
+<div aria-label="步骤 4 / 4" class="flex items-center gap-2 mb-7">
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant/60"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+</div>
+<!-- Middle Hero Object: Floating Miniature Translation Panel -->
+<div class="w-full max-w-[480px] rounded-xl bg-surface-container-lowest/90 backdrop-blur-xl border border-outline-variant/45 shadow-[0_14px_36px_-10px_rgba(26,28,27,0.08),0_2px_8px_-2px_rgba(26,28,27,0.03)] px-5 py-4 mb-4">
+<!-- Source Line -->
+<p class="text-[13px] text-on-surface-variant/75 leading-relaxed mb-1.5 font-normal">
+          Good tools disappear when you are in flow…
+        </p>
+<!-- Translated Chinese Line + Terracotta Streaming Caret -->
+<p class="text-[15px] text-on-surface font-medium leading-relaxed mb-3.5">
+          好工具会在你心流中悄然隐身……<span class="streaming-caret inline-block w-[2px] h-[15px] bg-primary align-middle ml-0.5 rounded-full"></span>
+</p>
+<!-- Metadata Row -->
+<div class="flex items-center justify-between pt-2.5 border-t border-outline-variant/25">
+<span class="text-[11.5px] text-on-surface-variant/65 tracking-wide">
+            0.8s · WorkBuddy
+          </span>
+<button aria-label="复制译文" class="w-6 h-6 rounded-md flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface hover:bg-surface-container-low transition-colors duration-150" id="copyBtn" type="button">
+<span class="material-symbols-outlined text-[15px]" id="copyIcon">content_copy</span>
+</button>
+</div>
+</div>
+<!-- Three Tiny, Subtle Summary Capsules -->
+<div class="flex items-center justify-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-on-surface-variant/80 bg-surface-container-low/90 border border-outline-variant/30">
+          简体中文
+        </span>
+<span class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-on-surface-variant/80 bg-surface-container-low/90 border border-outline-variant/30">
+          WorkBuddy
+        </span>
+<span class="px-2.5 py-0.5 rounded-full text-[11.5px] font-medium font-mono text-on-surface-variant/80 bg-surface-container-low/90 border border-outline-variant/30">
+          ⌥M
+        </span>
+</div>
+</div>
+<!-- Footer (No Hard Divider) -->
+<footer class="flex items-center justify-between pt-2">
+<button class="px-3 py-1.5 rounded-lg text-[13px] font-medium text-on-surface-variant/80 hover:text-on-surface hover:bg-surface-container-low/70 active:scale-[0.98] transition-all duration-150" type="button">
+        打开设置
+      </button>
+<button class="px-6 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary text-[13.5px] font-medium shadow-[0_6px_16px_-4px_rgba(152,66,35,0.35)] active:scale-[0.98] transition-all duration-150" type="button">
+        开始使用喵译
+      </button>
+</footer>
+</main>
+<script>
+    const copyBtn = document.getElementById('copyBtn');
+    const copyIcon = document.getElementById('copyIcon');
+    if (copyBtn && copyIcon) {
+      copyBtn.addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText('好工具会在你心流中悄然隐身……').catch(() => {});
+        }
+        copyIcon.textContent = 'check';
+        copyBtn.classList.add('text-primary');
+        setTimeout(() => {
+          copyIcon.textContent = 'content_copy';
+          copyBtn.classList.remove('text-primary');
+        }, 1400);
+      });
+    }
+  </script>
+</body></html>

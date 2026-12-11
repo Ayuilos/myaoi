@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,9 +37,59 @@ type discoveryEndpoints struct {
 
 func defaultDiscoveryEndpoints() discoveryEndpoints {
 	return discoveryEndpoints{
-		ollamaBaseURL:   "http://127.0.0.1:11434/v1",
-		lmStudioBaseURL: "http://127.0.0.1:1234/v1",
+		ollamaBaseURL:   resolveOllamaBaseURL(""),
+		lmStudioBaseURL: LMStudioDefaultBaseURL,
 	}
+}
+
+// resolveOllamaBaseURL is where Ollama listens: override, else OLLAMA_HOST
+// when it names this machine, else the default.
+func resolveOllamaBaseURL(override string) string {
+	if o := strings.TrimSpace(override); o != "" {
+		return o
+	}
+	host := strings.TrimSpace(os.Getenv("OLLAMA_HOST"))
+	if host == "" {
+		return OllamaDefaultBaseURL
+	}
+	if !strings.Contains(host, "://") {
+		host = "http://" + host
+	}
+	u, err := url.Parse(host)
+	if err != nil {
+		return OllamaDefaultBaseURL
+	}
+	h := u.Hostname()
+	switch h {
+	case "", "0.0.0.0", "::", "*":
+		h = "127.0.0.1"
+	}
+	port := u.Port()
+	if port == "" {
+		port = "11434"
+	}
+	scheme := u.Scheme
+	if scheme == "" {
+		scheme = "http"
+	}
+	out := scheme + "://" + net.JoinHostPort(h, port) + "/v1"
+	if !IsLoopbackBaseURL(out) {
+		return OllamaDefaultBaseURL
+	}
+	return out
+}
+
+// DefaultLocalBaseURL is the address a local runtime is expected at.
+func DefaultLocalBaseURL(kind string) string {
+	switch kind {
+	case KindMagpie:
+		return fmt.Sprintf("http://127.0.0.1:%d/v1", readMagpiePort(magpieSettingsPath("")))
+	case KindOllama:
+		return resolveOllamaBaseURL("")
+	case KindLMStudio:
+		return LMStudioDefaultBaseURL
+	}
+	return KindBaseURL(kind)
 }
 
 func magpieSettingsPath(override string) string {
@@ -148,13 +200,13 @@ func discoverLocalGateways(ctx context.Context, client *http.Client, ep discover
 		}
 		pCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		models, err := ListModels(pCtx, client, ep.ollamaBaseURL, KindCustom, "")
+		models, err := ListModels(pCtx, client, ep.ollamaBaseURL, KindOllama, "")
 		if err != nil {
 			return
 		}
 		results[1] = &LocalGateway{
-			Kind:      KindCustom,
-			ID:        "ollama",
+			Kind:      KindOllama,
+			ID:        KindOllama,
 			CatalogID: "ollama",
 			Name:      "Ollama",
 			BaseURL:   ep.ollamaBaseURL,
@@ -170,13 +222,13 @@ func discoverLocalGateways(ctx context.Context, client *http.Client, ep discover
 		}
 		pCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		models, err := ListModels(pCtx, client, ep.lmStudioBaseURL, KindCustom, "")
+		models, err := ListModels(pCtx, client, ep.lmStudioBaseURL, KindLMStudio, "")
 		if err != nil {
 			return
 		}
 		results[2] = &LocalGateway{
-			Kind:      KindCustom,
-			ID:        "lmstudio",
+			Kind:      KindLMStudio,
+			ID:        KindLMStudio,
 			CatalogID: "lmstudio",
 			Name:      "LM Studio",
 			BaseURL:   ep.lmStudioBaseURL,

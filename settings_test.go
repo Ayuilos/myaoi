@@ -155,6 +155,76 @@ func TestSettingsProviders(t *testing.T) {
 	}
 }
 
+// OpenAI compatible offers the models.dev catalog in the provider editor, as
+// the guide does, and keeps what was picked from it.
+func TestSettingsCustomProviderCatalogPicker(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	a.settings.tab.Set(tabProviders)
+	tt.Frame()
+	if err := tt.Click("+ 添加服务商"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText("▸ 更多服务商（来自 models.dev，300+）") {
+		t.Fatalf("catalog offered before OpenAI compatible is chosen: %q", tt.Texts())
+	}
+	a.settings.pKind.Set(localizedKindName(kindCustom))
+	tt.Frame()
+	tt.Frame()
+	a.settings.pCatalogStarted = true // no background refresh to overwrite the hits seeded below
+	if err := tt.Click("▸ 更多服务商（来自 models.dev，300+）"); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	a.settings.pCatalogHits.Set([]catalogProvider{{ID: "groq", Name: "Groq", API: "https://api.groq.com/openai/v1"}})
+	tt.Frame()
+	if err := tt.Click("Groq"); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	st := a.settings
+	if st.pCatalogID.Peek() != "groq" || st.pName.Peek() != "Groq" || st.pBase.Peek() != "https://api.groq.com/openai/v1" || st.pModel.Peek() != "" || st.pCatalogOpen.Peek() {
+		t.Fatalf("catalog pick: id=%q name=%q base=%q model=%q open=%v", st.pCatalogID.Peek(), st.pName.Peek(), st.pBase.Peek(), st.pModel.Peek(), st.pCatalogOpen.Peek())
+	}
+	st.pModel.Set("llama-3.3-70b-versatile")
+	st.pKey.Set("sk-groq")
+	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	var saved provider
+	for _, p := range a.config().Providers {
+		if p.CatalogID == "groq" {
+			saved = p
+		}
+	}
+	if saved.Kind != kindCustom || saved.BaseURL != "https://api.groq.com/openai/v1" || saved.Model != "llama-3.3-70b-versatile" {
+		t.Fatalf("saved %+v", saved)
+	}
+
+	// Another kind forgets the catalog service.
+	if err := tt.Click("+ 添加服务商"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	st.pKind.Set(localizedKindName(kindCustom))
+	tt.Frame()
+	st.pCatalogID.Set("groq")
+	st.pKind.Set(localizedKindName(kindOpenAI))
+	tt.Frame()
+	tt.Frame()
+	if st.pCatalogID.Peek() != "" || tt.HasText("▸ 更多服务商（来自 models.dev，300+）") {
+		t.Errorf("catalog kept after another kind: id=%q texts %q", st.pCatalogID.Peek(), tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
 func TestSettingsFetchModelsAndTest(t *testing.T) {
 	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 	a := h.a
@@ -454,25 +524,28 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
 
-	// Step 0: Minimal Welcome with 4 capability labels, AI localization hint, and live theme switch.
-	for _, capLbl := range []string{"欢迎使用喵译", "划词翻译", "截图识字", "文本重排", "自定义流水线", "一键本地化界面"} {
+	// Step 0: calm welcome with AI localization hint and live theme switch.
+	for _, capLbl := range []string{"你好，喵译", "选中、截图、重排", "一键本地化界面"} {
 		if !tt.HasText(capLbl) {
 			t.Fatalf("welcome step missing %q in %q", capLbl, tt.Texts())
 		}
 	}
-	o.theme.Set(1)
+	if err := tt.Click("深色"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	if a.config().Theme != 1 {
 		t.Fatalf("live theme switch did not persist: theme=%d", a.config().Theme)
 	}
-	if err := tt.Click("开始配置 →"); err != nil {
+	if err := tt.Click("开始"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 
-	// Jump to Step 2 (Connect AI): verify provider switch clears stale model, recommended chip fills, and TestProvider works.
+	// Jump to the intelligence step: verify provider switch clears stale model, recommended chip fills, and TestProvider works.
 	o.step.Set(obStepProvider)
 	tt.Frame()
+	// The region switch sits beside the provider cards, no advanced option.
 	if err := tt.Click("海外"); err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +579,7 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	if !o.testOK.Peek() || !strings.HasPrefix(o.status.Peek(), "连接成功") {
 		t.Fatalf("expected 连接成功 after test, got ok=%v status=%q key=%q", o.testOK.Peek(), o.status.Peek(), o.key.Peek())
 	}
-	if err := tt.Click("保存并继续 →"); err != nil {
+	if err := tt.Click("保存并继续"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -521,19 +594,19 @@ func TestOnboardingSavesProvider(t *testing.T) {
 		t.Errorf("key %q", k)
 	}
 
-	// Step 3 (Shortcuts & Preferences): changing target language persists.
+	// Shortcuts & Preferences: changing target language persists.
 	o.targetLang.Set("English")
 	tt.Frame()
 	if a.config().TargetLang != "English" {
 		t.Fatalf("target lang = %q, want English", a.config().TargetLang)
 	}
-	if err := tt.Click("去试译一下 →"); err != nil {
+	if err := tt.Click("继续"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 
-	// Step 4 (Live Sandbox & Ready): switch preset, stream translation, copy result.
-	if o.step.Peek() != obStepReady || !tt.HasText("一切就绪，马上试试手感") {
+	// Live Sandbox & Ready: switch preset, stream translation, copy result.
+	if o.step.Peek() != obStepReady || !tt.HasText("一切就绪") {
 		t.Fatalf("ready step texts: %q", tt.Texts())
 	}
 	if err := tt.Click("商务邮件"); err != nil {
@@ -614,8 +687,11 @@ func TestOnboardingRegionalProvidersAndAILocaleHint(t *testing.T) {
 			t.Fatalf("non-Simplified-Chinese system should not show %q: %q", forbidden, tt.Texts())
 		}
 	}
-	if !tt.HasText("海外") || !tt.HasText("OpenRouter") || !tt.HasText("Gemini") {
+	if !tt.HasText("OpenRouter") || !tt.HasText("Gemini") {
 		t.Fatalf("expected global providers visible: %q", tt.Texts())
+	}
+	if !tt.HasText("海外") || !tt.HasText("本地 / 自定义") {
+		t.Fatalf("expected the region switch beside the providers: %q", tt.Texts())
 	}
 
 	// Step 5 shows 1-click AI UI localization shortcut when system language is non-built-in and AI is configured.
@@ -1052,7 +1128,10 @@ func TestSettingsLocaleCancelResumeAndRestartBanner(t *testing.T) {
 		callMu.Lock()
 		totalCalls++
 		callMu.Unlock()
-		batchStarted <- struct{}{}
+		select {
+		case batchStarted <- struct{}{}:
+		default:
+		}
 		select {
 		case <-batchRelease:
 		case <-ctx.Done():
@@ -1632,5 +1711,50 @@ func TestSettingsFlowSavedNoticeUsesDynamicFlowListSlot(t *testing.T) {
 	tt.Frame()
 	if got := st.tStatus.Peek(); got != locales.FlowsSavedNoticeUnpinned() {
 		t.Fatalf("tStatus unpinned = %q, want %q", got, locales.FlowsSavedNoticeUnpinned())
+	}
+}
+
+// Holding Cmd shows a keycap in every sidebar item: it must not change the
+// height of the item, nor move anything under it.
+func TestSettingsSidebarNoHeightJitterOnCmd(t *testing.T) {
+	_, tt := settingsHarness(t, testConfig(), newSecrets())
+	tt.Frame()
+	names := append(append([]string(nil), tabLabels()...), "v"+version+" · "+platformName())
+	type box struct{ y, h float32 }
+	measure := func() map[string]box {
+		out := map[string]box{}
+		for _, n := range names {
+			r, ok := tt.Find(n)
+			if !ok {
+				t.Fatalf("no %q in %q", n, tt.Texts())
+			}
+			out[n] = box{r.Y, r.H}
+		}
+		return out
+	}
+	before := measure()
+	tt.HoldModifiers(ui.Cmd)
+	tt.Frame()
+	held := measure()
+	for _, n := range names {
+		if held[n] != before[n] {
+			t.Errorf("%q moved with Cmd held: %+v -> %+v", n, before[n], held[n])
+		}
+	}
+	badge, ok := tt.Find(ui.ShortcutText(ui.Cmd, ui.Key1))
+	if !ok {
+		t.Fatalf("no keycap while Cmd held: %q", tt.Texts())
+	}
+	first := before[tabLabels()[0]]
+	if badge.Y < first.y-8 || badge.Y+badge.H > first.y+first.h+8 {
+		t.Errorf("keycap %+v outside the first item %+v", badge, first)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+	after := measure()
+	for _, n := range names {
+		if after[n] != before[n] {
+			t.Errorf("%q did not return after Cmd released: %+v -> %+v", n, before[n], after[n])
+		}
 	}
 }

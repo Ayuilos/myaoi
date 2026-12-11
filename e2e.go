@@ -11,6 +11,7 @@ import (
 
 // MYAOI_DATA keeps an end-to-end run's config apart from the user's.
 func init() {
+	secretBacking = nil
 	if d := os.Getenv("MYAOI_DATA"); d != "" {
 		mygo.App.SetPath(mygo.PathUserData, d)
 	}

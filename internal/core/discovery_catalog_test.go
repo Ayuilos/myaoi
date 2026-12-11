@@ -99,7 +99,7 @@ func TestDiscoverLocalGateways(t *testing.T) {
 	}
 
 	ol := gateways[1]
-	if ol.Kind != KindCustom || ol.CatalogID != "ollama" || len(ol.Models) != 1 || ol.Models[0].ID != "qwen3:8b" {
+	if ol.Kind != KindOllama || ol.CatalogID != "ollama" || len(ol.Models) != 1 || ol.Models[0].ID != "qwen3:8b" {
 		t.Fatalf("unexpected ollama gateway: %+v", ol)
 	}
 }
@@ -256,5 +256,76 @@ func TestRecommendedFastModelsQwenAndTokenBoundaries(t *testing.T) {
 	}
 	if got := mc.RecommendedFastModels(KindGemini, ""); len(got) != 1 || got[0] != "gemini-3.8-flash" {
 		t.Fatalf("RecommendedFastModels(KindGemini) = %v, want [gemini-3.8-flash]", got)
+	}
+}
+
+func TestDiscoverLMStudio(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"id": "qwen2.5-7b-instruct"}}})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	gws := discoverLocalGateways(context.Background(), srv.Client(), discoveryEndpoints{
+		magpieOrigin:    "http://127.0.0.1:1",
+		ollamaBaseURL:   "http://127.0.0.1:1/v1",
+		lmStudioBaseURL: srv.URL + "/v1",
+	})
+	if len(gws) != 1 || gws[0].Kind != KindLMStudio || gws[0].CatalogID != "lmstudio" || len(gws[0].Models) != 1 {
+		t.Fatalf("gateways = %+v", gws)
+	}
+}
+
+func TestResolveOllamaBaseURL(t *testing.T) {
+	cases := map[string]string{
+		"":                       OllamaDefaultBaseURL,
+		"127.0.0.1:11435":        "http://127.0.0.1:11435/v1",
+		"0.0.0.0:11434":          "http://127.0.0.1:11434/v1",
+		"http://localhost:11436": "http://localhost:11436/v1",
+		"192.168.1.9:11434":      OllamaDefaultBaseURL,
+		"https://example.com":    OllamaDefaultBaseURL,
+		"localhost":              "http://localhost:11434/v1",
+	}
+	for host, want := range cases {
+		t.Setenv("OLLAMA_HOST", host)
+		if got := resolveOllamaBaseURL(""); got != want {
+			t.Errorf("OLLAMA_HOST=%q: got %q, want %q", host, got, want)
+		}
+	}
+	if got := resolveOllamaBaseURL("http://127.0.0.1:9/v1"); got != "http://127.0.0.1:9/v1" {
+		t.Errorf("override ignored: %q", got)
+	}
+}
+
+func TestNormalizeAndMatchGateways(t *testing.T) {
+	if NormalizeLocalBaseURL("HTTP://LocalHost:11434/v1/") != NormalizeLocalBaseURL("http://127.0.0.1:11434/v1") {
+		t.Fatal("localhost and 127.0.0.1 differ")
+	}
+	ollama := LocalGateway{Kind: KindOllama, CatalogID: "ollama", BaseURL: "http://127.0.0.1:11434/v1"}
+	for name, p := range map[string]Provider{
+		"same kind":     {Kind: KindOllama, BaseURL: "http://127.0.0.1:9/v1"},
+		"legacy custom": {Kind: KindCustom, CatalogID: "ollama", BaseURL: "http://elsewhere/v1"},
+		"same url":      {Kind: KindCustom, BaseURL: "http://localhost:11434/v1/"},
+	} {
+		if !GatewayMatchesProvider(ollama, p) {
+			t.Errorf("%s should match", name)
+		}
+	}
+	if GatewayMatchesProvider(ollama, Provider{Kind: KindOpenAI, BaseURL: "https://api.openai.com/v1"}) {
+		t.Error("OpenAI matched Ollama")
+	}
+}
+
+func TestPickDefaultChatModel(t *testing.T) {
+	if got := PickDefaultChatModel([]ModelOption{{ID: "nomic-embed-text:latest"}, {ID: "text-embedding-bge-m3"}, {ID: "qwen3:8b"}}); got != "qwen3:8b" {
+		t.Errorf("got %q", got)
+	}
+	if got := PickDefaultChatModel([]ModelOption{{ID: "nomic-embed-text"}}); got != "nomic-embed-text" {
+		t.Errorf("all-embedding fallback got %q", got)
+	}
+	if PickDefaultChatModel(nil) != "" {
+		t.Error("empty list should give empty model")
 	}
 }

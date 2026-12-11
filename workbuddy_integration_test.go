@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -47,6 +49,9 @@ func TestOnboardingWorkbuddySignIn(t *testing.T) {
 	t.Cleanup(func() { onboardPreferredLanguages = origLangs })
 	f := newWbUITestServer(t)
 	h := newHarness(t, defaultConfig(), newSecrets(), f.srv.URL)
+	h.models = func(context.Context, core.Provider, string) ([]core.ModelOption, error) {
+		return []core.ModelOption{{ID: "deepseek-v4.1-flash", Images: true}}, nil
+	}
 	a := h.a
 	o := newOnboarding(a)
 	tt := ui.NewTester(func() { a.onboardingView(o) }, onboardWidth, onboardHeight)
@@ -62,6 +67,13 @@ func TestOnboardingWorkbuddySignIn(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("登录 WorkBuddy") {
 		t.Fatalf("texts %q", tt.Texts())
+	}
+	// Before signing in there is a calm note, not a bare model input or fake cards.
+	if !tt.HasText("登录后可调整具体模型") {
+		t.Fatalf("missing sign-in note: %q", tt.Texts())
+	}
+	if tt.HasExactText("获取模型列表") {
+		t.Fatalf("bare model input before sign-in: %q", tt.Texts())
 	}
 	if err := tt.Click("登录 WorkBuddy"); err != nil {
 		t.Fatal(err)
@@ -80,6 +92,15 @@ func TestOnboardingWorkbuddySignIn(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("已登录 · 小米") {
 		t.Errorf("texts %q", tt.Texts())
+	}
+	// The models arrive after sign-in and become cards.
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && len(o.models.Peek()) == 0; {
+		tt.Frame()
+		time.Sleep(50 * time.Millisecond)
+	}
+	tt.Frame()
+	if len(o.models.Peek()) == 0 || o.model.Peek() != "deepseek-v4.1-flash" || !tt.HasText("DeepSeek V4.1 Flash") {
+		t.Errorf("models %v model %q texts %q", o.models.Peek(), o.model.Peek(), tt.Texts())
 	}
 	// The sign-in draft is not a configured provider yet; even so, no raw
 	// token may leak into any kernel snapshot visible to the shell.
