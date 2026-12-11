@@ -513,6 +513,9 @@ func TestSettingsAdvancedTabAndDangerZone(t *testing.T) {
 }
 
 func TestOnboardingSavesProvider(t *testing.T) {
+	origLangs := onboardPreferredLanguages
+	onboardPreferredLanguages = func() []string { return []string{"zh-Hans-CN", "en-US"} }
+	t.Cleanup(func() { onboardPreferredLanguages = origLangs })
 	cfg := defaultConfig()
 	h := newHarness(t, cfg, newSecrets())
 	h.reply = "好的工具会在你进入心流时悄然隐退。"
@@ -525,7 +528,7 @@ func TestOnboardingSavesProvider(t *testing.T) {
 	tt.Frame()
 
 	// Step 0: calm welcome with AI localization hint and live theme switch.
-	for _, capLbl := range []string{"你好，喵译", "选中、截图、重排", "一键本地化界面"} {
+	for _, capLbl := range []string{"你好，喵译", "选中、截图、重排", "用 AI 一键翻译界面"} {
 		if !tt.HasText(capLbl) {
 			t.Fatalf("welcome step missing %q in %q", capLbl, tt.Texts())
 		}
@@ -672,8 +675,8 @@ func TestOnboardingRegionalProvidersAndAILocaleHint(t *testing.T) {
 	tt.Frame()
 
 	// Step 1 shows AI localization guidance.
-	if !tt.HasText("一键本地化界面") {
-		t.Fatalf("expected AI locale hint on welcome step: %q", tt.Texts())
+	if !tt.HasText("想用 日本語？配好 AI 后引导会直接询问是否用 AI 一键翻译全部界面。") {
+		t.Fatalf("expected the hint naming the system language on the welcome step: %q", tt.Texts())
 	}
 
 	// Step 3 hides Mainland China region and defaults to Global providers.
@@ -705,6 +708,34 @@ func TestOnboardingRegionalProvidersAndAILocaleHint(t *testing.T) {
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("onboarding static effects: %q", e)
+	}
+}
+
+// On a built-in system language the welcome step names no language, and says
+// the guide as well as Settings can translate the interface.
+func TestOnboardingWelcomeGeneralAILocaleHint(t *testing.T) {
+	orig := onboardPreferredLanguages
+	onboardPreferredLanguages = func() []string { return []string{"zh-Hans-CN", "en-US"} }
+	t.Cleanup(func() { onboardPreferredLanguages = orig })
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	o := newOnboarding(h.a)
+	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	want := "没找到想要的界面语言？配好 AI 后可直接在引导中或「设置 › 外观与语言」用 AI 一键翻译界面。"
+	if !tt.HasText(want) {
+		t.Fatalf("general hint missing: %q", tt.Texts())
+	}
+	if tt.HasText("想用 ") {
+		t.Errorf("language-specific hint on a built-in system language: %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
 	}
 }
 

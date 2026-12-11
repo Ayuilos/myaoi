@@ -7712,16 +7712,28 @@ func (msgs Messages) OnboardStartSetup() string {
 	return Catalog.Format(msgs.locale, "onboardStartSetup", nil)
 }
 
-// OnboardAILocaleHint says "Using another language? After connecting AI, generate a full UI translation in Settings › Appearance."
+// OnboardAILocaleHint says "Don't see your language? Translate the UI with AI right after connecting a model, or anytime in Settings."
 // in the language the app shows.
 func OnboardAILocaleHint() string {
 	return i18n.Say(func(l string) string { return In(l).OnboardAILocaleHint() })
 }
 
-// OnboardAILocaleHint says "Using another language? After connecting AI, generate a full UI translation in Settings › Appearance."
+// OnboardAILocaleHint says "Don't see your language? Translate the UI with AI right after connecting a model, or anytime in Settings."
 // in the language of msgs.
 func (msgs Messages) OnboardAILocaleHint() string {
 	return Catalog.Format(msgs.locale, "onboardAILocaleHint", nil)
+}
+
+// OnboardAILocaleHintForLang says "Prefer {lang}? We'll offer to translate the full UI with AI right after you connect a model."
+// in the language the app shows.
+func OnboardAILocaleHintForLang(lang string) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardAILocaleHintForLang(lang) })
+}
+
+// OnboardAILocaleHintForLang says "Prefer {lang}? We'll offer to translate the full UI with AI right after you connect a model."
+// in the language of msgs.
+func (msgs Messages) OnboardAILocaleHintForLang(lang string) string {
+	return Catalog.Format(msgs.locale, "onboardAILocaleHintForLang", map[string]any{"lang": lang})
 }
 
 // OnboardLocalizeWithAIBtn says "Localize UI with AI"

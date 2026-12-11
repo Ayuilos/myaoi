@@ -1167,7 +1167,13 @@ func (a *app) welcomeStep(o *onboarding) {
 
 		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.Icon(iconSparkles).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-			ui.Text(locales.OnboardAILocaleHint).Style(caption, s.TextAlign(s.Center))
+			ui.Text(func() string {
+				_ = c.Locale()
+				if _, name, ok := a.missingSystemLocale(); ok {
+					return locales.OnboardAILocaleHintForLang(name)
+				}
+				return locales.OnboardAILocaleHint()
+			}).Style(caption, s.TextAlign(s.Center))
 		})
 	})
 
@@ -2483,6 +2489,12 @@ func (a *app) shouldOfferOnboardingLocalize(o *onboarding) (tag, name string, ok
 	if o.aiLocDismissed || !a.hasUsableProvider() {
 		return "", "", false
 	}
+	return a.missingSystemLocale()
+}
+
+// missingSystemLocale is the language of the system when it is none built in
+// and no complete pack of it is installed: the one the guide offers to make.
+func (a *app) missingSystemLocale() (tag, name string, ok bool) {
 	tag, name, ok = preferredNonBuiltinLocale(onboardPreferredLanguages())
 	if !ok || slices.Contains(locales.Catalog.Languages(), tag) {
 		return "", "", false
