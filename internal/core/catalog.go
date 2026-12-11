@@ -155,11 +155,41 @@ func (mc *modelCatalog) saveCache(updatedAt time.Time, providers map[string]Cata
 	if err != nil {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(mc.cachePath), 0o700)
-	tmp := mc.cachePath + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err == nil {
-		_ = os.Rename(tmp, mc.cachePath)
+	dir := filepath.Dir(mc.cachePath)
+	_ = os.MkdirAll(dir, 0o700)
+	f, err := os.CreateTemp(dir, "models_catalog-*.tmp")
+	if err != nil {
+		return
 	}
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return
+	}
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return
+	}
+	if err := os.Rename(tmp, mc.cachePath); err != nil {
+		_ = os.Remove(tmp)
+	}
+}
+
+func isSafeCatalogAPI(raw string) bool {
+	u := strings.TrimSpace(raw)
+	if u == "" || strings.ContainsAny(u, "{}$") {
+		return false
+	}
+	if ValidateBaseURL(u) != nil {
+		return false
+	}
+	return strings.HasPrefix(strings.ToLower(u), "https://") || IsLoopbackBaseURL(u)
 }
 
 func (mc *modelCatalog) Refresh(ctx context.Context) error {
@@ -237,6 +267,9 @@ func parseModelsDevJSON(r io.Reader) (map[string]CatalogProvider, error) {
 				api = c
 			}
 		}
+		if !isSafeCatalogAPI(api) {
+			api = ""
+		}
 		models := make([]CatalogModel, 0, len(p.Models))
 		for mid, m := range p.Models {
 			// Skip non-text-output models (pure embeddings, audio-only, image-gen-only).
@@ -296,7 +329,7 @@ func (mc *modelCatalog) SearchProviders(query string, limit int) []CatalogProvid
 	popularOrder := []string{"groq", "mistral", "xai", "moonshotai", "zhipuai", "siliconflow", "togetherai", "fireworks", "perplexity", "cohere", "ollama"}
 	var hits []scored
 	for _, p := range mc.providers {
-		if p.API == "" || len(p.Models) == 0 {
+		if !isSafeCatalogAPI(p.API) || len(p.Models) == 0 {
 			continue
 		}
 		if q == "" {

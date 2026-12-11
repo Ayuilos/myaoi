@@ -1789,3 +1789,49 @@ func TestSettingsSidebarNoHeightJitterOnCmd(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsProviderKindSwitchClearsCatalogURLAndName(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	st := a.settings
+	st.open(a, tabProviders, "")
+	tt.Frame()
+
+	a.startNewProvider(st)
+	tt.Frame()
+	st.pKind.Set(localizedKindName(kindCustom))
+	tt.Frame()
+	a.applySettingsCatalogProvider(st, catalogProvider{
+		ID:   "groq",
+		Name: "Groq",
+		API:  "https://api.groq.com/openai/v1",
+	})
+	tt.Frame()
+
+	// Switching pKind away from a catalog-filled kindCustom must reset URL & Name.
+	st.pKind.Set(localizedKindName(kindDeepseek))
+	tt.Frame()
+	if got := st.pBase.Peek(); got != kindBaseURL(kindDeepseek) {
+		t.Fatalf("pBase = %q, want %q", got, kindBaseURL(kindDeepseek))
+	}
+	if strings.Contains(st.pName.Peek(), "Groq") {
+		t.Fatalf("stale catalog name remained: %q", st.pName.Peek())
+	}
+
+	// Re-applying a same-kind gateway while editing must not leave pLoadingEditor armed.
+	a.startNewProviderFromGateway(st, localGateway{
+		Kind:    kindOllama,
+		Name:    "Ollama",
+		BaseURL: core.OllamaDefaultBaseURL,
+	})
+	tt.Frame()
+	a.startNewProviderFromGateway(st, localGateway{
+		Kind:    kindOllama,
+		Name:    "Ollama",
+		BaseURL: core.OllamaDefaultBaseURL,
+	})
+	tt.Frame()
+	if st.pLoadingEditor {
+		t.Fatal("pLoadingEditor remained armed after same-kind gateway apply")
+	}
+}

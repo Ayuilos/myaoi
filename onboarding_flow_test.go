@@ -25,7 +25,7 @@ func onboardingProviderStep(t *testing.T, h *harness) (*onboarding, *ui.Tester) 
 	t.Cleanup(func() { onboardPreferredLanguages = orig })
 	o := newOnboarding(h.a)
 	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
-	t.Cleanup(func() { tt.SetLocale("") })
+	t.Cleanup(func() { tt.SetLocale(""); tt.Close() })
 	tt.SetLocale("")
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
@@ -475,7 +475,7 @@ func TestOnboardingPreservesDynamicUserLocale(t *testing.T) {
 		t.Fatalf("guide opened with tag %q label %q", o.uiLocaleTag.Peek(), o.uiLocaleLabel.Peek())
 	}
 	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
-	t.Cleanup(func() { tt.SetLocale("") })
+	t.Cleanup(func() { tt.SetLocale(""); tt.Close() })
 	tt.SetLocale("")
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
@@ -520,7 +520,7 @@ func localizeHarness(t *testing.T, langs []string) (*harness, *onboarding, *ui.T
 	}
 	o := newOnboarding(h.a)
 	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
-	t.Cleanup(func() { tt.SetLocale("") })
+	t.Cleanup(func() { tt.SetLocale(""); tt.Close() })
 	prev := h.a.setLocale
 	h.a.setLocale = func(tag string) {
 		prev(tag)
@@ -599,5 +599,81 @@ func TestPreferredNonBuiltinLocale(t *testing.T) {
 		if (want == "") == ok || tag != want {
 			t.Errorf("%s -> %q ok=%v, want %q", langs, tag, ok, want)
 		}
+	}
+}
+
+func TestOnboardingReturningCustomTextProviderMatchesAndShowsSavedKey(t *testing.T) {
+	origLangs := onboardPreferredLanguages
+	onboardPreferredLanguages = func() []string { return []string{"zh-Hans-CN"} }
+	t.Cleanup(func() { onboardPreferredLanguages = origLangs })
+
+	cfg := defaultConfig()
+	cfg.Providers = []core.Provider{
+		{ID: "custom", Kind: kindCustom, Name: "Local vLLM", BaseURL: "http://127.0.0.1:8000/v1", Model: "vllm-1"},
+		{ID: "custom-2", Kind: kindCustom, CatalogID: "groq", Name: "Groq", BaseURL: "https://api.groq.com/openai/v1", Model: "llama-3.3"},
+	}
+	cfg.TextProvider = "custom-2"
+	sec := newSecrets()
+	_ = sec.Set("provider.custom-2", []byte("sk-groq-1234567890"))
+	h := newHarness(t, cfg, sec, "https://example.invalid")
+
+	o := newOnboarding(h.a)
+	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale(""); tt.Close() })
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	o.step.Set(obStepProvider)
+	tt.Frame()
+
+	if o.matchedID != "custom-2" || o.base.Peek() != "https://api.groq.com/openai/v1" || !o.hasSavedKey.Peek() {
+		t.Fatalf("matchedID=%q base=%q hasSavedKey=%v", o.matchedID, o.base.Peek(), o.hasSavedKey.Peek())
+	}
+	if p := h.a.onboardingProvider(o); p.ID != "custom-2" {
+		t.Fatalf("onboardingProvider ID = %q, want custom-2", p.ID)
+	}
+	if !tt.HasText(locales.ProvidersBadgeKeySaved(o.savedKeyMask.Peek())) {
+		t.Fatalf("missing saved-key badge on kindCustom: %q", tt.Texts())
+	}
+}
+
+func TestOnboardingBackgroundLocalizeAutoAppliesWithoutSubscribers(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	h.stream = func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+		var batch []struct {
+			Key    string `json:"key"`
+			Source string `json:"source"`
+		}
+		if err := json.Unmarshal([]byte(r.User), &batch); err != nil {
+			return err
+		}
+		out := make(map[string]string, len(batch))
+		for _, item := range batch {
+			out[item.Key] = "[PT] " + item.Source
+		}
+		raw, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		onDelta(string(raw))
+		return nil
+	}
+	// Simulate closing onboarding before the background job finishes (zero subscribers).
+	// Override setLocale with a goroutine-safe spy (production uses mygo.App.SetLocale
+	// which marshals to the main thread; newHarness's default calls h.tt.SetLocale directly).
+	applied := make(chan string, 1)
+	h.a.setLocale = func(tag string) {
+		applied <- tag
+	}
+	h.a.startGenerateLocalePackAutoApply("pt")
+	select {
+	case got := <-applied:
+		if got != "pt" {
+			t.Fatalf("setLocale called with %q, want pt", got)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("timed out waiting for background auto-apply setLocale")
+	}
+	if rem := h.a.consumeLocaleApplyTag(); rem != "" {
+		t.Fatalf("ApplyTag not consumed: %q", rem)
 	}
 }

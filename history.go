@@ -1180,7 +1180,7 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 			} else if step.Status == "skipped" {
 				barColor = s.Palette.TextMuted.Alpha(0.35)
 			} else if step.Block == "ocr" || step.Block == "transform" {
-				barColor = s.RGB(0, 130, 130)
+				barColor = privacyTeal
 			} else if i != selIdx {
 				barColor = s.Palette.Accent.Alpha(0.60)
 			}

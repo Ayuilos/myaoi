@@ -962,17 +962,32 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 	c.store.warmVault(true)
 	// Resolve the ID exactly as the mutation below will before checking how
 	// the provider is authenticated; a WorkBuddy sign-in is stored by ID.
+	resolveID := func(cfg Config, cand Provider) string {
+		id := strings.TrimSpace(cand.ID)
+		if id != "" {
+			if _, exact := cfg.ProviderExact(id); exact {
+				return id
+			}
+			if cur, ok := cfg.Provider(cfg.TextProvider); ok && cur.Kind == cand.Kind {
+				return cur.ID
+			}
+			return id
+		}
+		if cur, ok := cfg.Provider(cfg.TextProvider); ok && cur.Kind == cand.Kind &&
+			cand.Kind != KindCustom && !IsLocalKind(cand.Kind) {
+			return cur.ID
+		}
+		return ""
+	}
 	resolved := p
 	cfgSnapshot := c.store.Snapshot().Config
-	if cur, ok := cfgSnapshot.Provider(cfgSnapshot.TextProvider); ok && cur.Kind == p.Kind {
-		resolved.ID = cur.ID
-	}
+	resolved.ID = resolveID(cfgSnapshot, p)
 	state := "none"
 	if newAPIKey != "" {
 		state = "key"
 	} else {
 		state = c.store.authState(resolved)
-		if state == "none" && resolved.ID != p.ID {
+		if state == "none" && resolved.ID != p.ID && strings.TrimSpace(p.ID) != "" {
 			// A just-finished browser sign-in is still stored under the
 			// unresolved draft ID; the mutation below moves it to resolved.
 			state = c.store.authState(p)
@@ -987,9 +1002,7 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 	original := p
 	var out Provider
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
-		if cur, ok := cfg.Provider(cfg.TextProvider); ok && cur.Kind == p.Kind {
-			p.ID = cur.ID
-		}
+		p.ID = resolveID(*cfg, p)
 		var err error
 		p, err = normalizeProvider(cfg, p, p.ID)
 		if err != nil {

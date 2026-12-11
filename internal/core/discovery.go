@@ -68,9 +68,12 @@ func resolveOllamaBaseURL(override string) string {
 	if port == "" {
 		port = "11434"
 	}
-	scheme := u.Scheme
+	scheme := strings.ToLower(u.Scheme)
 	if scheme == "" {
 		scheme = "http"
+	}
+	if scheme != "http" && scheme != "https" {
+		return OllamaDefaultBaseURL
 	}
 	out := scheme + "://" + net.JoinHostPort(h, port) + "/v1"
 	if !IsLoopbackBaseURL(out) {

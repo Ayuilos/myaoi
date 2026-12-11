@@ -145,6 +145,7 @@ type onboarding struct {
 	aiLocDone      *ui.Signal[bool]
 
 	skipLocaleLabel      string
+	matchedID            string
 	suppressRegionTarget int
 	suppressKindTarget   int
 	discoveryStarted     bool
@@ -299,6 +300,19 @@ func onboardLocaleOptions(chosenTag string) ([]string, map[string]string, map[st
 	return opts, labelToTag, tagToLabel
 }
 
+func effectiveOnboardingKind(p core.Provider) string {
+	if p.Kind == kindCustom {
+		norm := core.NormalizeLocalBaseURL(p.BaseURL)
+		if p.CatalogID == kindOllama || norm == core.NormalizeLocalBaseURL(core.DefaultLocalBaseURL(kindOllama)) {
+			return kindOllama
+		}
+		if p.CatalogID == kindLMStudio || norm == core.NormalizeLocalBaseURL(core.DefaultLocalBaseURL(kindLMStudio)) {
+			return kindLMStudio
+		}
+	}
+	return p.Kind
+}
+
 func newOnboarding(a *app) *onboarding {
 	snap := a.kernel.Snapshot()
 	cfg := snap.Config
@@ -318,7 +332,8 @@ func newOnboarding(a *app) *onboarding {
 
 	existingIsCN := false
 	if p, ok := cfg.Provider(cfg.TextProvider); ok {
-		if i := slices.IndexFunc(providerKinds, func(k core.ProviderKind) bool { return k.Kind == p.Kind }); i >= 0 {
+		effKind := effectiveOnboardingKind(p)
+		if i := slices.IndexFunc(providerKinds, func(k core.ProviderKind) bool { return k.Kind == effKind }); i >= 0 {
 			existingIsCN = providerKinds[i].Group == groupCN
 		}
 	}
@@ -410,7 +425,8 @@ func newOnboarding(a *app) *onboarding {
 
 	// Pre-select the existing text provider when reopening onboarding.
 	if p, ok := cfg.Provider(cfg.TextProvider); ok {
-		if i := slices.IndexFunc(providerKinds, func(k core.ProviderKind) bool { return k.Kind == p.Kind }); i >= 0 {
+		effKind := effectiveOnboardingKind(p)
+		if i := slices.IndexFunc(providerKinds, func(k core.ProviderKind) bool { return k.Kind == effKind }); i >= 0 {
 			o.kind.Set(i)
 			for r, g := range o.regionGroups {
 				if slices.Contains(kindsOfGroup(g), i) {
@@ -439,18 +455,31 @@ func (a *app) loadOnboardingKindState(o *onboarding, kind string) {
 	o.account.Set("")
 	o.hasSavedKey.Set(false)
 	o.savedKeyMask.Set("")
+	o.matchedID = ""
 
 	snap := a.kernel.Snapshot()
-	// Prefer exact ID match (onboarding saves with ID == kind), then any provider of the same kind.
+	// Prefer the active TextProvider when it belongs to this kind, then an
+	// exact ID match, then any saved provider of the same kind.
 	var matched *core.ProviderStatus
-	for i := range snap.Providers {
-		ps := &snap.Providers[i]
-		if ps.Provider.ID == kind {
-			matched = ps
-			break
+	if snap.Config.TextProvider != "" {
+		for i := range snap.Providers {
+			ps := &snap.Providers[i]
+			if ps.Provider.ID == snap.Config.TextProvider && effectiveOnboardingKind(ps.Provider) == kind {
+				matched = ps
+				break
+			}
 		}
-		if matched == nil && ps.Provider.Kind == kind {
-			matched = ps
+	}
+	if matched == nil {
+		for i := range snap.Providers {
+			ps := &snap.Providers[i]
+			if ps.Provider.ID == kind && effectiveOnboardingKind(ps.Provider) == kind {
+				matched = ps
+				break
+			}
+			if matched == nil && ps.Provider.Kind == kind {
+				matched = ps
+			}
 		}
 	}
 	if matched == nil && (kind == kindOllama || kind == kindLMStudio) {
@@ -458,12 +487,14 @@ func (a *app) loadOnboardingKindState(o *onboarding, kind string) {
 		// compatible provider that is the same service.
 		for i := range snap.Providers {
 			ps := &snap.Providers[i]
-			if ps.Provider.Kind == kindCustom && (ps.Provider.CatalogID == kind ||
-				core.NormalizeLocalBaseURL(ps.Provider.BaseURL) == core.NormalizeLocalBaseURL(core.DefaultLocalBaseURL(kind))) {
+			if ps.Provider.Kind == kindCustom && effectiveOnboardingKind(ps.Provider) == kind {
 				matched = ps
 				break
 			}
 		}
+	}
+	if matched != nil {
+		o.matchedID = matched.Provider.ID
 	}
 	defer func() {
 		if core.IsLocalKind(kind) && !a.syncOnboardingLocalGateway(o) && o.post != nil {
@@ -1335,15 +1366,25 @@ func (a *app) modelStep(o *onboarding) {
 	if !o.discoveryStarted {
 		o.discoveryStarted = true
 		dCtx, dCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		ui.OnCleanup(dCancel)
+		discoveryDone := false
+		ui.OnCleanup(func() {
+			dCancel()
+			if !discoveryDone {
+				o.discoveryStarted = false
+			}
+		})
 		post := c.Post
 		go func() {
 			defer dCancel()
 			gws := a.kernel.DiscoverLocalGateways(dCtx)
-			if dCtx.Err() != nil || len(gws) == 0 {
+			if dCtx.Err() != nil {
 				return
 			}
 			post(func() {
+				discoveryDone = true
+				if len(gws) == 0 {
+					return
+				}
 				o.localGateways.Set(gws)
 				if !o.testOK.Peek() && len(o.models.Peek()) == 0 {
 					a.syncOnboardingLocalGateway(o)
@@ -1697,7 +1738,16 @@ func (a *app) onboardingCredentialView(o *onboarding, kind func() string) {
 				func(cp catalogProvider) { a.applyOnboardingCatalogProvider(o, cp) })
 			ui.Text(locales.ProvidersBaseURL).Style(s.FontSize(12), s.FontWeight(s.Semibold))
 			ui.TextInput(o.base).Placeholder("https://api.example.com/v1").Label(locales.ProvidersBaseURL()).Style(fieldStyle)
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Text("API Key").Style(s.FontSize(12), s.FontWeight(s.Semibold))
+				ui.Show(o.hasSavedKey, func() {
+					ui.Text(func() string { return locales.ProvidersBadgeKeySaved(o.savedKeyMask.Get()) }).Style(obGrantedBadge)
+				})
+			})
 			ui.TextInput(o.key).Password(true).Placeholder(func() string {
+				if o.hasSavedKey.Get() {
+					return locales.ProvidersKeySavedPlaceholder()
+				}
 				if o.catalogID.Get() != "" {
 					return "sk-…"
 				}
@@ -2129,8 +2179,17 @@ func (a *app) onboardingProvider(o *onboarding) provider {
 			name = n
 		}
 	}
+	id := o.matchedID
+	if id == "" {
+		cfg := a.config()
+		if k.Kind == kindWorkbuddy {
+			id = k.Kind
+		} else if _, exists := cfg.ProviderExact(k.Kind); !exists {
+			id = k.Kind
+		}
+	}
 	return provider{
-		ID:        k.Kind,
+		ID:        id,
 		Kind:      k.Kind,
 		CatalogID: strings.TrimSpace(o.catalogID.Peek()),
 		Name:      name,
@@ -2165,6 +2224,7 @@ func (a *app) selectOnboardingKind(o *onboarding, targetKind string) {
 
 func (a *app) applyOnboardingGateway(o *onboarding, gw localGateway) {
 	o.resetProviderWork()
+	o.matchedID = ""
 	a.selectOnboardingKind(o, gw.Kind)
 	o.base.Set(gw.BaseURL)
 	o.key.Set("")
@@ -2212,6 +2272,7 @@ func (a *app) ensureOnboardingCatalog(o *onboarding) {
 
 func (a *app) applyOnboardingCatalogProvider(o *onboarding, cp catalogProvider) {
 	o.resetProviderWork()
+	o.matchedID = ""
 	a.selectOnboardingKind(o, kindCustom)
 	o.customName.Set(cp.Name)
 	o.catalogID.Set(cp.ID)
@@ -2565,7 +2626,7 @@ func (a *app) localizeStep(o *onboarding) {
 				})
 				ui.Spacer()
 				ui.PrimaryButton(func() string { return "✦ " + locales.OnboardLocalizeNowBtn(name) }).Style(obPrimaryButton).OnClick(func() {
-					a.startGenerateLocalePack(nil, o.aiLocTag, false)
+					a.startGenerateLocalePackAutoApply(o.aiLocTag)
 				})
 			})
 		})
@@ -2574,6 +2635,7 @@ func (a *app) localizeStep(o *onboarding) {
 
 // Step 5: Interactive Live Translation Sandbox & Ready.
 func (a *app) readyStep(o *onboarding) {
+	c := ui.Current()
 	obScrollBody(func() {
 		ui.Column().Style(obHero, s.Gap(9), s.Padding(0, 0, 2, 0)).Children(func() {
 			onboardingHeroText(locales.OnboardReadyTitle, func() string { return locales.OnboardReadySubtitle(appName()) })
@@ -2697,8 +2759,11 @@ func (a *app) readyStep(o *onboarding) {
 			a.finishOnboarding()
 			a.showSettings(tabGeneral)
 		})
-		if tag, _, ok := preferredNonBuiltinLocale(onboardPreferredLanguages()); ok && !slices.Contains(locales.Catalog.Languages(), tag) {
-			ui.Show(func() bool { return a.hasUsableProvider() }, func() {
+		if tag, _, ok := preferredNonBuiltinLocale(onboardPreferredLanguages()); ok {
+			ui.Show(func() bool {
+				_ = c.Locale()
+				return a.hasUsableProvider() && !o.aiLocBusy.Get() && !o.aiLocDone.Get() && !slices.Contains(locales.Catalog.Languages(), tag)
+			}, func() {
 				ui.Button(func() string { return "✦ " + locales.OnboardLocalizeWithAIBtn() }).Style(linkButton, s.TextColor(s.Palette.Accent)).OnClick(func() {
 					a.finishOnboarding()
 					a.showSettings(tabAppearance)

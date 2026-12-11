@@ -71,7 +71,7 @@ var (
 	sideDotOn       = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.AccentText), s.NoShrink(true))
 	sideDotWarn     = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.Warning), s.NoShrink(true))
 	sideTaskPill    = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-	sideTaskPillOn  = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.LightDark(s.RGB(255, 255, 255).Alpha(0.22), kakiDarkInk.Alpha(0.14))), s.TextColor(s.Palette.AccentText), s.NoShrink(true))
+	sideTaskPillOn  = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.LightDark(kakiDarkInk.Alpha(0.16), kakiDarkInk.Alpha(0.14))), s.TextColor(s.Palette.AccentText), s.NoShrink(true))
 	sideBgTaskCard  = s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Radius(10), s.Gap(5), s.Align(s.Start), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Accent.Alpha(0.35)), s.BorderWidth(1), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	content         = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
 	contentInner    = s.Of(s.Padding(22, 26), s.Gap(14), s.Width(s.Fill))
@@ -209,6 +209,10 @@ type settingsState struct {
 	orConnecting                           *ui.Signal[bool]
 	loginCancel                            context.CancelFunc
 	orCancel                               context.CancelFunc
+	fetchCancel                            context.CancelFunc
+	testCancel                             context.CancelFunc
+	fetchGen                               int
+	testGen                                int
 	sceneText, sceneOCR, sceneTpl          *ui.Signal[string]
 	sceneTextModel, sceneOCRModel          *ui.Signal[string]
 	sceneTplModel                          *ui.Signal[string]
@@ -2465,6 +2469,14 @@ func (a *app) startGenerateLocaleFromInput(st *settingsState) {
 }
 
 func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing bool) {
+	a.startGenerateLocalePackOpt(st, tag, onlyMissing, false)
+}
+
+func (a *app) startGenerateLocalePackAutoApply(tag string) {
+	a.startGenerateLocalePackOpt(nil, tag, false, true)
+}
+
+func (a *app) startGenerateLocalePackOpt(st *settingsState, tag string, onlyMissing, autoApply bool) {
 	a.localeMu.Lock()
 	if a.localeJob.Busy {
 		a.localeMu.Unlock()
@@ -2583,11 +2595,11 @@ func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing
 		}
 		if hotLoaded {
 			a.clearLocalePendingRestart(tag)
-			// When Settings is open, the subscriber applies ApplyTag immediately on
-			// the UI thread. When Settings is closed, ApplyTag stays queued so the
-			// UI language does not abruptly mutate mid-work in another app and
-			// switches smoothly the next time Settings opens.
-			a.publishLocaleJob(aiLocaleJobState{
+			// When Settings or Onboarding is open, the subscriber applies ApplyTag
+			// immediately on the UI thread. When started from Onboarding with
+			// autoApply=true and no subscriber remains, apply it immediately so
+			// background completion still switches the app into the requested language.
+			subs := a.publishLocaleJob(aiLocaleJobState{
 				Busy:      false,
 				Tag:       tag,
 				Name:      name,
@@ -2598,6 +2610,11 @@ func (a *app) startGenerateLocalePack(st *settingsState, tag string, onlyMissing
 				StatusErr: false,
 				ApplyTag:  tag,
 			}, true)
+			if autoApply && subs == 0 {
+				if applyTag := a.consumeLocaleApplyTag(); applyTag != "" && a.setLocale != nil {
+					a.setLocale(applyTag)
+				}
+			}
 		} else {
 			a.markLocalePendingRestart(tag)
 			a.publishLocaleJob(aiLocaleJobState{
@@ -3015,16 +3032,25 @@ func (a *app) providersTab(st *settingsState) {
 	if !st.providersDiscoveryStarted {
 		st.providersDiscoveryStarted = true
 		dCtx, dCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		ui.OnCleanup(dCancel)
+		discoveryDone := false
+		ui.OnCleanup(func() {
+			dCancel()
+			if !discoveryDone {
+				st.providersDiscoveryStarted = false
+			}
+		})
 		post := c.Post
 		go func() {
 			defer dCancel()
 			gws := a.kernel.DiscoverLocalGateways(dCtx)
-			if dCtx.Err() != nil || len(gws) == 0 {
+			if dCtx.Err() != nil {
 				return
 			}
 			post(func() {
-				st.localGateways.Set(gws)
+				discoveryDone = true
+				if len(gws) > 0 {
+					st.localGateways.Set(gws)
+				}
 			})
 		}()
 	}
@@ -3409,12 +3435,35 @@ func (a *app) fetchSceneModels(st *settingsState, providerID string) {
 	}()
 }
 
+func defaultBaseURLForKind(kind string) string {
+	if core.IsLocalKind(kind) {
+		return core.DefaultLocalBaseURL(kind)
+	}
+	return kindBaseURL(kind)
+}
+
+func (st *settingsState) resetProviderWork() {
+	st.fetchGen++
+	if st.fetchCancel != nil {
+		st.fetchCancel()
+		st.fetchCancel = nil
+	}
+	st.fetchingModels.Set(false)
+	st.testGen++
+	if st.testCancel != nil {
+		st.testCancel()
+		st.testCancel = nil
+	}
+	st.testingProvider.Set(false)
+}
+
 func (st *settingsState) editProvider(a *app, id string) {
 	snap := a.kernel.Snapshot()
 	ps, ok := providerStatusOf(snap, id)
 	if !ok {
 		return
 	}
+	st.resetProviderWork()
 	p := ps.Provider
 	st.editingNew.Set(false)
 	st.editing.Set(id)
@@ -3452,10 +3501,11 @@ func (a *app) startNewProvider(st *settingsState) {
 			break
 		}
 	}
+	st.resetProviderWork()
 	draftID := cfg.NewProviderID(kind)
 	kname := localizedKindName(kind)
 	name := a.uniqueName(kname, draftID)
-	base := kindBaseURL(kind)
+	base := defaultBaseURLForKind(kind)
 	st.editingNew.Set(true)
 	st.editing.Set(draftID)
 	st.pKind.Set(kname)
@@ -3483,11 +3533,12 @@ func (a *app) startNewProvider(st *settingsState) {
 }
 
 func (a *app) startNewProviderFromGateway(st *settingsState, gw localGateway) {
+	st.resetProviderWork()
 	cfg := a.config()
 	draftID := cfg.NewProviderID(gw.Kind)
 	kname := localizedKindName(gw.Kind)
 	name := a.uniqueName(gw.Name, draftID)
-	st.pLoadingEditor = true
+	st.pLoadingEditor = st.editing.Peek() != "" && st.pKind.Peek() != kname
 	st.editingNew.Set(true)
 	st.editing.Set(draftID)
 	st.pKind.Set(kname)
@@ -3549,6 +3600,7 @@ func (a *app) ensureSettingsCatalog(st *settingsState) {
 // applySettingsCatalogProvider fills the editor from a service of the catalog.
 // No model is suggested: whoever picks one knows which they want.
 func (a *app) applySettingsCatalogProvider(st *settingsState, cp catalogProvider) {
+	st.resetProviderWork()
 	prevBase := strings.TrimSpace(st.pBase.Peek())
 	st.pCatalogID.Set(cp.ID)
 	st.pName.Set(a.uniqueName(cp.Name, st.editing.Peek()))
@@ -3607,6 +3659,7 @@ func (a *app) revertProviderEdits(st *settingsState) {
 		a.cancelProviderEdit(st)
 		return
 	}
+	st.resetProviderWork()
 	if st.pKind.Peek() != st.origKind.Peek() {
 		st.pLoadingEditor = true
 	}
@@ -3623,6 +3676,7 @@ func (a *app) revertProviderEdits(st *settingsState) {
 }
 
 func (a *app) cancelProviderEdit(st *settingsState) {
+	st.resetProviderWork()
 	if st.loginCancel != nil {
 		st.loginCancel()
 	}
@@ -3800,6 +3854,7 @@ func (a *app) settingsSignIn(st *settingsState) {
 
 func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 	c := ui.Current()
+	ui.OnCleanup(st.resetProviderWork)
 	kinds := func() []string {
 		out := make([]string, 0, len(providerKinds))
 		for _, k := range providerKinds {
@@ -3952,14 +4007,18 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		if prev == "" || k == prev {
 			return
 		}
-		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == kindBaseURL(kindOfLocalized(prev)) {
-			st.pBase.Set(kindBaseURL(kindOfLocalized(k)))
+		st.resetProviderWork()
+		prevKind := kindOfLocalized(prev)
+		nextKind := kindOfLocalized(k)
+		hadCatalog := st.pCatalogID.Peek() != ""
+		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == defaultBaseURLForKind(prevKind) || hadCatalog {
+			st.pBase.Set(defaultBaseURLForKind(nextKind))
 		}
-		if kindOfLocalized(k) != kindCustom {
+		if nextKind != kindCustom {
 			st.pCatalogID.Set("")
 			st.pCatalogOpen.Set(false)
 		}
-		if n := st.pName.Peek(); n == "" || strings.HasPrefix(n, prev) {
+		if n := st.pName.Peek(); n == "" || strings.HasPrefix(n, prev) || hadCatalog {
 			st.pName.Set(a.uniqueName(k, st.editing.Peek()))
 		}
 	})
@@ -4052,6 +4111,13 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 	if st.fetchingModels.Peek() {
 		return
 	}
+	if st.fetchCancel != nil {
+		st.fetchCancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	st.fetchCancel = cancel
+	st.fetchGen++
+	gen := st.fetchGen
 	st.fetchingModels.Set(true)
 	if !silent {
 		st.pStatusErr.Set(false)
@@ -4059,10 +4125,13 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 	}
 	post := st.post
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		list, err := a.kernel.ListDraftModels(ctx, p, key)
 		post(func() {
+			if gen != st.fetchGen {
+				return
+			}
+			st.fetchCancel = nil
 			st.fetchingModels.Set(false)
 			if err != nil {
 				st.pStatusErr.Set(true)
@@ -4100,16 +4169,26 @@ func (a *app) testProvider(st *settingsState) {
 		st.pStatus.Set(localizeCoreError(err))
 		return
 	}
+	if st.testCancel != nil {
+		st.testCancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	st.testCancel = cancel
+	st.testGen++
+	gen := st.testGen
 	st.testingProvider.Set(true)
 	st.pStatusErr.Set(false)
 	st.pStatus.Set(locales.ProvidersTestingStatus())
 	post := st.post
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		start := time.Now()
 		result, err := a.kernel.TestProvider(ctx, p, key)
 		post(func() {
+			if gen != st.testGen {
+				return
+			}
+			st.testCancel = nil
 			st.testingProvider.Set(false)
 			if err != nil {
 				st.pStatusErr.Set(true)

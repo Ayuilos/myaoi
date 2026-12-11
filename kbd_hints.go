@@ -42,8 +42,8 @@ var (
 		s.Padding(1, 5),
 		s.Radius(5),
 		s.NoShrink(true),
-		s.Background(s.LightDark(s.RGB(255, 255, 255).Alpha(0.22), kakiDarkInk.Alpha(0.14))),
-		s.BorderColor(s.LightDark(s.RGB(255, 255, 255).Alpha(0.42), kakiDarkInk.Alpha(0.28))),
+		s.Background(s.LightDark(kakiDarkInk.Alpha(0.16), kakiDarkInk.Alpha(0.14))),
+		s.BorderColor(s.LightDark(s.RGB(255, 255, 255).Alpha(0.32), kakiDarkInk.Alpha(0.28))),
 		s.BorderWidth(1),
 		s.TextColor(s.Palette.AccentText),
 	)

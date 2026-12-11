@@ -361,6 +361,9 @@ func (a *app) coreChanged(snap core.Snapshot) {
 // alone.
 func (a *app) syncWindowThemes(theme int) {
 	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.historyWin, a.onboardWin}
+	if a.trigger != nil && a.trigger.win != nil {
+		wins = append(wins, a.trigger.win)
+	}
 	if a.captureHUD != nil {
 		wins = append(wins, a.captureHUD.hudWin, a.captureHUD.frameWin)
 	}

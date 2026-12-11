@@ -72,11 +72,10 @@ func (c *Core) GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onP
 	var ok bool
 	if id := strings.TrimSpace(req.ProviderID); id != "" {
 		p, ok = cfg.ProviderExact(id)
+	} else if tp, tok := cfg.SceneProvider("template"); tok && strings.TrimSpace(tp.Model) != "" && c.store.authState(tp) != "none" {
+		p, ok = tp, true
 	} else {
-		p, ok = cfg.SceneProvider("template")
-		if !ok {
-			p, ok = cfg.SceneProvider("text")
-		}
+		p, ok = cfg.SceneProvider("text")
 	}
 	if !ok {
 		return LocaleGenResult{}, ErrNoProvider

@@ -286,6 +286,8 @@ func TestResolveOllamaBaseURL(t *testing.T) {
 		"http://localhost:11436": "http://localhost:11436/v1",
 		"192.168.1.9:11434":      OllamaDefaultBaseURL,
 		"https://example.com":    OllamaDefaultBaseURL,
+		"unix:///tmp/ollama.sock": OllamaDefaultBaseURL,
+		"tcp://127.0.0.1:11434":  OllamaDefaultBaseURL,
 		"localhost":              "http://localhost:11434/v1",
 	}
 	for host, want := range cases {
@@ -327,5 +329,145 @@ func TestPickDefaultChatModel(t *testing.T) {
 	}
 	if PickDefaultChatModel(nil) != "" {
 		t.Error("empty list should give empty model")
+	}
+}
+
+func TestModelCatalogRejectsUnsafeAndTemplatedURLs(t *testing.T) {
+	payload := `{
+		"cleartext": {
+			"id": "cleartext",
+			"name": "Cleartext",
+			"api": "http://api.untrusted.example/v1",
+			"models": {"m1": {"id": "m1", "name": "M1"}}
+		},
+		"templated": {
+			"id": "templated",
+			"name": "Templated",
+			"api": "https://${ACCOUNT_ID}.example.com/v1",
+			"models": {"m2": {"id": "m2", "name": "M2"}}
+		},
+		"loopback": {
+			"id": "loopback",
+			"name": "Loopback",
+			"api": "http://127.0.0.1:11434/v1",
+			"models": {"m3": {"id": "m3", "name": "M3"}}
+		},
+		"safe": {
+			"id": "safe",
+			"name": "Safe HTTPS",
+			"api": "https://api.safe.example/v1",
+			"models": {"m4": {"id": "m4", "name": "M4"}}
+		}
+	}`
+	parsed, err := parseModelsDevJSON(strings.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mc := newModelCatalog("", "", nil, true)
+	mc.providers = parsed
+	if got := mc.SearchProviders("cleartext", 10); len(got) != 0 {
+		t.Fatalf("cleartext non-loopback HTTP should be rejected: %+v", got)
+	}
+	if got := mc.SearchProviders("templated", 10); len(got) != 0 {
+		t.Fatalf("templated URL should be rejected: %+v", got)
+	}
+	if got := mc.SearchProviders("loopback", 10); len(got) != 1 || got[0].ID != "loopback" {
+		t.Fatalf("loopback HTTP should be allowed: %+v", got)
+	}
+	if got := mc.SearchProviders("safe", 10); len(got) != 1 || got[0].ID != "safe" {
+		t.Fatalf("safe HTTPS should be allowed: %+v", got)
+	}
+}
+
+func TestSaveOnboardingProviderPreservesExactIDAndUpgradesLegacyOllama(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{
+		{ID: "custom", Kind: KindCustom, Name: "Local vLLM", BaseURL: "http://127.0.0.1:8000/v1", Model: "vllm-1"},
+		{ID: "custom-2", Kind: KindCustom, CatalogID: "groq", Name: "Groq", BaseURL: "https://api.groq.com/openai/v1", Model: "llama-3.3"},
+		{ID: "deepseek-2", Kind: KindDeepseek, Name: "DeepSeek", BaseURL: KindBaseURL(KindDeepseek), Model: "deepseek-chat"},
+	}
+	cfg.TextProvider = "custom-2"
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.custom-2", []byte("sk-groq-secret"))
+	_ = sec.Set("provider.deepseek-2", []byte("sk-ds-secret"))
+	c, err := NewWithConfig(cfg, Options{Secrets: sec, DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Saving existing suffixed deepseek-2 without retyping key must reuse its saved key and ID.
+	savedDS, err := c.SaveOnboardingProvider(Provider{
+		ID:      "deepseek-2",
+		Kind:    KindDeepseek,
+		Name:    "DeepSeek",
+		BaseURL: KindBaseURL(KindDeepseek),
+		Model:   "deepseek-reasoner",
+	}, "")
+	if err != nil {
+		t.Fatalf("SaveOnboardingProvider(deepseek-2): %v", err)
+	}
+	if savedDS.ID != "deepseek-2" {
+		t.Fatalf("savedDS.ID = %q, want deepseek-2", savedDS.ID)
+	}
+
+	// Saving legacy custom Ollama with its existing ID upgrades Kind in place without duplication.
+	cfg2 := DefaultConfig()
+	cfg2.Providers = []Provider{
+		{ID: "custom", Kind: KindCustom, CatalogID: "ollama", Name: "Ollama", BaseURL: OllamaDefaultBaseURL, Model: "qwen3:8b"},
+	}
+	cfg2.TextProvider = "custom"
+	c2, err := NewWithConfig(cfg2, Options{Secrets: newMemorySecrets(), DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := c2.SaveOnboardingProvider(Provider{
+		ID:        "custom",
+		Kind:      KindOllama,
+		CatalogID: "ollama",
+		Name:      "Ollama",
+		BaseURL:   OllamaDefaultBaseURL,
+		Model:     "qwen3:8b",
+	}, "")
+	if err != nil {
+		t.Fatalf("upgrade legacy ollama: %v", err)
+	}
+	if upgraded.ID != "custom" || upgraded.Kind != KindOllama {
+		t.Fatalf("upgraded = %+v", upgraded)
+	}
+	if got := len(c2.Snapshot().Config.Providers); got != 1 {
+		t.Fatalf("expected 1 provider after in-place upgrade, got %d", got)
+	}
+}
+
+func TestGenerateLocalePackFallsBackFromUnusableTemplateProvider(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"hello\\\":\\\"Bonjour\\\"}\"}}]}\n\ndata: [DONE]\n\n"))
+	}))
+	defer srv.Close()
+
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{
+		{ID: "openai", Kind: KindOpenAI, Name: "OpenAI", BaseURL: srv.URL + "/v1", Model: "gpt-mini"},
+		{ID: "empty", Kind: KindDeepseek, Name: "Empty", BaseURL: KindBaseURL(KindDeepseek), Model: ""},
+	}
+	cfg.TextProvider = "openai"
+	cfg.TemplateProvider = "empty"
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.openai", []byte("sk-valid"))
+	c, err := NewWithConfig(cfg, Options{Secrets: sec, DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.GenerateLocalePack(context.Background(), LocaleGenRequest{
+		TargetTag:  "fr",
+		TargetName: "Français",
+		Entries:    []LocaleEntry{{Key: "hello", Source: "Hello"}},
+	}, nil)
+	if err != nil {
+		t.Fatalf("GenerateLocalePack should fall back to usable TextProvider, got: %v", err)
+	}
+	if res.Messages["hello"] != "Bonjour" {
+		t.Fatalf("messages = %+v", res.Messages)
 	}
 }

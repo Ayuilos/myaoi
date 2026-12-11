@@ -262,4 +262,4 @@ Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe fl
   - **macOS**: `~/Library/Application Support/Myaoi/`
   - **Linux**: `${XDG_CONFIG_HOME:-~/.config}/Myaoi/`
   - **Windows**: `%AppData%\Myaoi\`
-  (Each holds `config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models.dev.json`, `myaoi.sock`, `updater.json`.)
+  (Each holds `config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models_catalog.json`, `myaoi.sock`, `updater.json`.)

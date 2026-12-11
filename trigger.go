@@ -153,6 +153,7 @@ func (t *trigger) open() {
 }
 
 func (t *trigger) view() {
+	applyTheme(t.a.config().Theme)
 	ui.Current().Root().Style(s.Background(s.Transparent))
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(triggerSize/2), s.Background(s.Palette.Background),
 		s.BorderColor(s.Palette.Accent.Alpha(0.5)), s.BorderWidth(1), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
