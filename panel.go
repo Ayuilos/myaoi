@@ -1401,7 +1401,18 @@ func (a *app) panelView() {
 	})
 	ui.OnCleanup(unsubHist)
 
-	ui.Column().Style(page).Children(func() {
+	ui.Column().Style(page).OnKey(func(k ui.KeyEvent) bool {
+		// In MyGo v1.0.0-beta.11+, window-level Alt+digit shortcuts yield to focused text
+		// fields on macOS (Option+digit types symbols). Intercept Alt+1..9 on the panel
+		// root so quick flow execution works from the always-focused panel input/search.
+		if k.Mods == ui.Alt && k.Key >= ui.Key1 && k.Key <= ui.Key9 {
+			if fs := p.flows.Peek(); int(k.Key-ui.Key1) < len(fs) {
+				a.useTemplate(fs[int(k.Key-ui.Key1)].ID)
+				return true
+			}
+		}
+		return false
+	}).Children(func() {
 		a.headerView()
 		ui.Show(p.historyOpen, a.quickHistoryView, func() {
 			a.ephemeralContextStrip()
