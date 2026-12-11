@@ -22,6 +22,12 @@
 
 **喵译（Myaoi）** 是一款原生、轻快、本地优先的桌面 AI 翻译、截图识别与模块化流水线聚焦面板，基于 Go 与 [MyGo](https://github.com/egoist/mygo) 原生 UI 构建（无 Electron / WebView 负担）。像 macOS 聚焦一样随呼随用，划词直译、原地替换。
 
+## 功能一览
+
+<p align="center">
+  <img src="design/marketing/kaki-bento-poster.png" alt="Myaoi（喵译）核心功能 Bento 总览海报 — 划词即译、截图识字、原地替换、发送前隐私脱敏、小于 10MB 原生安装包、自选 AI 与模块化工作流" width="760">
+</p>
+
 ## 实机界面演示
 
 <p align="center">

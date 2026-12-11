@@ -22,6 +22,12 @@
 
 **Myaoi (喵译)** is a fast, native, local-first desktop AI translation, OCR, and modular pipeline panel built with Go and [MyGo](https://github.com/egoist/mygo) (no Electron, no WebView). Summon it anywhere like macOS Spotlight, translate or run multi-step pipelines, and replace text in place.
 
+## Feature Overview
+
+<p align="center">
+  <img src="design/marketing/kaki-bento-poster.png" alt="Myaoi (喵译) Feature Bento Overview — instant selection translation, freeze-screen OCR, in-place replace, local privacy masking, <10MB native build, BYOK & local models, modular pipelines" width="760">
+</p>
+
 ## Live App Showcase
 
 <p align="center">
