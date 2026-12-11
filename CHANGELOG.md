@@ -3,6 +3,17 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.7] - 2026-12-11
+
+### Added & Changed
+- **Kaki Brand Palette & Bento Website Redesign**: Adopted the unified warm Kaki palette across Light and Dark themes in the desktop app, app/tray icons, and the redesigned Bento website with a frosted-glass floating capsule header.
+- **Overhauled Onboarding, Local AI Runtimes & `models.dev` Catalog**: Added first-class local runtime discovery and brand SVG icons for **Ollama**, **LM Studio**, and **Magpie** (skipping already-connected runtimes), brought the 300+ `models.dev` catalog picker into both onboarding and Settings › Providers & Models (suppressing guessed model suggestions for OpenAI-compatible/catalog providers), and added a post-setup AI UI localization prompt with automatic background application and dynamic user-locale preservation when reopening onboarding.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.10` to `v1.0.0-beta.11` and preserved `⌥1`–`⌥9` quick flow execution from focused panel inputs on macOS.
+
+### Fixed
+- **Provider, Catalog & Locale Hardening**: Preserved exact provider IDs on onboarding saves (including in-place upgrades of legacy custom Ollama configs), rejected templated/non-loopback HTTP catalog API URLs and non-HTTP Ollama host schemes, switched catalog cache writes to atomic temp files, fell back from unusable template providers during AI locale generation, added cancellation and generation guards for async model fetches and connection tests in Settings, cleared stale catalog URLs/names on provider kind switches, and made interrupted local runtime discovery retryable.
+- **UI Polish**: Stabilized Settings sidebar height while holding `⌘`, synced selection trigger floating window themes, improved Light-mode accent badge/pill contrast, surfaced saved-key badges for custom providers in onboarding, and replaced hardcoded privacy accent colors with theme tokens.
+
 ## [0.2.6] - 2026-12-10
 
 ### Added
