@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>喵译 · 翻译这件事，简单点。</title>
+  <style>
+    @font-face {
+      font-family: Poster;
+      src: local('PingFang SC'), local('Microsoft YaHei');
+      font-weight: 700;
+    }
+
+    :root {
+      --wine: #542320;
+      --bg-wine: #632E2B;
+      --terracotta: #BC5638;
+      --apricot: #F18F50;
+      --cream: #F4D8B1;
+      --light: #FDF2E2;
+      --sage: #7CC2AE;
+      --sage-light: #C2EBDF;
+      --sans: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: Poster, var(--sans);
+      color: var(--wine);
+      background: var(--wine);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .poster {
+      position: relative;
+      width: 1080px;
+      height: 1350px;
+      padding: 40px 48px 32px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: linear-gradient(
+        160deg,
+        var(--bg-wine) 0%,
+        #78342D 24%,
+        var(--terracotta) 55%,
+        var(--apricot) 84%,
+        var(--cream) 120%
+      );
+    }
+
+    .poster::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.032;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .poster > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .top {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--light);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      width: 44px;
+      height: 44px;
+    }
+
+    .brand-name {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .brand-en {
+      font-family: var(--sans);
+      font-size: 20px;
+      font-weight: 500;
+      opacity: 0.68;
+      letter-spacing: 2px;
+      margin-left: 2px;
+    }
+
+    .header-note {
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 1.8px;
+      color: var(--cream);
+      opacity: 0.78;
+    }
+
+    /* Hero */
+    h1 {
+      margin: 28px 0 0;
+      font-size: 70px;
+      line-height: 1.12;
+      letter-spacing: -3px;
+      color: var(--light);
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 12px 0 0;
+      font-size: 19px;
+      line-height: 1.4;
+      font-weight: 400;
+      letter-spacing: 1.4px;
+      color: var(--cream);
+      opacity: 0.84;
+    }
+
+    /* Bento Grid */
+    .grid {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 230px 232px 220px 196px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 25px;
+      padding: 26px 30px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #FBF1E3 0%, #F4DFC2 100%);
+      color: var(--wine);
+      border: 1px solid rgba(255, 250, 242, 0.58);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        0 10px 26px rgba(58, 22, 18, 0.13);
+    }
+
+    .tile.dark {
+      background: linear-gradient(155deg, #4B201E 0%, #3A1716 100%);
+      color: var(--light);
+      border: 1px solid rgba(249, 231, 204, 0.16);
+      box-shadow:
+        inset 0 1px 0 rgba(249, 231, 204, 0.18),
+        0 12px 28px rgba(36, 12, 11, 0.28);
+    }
+
+    .tile.dark::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(circle at 88% 85%, rgba(241, 143, 80, 0.11), transparent 55%);
+    }
+
+    .tile.dark > *,
+    .tile.accent > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .tile.dark.privacy::after {
+      background: radial-gradient(circle at 86% 80%, rgba(124, 194, 174, 0.16), transparent 56%);
+    }
+
+    .tile.accent {
+      background: linear-gradient(145deg, #B84C2E 0%, #94361F 100%);
+      color: #FFF7EC;
+      border: 1px solid rgba(255, 226, 202, 0.34);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 240, 226, 0.36),
+        0 14px 32px rgba(64, 20, 14, 0.26);
+    }
+
+    .tile.accent::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(circle at 82% 24%, rgba(255, 214, 178, 0.14), transparent 54%);
+    }
+
+    .tile.accent p {
+      opacity: 0.86;
+    }
+
+    .tile h2 {
+      margin: 0;
+      font-size: 46px;
+      line-height: 1.15;
+      letter-spacing: -2px;
+      font-weight: 700;
+    }
+
+    .tile p {
+      margin: 8px 0 0;
+      font-size: 16.5px;
+      line-height: 1.5;
+      font-weight: 400;
+      letter-spacing: 0.3px;
+      opacity: 0.74;
+    }
+
+    /* Keycaps */
+    .key {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .keycap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      height: 36px;
+      padding: 0 9px;
+      border-radius: 9px;
+      background: var(--cream);
+      box-shadow: 0 3px 0 rgba(47, 12, 16, 0.24);
+      font-family: var(--sans);
+      color: var(--wine);
+      font-size: 21px;
+      font-weight: 600;
+    }
+
+    .keycap.dark-cap {
+      background: #4B201E;
+      color: var(--light);
+      box-shadow: 0 2px 0 rgba(36, 12, 11, 0.25);
+    }
+
+    /* Card 1: Selection Translate */
+    .selection-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .demo-translate {
+      margin-top: auto;
+      background: rgba(249, 231, 204, 0.08);
+      border: 1px solid rgba(244, 216, 177, 0.15);
+      border-radius: 14px;
+      padding: 11px 16px;
+    }
+
+    .demo-translate .en {
+      font-family: var(--sans);
+      font-size: 14.5px;
+      letter-spacing: 0.3px;
+      color: var(--cream);
+      opacity: 0.62;
+    }
+
+    .demo-translate .zh {
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--light);
+    }
+
+    .demo-translate .zh-arrow {
+      font-family: var(--sans);
+      font-size: 18px;
+      color: var(--apricot);
+      font-weight: 600;
+    }
+
+    /* Card 2: Screenshot OCR */
+    .ocr-bottom {
+      margin-top: auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .ocr-key {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    .ocr-key .keycap {
+      min-width: 31px;
+      height: 31px;
+      font-size: 16px;
+      border-radius: 7px;
+      padding: 0 7px;
+    }
+
+    .capture {
+      position: relative;
+      width: 232px;
+      height: 100px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: rgba(99, 46, 43, 0.04);
+      border: 1px solid rgba(99, 46, 43, 0.16);
+    }
+
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--terracotta);
+      border-style: solid;
+    }
+
+    .c1 { left: -3px; top: -3px; border-width: 3px 0 0 3px; border-radius: 5px 0 0 0; }
+    .c2 { right: -3px; top: -3px; border-width: 3px 3px 0 0; border-radius: 0 5px 0 0; }
+    .c3 { left: -3px; bottom: -3px; border-width: 0 0 3px 3px; border-radius: 0 0 0 5px; }
+    .c4 { right: -3px; bottom: -3px; border-width: 0 3px 3px 0; border-radius: 0 0 5px 0; }
+
+    .capture-src {
+      font-family: var(--sans);
+      font-size: 14.5px;
+      letter-spacing: 1.2px;
+      opacity: 0.62;
+    }
+
+    .capture-sep {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .capture-sep::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px dashed rgba(99, 46, 43, 0.22);
+    }
+
+    .capture-tag {
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--terracotta);
+    }
+
+    .capture-out {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      color: var(--wine);
+    }
+
+    /* Card 3: In-place Replace */
+    .replace h2 {
+      font-size: 42px;
+    }
+
+    .replace-bottom {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .replace-keys {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .replace-keys .keycap {
+      min-width: 40px;
+      height: 40px;
+      font-size: 22px;
+    }
+
+    .replace-label {
+      font-size: 16px;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+
+    .replace-demo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(99, 46, 43, 0.07);
+      border: 1px solid rgba(99, 46, 43, 0.14);
+      border-radius: 12px;
+      padding: 8px 13px;
+      font-size: 15px;
+    }
+
+    .replace-old {
+      font-family: var(--sans);
+      text-decoration: line-through;
+      opacity: 0.45;
+    }
+
+    .replace-arrow {
+      font-family: var(--sans);
+      opacity: 0.45;
+      font-size: 14px;
+    }
+
+    .replace-new {
+      display: inline-flex;
+      align-items: center;
+      font-weight: 700;
+      color: var(--wine);
+      background: rgba(188, 86, 56, 0.14);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .caret {
+      display: inline-block;
+      width: 2px;
+      height: 15px;
+      background: var(--terracotta);
+      margin-left: 3px;
+      border-radius: 1px;
+    }
+
+    /* Card 4: Privacy Masking */
+    .privacy h2 {
+      font-size: 42px;
+    }
+
+    .privacy p {
+      opacity: 0.78;
+    }
+
+    .privacy-bottom {
+      margin-top: auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .private-text {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--sans);
+      font-size: 16px;
+      letter-spacing: 0.2px;
+      color: var(--cream);
+      opacity: 0.82;
+      margin-bottom: 6px;
+    }
+
+    .private-text .arrow {
+      opacity: 0.55;
+    }
+
+    .private-text .mask {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--sage-light);
+      background: rgba(124, 194, 174, 0.14);
+      border: 1px solid rgba(124, 194, 174, 0.36);
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+
+    .shield {
+      width: 50px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+
+    .shield svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Card 5: Small App */
+    .small-app {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 26px 32px;
+    }
+
+    .small-app .number {
+      font-family: var(--sans);
+      font-size: 78px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: -4px;
+    }
+
+    .small-app .unit {
+      font-size: 42px;
+      letter-spacing: -1.5px;
+      margin-left: 2px;
+    }
+
+    .small-app h2 {
+      font-size: 28px;
+      letter-spacing: -1px;
+      margin-top: 12px;
+    }
+
+    .small-app p {
+      font-size: 15.5px;
+      margin-top: 8px;
+    }
+
+    .app-icon {
+      width: 120px;
+      height: 120px;
+      border-radius: 28px;
+      background: #421B19;
+      border: 1px solid rgba(255, 236, 214, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-5deg);
+      margin-right: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 12px 24px rgba(48, 15, 11, 0.32);
+    }
+
+    .app-icon img {
+      width: 86px;
+      height: 86px;
+    }
+
+    /* Card 6: BYOK / Model Choice */
+    .byok h2 {
+      font-size: 42px;
+      line-height: 1.15;
+    }
+
+    .byok p {
+      font-size: 15.5px;
+      opacity: 0.78;
+    }
+
+    .provider-pills {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .provider-pill {
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      color: var(--cream);
+      background: rgba(244, 216, 177, 0.11);
+      border: 1px solid rgba(244, 216, 177, 0.22);
+      border-radius: 9px;
+      padding: 6px 12px;
+    }
+
+    /* Card 7: Pipeline */
+    .pipeline {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      gap: 20px;
+      padding: 24px 30px;
+    }
+
+    .pipeline-copy {
+      width: 394px;
+      flex-shrink: 0;
+    }
+
+    .pipeline h2 {
+      font-size: 40px;
+      line-height: 1.2;
+    }
+
+    .pipeline p {
+      font-size: 15.5px;
+      margin-top: 10px;
+    }
+
+    .pipeline-visual {
+      position: relative;
+      width: 510px;
+      height: 148px;
+      flex-shrink: 0;
+    }
+
+    .pipeline-links {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .node {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      height: 50px;
+      background: rgba(255, 248, 238, 0.72);
+      border: 1.5px solid rgba(84, 35, 32, 0.38);
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      color: var(--wine);
+    }
+
+    .node svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+    }
+
+    .n1 { left: 0; top: 47px; width: 112px; }
+    .n2 { left: 176px; top: 8px; width: 124px; }
+    .n3 { left: 176px; top: 86px; width: 124px; }
+    .n4 {
+      left: 374px;
+      top: 47px;
+      width: 130px;
+      background: #451D1B;
+      color: var(--light);
+      border-color: #451D1B;
+      box-shadow: 0 6px 14px rgba(58, 22, 18, 0.18);
+    }
+
+    .ai-note {
+      position: absolute;
+      right: 6px;
+      bottom: -2px;
+      font-size: 12.5px;
+      letter-spacing: 0.8px;
+      opacity: 0.65;
+    }
+
+    /* Bottom Platform Strip */
+    .platform {
+      margin-top: 22px;
+      height: 46px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      color: var(--wine);
+      flex-shrink: 0;
+    }
+
+    .platform-title {
+      font-size: 30px;
+      letter-spacing: -1px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .platform-sub {
+      font-size: 16px;
+      letter-spacing: 1.2px;
+      opacity: 0.75;
+      margin-left: 16px;
+      white-space: nowrap;
+    }
+
+    .os-list {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      margin-left: auto;
+    }
+
+    .os {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      font-family: var(--sans);
+      font-size: 16px;
+      font-weight: 600;
+      opacity: 0.86;
+    }
+
+    .os svg {
+      width: 19px;
+      height: 19px;
+      fill: currentColor;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid rgba(99, 46, 43, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--wine);
+      flex-shrink: 0;
+    }
+
+    .footer-url {
+      display: inline-flex;
+      align-items: center;
+      background: #4B201E;
+      color: var(--light);
+      padding: 5px 15px;
+      border-radius: 999px;
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(58, 22, 18, 0.18);
+    }
+
+    .footer-tagline {
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: 0.8px;
+      opacity: 0.82;
+    }
+  </style>
+</head>
+<body>
+<main class="poster">
+  <header class="top">
+    <div class="brand">
+      <img src="../../resources/mascot.png" alt="喵译书猫吉祥物">
+      <div class="brand-name">喵译 <span class="brand-en">Myaoi</span></div>
+    </div>
+    <div class="header-note">一个轻巧的桌面 AI 翻译面板</div>
+  </header>
+
+  <h1>翻译这件事，简单点。</h1>
+  <div class="subtitle">选中就翻，截图就认，译完直接替换。</div>
+
+  <section class="grid">
+    <!-- Card 1 -->
+    <article class="tile dark selection">
+      <div class="selection-head">
+        <h2>划词，即译。</h2>
+        <div class="key"><span class="keycap">⌥</span><span class="keycap">M</span></div>
+      </div>
+      <p>不切换窗口，思路不打断。</p>
+      <div class="demo-translate">
+        <div class="en">Lost in translation?</div>
+        <div class="zh"><span class="zh-arrow">→</span><span>一读，就懂。</span></div>
+      </div>
+    </article>
+
+    <!-- Card 2 -->
+    <article class="tile ocr">
+      <h2>截图，识字。</h2>
+      <p>图片里的文字，也能译。</p>
+      <div class="ocr-bottom">
+        <div class="ocr-key">
+          <span class="keycap dark-cap">⌥</span>
+          <span class="keycap dark-cap">⇧</span>
+          <span class="keycap dark-cap">M</span>
+        </div>
+        <div class="capture">
+          <i class="corner c1"></i>
+          <i class="corner c2"></i>
+          <i class="corner c3"></i>
+          <i class="corner c4"></i>
+          <span class="capture-src">Hello, world.</span>
+          <div class="capture-sep"><span class="capture-tag">OCR →</span></div>
+          <span class="capture-out">你好，世界。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Card 3 -->
+    <article class="tile replace">
+      <h2>译完，<br>直接替换。</h2>
+      <p>从阅读到写作，无需复制粘贴。</p>
+      <div class="replace-bottom">
+        <div class="replace-keys">
+          <span class="keycap dark-cap">⌘</span>
+          <span class="keycap dark-cap">↵</span>
+          <span class="replace-label">替换原文</span>
+        </div>
+        <div class="replace-demo">
+          <span class="replace-old">Draft</span>
+          <span class="replace-arrow">→</span>
+          <span class="replace-new">已润色<i class="caret"></i></span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Card 4 -->
+    <article class="tile dark privacy">
+      <h2>敏感信息，<br>先脱敏。</h2>
+      <p>发送前自动遮盖，返回时还原。</p>
+      <div class="privacy-bottom">
+        <div class="private-text">
+          <span>name@email.com</span>
+          <span class="arrow">→</span>
+          <span class="mask">{{EMAIL_1}}</span>
+        </div>
+        <div class="shield">
+          <svg viewBox="0 0 64 72" fill="none">
+            <path d="M32 3L58 13V33C58 50 47 62 32 69C17 62 6 50 6 33V13L32 3Z" stroke="#7CC2AE" stroke-width="2.2" opacity="0.62"/>
+            <path d="M22 34L29 41L44 25" stroke="#9ADBC8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </article>
+
+    <!-- Card 5 -->
+    <article class="tile accent small-app">
+      <div>
+        <div class="number">&lt;10<span class="unit">MB</span></div>
+        <h2>安装包，就这么小。</h2>
+        <p>没有臃肿框架。下载快，安装也快。</p>
+      </div>
+      <div class="app-icon">
+        <img src="../../resources/mascot.png" alt="喵译应用图标">
+      </div>
+    </article>
+
+    <!-- Card 6 -->
+    <article class="tile dark byok">
+      <h2>你的 AI，<br>你来选。</h2>
+      <p>自带 API Key 或接本地模型，请求直连无中转。</p>
+      <div class="provider-pills">
+        <span class="provider-pill">OpenAI</span>
+        <span class="provider-pill">Claude</span>
+        <span class="provider-pill">Gemini</span>
+        <span class="provider-pill">Ollama</span>
+      </div>
+    </article>
+
+    <!-- Card 7 -->
+    <article class="tile pipeline">
+      <div class="pipeline-copy">
+        <h2>不止翻译。<br>串起你的工作流。</h2>
+        <p>用自然语言，让 AI 帮你编排流水线。</p>
+      </div>
+      <div class="pipeline-visual">
+        <svg class="pipeline-links" viewBox="0 0 510 148" width="510" height="148" fill="none">
+          <path d="M 112 72 C 144 72, 144 33, 176 33" stroke="rgba(99,46,43,0.45)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 112 72 C 144 72, 144 111, 176 111" stroke="rgba(99,46,43,0.45)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 300 33 C 337 33, 337 72, 374 72" stroke="rgba(99,46,43,0.45)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 300 111 C 337 111, 337 72, 374 72" stroke="rgba(99,46,43,0.45)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="112" cy="72" r="2.5" fill="#632E2B" opacity="0.55"/>
+          <circle cx="176" cy="33" r="2.5" fill="#632E2B" opacity="0.55"/>
+          <circle cx="176" cy="111" r="2.5" fill="#632E2B" opacity="0.55"/>
+          <circle cx="300" cy="33" r="2.5" fill="#632E2B" opacity="0.55"/>
+          <circle cx="300" cy="111" r="2.5" fill="#632E2B" opacity="0.55"/>
+          <circle cx="374" cy="72" r="2.5" fill="#632E2B" opacity="0.55"/>
+        </svg>
+        <div class="node n1">
+          <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h5"/></svg>
+          识别
+        </div>
+        <div class="node n2">
+          <svg viewBox="0 0 24 24"><path d="M4 5h9M8 3v2c0 5-2 8-5 10M5 10c1 3 3 5 6 6M14 20l4-11 4 11M15 16h6"/></svg>
+          翻译
+        </div>
+        <div class="node n3">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>
+          提炼
+        </div>
+        <div class="node n4">
+          <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+          精修
+        </div>
+        <div class="ai-note">自由串联 · 多路并行 · 按应用触发</div>
+      </div>
+    </article>
+  </section>
+
+  <section class="platform">
+    <span class="platform-title">原生，轻快。</span>
+    <span class="platform-sub">在你习惯的每个桌面。</span>
+    <div class="os-list">
+      <div class="os">
+        <svg viewBox="0 0 24 24"><path d="M16.7 12.7c0-2.5 2.1-3.7 2.2-3.8-1.2-1.7-3-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.8 1.3 10.3.9 1.2 1.9 2.6 3.3 2.5 1.3-.1 1.8-.8 3.4-.8s2 .8 3.4.8c1.4 0 2.3-1.2 3.2-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-3.1-1.2-3.1-4.1zM14.3 5.2c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.7-1.2 2-1.1 3.1 1.2.1 2.3-.5 3-1.4z"/></svg>
+        macOS
+      </div>
+      <div class="os">
+        <svg viewBox="0 0 24 24"><path d="M3 4l8-1v8H3V4zm0 16l8 1v-8H3v7zm9 1l9 1V12h-9v9zm0-19v9h9V1l-9 1z"/></svg>
+        Windows
+      </div>
+      <div class="os">
+        <svg viewBox="0 0 24 24"><path d="M12.01 2C9.24 2 7.5 3.98 7.5 7.2c0 1.36.22 2.56-.4 3.74-.82 1.56-2.3 3.2-2.3 5.36 0 1.48.72 2.48 1.78 2.94-.18.42-.38.88-.38 1.3 0 .86.94 1.46 2.56 1.46 1.38 0 2.18-.42 2.66-.94.36.06.78.08 1.16.08.42 0 .82-.02 1.18-.08.48.52 1.28.94 2.66.94 1.62 0 2.56-.6 2.56-1.46 0-.42-.2-.88-.38-1.3 1.06-.46 1.78-1.46 1.78-2.94 0-2.16-1.48-3.8-2.3-5.36-.62-1.18-.4-2.38-.4-3.74C16.52 3.98 14.78 2 12.01 2zm-1.7 5.25a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9zm3.4 0a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9zm-1.7 2.45c1.1 0 2 .52 2 1.05 0 .48-.98 1.05-2 1.05s-2-.57-2-1.05c0-.53.9-1.05 2-1.05zm0 2.95c2.25 0 3.75 1.8 3.75 4.15 0 1.55-.86 2.7-2.25 3.15h-3c-1.39-.45-2.25-1.6-2.25-3.15 0-2.35 1.5-4.15 3.75-4.15z"/></svg>
+        Linux
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span class="footer-url">myaoi.ayuilos.me</span>
+    <span class="footer-tagline">免费使用 &nbsp;·&nbsp; 本地优先 &nbsp;·&nbsp; 零云端中转</span>
+  </footer>
+</main>
+</body>
+</html>
