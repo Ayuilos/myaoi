@@ -39,9 +39,11 @@ export function DownloadPage() {
   return (
     <main class="download-page">
       <div class="container download-page-inner">
-        <div class="download-hero">
+        <div class="download-hero bento-tile bento-tile-hero download-hero-bento">
           <div class="download-hero-mark">
-            <BookCatMark class="download-mascot" />
+            <span class="brand-icon-badge brand-icon-badge-lg">
+              <BookCatMark class="download-mascot" />
+            </span>
             <span class="mobile-hero-pill">{copy().dlTargetLabel(downloadTarget())}</span>
           </div>
 
@@ -78,7 +80,7 @@ export function DownloadPage() {
             }
           }}
         >
-          <div class="download-platform-bar">
+          <div class="download-platform-bar download-selector-bento">
             <TabsList class="segment-list" aria-label={copy().dlPlatformTabsLabel}>
               <For each={OS_LIST}>
                 {(os) => (

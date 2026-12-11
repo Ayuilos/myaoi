@@ -29,9 +29,11 @@ export function PrivacyXRaySection() {
   const masked = createMemo(() => maskText(privacyText(), privacyAllowed()))
 
   return (
-    <section id="privacy" class="feature-band">
-      <div class="container band-grid band-grid-reverse">
-        <div class="privacy-card">
+    <section
+      id="privacy"
+      class="bento-tile bento-tile-wine bento-tile-privacy bento-span-12 bento-split-tile bento-split-tile-reverse"
+    >
+      <div class="privacy-card bento-inset-card">
           <Tabs
             value={viewMode()}
             onValueChange={(next) => {
@@ -202,10 +204,32 @@ export function PrivacyXRaySection() {
           </Show>
         </div>
 
-        <div>
-          <h2 class="section-title">{copy().s2Title}</h2>
-          <p class="section-desc">{copy().s2Desc}</p>
+      <div class="bento-split-copy">
+        <h2 class="section-title">{copy().s2Title}</h2>
+        <p class="section-desc">{copy().s2Desc}</p>
+        <div class="bento-privacy-showcase" aria-hidden="true">
+          <div class="bento-privacy-demo">
+            <span>name@email.com</span>
+            <span class="bento-privacy-arrow">→</span>
+            <code class="bento-mask-pill">{"{{EMAIL_1}}"}</code>
+          </div>
+          <svg class="bento-shield" viewBox="0 0 64 72" fill="none">
+            <path
+              d="M32 3L58 13V33C58 50 47 62 32 69C17 62 6 50 6 33V13L32 3Z"
+              stroke="#7CC2AE"
+              stroke-width="2.2"
+              opacity="0.7"
+            />
+            <path
+              d="M22 34L29 41L44 25"
+              stroke="#9ADBC8"
+              stroke-width="3.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </div>
+        <p class="bento-privacy-note">{copy().bentoPrivacyDemoNote}</p>
       </div>
     </section>
   )

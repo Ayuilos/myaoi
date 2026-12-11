@@ -35,18 +35,30 @@ export function PipelineStudioSection() {
   }
 
   return (
-    <section id="pipelines" class="feature-band">
-      <div class="container band-grid">
-        <div>
-          <h2 class="section-title">{copy().s1Title}</h2>
-          <p class="section-desc">{copy().s1Desc}</p>
-          <div class="meta-chips">
-            <span class="meta-chip">{copy().s1Chip1}</span>
-            <span class="meta-chip">{copy().s1Chip2}</span>
-          </div>
+    <section id="pipelines" class="bento-tile bento-tile-paper bento-span-12 bento-split-tile">
+      <div class="bento-split-copy">
+        <h2 class="section-title">{copy().s1Title}</h2>
+        <p class="section-desc">{copy().s1Desc}</p>
+        <div class="meta-chips">
+          <span class="meta-chip">{copy().s1Chip1}</span>
+          <span class="meta-chip">{copy().s1Chip2}</span>
         </div>
+        <div class="bento-flow-diagram" aria-hidden="true">
+          <svg class="bento-flow-links" viewBox="0 0 360 120" fill="none" preserveAspectRatio="none">
+            <path d="M 96 60 C 120 60, 120 26, 144 26" />
+            <path d="M 96 60 C 120 60, 120 94, 144 94" />
+            <path d="M 240 26 C 262 26, 262 60, 284 60" />
+            <path d="M 240 94 C 262 94, 262 60, 284 60" />
+          </svg>
+          <span class="bento-node bento-node-1">{copy().bentoFlowOcr}</span>
+          <span class="bento-node bento-node-2">{copy().bentoFlowTranslate}</span>
+          <span class="bento-node bento-node-3">{copy().bentoFlowPoints}</span>
+          <span class="bento-node bento-node-4">{copy().bentoFlowPolish}</span>
+        </div>
+        <p class="bento-flow-note">{copy().bentoFlowNote}</p>
+      </div>
 
-        <div class="studio-card">
+      <div class="studio-card bento-inset-card">
           <Tabs
             value={activeSlot()}
             onValueChange={(next) => {
@@ -206,7 +218,6 @@ export function PipelineStudioSection() {
               )}
             </For>
           </Tabs>
-        </div>
       </div>
     </section>
   )

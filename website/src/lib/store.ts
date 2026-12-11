@@ -36,6 +36,10 @@ const INITIAL_TRACES: SessionTraceItem[] = [
 ]
 
 function detectInitialTheme(): ThemeMode {
+  if (typeof window !== "undefined") {
+    const forced = new URLSearchParams(window.location.search).get("theme")
+    if (forced === "light" || forced === "dark") return forced
+  }
   if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
     return "dark"
   }

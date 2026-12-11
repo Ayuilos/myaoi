@@ -98,14 +98,14 @@ export function MobileView() {
   return (
     <>
       <main class="mobile-main">
-        <section class="mobile-hero">
-          <div class="container mobile-hero-inner">
+        <section class="container mobile-hero">
+          <div class="bento-tile bento-tile-hero mobile-hero-bento mobile-hero-inner">
             <span class="mobile-hero-pill">{copy().mobileDesktopNotice}</span>
             <h1 class="mobile-hero-title">{copy().heroTitle}</h1>
             <p class="mobile-hero-subtitle">{copy().heroSubtitle}</p>
 
             <Button
-              class="btn btn-primary mobile-full-cta"
+              class="btn btn-apricot mobile-full-cta"
               onClick={() => copyText(SITE_URL, copy().mobileCopiedSiteUrl)}
             >
               <svg
@@ -196,11 +196,11 @@ export function MobileView() {
           </div>
         </section>
 
-        <section class="mobile-ai-section">
-          <div class="container mobile-ai-row">
+        <section class="container mobile-ai-section">
+          <div class="bento-tile bento-tile-wine mobile-ai-row">
             <span class="mobile-ai-label">{copy().s5Title}</span>
             <Button
-              class="btn btn-sm"
+              class="btn btn-apricot btn-sm"
               onClick={() => copyText(LLMS_TXT, copy().toastCopiedLlms)}
             >
               <span>{copy().s5CopyLlms}</span>
@@ -212,7 +212,9 @@ export function MobileView() {
       <footer class="mobile-footer">
         <div class="container mobile-footer-inner">
           <div class="brand-lockup">
-            <BookCatMark class="brand-mark" />
+            <span class="brand-icon-badge">
+              <BookCatMark class="brand-mark" />
+            </span>
             <span>{copy().footerBrand}</span>
           </div>
           <p class="footer-legal">

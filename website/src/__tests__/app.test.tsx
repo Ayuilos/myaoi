@@ -42,7 +42,28 @@ describe("Myaoi website interactive flows", () => {
     const replaceBtns = screen.getAllByRole("button", { name: /原地替换网页文字/ })
     await user.click(replaceBtns[0])
 
-    expect(screen.getByRole("button", { name: /恢复英文原文/ })).toBeTruthy()
+    const restoreBtn = screen.getByRole("button", { name: /恢复英文原文/ })
+    expect(restoreBtn).toBeTruthy()
+    await user.click(restoreBtn)
+    expect(screen.getAllByRole("button", { name: /原地替换网页文字/ }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("offers restore in Spotlight dialog after replacing the active sentence", async () => {
+    const user = userEvent.setup()
+    render(() => <App />)
+
+    const tryBtns = screen.getAllByRole("button", { name: /试用面板/ })
+    await user.click(tryBtns[0])
+
+    const replaceBtns = screen.getAllByRole("button", { name: /原地替换网页文字/ })
+    await user.click(replaceBtns[replaceBtns.length - 1])
+
+    await user.click(tryBtns[0])
+    const restoreBtns = screen.getAllByRole("button", { name: /恢复英文原文/ })
+    expect(restoreBtns.length).toBeGreaterThanOrEqual(1)
+
+    await user.click(restoreBtns[restoreBtns.length - 1])
+    expect(screen.getAllByRole("button", { name: /原地替换网页文字/ }).length).toBeGreaterThanOrEqual(1)
   })
 
   it("allows PII in privacy X-Ray while keeping API key locked", async () => {

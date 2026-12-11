@@ -31,7 +31,9 @@ export function Header() {
           class="brand-lockup"
           onClick={(e) => handleSpaNav(e, () => navigateHome())}
         >
-          <BookCatMark class="brand-mark" />
+          <span class="brand-icon-badge">
+            <BookCatMark class="brand-mark" />
+          </span>
           <span>{copy().brandName}</span>
         </a>
 

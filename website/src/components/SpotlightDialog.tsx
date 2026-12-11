@@ -13,10 +13,13 @@ import { Textarea } from "@ui-sdk/solid/textarea"
 import { For, Show } from "solid-js"
 import type { SlotId } from "../lib/demoData"
 import {
+  activeSentenceId,
   appendTrace,
   copy,
   currentSpotlightOutput,
   replaceActiveHeroSentence,
+  replacedSentenceIds,
+  restoreActiveHeroSentence,
   setSpotlightOpen,
   setSpotlightSource,
   setSpotlightTab,
@@ -29,6 +32,8 @@ import {
 } from "../lib/store"
 
 export function SpotlightDialog() {
+  const isReplaced = () => Boolean(replacedSentenceIds()[activeSentenceId()])
+
   const copyModalResult = async () => {
     const out = currentSpotlightOutput()
     try {
@@ -127,12 +132,20 @@ export function SpotlightDialog() {
             <Button
               class="btn btn-primary btn-sm"
               onClick={() => {
-                replaceActiveHeroSentence()
+                if (isReplaced()) {
+                  restoreActiveHeroSentence()
+                } else {
+                  replaceActiveHeroSentence()
+                }
                 setSpotlightOpen(false)
               }}
             >
               <kbd class="kbd">⌘↵</kbd>
-              <span>{copy().spotlightReplaceInPage}</span>
+              <span>
+                {isReplaced()
+                  ? copy().spotlightRestoreInPage
+                  : copy().spotlightReplaceInPage}
+              </span>
             </Button>
           </div>
           <DialogClose class="btn btn-ghost btn-sm">

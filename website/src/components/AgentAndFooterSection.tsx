@@ -21,51 +21,52 @@ import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
 import { appendTrace, copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
 
-export function AgentAndFooterSection() {
-  const [cliTab, setCliTab] = createSignal<"cli" | "mcp">("cli")
-
-  const copyText = async (text: string, message: string, traceLabel?: string) => {
-    try {
-      await navigator.clipboard?.writeText(text)
-    } catch {
-      // Clipboard may be unavailable in non-secure contexts
-    }
-    if (traceLabel) {
-      appendTrace(traceLabel, 0, 12)
-    }
-    toaster.success(message)
+async function copyText(text: string, message: string, traceLabel?: string) {
+  try {
+    await navigator.clipboard?.writeText(text)
+  } catch {
+    // Clipboard may be unavailable in non-secure contexts
   }
+  if (traceLabel) {
+    appendTrace(traceLabel, 0, 12)
+  }
+  toaster.success(message)
+}
+
+export function AgentBentoSection() {
+  const [cliTab, setCliTab] = createSignal<"cli" | "mcp">("cli")
 
   return (
     <>
-      <section id="agents" class="feature-band">
-        <div class="container band-grid">
-          <div>
-            <h2 class="section-title">{copy().s5Title}</h2>
-            <p class="section-desc">{copy().s5Desc}</p>
-            <Button
-              class="btn btn-outline-accent"
-              onClick={() => copyText(LLMS_TXT, copy().toastCopiedLlms, "复制 llms.txt")}
+      <section id="agents" class="bento-tile bento-tile-wine bento-span-5 bento-agent-tile">
+        <h2 class="section-title">{copy().s5Title}</h2>
+        <p class="section-desc">{copy().s5Desc}</p>
+        <div>
+          <Button
+            class="btn btn-apricot"
+            onClick={() => copyText(LLMS_TXT, copy().toastCopiedLlms, "复制 llms.txt")}
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-              </svg>
-              <span>{copy().s5CopyLlms}</span>
-            </Button>
-          </div>
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+            </svg>
+            <span>{copy().s5CopyLlms}</span>
+          </Button>
+        </div>
+      </section>
 
-          <div class="terminal-card">
+      <div class="bento-tile bento-tile-paper bento-span-7 bento-terminal-tile">
+        <div class="terminal-card bento-inset-card">
             <Tabs
               value={cliTab()}
               onValueChange={(next) => {
@@ -107,15 +108,25 @@ export function AgentAndFooterSection() {
             </Tabs>
           </div>
         </div>
-      </section>
+      </>
+  )
+}
 
+export function SiteFooter() {
+  return (
       <footer class="site-footer">
-        <div class="container footer-inner">
+        <div class="container footer-inner footer-bento-bar">
           <div class="footer-brand">
             <div class="brand-lockup">
-              <BookCatMark class="brand-mark" />
+              <span class="brand-icon-badge">
+                <BookCatMark class="brand-mark" />
+              </span>
               <span>{copy().footerBrand}</span>
             </div>
+            <p class="footer-legal">
+              <span class="footer-url-pill">myaoi.ayuilos.me</span>
+              <span class="footer-tagline">{copy().footerTagline}</span>
+            </p>
             <p class="footer-legal">
               <a href={LICENSE_URL} target="_blank" rel="noreferrer">
                 {copy().footerLegal}
@@ -212,6 +223,5 @@ export function AgentAndFooterSection() {
           </div>
         </div>
       </footer>
-    </>
   )
 }

@@ -154,6 +154,21 @@ export interface Copy {
   dlLinuxStep3Title: string
   dlLinuxStep3Desc: string
   dlBackHome: string
+  bentoSizeTitle: string
+  bentoSizeDesc: string
+  bentoAiTitle: string
+  bentoAiDesc: string
+  bentoReplaceTitle: string
+  bentoReplaceDesc: string
+  bentoReplaceKeyLabel: string
+  bentoReplaceAfter: string
+  bentoFlowOcr: string
+  bentoFlowTranslate: string
+  bentoFlowPoints: string
+  bentoFlowPolish: string
+  bentoFlowNote: string
+  bentoPrivacyDemoNote: string
+  footerTagline: string
 }
 
 const zh: Copy = {
@@ -383,6 +398,21 @@ const zh: Copy = {
   dlLinuxStep3Desc:
     "打开 Myaoi 后按引导填入你的 AI 服务商密钥即可开始使用，隐私保护默认自动开启。",
   dlBackHome: "返回官网首页",
+  bentoSizeTitle: "安装包，就这么小。",
+  bentoSizeDesc: "没有臃肿框架。下载快，启动更快。",
+  bentoAiTitle: "你的 AI，你来选。",
+  bentoAiDesc: "自带 API Key 或接本机模型，直连无云端中转。",
+  bentoReplaceTitle: "译完，直接替换。",
+  bentoReplaceDesc: "从阅读到写作，无需复制粘贴。",
+  bentoReplaceKeyLabel: "替换原文",
+  bentoReplaceAfter: "已润色",
+  bentoFlowOcr: "识别",
+  bentoFlowTranslate: "翻译",
+  bentoFlowPoints: "提炼",
+  bentoFlowPolish: "精修",
+  bentoFlowNote: "自由串联 · 多路并行 · 按应用触发",
+  bentoPrivacyDemoNote: "发送前自动遮盖，返回即还原",
+  footerTagline: "免费使用 · 本地优先 · 零云端中转",
 }
 
 const en: Copy = {
@@ -618,6 +648,21 @@ const en: Copy = {
   dlLinuxStep3Desc:
     "Follow the quick first-run setup to add your AI provider key — local privacy protection is enabled by default.",
   dlBackHome: "Back to home",
+  bentoSizeTitle: "Tiny native build.",
+  bentoSizeDesc: "No Electron bloat. Fast download, instant launch.",
+  bentoAiTitle: "Your AI, your choice.",
+  bentoAiDesc: "Bring your own API key or local runtime — direct, zero relay.",
+  bentoReplaceTitle: "Replace in place.",
+  bentoReplaceDesc: "From reading to writing, no copy-paste detour.",
+  bentoReplaceKeyLabel: "Replace",
+  bentoReplaceAfter: "Polished",
+  bentoFlowOcr: "Capture",
+  bentoFlowTranslate: "Translate",
+  bentoFlowPoints: "Key Points",
+  bentoFlowPolish: "Polish",
+  bentoFlowNote: "Chainable · Parallel · App-aware",
+  bentoPrivacyDemoNote: "Masked before send, restored on return",
+  footerTagline: "Free · Local-first · Zero cloud relay",
 }
 
 export const COPY: Record<Locale, Copy> = { zh, en }

@@ -1,7 +1,8 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Toast, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast"
 import { createEffect, createSignal, Show } from "solid-js"
-import { AgentAndFooterSection } from "./components/AgentAndFooterSection"
+import { AgentBentoSection, SiteFooter } from "./components/AgentAndFooterSection"
+import { BentoHighlightsRow } from "./components/BentoHighlightsRow"
 import { BookCatMark } from "./components/BookCatMark"
 import { DownloadPage } from "./components/DownloadPage"
 import { FreezeOcrAndTraceSection } from "./components/FreezeOcrAndTraceSection"
@@ -13,11 +14,14 @@ import { PipelineStudioSection } from "./components/PipelineStudioSection"
 import { PrivacyXRaySection } from "./components/PrivacyXRaySection"
 import { SpotlightDialog } from "./components/SpotlightDialog"
 import {
+  activeSentenceId,
   applyThemeToDom,
   copy,
   freezeOpen,
   openSpotlightWith,
   replaceActiveHeroSentence,
+  replacedSentenceIds,
+  restoreActiveHeroSentence,
   setFreezeOpen,
   setSpotlightOpen,
   setSpotlightTab,
@@ -80,7 +84,11 @@ export function App() {
 
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && spotlightOpen()) {
           event.preventDefault()
-          replaceActiveHeroSentence()
+          if (replacedSentenceIds()[activeSentenceId()]) {
+            restoreActiveHeroSentence()
+          } else {
+            replaceActiveHeroSentence()
+          }
           setSpotlightOpen(false)
           return
         }
@@ -143,13 +151,17 @@ export function App() {
         fallback={<DownloadPage />}
       >
         <Show when={!isMobile()} fallback={<MobileView />}>
-          <main>
-            <HeroPlayground />
-            <PipelineStudioSection />
-            <PrivacyXRaySection />
-            <FreezeOcrAndTraceSection />
-            <AgentAndFooterSection />
+          <main class="bento-main">
+            <div class="container bento-grid">
+              <HeroPlayground />
+              <BentoHighlightsRow />
+              <PipelineStudioSection />
+              <PrivacyXRaySection />
+              <FreezeOcrAndTraceSection />
+              <AgentBentoSection />
+            </div>
           </main>
+          <SiteFooter />
 
           <Show when={selectionPopup()}>
             {(popup) => (
