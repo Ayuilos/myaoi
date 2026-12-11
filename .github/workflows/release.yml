@@ -30,33 +30,17 @@ jobs:
           go vet ./...
           go test -race -count=1 ./...
 
-  draft-release:
-    needs: verify
-    name: Create draft release
-    runs-on: ubuntu-latest
-    steps:
-      - name: Create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
-          fi
-
   build:
-    needs: draft-release
+    needs: verify
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Serialize uploads so mygo's SHA256SUMS merge never races with HTTP 422 or drops hashes.
-      max-parallel: 1
       matrix:
         include:
-          - { name: macOS, os: macos-latest, platform: "darwin/arm64,darwin/amd64" }
           - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
           - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+          - { name: macOS, os: macos-latest, platform: "darwin/arm64,darwin/amd64" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -90,26 +74,129 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
           security list-keychains -d user -s "$keychain" login.keychain
           security find-identity -v -p codesigning "$keychain"
-      - name: Build and upload signed updates
+      - name: Build signed artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+        run: go tool mygo build -platform "${{ matrix.platform }}"
+      - name: Stage release assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, shutil
+
+          src = pathlib.Path("build")
+          dst = pathlib.Path("release-stage")
+          dst.mkdir(parents=True, exist_ok=True)
+          seen = set()
+
+          def want(name: str) -> bool:
+              if name in ("install.sh", "install.ps1", "SHA256SUMS"):
+                  return True
+              if name.startswith("update-") and name.endswith(".json"):
+                  return True
+              if name.endswith((".dmg", ".deb", ".rpm", ".tar.gz", ".delta")):
+                  return True
+              if name.endswith(".exe") and "-setup-" in name:
+                  return True
+              return False
+
+          for path in sorted(src.rglob("*")):
+              if not path.is_file():
+                  continue
+              if any(part.endswith(".app") for part in path.parts):
+                  continue
+              if not want(path.name) or path.name in seen:
+                  continue
+              seen.add(path.name)
+              shutil.copy2(path, dst / path.name)
+          PY
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ matrix.name }}
+          path: release-stage
+          retention-days: 3
+          if-no-files-found: error
 
   publish:
     needs: build
-    name: Publish release
+    name: Upload & publish release
     runs-on: ubuntu-latest
     steps:
-      - name: Publish the release
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-assets-*
+          path: /tmp/platform-assets
+      - name: Merge checksums, upload assets, and publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
+          if ! gh release view "$RELEASE_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$REPO" \
+              --draft --verify-tag --title "$RELEASE_TAG" --generate-notes
+          fi
+
+          python3 - <<'PY'
+          import os, pathlib, re, shutil, subprocess
+
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["REPO"]
+          root = pathlib.Path("/tmp/platform-assets")
+          merged = pathlib.Path("/tmp/release-upload")
+          merged.mkdir(parents=True, exist_ok=True)
+
+          checksum_re = re.compile(r"^([0-9a-f]{64})  (.+)$")
+          sums: dict[str, str] = {}
+          files: dict[str, pathlib.Path] = {}
+          manifests: dict[str, pathlib.Path] = {}
+
+          for p in sorted(root.rglob("*")):
+              if not p.is_file():
+                  continue
+              name = p.name
+              if name == "SHA256SUMS":
+                  for line in p.read_text(encoding="utf-8").splitlines():
+                      m = checksum_re.match(line.rstrip("\r"))
+                      if m:
+                          sums[m.group(2)] = m.group(1)
+                  continue
+              if name.startswith("update-") and name.endswith(".json"):
+                  manifests[name] = p
+              elif name not in files:
+                  files[name] = p
+
+          if sums:
+              sums_path = merged / "SHA256SUMS"
+              sums_path.write_text(
+                  "".join(f"{sums[k]}  {k}\n" for k in sorted(sums)),
+                  encoding="utf-8",
+              )
+              files["SHA256SUMS"] = sums_path
+
+          if not files or not manifests:
+              raise SystemExit(
+                  f"Incomplete release artifacts: {len(files)} files, {len(manifests)} manifests"
+              )
+
+          for batch in (
+              [str(files[k]) for k in sorted(files)],
+              [str(manifests[k]) for k in sorted(manifests)],
+          ):
+              subprocess.run(
+                  ["gh", "release", "upload", tag, "--repo", repo, "--clobber", *batch],
+                  check=True,
+              )
+          PY
+
           prerelease_flag="--prerelease=false"
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == *-* ]]; then
             prerelease_flag="--prerelease=true"
           fi
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+          gh release edit "$RELEASE_TAG" --repo "$REPO" \
             --draft=false "$prerelease_flag"
 
   mirror-r2:
