@@ -4,28 +4,29 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #faf8f5;
-  --surface: #ffffff;
-  --surface-subtle: #f5f4f2;
-  --surface-hover: #f3efea;
-  --surface-pressed: #eae4dc;
-  --border: #e6dfd6;
-  --border-strong: #cfc5b9;
-  --text: #1c1a17;
-  --text-muted: #5c554d;
-  --accent: #b85634;
-  --accent-brand: #c76644;
-  --accent-hover: #a24a2b;
-  --accent-soft: rgba(199, 102, 68, 0.14);
-  --accent-fg: #ffffff;
-  --privacy-fg: #005a5a;
-  --privacy-bg: rgba(137, 244, 243, 0.34);
-  --privacy-border: rgba(0, 103, 103, 0.36);
-  --privacy-underline: #006767;
-  --privacy-chip-bg: #e7f6f5;
-  --shadow-card: 0 1px 3px rgba(26, 22, 18, 0.06), 0 8px 24px rgba(26, 22, 18, 0.04);
-  --shadow-float: 0 12px 36px rgba(26, 22, 18, 0.12), 0 2px 6px rgba(26, 22, 18, 0.06);
-  --scrim: rgba(20, 18, 16, 0.62);
+  --bg: #fbf6ee;
+  --surface: #fffdf9;
+  --surface-subtle: #f5eee4;
+  --surface-hover: #f4ece0;
+  --surface-pressed: #ebdfce;
+  --border: #e8dac8;
+  --border-strong: #d2bfa9;
+  --text: #2c1b18;
+  --text-muted: #6e564e;
+  --accent: #bc5638;
+  --accent-brand: #bc5638;
+  --accent-hover: #a6492d;
+  --accent-soft: rgba(188, 86, 56, 0.12);
+  --accent-fg: #fffdf9;
+  --privacy-fg: #1e4d41;
+  --privacy-bg: rgba(124, 194, 174, 0.24);
+  --privacy-border: rgba(46, 111, 94, 0.30);
+  --privacy-underline: #2e6f5e;
+  --privacy-chip-bg: #e8f4ef;
+  --shadow-card: 0 1px 3px rgba(44, 27, 24, 0.06), 0 8px 24px rgba(44, 27, 24, 0.04);
+  --shadow-float: 0 12px 36px rgba(44, 27, 24, 0.12), 0 2px 6px rgba(44, 27, 24, 0.06);
+  --hero-glow: radial-gradient(ellipse 72% 58% at 50% 0%, rgba(244, 216, 177, 0.42), rgba(241, 143, 80, 0.08) 52%, transparent 78%);
+  --scrim: rgba(26, 20, 19, 0.62);
   --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "SF Pro Text", "SF Pro Display", "SF Pro SC", "PingFang SC", "Helvetica Neue", "Segoe UI", "Microsoft YaHei", sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -46,28 +47,29 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1c1b19;
-  --surface: #272421;
-  --surface-subtle: #221f1c;
-  --surface-hover: #312d29;
-  --surface-pressed: #3a3530;
-  --border: #3a3631;
-  --border-strong: #524b44;
-  --text: #f2ede6;
-  --text-muted: #aba49b;
-  --accent: #d97a57;
-  --accent-brand: #d97a57;
-  --accent-hover: #e38a68;
-  --accent-soft: rgba(217, 122, 87, 0.22);
-  --accent-fg: #1c1a17;
-  --privacy-fg: #80f6e7;
-  --privacy-bg: rgba(108, 215, 215, 0.16);
-  --privacy-border: rgba(108, 215, 215, 0.36);
-  --privacy-underline: #6cd7d7;
-  --privacy-chip-bg: rgba(0, 103, 103, 0.34);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --scrim: rgba(10, 9, 8, 0.72);
+  --bg: #1a1413;
+  --surface: #261d1b;
+  --surface-subtle: #201816;
+  --surface-hover: #322623;
+  --surface-pressed: #3d2e2a;
+  --border: #3c2e2a;
+  --border-strong: #54413b;
+  --text: #f6ede2;
+  --text-muted: #ad988d;
+  --accent: #f18f50;
+  --accent-brand: #f18f50;
+  --accent-hover: #f5a068;
+  --accent-soft: rgba(241, 143, 80, 0.18);
+  --accent-fg: #2a1210;
+  --privacy-fg: #c2ebdf;
+  --privacy-bg: rgba(124, 194, 174, 0.16);
+  --privacy-border: rgba(124, 194, 174, 0.34);
+  --privacy-underline: #7cc2ae;
+  --privacy-chip-bg: rgba(46, 111, 94, 0.32);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.30);
+  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --hero-glow: radial-gradient(ellipse 72% 58% at 50% 0%, rgba(188, 86, 56, 0.22), rgba(99, 46, 43, 0.12) 48%, transparent 76%);
+  --scrim: rgba(14, 10, 9, 0.74);
 }
 
 *,
@@ -281,6 +283,7 @@ pre {
 
 /* Hero Section */
 .hero-section {
+  background: var(--hero-glow);
   padding-block: clamp(3rem, 7vw, 5.5rem) clamp(3.5rem, 7vw, 5.5rem);
 }
 
@@ -1371,9 +1374,9 @@ pre {
   left: 0;
   padding: 0.14rem 0.5rem;
   border-radius: 6px;
-  background: #1c1b19;
-  color: #f2ede6;
-  border: 1px solid #4e4841;
+  background: #1a1413;
+  color: #f6ede2;
+  border: 1px solid #54413b;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   white-space: nowrap;

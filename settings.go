@@ -71,7 +71,7 @@ var (
 	sideDotOn       = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.AccentText), s.NoShrink(true))
 	sideDotWarn     = s.Of(s.Width(7), s.Height(7), s.Radius(999), s.Background(s.Palette.Warning), s.NoShrink(true))
 	sideTaskPill    = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.Palette.Accent.Alpha(0.14)), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-	sideTaskPillOn  = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.RGB(255, 255, 255).Alpha(0.22)), s.TextColor(s.Palette.AccentText), s.NoShrink(true))
+	sideTaskPillOn  = s.Of(s.Padding(1, 6), s.Radius(999), s.FontSize(10), s.FontWeight(s.Semibold), s.Background(s.LightDark(s.RGB(255, 255, 255).Alpha(0.22), kakiDarkInk.Alpha(0.14))), s.TextColor(s.Palette.AccentText), s.NoShrink(true))
 	sideBgTaskCard  = s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Radius(10), s.Gap(5), s.Align(s.Start), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Accent.Alpha(0.35)), s.BorderWidth(1), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	content         = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
 	contentInner    = s.Of(s.Padding(22, 26), s.Gap(14), s.Width(s.Fill))
@@ -2639,7 +2639,7 @@ func (a *app) deleteLocalePack(st *settingsState, tag string) {
 
 func (a *app) aboutTab(st *settingsState) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 0, 6, 0)).Children(func() {
-		ui.Box().Style(s.Width(112), s.Height(112), s.Radius(26), s.Background(paleSky), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(112), s.Height(112), s.Radius(26), s.Background(kakiWineDeep), s.BorderWidth(1), s.BorderColor(kakiCream.Alpha(0.18)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Image(mascot()).Style(s.Width(82), s.Height(82))
 		})
 		ui.Text(appName).Style(s.FontSize(22), s.FontWeight(s.Bold))

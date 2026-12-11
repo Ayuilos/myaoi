@@ -7,18 +7,21 @@ import (
 
 // Myaoi brand colors and subtle elevation shadows.
 var (
-	terracotta      = s.Hex("#C76644")
-	terracottaLight = s.Hex("#D97A57")
-	riceCream       = s.Hex("#F6DE9C")
-	paleSky         = s.Hex("#CFE6F7")
-	dangerHover     = s.LightDark(s.Hex("#B91C1C"), s.Hex("#DC2626"))
-	dangerPressed   = s.LightDark(s.Hex("#991B1B"), s.Hex("#B91C1C"))
+	// Kaki (persimmon) brand scale: 0% / 33% / 59% / 100% of the colour sheet.
+	kakiWine      = s.Hex("#632E2B")
+	kakiWineDeep  = s.Hex("#431B19") // icon and dark wine badge backdrop
+	kakiPersimmon = s.Hex("#BC5638") // light-mode accent
+	kakiApricot   = s.Hex("#F18F50") // dark-mode accent
+	kakiCream     = s.Hex("#F4D8B1")
+	kakiDarkInk   = s.Hex("#2A1210") // text on the apricot accent
+	dangerHover   = s.LightDark(s.Hex("#B91C1C"), s.Hex("#DC2626"))
+	dangerPressed = s.LightDark(s.Hex("#991B1B"), s.Hex("#B91C1C"))
 
 	cardShadow = s.Shadow(
-		s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(26, 22, 18, 0.06)},
+		s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(44, 27, 24, 0.07)},
 	)
 	pillShadow = s.Shadow(
-		s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(26, 22, 18, 0.10)},
+		s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(44, 27, 24, 0.11)},
 	)
 	scrollEdgeShadowStrong = s.LightDark(
 		s.RGBA(26, 22, 18, 0.16),
@@ -36,34 +39,34 @@ var (
 
 func lightTheme() *ui.Theme {
 	t := ui.LightTheme()
-	t.Background = s.Hex("#FAF8F5")
-	t.Surface = s.Hex("#FFFFFF")
-	t.SurfaceHover = s.Hex("#F3EFEA")
-	t.SurfacePressed = s.Hex("#EAE4DC")
-	t.Border = s.Hex("#E6DFD6")
-	t.BorderStrong = s.Hex("#CFC5B9")
-	t.Text = s.Hex("#1C1A17")
-	t.TextMuted = s.Hex("#6E665E")
-	t.Accent, t.AccentHover, t.AccentPressed = terracotta, s.Hex("#B45A3A"), s.Hex("#9E4E32")
-	t.AccentText = s.Hex("#FFFFFF")
-	t.Selection, t.Focus = s.RGBA(199, 102, 68, 0.20), s.RGBA(199, 102, 68, 0.48)
+	t.Background = s.Hex("#FBF6EE")
+	t.Surface = s.Hex("#FFFDF9")
+	t.SurfaceHover = s.Hex("#F4ECE0")
+	t.SurfacePressed = s.Hex("#EBDFCE")
+	t.Border = s.Hex("#E8DAC8")
+	t.BorderStrong = s.Hex("#D2BFA9")
+	t.Text = s.Hex("#2C1B18")
+	t.TextMuted = s.Hex("#6E564E")
+	t.Accent, t.AccentHover, t.AccentPressed = kakiPersimmon, s.Hex("#A6492D"), s.Hex("#8F3D24")
+	t.AccentText = s.Hex("#FFFDF9")
+	t.Selection, t.Focus = s.RGBA(188, 86, 56, 0.20), s.RGBA(188, 86, 56, 0.48)
 	t.Radius = 8
 	return t
 }
 
 func darkTheme() *ui.Theme {
 	t := ui.DarkTheme()
-	t.Background = s.Hex("#1C1B19")
-	t.Surface = s.Hex("#272421")
-	t.SurfaceHover = s.Hex("#312D29")
-	t.SurfacePressed = s.Hex("#3A3530")
-	t.Border = s.Hex("#3A3631")
-	t.BorderStrong = s.Hex("#4E4841")
-	t.Text = s.Hex("#F2EDE6")
-	t.TextMuted = s.Hex("#A39C93")
-	t.Accent, t.AccentHover, t.AccentPressed = terracottaLight, s.Hex("#E28A68"), s.Hex("#C46948")
-	t.AccentText = s.Hex("#FFFFFF")
-	t.Selection, t.Focus = s.RGBA(217, 122, 87, 0.28), s.RGBA(217, 122, 87, 0.55)
+	t.Background = s.Hex("#1A1413")
+	t.Surface = s.Hex("#261D1B")
+	t.SurfaceHover = s.Hex("#322623")
+	t.SurfacePressed = s.Hex("#3D2E2A")
+	t.Border = s.Hex("#3C2E2A")
+	t.BorderStrong = s.Hex("#54413B")
+	t.Text = s.Hex("#F6EDE2")
+	t.TextMuted = s.Hex("#AD988D")
+	t.Accent, t.AccentHover, t.AccentPressed = kakiApricot, s.Hex("#F5A068"), s.Hex("#DC7A3D")
+	t.AccentText = kakiDarkInk
+	t.Selection, t.Focus = s.RGBA(241, 143, 80, 0.26), s.RGBA(241, 143, 80, 0.56)
 	t.Radius = 8
 	return t
 }

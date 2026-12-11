@@ -17,11 +17,11 @@ export function BookCatMark(props: { class?: string; label?: string }) {
       <path
         d="M840 620 C900 640 936 700 930 790"
         fill="none"
-        stroke="#C76644"
+        stroke="#D96E45"
         stroke-width="80"
         stroke-linecap="round"
       />
-      <g fill="#C76644" stroke="#C76644" stroke-linejoin="round">
+      <g fill="#D96E45" stroke="#D96E45" stroke-linejoin="round">
         <path
           d="M246 258 C252 204 278 152 310 146 C342 142 364 196 376 252 Z"
           stroke-width="28"
@@ -32,10 +32,10 @@ export function BookCatMark(props: { class?: string; label?: string }) {
         />
         <use href="#myaoi-pages" transform="translate(0 16)" stroke-width="52" />
       </g>
-      <use href="#myaoi-pages" fill="#F6DE9C" />
+      <use href="#myaoi-pages" fill="#F4D8B1" />
       <path
         d="M512 282 L512 798"
-        stroke="#E6C47F"
+        stroke="#D8B58A"
         stroke-width="6"
         stroke-linecap="round"
         opacity="0.7"
@@ -43,11 +43,11 @@ export function BookCatMark(props: { class?: string; label?: string }) {
       <path
         d="M930 790 C924 858 864 900 790 904 C700 908 628 876 604 822 C592 794 596 770 608 752"
         fill="none"
-        stroke="#C76644"
+        stroke="#D96E45"
         stroke-width="80"
         stroke-linecap="round"
       />
-      <g fill="#C76644">
+      <g fill="#D96E45">
         <rect x="401" y="426" width="36" height="86" rx="18" />
         <rect x="587" y="426" width="36" height="86" rx="18" />
         <circle cx="512" cy="530" r="17" />

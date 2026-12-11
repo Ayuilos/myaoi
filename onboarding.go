@@ -623,8 +623,8 @@ func (a *app) finishOnboarding() {
 
 var (
 	obPageGradient = ui.LinearGradient{
-		From:  s.LightDark(s.Hex("#FBF8F4"), s.Hex("#191614")),
-		To:    s.LightDark(s.Hex("#F4E7DE"), s.Hex("#291D18")),
+		From:  s.LightDark(s.Hex("#FCF7F0"), s.Hex("#1A1312")),
+		To:    s.LightDark(s.Hex("#F4DFC4"), s.Hex("#301D1A")),
 		Angle: 155,
 		Oklab: true,
 	}
@@ -1082,10 +1082,10 @@ func onboardingHeroText(title, subtitle func() string) {
 }
 
 func onboardingThemeChoice(o *onboarding, idx int, label string) {
-	lightSurface := s.Hex("#FFFDFB")
-	lightInk := s.Hex("#372A24")
-	darkSurface := s.Hex("#292420")
-	darkInk := s.Hex("#E9DED4")
+	lightSurface := s.Hex("#FFFDF9")
+	lightInk := s.Hex("#2C1B18")
+	darkSurface := s.Hex("#261D1B")
+	darkInk := s.Hex("#F6EDE2")
 	preview := func(bg, ink s.Color) {
 		ui.Box().Style(
 			s.Width(46), s.Height(29), s.Radius(8),

@@ -24,18 +24,59 @@
 
 ## 视觉方向
 
-- 简约：大量留白，中性色为主，一个强调色。强调色取自 Miffan 米饭碗的陶土色 `#C76644`（深色模式可提亮）。
+- 简约：大量留白，暖色中性底，一个强调色。品牌色系为 **Kaki（柿）**，浅色用熟柿 `#BC5638`，深色用杏橘 `#F18F50`（详见下方「Kaki 品牌色系」）。
 - 面板使用系统毛玻璃（macOS Liquid Glass / Windows Acrylic）、圆角 16 左右、细边框、柔和阴影。
 - 同时出浅色、深色两套。
 - 字体：系统字体（SF Pro / PingFang SC / Segoe UI / Microsoft YaHei）。
 - 界面文案以简体中文为主，示例原文用英文网页段落。
 
+## Kaki（柿）品牌色系
+
+色卡来源：SET II 05/10「Kaki / Persimmon」。四个色标：
+
+| 位置 | 色值 | 名称 | 用途 |
+|---|---|---|---|
+| 0% | `#632E2B` | 深柿酒红 | 海报与图标底色、深色强调背景 |
+| 33% | `#BC5638` | 熟柿赤陶 | 浅色模式强调色 |
+| 59% | `#F18F50` | 暖柿杏橘 | 深色模式强调色 |
+| 100% | `#F4D8B1` | 柿霜米杏 | 书页、浅色点缀 |
+
+### 语义色板（Light = Kaki Paper，Dark = Kaki Espresso）
+
+| Token | Light · Kaki Paper | Dark · Kaki Espresso |
+|---|---|---|
+| Background | `#FBF6EE` | `#1A1413` |
+| Surface | `#FFFDF9` | `#261D1B` |
+| SurfaceHover | `#F4ECE0` | `#322623` |
+| SurfacePressed | `#EBDFCE` | `#3D2E2A` |
+| Border | `#E8DAC8` | `#3C2E2A` |
+| BorderStrong | `#D2BFA9` | `#54413B` |
+| Text | `#2C1B18` | `#F6EDE2` |
+| TextMuted | `#6E564E` | `#AD988D` |
+| Accent | `#BC5638` | `#F18F50` |
+| AccentHover | `#A6492D` | `#F5A068` |
+| AccentPressed | `#8F3D24` | `#DC7A3D` |
+| AccentText | `#FFFDF9` | `#2A1210` |
+| 引导页渐变 | `#FCF7F0` → `#F4DFC4` | `#1A1312` → `#301D1A` |
+
+深色模式的强调色按钮使用深柿墨字 `#2A1210`，对杏橘 `#F18F50` 的对比度约 7.8:1；浅色模式使用 `#FFFDF9` 字压在 `#BC5638` 上。
+
+### 隐私脱敏辅助色（Kaki Sage 青灰绿）
+
+| Token | Light | Dark |
+|---|---|---|
+| 主色 | `#2E6F5E` | `#7CC2AE` |
+| 深字 | `#1E4D41` | `#C2EBDF` |
+| 底色 / 边框 | `rgba(124,194,174,0.13–0.40)` / `rgba(46,111,94,0.24–0.28)` | `rgba(124,194,174,0.10–0.30)` / `rgba(124,194,174,0.26–0.32)` |
+
+官网使用同一套 token（`website/src/styles/global.css`）。官网 Hero 另有一层克制的暖光渐变 `--hero-glow`。
+
 ## 品牌与吉祥物
 
 - 吉祥物是「书猫」：一本摊开的书组成猫脸，书页外侧露出一对圆耳朵，一条猫尾从书后绕到书的右下角。对应「喵」（猫）与「译」（书 / 文字）。当前暂定版本基于草稿 `brand/mascot/catbook-drafts/agy-r2/A6.jpg`。
-- 配色与 Miffan 统一：陶土色 `#C76644`（书壳、耳朵、尾巴、五官）、米黄色 `#F6DE9C`（书页）、浅天蓝 `#CFE6F7`（背景）。五官沿用 Miffan 的两只竖胶囊眼睛加一个小圆点。
+- 配色采用 Kaki 品牌色系：App 图标为深柿酒红渐变底（`#542320` → `#381614`）+ 柿橘猫 `#D96E45`（书壳、耳朵、尾巴、五官）+ 柿霜米色书页 `#F4D8B1`；书脊 `#D8B58A`。五官沿用 Miffan 的两只竖胶囊眼睛加一个小圆点。姊妹应用 Miffan 保留自己的米饭碗配色，不随之改动。
 - 文件（预览在 `brand/mascot/preview/`）：
-  - `brand/mascot/myaoi-mascot.svg`：带浅天蓝背景，用于应用图标与宣传。
+  - `brand/mascot/myaoi-mascot.svg`：带深柿酒红渐变背景，用于应用图标与宣传。
   - `brand/mascot/myaoi-mascot-transparent.svg`：透明背景，用于应用内（空状态、引导页、关于页），浅色与深色背景通用。
   - `brand/mascot/myaoi-tray-template.svg`：单色菜单栏 / 托盘模板图标（macOS template image，系统自动着色）。只保留书 + 耳朵轮廓和两只镂空眼睛，16–22px 可读。
   - `brand/mascot/myaoi-mascot-reference.jpg`：选定的生成草稿原图。
