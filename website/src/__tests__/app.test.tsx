@@ -184,4 +184,64 @@ describe("Myaoi website interactive flows", () => {
     expect(screen.getByText("macOS 首次打开提示")).toBeTruthy()
     expect(screen.getByRole("button", { name: "一键复制命令" })).toBeTruthy()
   })
+
+  it("renders macOS shortcut symbols for macOS visitors", () => {
+    const origUa = navigator.userAgent
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    })
+    try {
+      render(() => <App />)
+      expect(screen.getAllByText("⌥M").length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText(/体验定格截屏 ⌥⇧M/)).toBeTruthy()
+      expect(screen.getAllByText("⌘C").length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText("⌘↵").length).toBeGreaterThanOrEqual(1)
+      expect(screen.getByText("本次页面体验记录 (⌘Y)")).toBeTruthy()
+      expect(screen.getByText("⌘1–4 快速切换")).toBeTruthy()
+      expect(screen.queryByText("Alt+M")).toBeNull()
+      expect(screen.queryByText("Ctrl+Enter")).toBeNull()
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+    }
+  })
+
+  it("adapts all home-page shortcuts to Ctrl/Alt for Windows and Linux visitors", () => {
+    const origUa = navigator.userAgent
+    for (const ua of [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+    ]) {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: ua,
+      })
+      const view = render(() => <App />)
+      try {
+        expect(screen.getAllByText("Alt+M").length).toBeGreaterThanOrEqual(2)
+        expect(screen.getByText(/体验定格截屏 Alt\+Shift\+M/)).toBeTruthy()
+        expect(screen.getAllByText("Ctrl+C").length).toBeGreaterThanOrEqual(1)
+        expect(screen.getAllByText("Ctrl+Enter").length).toBeGreaterThanOrEqual(1)
+        expect(screen.getByText("本次页面体验记录 (Ctrl+Y)")).toBeTruthy()
+        expect(screen.getByText("Ctrl+1–4 快速切换")).toBeTruthy()
+        expect(screen.getByText(/Press Ctrl and Enter to replace/)).toBeTruthy()
+
+        expect(screen.queryByText("⌥M")).toBeNull()
+        expect(screen.queryByText(/⌥⇧M/)).toBeNull()
+        expect(screen.queryByText("⌘C")).toBeNull()
+        expect(screen.queryByText("⌘↵")).toBeNull()
+        expect(screen.queryByText(/⌘Y/)).toBeNull()
+        expect(screen.queryByText(/⌘1–4/)).toBeNull()
+      } finally {
+        view.unmount()
+      }
+    }
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: origUa,
+    })
+  })
 })

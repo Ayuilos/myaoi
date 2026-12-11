@@ -2,7 +2,7 @@ import { Button } from "@ui-sdk/solid/button"
 import { Toggle } from "@ui-sdk/solid/toggle"
 import { GITHUB_URL } from "../lib/demoData"
 import { defaultTargetForOs } from "../lib/downloads"
-import { detectVisitorOs } from "../lib/platform"
+import { detectVisitorOs, shortcutsForOs } from "../lib/platform"
 import {
   downloadHref,
   handleSpaNav,
@@ -22,6 +22,7 @@ import { BookCatMark } from "./BookCatMark"
 export function Header() {
   const visitorOs = detectVisitorOs()
   const primaryTarget = defaultTargetForOs(visitorOs)
+  const shortcuts = shortcutsForOs(visitorOs)
 
   return (
     <header class="site-header">
@@ -42,7 +43,7 @@ export function Header() {
             class="btn header-trigger-pill"
             onClick={() => openSpotlightWith()}
           >
-            <kbd class="kbd">⌥M</kbd>
+            <kbd class="kbd">{shortcuts.panel}</kbd>
             <span>{copy().navTryPanel}</span>
           </Button>
 

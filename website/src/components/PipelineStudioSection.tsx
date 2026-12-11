@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { Toggle } from "@ui-sdk/solid/toggle"
 import { createSignal, For, Show } from "solid-js"
 import { HERO_SENTENCES, resolveDemoOutput, type SlotId } from "../lib/demoData"
+import { detectVisitorOs } from "../lib/platform"
 import {
   appendTrace,
   copy,
@@ -23,7 +24,7 @@ export function PipelineStudioSection() {
   const [dragOver, setDragOver] = createSignal<number | null>(null)
 
   const sample = HERO_SENTENCES[2]
-  const output = () => resolveDemoOutput(sample.en, activeSlot())
+  const output = () => resolveDemoOutput(sample.en, activeSlot(), detectVisitorOs())
   const activeIndex = () => slotOrder().indexOf(activeSlot())
 
   const moveActive = (delta: number) => {

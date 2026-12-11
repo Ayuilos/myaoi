@@ -1,13 +1,13 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { For, Show } from "solid-js"
-import { HERO_SENTENCES, type SlotId } from "../lib/demoData"
+import { heroSentencesForOs, type SlotId } from "../lib/demoData"
 import {
   defaultTargetForOs,
   DOWNLOAD_TARGETS,
   type DownloadTargetId,
 } from "../lib/downloads"
-import { detectVisitorOs } from "../lib/platform"
+import { detectVisitorOs, shortcutsForOs } from "../lib/platform"
 import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
 import {
   activeSentenceId,
@@ -29,6 +29,8 @@ import { BookCatMark } from "./BookCatMark"
 
 export function HeroPlayground() {
   const visitorOs = detectVisitorOs()
+  const shortcuts = shortcutsForOs(visitorOs)
+  const sentences = heroSentencesForOs(visitorOs)
   const primaryTarget = defaultTargetForOs(visitorOs)
   const altTarget: DownloadTargetId =
     visitorOs === "windows"
@@ -139,8 +141,19 @@ export function HeroPlayground() {
         <div class="bento-play-head">
           <span class="bento-play-label">{copy().spotlightTitle}</span>
           <span class="bento-keys" aria-hidden="true">
-            <span class="bento-keycap bento-keycap-dark">⌥</span>
-            <span class="bento-keycap bento-keycap-dark">M</span>
+            <For each={shortcuts.panelKeys}>
+              {(key) => (
+                <span
+                  class={
+                    key.length > 1
+                      ? "bento-keycap bento-keycap-dark bento-keycap-word"
+                      : "bento-keycap bento-keycap-dark"
+                  }
+                >
+                  {key}
+                </span>
+              )}
+            </For>
           </span>
         </div>
         <div class="hero-playground-body">
@@ -166,7 +179,7 @@ export function HeroPlayground() {
 
               <div class="spotlight-source-row">
                 <span class="spotlight-source-text">{spotlightSource()}</span>
-                <span class="kbd">⌥M</span>
+                <span class="kbd">{shortcuts.panel}</span>
               </div>
 
               <For each={slotOrder()}>
@@ -199,7 +212,7 @@ export function HeroPlayground() {
             <div class="spotlight-footer">
               <div class="spotlight-footer-group">
                 <Button class="btn btn-ghost btn-sm" onClick={copyResult}>
-                  <kbd class="kbd">⌘C</kbd>
+                  <kbd class="kbd">{shortcuts.copy}</kbd>
                   <span>{copy().spotlightCopyResult}</span>
                 </Button>
                 <Button
@@ -208,7 +221,7 @@ export function HeroPlayground() {
                     isReplaced() ? restoreActiveHeroSentence() : replaceActiveHeroSentence()
                   }
                 >
-                  <kbd class="kbd">⌘↵</kbd>
+                  <kbd class="kbd">{shortcuts.replace}</kbd>
                   <span>
                     {isReplaced()
                       ? copy().spotlightRestoreInPage
@@ -220,7 +233,7 @@ export function HeroPlayground() {
                 class="btn btn-ghost btn-sm"
                 onClick={() => openSpotlightWith(spotlightSource(), spotlightTab())}
               >
-                <kbd class="kbd">⌥M</kbd>
+                <kbd class="kbd">{shortcuts.panel}</kbd>
                 <span>{copy().navTryPanel}</span>
               </Button>
             </div>
@@ -233,7 +246,7 @@ export function HeroPlayground() {
             </div>
             <div class="doc-specimen-body">
               <p class="doc-paragraph">
-                <For each={HERO_SENTENCES.slice(0, 2)}>
+                <For each={sentences.slice(0, 2)}>
                   {(sentence) => {
                     const active = () => activeSentenceId() === sentence.id
                     const replaced = () => Boolean(replacedSentenceIds()[sentence.id])
@@ -262,7 +275,7 @@ export function HeroPlayground() {
                 </For>
               </p>
               <p class="doc-paragraph">
-                <For each={HERO_SENTENCES.slice(2)}>
+                <For each={sentences.slice(2)}>
                   {(sentence) => {
                     const active = () => activeSentenceId() === sentence.id
                     const replaced = () => Boolean(replacedSentenceIds()[sentence.id])

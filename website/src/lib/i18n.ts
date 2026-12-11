@@ -1,6 +1,7 @@
 import type { DownloadTargetId } from "./downloads"
 import { RELEASE_TAG } from "./downloads"
 import type { DesktopOs } from "./platform"
+import { shortcutsForOs } from "./platform"
 import type { MaskKind } from "./privacyMask"
 
 export type Locale = "zh" | "en"
@@ -171,7 +172,9 @@ export interface Copy {
   footerTagline: string
 }
 
-const zh: Copy = {
+function buildZhCopy(os: DesktopOs): Copy {
+  const sc = shortcutsForOs(os)
+  return {
   brandName: "Myaoi 喵译",
   navTryPanel: "试用面板",
   navLangLabel: "切换界面语言",
@@ -205,7 +208,7 @@ const zh: Copy = {
         : "macOS / Windows 版",
   heroMeta: "macOS · Windows · Linux 全面支持 · 个人与职场免费使用",
   mobileDesktopNotice: "仅支持桌面端 · macOS / Windows / Linux 全平台支持",
-  heroHint: "试试直接划选本页任意文字，或按下 ⌥M 随时唤出面板体验。",
+  heroHint: `试试直接划选本页任意文字，或按下 ${sc.panel} 随时唤出面板体验。`,
   docTitle: "阅读试样",
   docTapHint: "划词或点击句子",
   spotlightBadge: "英 → 中",
@@ -224,7 +227,7 @@ const zh: Copy = {
   s1Title: "拖一拖调整顺序，一次同时看译文和要点",
   s1Desc:
     "把最常用的功能固定在顶部并随意拖动排序；长段落自动整理换行，一次操作就能同时得到译文和重点摘要，还能一键切换并排或标签查看。",
-  s1Chip1: "⌘1–4 快速切换",
+  s1Chip1: `${sc.tabs14} 快速切换`,
   s1Chip2: "自由组合常用操作",
   s1MoveLeft: "左移当前功能区",
   s1MoveRight: "右移当前功能区",
@@ -267,16 +270,16 @@ const zh: Copy = {
         return "银行卡"
     }
   },
-  s3Title: "按一下 ⌥⇧M，把整个屏幕定住再框选翻译",
+  s3Title: `按一下 ${sc.ocr}，把整个屏幕定住再框选翻译`,
   s3Desc:
     "视频字幕、网页图片、PDF 图表或选不中的弹窗文字，按下快捷键把画面定格，框选一下就能识别并翻译。",
   s3SpecimenTitle: "不可选中的图片卡片",
   s3SpecimenReady: "试试框选",
-  s3TriggerBtn: "体验定格截屏 ⌥⇧M",
+  s3TriggerBtn: `体验定格截屏 ${sc.ocr}`,
   s4Title: "翻过的每一条，本地都能随时找回",
   s4Desc:
-    "刚才查过什么、哪些隐私被自动藏起来了，都会安静保存在你自己的电脑里。按 ⌘Y 随时翻看本次页面的体验记录。",
-  s4CardTitle: "本次页面体验记录 (⌘Y)",
+    `刚才查过什么、哪些隐私被自动藏起来了，都会安静保存在你自己的电脑里。按 ${sc.history} 随时翻看本次页面的体验记录。`,
+  s4CardTitle: `本次页面体验记录 (${sc.history})`,
   s4CardMeta: "仅存本机",
   s4MaskedBadge: (n) => `已保护 ${n} 项`,
   s5Title: "不会配？直接问你常用的 AI",
@@ -323,7 +326,7 @@ const zh: Copy = {
     {
       id: "select",
       title: "划词即译，原地替换",
-      desc: "在电脑任意网页或文档选中文字，按 ⌥M 立刻浮出译文；按 ⌘↵ 直接替换原文，不打断阅读与写作。",
+      desc: `在电脑任意网页或文档选中文字，按 ${sc.panel} 立刻浮出译文；按 ${sc.replace} 直接替换原文，不打断阅读与写作。`,
     },
     {
       id: "split",
@@ -338,7 +341,7 @@ const zh: Copy = {
     {
       id: "ocr",
       title: "定格屏幕框选翻译，记录本地随时找回",
-      desc: "视频字幕、图片文字或选不中的界面，按 ⌥⇧M 定格框选即刻识别翻译；查过的每一条都安静保存在本机。",
+      desc: `视频字幕、图片文字或选不中的界面，按 ${sc.ocr} 定格框选即刻识别翻译；查过的每一条都安静保存在本机。`,
     },
   ],
   dlPageTitle: `正在下载 Myaoi 喵译 · ${RELEASE_TAG}`,
@@ -413,9 +416,12 @@ const zh: Copy = {
   bentoFlowNote: "自由串联 · 多路并行 · 按应用触发",
   bentoPrivacyDemoNote: "发送前自动遮盖，返回即还原",
   footerTagline: "免费使用 · 本地优先 · 零云端中转",
+  }
 }
 
-const en: Copy = {
+function buildEnCopy(os: DesktopOs): Copy {
+  const sc = shortcutsForOs(os)
+  return {
   brandName: "Myaoi",
   navTryPanel: "Try Panel",
   navLangLabel: "Switch website language",
@@ -449,7 +455,7 @@ const en: Copy = {
         : "macOS / Windows",
   heroMeta: "Full macOS · Windows · Linux support · Free for personal & work use",
   mobileDesktopNotice: "Desktop only · macOS, Windows & Linux",
-  heroHint: "Highlight any text on this page, or press ⌥M anytime to summon the live panel.",
+  heroHint: `Highlight any text on this page, or press ${sc.panel} anytime to summon the live panel.`,
   docTitle: "Reading Sample",
   docTapHint: "Select or click a sentence",
   spotlightBadge: "EN → ZH",
@@ -468,7 +474,7 @@ const en: Copy = {
   s1Title: "Drag tabs to reorder. See translation and key points together.",
   s1Desc:
     "Pin your favorite actions to the top bar and drag them into order. Clean up messy line breaks automatically and view translations alongside summaries in one step.",
-  s1Chip1: "⌘1–4 quick switch",
+  s1Chip1: `${sc.tabs14} quick switch`,
   s1Chip2: "Custom action bar",
   s1MoveLeft: "Move active tab left",
   s1MoveRight: "Move active tab right",
@@ -511,16 +517,16 @@ const en: Copy = {
         return "Card"
     }
   },
-  s3Title: "Press ⌥⇧M to freeze the screen and translate any image.",
+  s3Title: `Press ${sc.ocr} to freeze the screen and translate any image.`,
   s3Desc:
     "Capture video subtitles, images, PDF charts, or unselectable menus. Freeze the screen, drag a box, and read the translation immediately.",
   s3SpecimenTitle: "Unselectable image card",
   s3SpecimenReady: "Try capturing",
-  s3TriggerBtn: "Try Freeze Capture ⌥⇧M",
+  s3TriggerBtn: `Try Freeze Capture ${sc.ocr}`,
   s4Title: "Every lookup stays saved privately on your computer.",
   s4Desc:
-    "Revisit past translations and see which private items were protected. Press ⌘Y to check the live history of actions you tried on this page.",
-  s4CardTitle: "This Session's History (⌘Y)",
+    `Revisit past translations and see which private items were protected. Press ${sc.history} to check the live history of actions you tried on this page.`,
+  s4CardTitle: `This Session's History (${sc.history})`,
   s4CardMeta: "Local only",
   s4MaskedBadge: (n) => `${n} protected`,
   s5Title: "Need help setting up? Just ask your AI.",
@@ -570,7 +576,7 @@ const en: Copy = {
     {
       id: "select",
       title: "Select to translate, replace in place",
-      desc: "Highlight text anywhere on desktop, press ⌥M for instant translation, and press ⌘↵ to replace it without breaking focus.",
+      desc: `Highlight text anywhere on desktop, press ${sc.panel} for instant translation, and press ${sc.replace} to replace it without breaking focus.`,
     },
     {
       id: "split",
@@ -585,7 +591,7 @@ const en: Copy = {
     {
       id: "ocr",
       title: "Freeze the screen to translate images, keep local history",
-      desc: "Press ⌥⇧M to freeze videos, charts, or unselectable menus and translate any region; every lookup stays saved privately on your machine.",
+      desc: `Press ${sc.ocr} to freeze videos, charts, or unselectable menus and translate any region; every lookup stays saved privately on your machine.`,
     },
   ],
   dlPageTitle: `Downloading Myaoi · ${RELEASE_TAG}`,
@@ -663,6 +669,14 @@ const en: Copy = {
   bentoFlowNote: "Chainable · Parallel · App-aware",
   bentoPrivacyDemoNote: "Masked before send, restored on return",
   footerTagline: "Free · Local-first · Zero cloud relay",
+  }
 }
 
-export const COPY: Record<Locale, Copy> = { zh, en }
+export function getCopy(locale: Locale, os: DesktopOs = "macos"): Copy {
+  return locale === "en" ? buildEnCopy(os) : buildZhCopy(os)
+}
+
+export const COPY: Record<Locale, Copy> = {
+  zh: buildZhCopy("macos"),
+  en: buildEnCopy("macos"),
+}

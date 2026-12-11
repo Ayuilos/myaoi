@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { Textarea } from "@ui-sdk/solid/textarea"
 import { For, Show } from "solid-js"
 import type { SlotId } from "../lib/demoData"
+import { visitorShortcuts } from "../lib/platform"
 import {
   activeSentenceId,
   appendTrace,
@@ -32,6 +33,7 @@ import {
 } from "../lib/store"
 
 export function SpotlightDialog() {
+  const shortcuts = visitorShortcuts()
   const isReplaced = () => Boolean(replacedSentenceIds()[activeSentenceId()])
 
   const copyModalResult = async () => {
@@ -59,7 +61,7 @@ export function SpotlightDialog() {
           onValueChange={(next) => {
             if (next) {
               setSpotlightTab(next as SlotId)
-              appendTrace(`⌥M · ${slotLabel(next as SlotId)}`, 0, 96)
+              appendTrace(`${shortcuts.panel} · ${slotLabel(next as SlotId)}`, 0, 96)
             }
           }}
         >
@@ -126,7 +128,7 @@ export function SpotlightDialog() {
         <div class="spotlight-footer">
           <div class="spotlight-footer-group">
             <Button class="btn btn-ghost btn-sm" onClick={copyModalResult}>
-              <kbd class="kbd">⌘C</kbd>
+              <kbd class="kbd">{shortcuts.copy}</kbd>
               <span>{copy().spotlightCopyResult}</span>
             </Button>
             <Button
@@ -140,7 +142,7 @@ export function SpotlightDialog() {
                 setSpotlightOpen(false)
               }}
             >
-              <kbd class="kbd">⌘↵</kbd>
+              <kbd class="kbd">{shortcuts.replace}</kbd>
               <span>
                 {isReplaced()
                   ? copy().spotlightRestoreInPage

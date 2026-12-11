@@ -7,18 +7,30 @@ import {
   WaterfallRowHeader,
 } from "@ui-sdk/solid/waterfall"
 import { For, Show } from "solid-js"
+import { visitorShortcuts } from "../lib/platform"
 import { copy, sessionTraces, setFreezeOpen } from "../lib/store"
 
 export function FreezeOcrAndTraceSection() {
+  const shortcuts = visitorShortcuts()
   return (
     <>
       <section id="ocr-trace" class="bento-tile bento-tile-paper bento-span-7 bento-ocr-tile">
         <div class="bento-tile-head">
           <h2 class="section-title">{copy().s3Title}</h2>
           <span class="bento-keys" aria-hidden="true">
-            <span class="bento-keycap bento-keycap-dark">⌥</span>
-            <span class="bento-keycap bento-keycap-dark">⇧</span>
-            <span class="bento-keycap bento-keycap-dark">M</span>
+            <For each={shortcuts.ocrKeys}>
+              {(key) => (
+                <span
+                  class={
+                    key.length > 1
+                      ? "bento-keycap bento-keycap-dark bento-keycap-word"
+                      : "bento-keycap bento-keycap-dark"
+                  }
+                >
+                  {key}
+                </span>
+              )}
+            </For>
           </span>
         </div>
         <p class="section-desc">{copy().s3Desc}</p>
@@ -77,8 +89,19 @@ export function FreezeOcrAndTraceSection() {
         <div class="bento-tile-head">
           <h2 class="section-title">{copy().s4Title}</h2>
           <span class="bento-keys" aria-hidden="true">
-            <span class="bento-keycap bento-keycap-dark">⌘</span>
-            <span class="bento-keycap bento-keycap-dark">Y</span>
+            <For each={shortcuts.historyKeys}>
+              {(key) => (
+                <span
+                  class={
+                    key.length > 1
+                      ? "bento-keycap bento-keycap-dark bento-keycap-word"
+                      : "bento-keycap bento-keycap-dark"
+                  }
+                >
+                  {key}
+                </span>
+              )}
+            </For>
           </span>
         </div>
         <p class="section-desc">{copy().s4Desc}</p>

@@ -3,10 +3,12 @@ import { createSignal } from "solid-js"
 import {
   DEFAULT_PRIVACY_SAMPLE,
   HERO_SENTENCES,
+  heroSentencesForOs,
   resolveDemoOutput,
   type SlotId,
 } from "./demoData"
-import { COPY, type Locale } from "./i18n"
+import { getCopy, type Locale } from "./i18n"
+import { detectVisitorOs } from "./platform"
 
 export type ThemeMode = "light" | "dark"
 
@@ -98,7 +100,7 @@ export function toggleLocale() {
 }
 
 export function copy() {
-  return COPY[locale()]
+  return getCopy(locale(), detectVisitorOs())
 }
 
 export function slotLabel(id: SlotId): string {
@@ -141,7 +143,7 @@ export function reorderSlots(fromIndex: number, toIndex: number) {
 }
 
 export function selectHeroSentence(id: string) {
-  const found = HERO_SENTENCES.find((s) => s.id === id)
+  const found = heroSentencesForOs(detectVisitorOs()).find((s) => s.id === id)
   if (!found) return
   setActiveSentenceId(id)
   setSpotlightSource(found.en)
@@ -188,7 +190,7 @@ export function togglePrivacyAllow(value: string) {
 }
 
 export function currentSpotlightOutput() {
-  return resolveDemoOutput(spotlightSource(), spotlightTab())
+  return resolveDemoOutput(spotlightSource(), spotlightTab(), detectVisitorOs())
 }
 
 export {
