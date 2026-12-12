@@ -3,6 +3,18 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.9] - 2026-12-13
+
+### Added
+- **Dedicated OCR Models (Local-First & Cloud)**: Added first-class support for dedicated lightweight OCR models (`GLM-OCR`, `DeepSeek-OCR`, `Qwen3.5-OCR`, `PaddleOCR-VL`, `Mistral OCR`, `olmOCR`, `dots.ocr`, `LightOnOCR`) locally via **Ollama** / **LM Studio** and in the cloud via **DeepSeek** (`POST /v1/tools/ocr` multipart), **Qwen DashScope** (`qwen3.5-ocr` / `qwen-vl-ocr`), **Mistral** (`/v1/ocr`), **Zhipu** (`/layout_parsing`), and **SiliconFlow**.
+- **Local-First OCR Experience**: Added a one-click **Use for OCR** banner in Settings › Providers & Models whenever a local loopback Ollama or LM Studio runtime already has a dedicated OCR model installed (saving the local runtime without disturbing the primary translation provider, switching OCR engine to AI, and resetting cloud-only protocols), automatic local model caching on tab open, quiet install hints (with 1-click `ollama pull glm-ocr` copy), deterministic `temperature: 0` decoding for dedicated OCR chat requests, fullwidth/ASCII grounding-tag cleanup (preserving inline grounded text and language-tagged code fences), and strict on-device offline privacy attribution (`SentImageToAI = false` only for loopback Ollama / LM Studio).
+- **Enhanced Frosted Glass, Progressive Panel Height & Silk-Light Breathing Motion**: Deepened native macOS vibrancy and Windows Acrylic translucency, switched the panel to progressive content-driven height expansion (eliminating fixed-height jumps on short translations), and added calm silk-light edge rails (`panel_motion.go`) that track active generation surfaces including individual parallel branches.
+
+### Improved & Fixed
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.11` to `v1.0.0-beta.12` (fixing macOS display-reconnect and `ShowInactive` redraws, deferring glass shader compilation, and hardening app-bound updater signatures).
+- **OCR Protocol & Discovery Hardening**: Scoped local OCR matching and model caching strictly to loopback endpoints, preserved non-SSE JSON & misconfigured-proxy SSE compatibility, excluded embedding/rerank/audio utility models from onboarding chat cards, automatically wired detected local OCR models during local onboarding, and kept `OCRProtocol` intact across live UI locale switches.
+- **Website & Docs**: Adapted website keyboard shortcuts to the visitor's OS, added the Kaki feature Bento poster to README, and refreshed `llms.txt`.
+
 ## [0.2.7] - 2026-12-11
 
 ### Added & Changed
