@@ -3716,13 +3716,13 @@ func (msgs Messages) ProvidersSceneOCR() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCR", nil)
 }
 
-// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vi…"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen-VL-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
 // in the language the app shows.
 func ProvidersSceneOCRNote() string {
 	return i18n.Say(func(l string) string { return In(l).ProvidersSceneOCRNote() })
 }
 
-// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vi…"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen-VL-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
 // in the language of msgs.
 func (msgs Messages) ProvidersSceneOCRNote() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCRNote", nil)
@@ -3788,6 +3788,18 @@ func (msgs Messages) ProvidersOCRProtocolZhipu() string {
 	return Catalog.Format(msgs.locale, "providersOCRProtocolZhipu", nil)
 }
 
+// ProvidersOCRProtocolDeepSeek says "DeepSeek OCR (/v1/tools/ocr)"
+// in the language the app shows.
+func ProvidersOCRProtocolDeepSeek() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolDeepSeek() })
+}
+
+// ProvidersOCRProtocolDeepSeek says "DeepSeek OCR (/v1/tools/ocr)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolDeepSeek() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolDeepSeek", nil)
+}
+
 // ProvidersOCRProfileDedicated says "Auto-matched: dedicated OCR ({family}) · {proto}"
 // in the language the app shows.
 func ProvidersOCRProfileDedicated(family string, proto string) string {
@@ -3846,6 +3858,102 @@ func ProvidersOCRProfileManualGeneral(proto string) string {
 // in the language of msgs.
 func (msgs Messages) ProvidersOCRProfileManualGeneral(proto string) string {
 	return Catalog.Format(msgs.locale, "providersOCRProfileManualGeneral", map[string]any{"proto": proto})
+}
+
+// ProvidersLocalOCRDetectedTitle says "Local {name} OCR ready: {model}"
+// in the language the app shows.
+func ProvidersLocalOCRDetectedTitle(name string, model string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRDetectedTitle(name, model) })
+}
+
+// ProvidersLocalOCRDetectedTitle says "Local {name} OCR ready: {model}"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRDetectedTitle(name string, model string) string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRDetectedTitle", map[string]any{"name": name, "model": model})
+}
+
+// ProvidersLocalOCRDetectedSub says "Offline & free · Image stays on device · Keeps your translation model unchanged"
+// in the language the app shows.
+func ProvidersLocalOCRDetectedSub() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRDetectedSub() })
+}
+
+// ProvidersLocalOCRDetectedSub says "Offline & free · Image stays on device · Keeps your translation model unchanged"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRDetectedSub() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRDetectedSub", nil)
+}
+
+// ProvidersLocalOCRUseBtn says "Use for OCR"
+// in the language the app shows.
+func ProvidersLocalOCRUseBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRUseBtn() })
+}
+
+// ProvidersLocalOCRUseBtn says "Use for OCR"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRUseBtn() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRUseBtn", nil)
+}
+
+// ProvidersLocalOCRApplied says "Local offline OCR enabled: {name} · {model}"
+// in the language the app shows.
+func ProvidersLocalOCRApplied(name string, model string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRApplied(name, model) })
+}
+
+// ProvidersLocalOCRApplied says "Local offline OCR enabled: {name} · {model}"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRApplied(name string, model string) string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRApplied", map[string]any{"name": name, "model": model})
+}
+
+// ProvidersLocalOCROllamaHint says "Tip: run ollama pull glm-ocr (~1.8 GB) for accurate offline local OCR."
+// in the language the app shows.
+func ProvidersLocalOCROllamaHint() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCROllamaHint() })
+}
+
+// ProvidersLocalOCROllamaHint says "Tip: run ollama pull glm-ocr (~1.8 GB) for accurate offline local OCR."
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCROllamaHint() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCROllamaHint", nil)
+}
+
+// ProvidersLocalOCRLMStudioHint says "Tip: download GLM-OCR or DeepSeek-OCR in LM Studio for accurate offline local OCR."
+// in the language the app shows.
+func ProvidersLocalOCRLMStudioHint() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRLMStudioHint() })
+}
+
+// ProvidersLocalOCRLMStudioHint says "Tip: download GLM-OCR or DeepSeek-OCR in LM Studio for accurate offline local OCR."
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRLMStudioHint() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRLMStudioHint", nil)
+}
+
+// ProvidersLocalOCRCopyCmd says "Copy command"
+// in the language the app shows.
+func ProvidersLocalOCRCopyCmd() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRCopyCmd() })
+}
+
+// ProvidersLocalOCRCopyCmd says "Copy command"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRCopyCmd() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRCopyCmd", nil)
+}
+
+// ProvidersLocalOCRCopied says "Copied"
+// in the language the app shows.
+func ProvidersLocalOCRCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersLocalOCRCopied() })
+}
+
+// ProvidersLocalOCRCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) ProvidersLocalOCRCopied() string {
+	return Catalog.Format(msgs.locale, "providersLocalOCRCopied", nil)
 }
 
 // ProvidersSceneTemplate says "AI Pipeline & Template Composer"
@@ -8358,6 +8466,18 @@ func OnboardLocalDetectedMeta(count int) string {
 // in the language of msgs.
 func (msgs Messages) OnboardLocalDetectedMeta(count int) string {
 	return Catalog.Format(msgs.locale, "onboardLocalDetectedMeta", map[string]any{"count": count})
+}
+
+// OnboardLocalDetectedMetaWithOCR says "{count} models ready (incl. local OCR) · No API Key required"
+// in the language the app shows.
+func OnboardLocalDetectedMetaWithOCR(count int) string {
+	return i18n.Say(func(l string) string { return In(l).OnboardLocalDetectedMetaWithOCR(count) })
+}
+
+// OnboardLocalDetectedMetaWithOCR says "{count} models ready (incl. local OCR) · No API Key required"
+// in the language of msgs.
+func (msgs Messages) OnboardLocalDetectedMetaWithOCR(count int) string {
+	return Catalog.Format(msgs.locale, "onboardLocalDetectedMetaWithOCR", map[string]any{"count": count})
 }
 
 // OnboardLocalDetectedMetaNoCount says "Running locally · No API Key required"

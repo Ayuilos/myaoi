@@ -144,7 +144,7 @@ func DiscoverLocalGateways(ctx context.Context, client *http.Client) []LocalGate
 
 func discoverLocalGateways(ctx context.Context, client *http.Client, ep discoveryEndpoints) []LocalGateway {
 	if client == nil {
-		client = &http.Client{Timeout: 800 * time.Millisecond}
+		client = &http.Client{Timeout: 800 * time.Millisecond, Transport: loopbackDirectTransport()}
 	}
 	results := make([]*LocalGateway, 3)
 	var wg sync.WaitGroup

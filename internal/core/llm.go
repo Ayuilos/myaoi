@@ -26,6 +26,8 @@ type ChatRequest struct {
 	Headers map[string]string
 	// Image is a PNG sent with User, for a model that reads images.
 	Image []byte
+	// Temperature, when non-nil, is included in the chat completion payload.
+	Temperature *float64
 }
 
 type apiError struct {
@@ -95,7 +97,11 @@ func StreamChat(ctx context.Context, client *http.Client, r ChatRequest, onDelta
 		}
 	}
 	messages = append(messages, map[string]any{"role": "user", "content": content})
-	body, err := json.Marshal(map[string]any{"model": r.Model, "stream": true, "messages": messages})
+	payload := map[string]any{"model": r.Model, "stream": true, "messages": messages}
+	if r.Temperature != nil {
+		payload["temperature"] = *r.Temperature
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}

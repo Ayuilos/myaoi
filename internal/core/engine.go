@@ -189,10 +189,10 @@ func (e *engine) run(ctx context.Context, providerID, system, user string, image
 // runWithProvider executes one streaming request through an explicit provider,
 // optionally with an unsaved draft key.
 func (e *engine) runWithProvider(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, onDelta func(string)) (RunResult, error) {
-	return e.runWithProviderOpts(ctx, p, tempAPIKey, system, user, image, label, false, onDelta)
+	return e.runWithProviderOpts(ctx, p, tempAPIKey, system, user, image, label, false, nil, onDelta)
 }
 
-func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, skipPrivacyMask bool, onDelta func(string)) (RunResult, error) {
+func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey, system, user string, image []byte, label string, skipPrivacyMask bool, temperature *float64, onDelta func(string)) (RunResult, error) {
 	start := time.Now()
 	result := RunResult{Label: label, ProviderID: p.ID}
 	if strings.TrimSpace(p.Model) == "" {
@@ -233,7 +233,7 @@ func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey
 		}
 	}
 
-	req.System, req.User, req.Image = reqSystem, reqUser, image
+	req.System, req.User, req.Image, req.Temperature = reqSystem, reqUser, image, temperature
 	var mu sync.Mutex
 	var text strings.Builder
 	emit := func(out string) {
@@ -324,19 +324,20 @@ func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
 }
 
 // recognizeImage executes AI OCR on png through provider p using either a
-// native dedicated OCR protocol (Mistral /v1/ocr, Zhipu /layout_parsing) or
-// OpenAI-compatible /chat/completions with dedicated OCR prompt & cleanup.
+// native dedicated OCR protocol (Mistral /v1/ocr, Zhipu /layout_parsing,
+// DeepSeek /v1/tools/ocr) or OpenAI-compatible /chat/completions with
+// dedicated OCR prompt, temperature=0 decoding, and cleanup.
 func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey string, protocolOverride OCRProtocol, customPrompt string, image []byte, label string, recordPrompt func(string), onDelta func(string)) (RunResult, error) {
 	start := time.Now()
 	result := RunResult{Label: label, ProviderID: p.ID}
-	if strings.TrimSpace(p.Model) == "" {
+	prof := ResolveOCRProfile(p, NormalizeOCRProtocol(string(protocolOverride)))
+	if strings.TrimSpace(p.Model) == "" && prof.Protocol != OCRProtocolDeepSeek {
 		return result, ErrNoModel
 	}
-	prof := ResolveOCRProfile(p, NormalizeOCRProtocol(string(protocolOverride)))
 	sentRemote := len(image) > 0 && !prof.LocalOnDevice
 
 	switch prof.Protocol {
-	case OCRProtocolMistral, OCRProtocolZhipuLayout:
+	case OCRProtocolMistral, OCRProtocolZhipuLayout, OCRProtocolDeepSeek:
 		req, err := e.prepareRequestWithKey(ctx, p, tempAPIKey)
 		if err != nil {
 			result.Elapsed = time.Since(start)
@@ -346,16 +347,22 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey stri
 		// actually transmitting image bytes over the network.
 		result.SentImageToAI = sentRemote
 		var text string
-		if prof.Protocol == OCRProtocolMistral {
+		switch prof.Protocol {
+		case OCRProtocolMistral:
 			if recordPrompt != nil {
 				recordPrompt("[mistral /v1/ocr]")
 			}
 			text, err = RecognizeMistralOCR(ctx, e.client, req, image)
-		} else {
+		case OCRProtocolZhipuLayout:
 			if recordPrompt != nil {
 				recordPrompt("[zhipu /layout_parsing]")
 			}
 			text, err = RecognizeZhipuLayoutOCR(ctx, e.client, req, image)
+		case OCRProtocolDeepSeek:
+			if recordPrompt != nil {
+				recordPrompt("[deepseek /v1/tools/ocr]")
+			}
+			text, err = RecognizeDeepSeekOCR(ctx, e.client, req, image)
 		}
 		result.Elapsed = time.Since(start)
 		if err != nil {
@@ -375,7 +382,12 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey stri
 		if recordPrompt != nil {
 			recordPrompt(prompt)
 		}
-		res, err := e.runWithProviderOpts(ctx, p, tempAPIKey, "", prompt, image, label, true, onDelta)
+		var temp *float64
+		if prof.Dedicated {
+			zero := 0.0
+			temp = &zero
+		}
+		res, err := e.runWithProviderOpts(ctx, p, tempAPIKey, "", prompt, image, label, true, temp, onDelta)
 		if err != nil {
 			return res, err
 		}

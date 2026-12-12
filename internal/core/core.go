@@ -1135,9 +1135,6 @@ func (c *Core) ListDraftModels(ctx context.Context, draft Provider, tempAPIKey s
 
 // TestProvider runs a tiny streaming request against an unsaved provider form.
 func (c *Core) TestProvider(ctx context.Context, draft Provider, tempAPIKey string) (RunResult, error) {
-	if strings.TrimSpace(draft.Model) == "" {
-		return RunResult{}, ErrNoModel
-	}
 	if err := ValidateBaseURL(strings.TrimSpace(draft.BaseURL)); err != nil {
 		return RunResult{}, err
 	}
@@ -1146,6 +1143,9 @@ func (c *Core) TestProvider(ctx context.Context, draft Provider, tempAPIKey stri
 		override = NormalizeOCRProtocol(cfg.OCRProtocol)
 	}
 	prof := ResolveOCRProfile(draft, override)
+	if strings.TrimSpace(draft.Model) == "" && prof.Protocol != OCRProtocolDeepSeek {
+		return RunResult{}, ErrNoModel
+	}
 	if prof.Dedicated || prof.Protocol != OCRProtocolChat {
 		res, err := c.engine.recognizeImage(ctx, draft, strings.TrimSpace(tempAPIKey), override, "", tinyTestPNG(), "连接测试", nil, nil)
 		if err == nil && strings.TrimSpace(res.Text) == "" {
@@ -1277,10 +1277,10 @@ func (c *Core) SetOCREngine(engine string) error {
 	})
 }
 
-// SetOCRProtocol sets the AI OCR protocol mode ("auto", "chat", "mistral", "zhipu_layout").
+// SetOCRProtocol sets the AI OCR protocol mode ("auto", "chat", "mistral", "zhipu_layout", "deepseek").
 func (c *Core) SetOCRProtocol(protocol string) error {
 	if !ValidOCRProtocol(protocol) {
-		return errors.New("OCR 接口协议必须是 auto、chat、mistral 或 zhipu_layout")
+		return errors.New("OCR 接口协议必须是 auto、chat、mistral、zhipu_layout 或 deepseek")
 	}
 	norm := string(NormalizeOCRProtocol(protocol))
 	return c.store.mutate(func(cfg *Config) (bool, error) {

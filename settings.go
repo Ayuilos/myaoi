@@ -217,6 +217,8 @@ type settingsState struct {
 	sceneTextModel, sceneOCRModel          *ui.Signal[string]
 	sceneTplModel                          *ui.Signal[string]
 	ocrProtocol                            *ui.Signal[string]
+	ocrPullCopied                          *ui.Signal[bool]
+	ocrPullCopyGen                         int
 	sceneFetching                          *ui.Signal[string]
 	sceneStatus                            *ui.Signal[string]
 	sceneStatusErr                         *ui.Signal[bool]
@@ -400,6 +402,7 @@ func newSettingsState(a *app) *settingsState {
 		sceneOCRModel:   ui.NewSignal(cfg.OCRModel),
 		sceneTplModel:   ui.NewSignal(cfg.TemplateModel),
 		ocrProtocol:     ui.NewSignal(string(core.NormalizeOCRProtocol(cfg.OCRProtocol))),
+		ocrPullCopied:   ui.NewSignal(false),
 		sceneFetching:   ui.NewSignal(""),
 		sceneStatus:     ui.NewSignal(""),
 		sceneStatusErr:  ui.NewSignal(false),
@@ -3071,6 +3074,8 @@ func ocrProtocolLabel(code string) string {
 		return locales.ProvidersOCRProtocolMistral()
 	case core.OCRProtocolZhipuLayout:
 		return locales.ProvidersOCRProtocolZhipu()
+	case core.OCRProtocolDeepSeek:
+		return locales.ProvidersOCRProtocolDeepSeek()
 	default:
 		return locales.ProvidersOCRProtocolAuto()
 	}
@@ -3084,6 +3089,8 @@ func ocrProtocolFromLabel(label string) string {
 		return string(core.OCRProtocolMistral)
 	case locales.ProvidersOCRProtocolZhipu():
 		return string(core.OCRProtocolZhipuLayout)
+	case locales.ProvidersOCRProtocolDeepSeek():
+		return string(core.OCRProtocolDeepSeek)
 	default:
 		return string(core.OCRProtocolAuto)
 	}
@@ -3095,9 +3102,149 @@ func ocrProtocolShortLabel(proto core.OCRProtocol) string {
 		return "/v1/ocr"
 	case core.OCRProtocolZhipuLayout:
 		return "/layout_parsing"
+	case core.OCRProtocolDeepSeek:
+		return "/v1/tools/ocr"
 	default:
 		return "/chat/completions"
 	}
+}
+
+type localOCRAction struct {
+	providerID string
+	kind       string
+	catalogID  string
+	name       string
+	baseURL    string
+	model      string
+	models     []modelOption
+}
+
+func (st *settingsState) detectLocalOCRAction(tracked bool) (localOCRAction, bool) {
+	var gws []localGateway
+	var provs []core.ProviderStatus
+	var cached map[string][]modelOption
+	if tracked {
+		gws = st.localGateways.Get()
+		provs = st.providers.Get()
+		cached = st.providerModels.Get()
+	} else {
+		gws = st.localGateways.Peek()
+		provs = st.providers.Peek()
+		cached = st.providerModels.Peek()
+	}
+	if cand, ok := core.FindLocalOCRCandidate(gws); ok {
+		act := localOCRAction{
+			kind:      cand.Gateway.Kind,
+			catalogID: cand.Gateway.CatalogID,
+			name:      cand.Gateway.Name,
+			baseURL:   cand.Gateway.BaseURL,
+			model:     cand.Model,
+			models:    append([]modelOption(nil), cand.Gateway.Models...),
+		}
+		for _, ps := range provs {
+			if core.GatewayMatchesProvider(cand.Gateway, ps.Provider) {
+				act.providerID = ps.Provider.ID
+				act.name = ps.Provider.Name
+				break
+			}
+		}
+		return act, true
+	}
+	for _, ps := range provs {
+		if !core.IsOnDeviceLocalProvider(ps.Provider) {
+			continue
+		}
+		if model := core.PickDefaultOCRModel(cached[ps.Provider.ID]); model != "" {
+			return localOCRAction{
+				providerID: ps.Provider.ID,
+				kind:       ps.Provider.Kind,
+				catalogID:  ps.Provider.CatalogID,
+				name:       ps.Provider.Name,
+				baseURL:    ps.Provider.BaseURL,
+				model:      model,
+				models:     append([]modelOption(nil), cached[ps.Provider.ID]...),
+			}, true
+		}
+	}
+	return localOCRAction{}, false
+}
+
+func (a *app) applyLocalOCR(st *settingsState, act localOCRAction) {
+	snap := a.kernel.Snapshot()
+	cfg := snap.Config
+	var prov core.Provider
+	found := false
+	if act.providerID != "" {
+		if p, ok := cfg.ProviderExact(act.providerID); ok {
+			prov = p
+			found = true
+		}
+	}
+	if !found {
+		gw := core.LocalGateway{Kind: act.kind, CatalogID: act.catalogID, BaseURL: act.baseURL}
+		for _, ps := range snap.Providers {
+			if core.GatewayMatchesProvider(gw, ps.Provider) {
+				prov = ps.Provider
+				found = true
+				break
+			}
+		}
+	}
+	if !found {
+		defaultModel := core.PickDefaultChatModel(act.models)
+		if strings.TrimSpace(defaultModel) == "" {
+			defaultModel = act.model
+		}
+		draft := core.Provider{
+			ID:        cfg.NewProviderID(act.kind),
+			Kind:      act.kind,
+			CatalogID: act.catalogID,
+			Name:      a.uniqueName(act.name, ""),
+			BaseURL:   act.baseURL,
+			Model:     defaultModel,
+		}
+		saved, err := a.kernel.SaveProvider(draft, "")
+		if err != nil {
+			st.sceneStatusErr.Set(true)
+			st.sceneStatus.Set(localizeCoreError(err))
+			return
+		}
+		prov = saved
+		if len(act.models) > 0 {
+			st.cacheProviderModels(saved.ID, act.models)
+		}
+		snap = a.kernel.Snapshot()
+		cfg = snap.Config
+	} else if len(act.models) > 0 {
+		st.cacheProviderModels(prov.ID, act.models)
+	}
+
+	text := core.SceneTarget{ProviderID: cfg.TextProvider, Model: cfg.TextModel}
+	ocr := core.SceneTarget{ProviderID: prov.ID, Model: act.model}
+	tpl := core.SceneTarget{ProviderID: cfg.TemplateProvider, Model: cfg.TemplateModel}
+	if err := a.kernel.SetSceneAssignments(text, ocr, tpl); err != nil {
+		st.sceneStatusErr.Set(true)
+		st.sceneStatus.Set(localizeCoreError(err))
+		return
+	}
+	switch core.NormalizeOCRProtocol(cfg.OCRProtocol) {
+	case core.OCRProtocolMistral, core.OCRProtocolZhipuLayout, core.OCRProtocolDeepSeek:
+		if err := a.kernel.SetOCRProtocol(string(core.OCRProtocolAuto)); err != nil {
+			st.sceneStatusErr.Set(true)
+			st.sceneStatus.Set(localizeCoreError(err))
+			return
+		}
+	}
+	if cfg.OCREngine != core.OCRAI {
+		if err := a.kernel.SetOCREngine(core.OCRAI); err != nil {
+			st.sceneStatusErr.Set(true)
+			st.sceneStatus.Set(localizeCoreError(err))
+			return
+		}
+	}
+	st.sync(a, a.kernel.Snapshot())
+	st.sceneStatusErr.Set(false)
+	st.sceneStatus.Set(locales.ProvidersLocalOCRApplied(prov.Name, act.model))
 }
 
 func (st *settingsState) isProviderDirtyPeek() bool {
@@ -3143,6 +3290,17 @@ func (a *app) providersTab(st *settingsState) {
 				discoveryDone = true
 				if len(gws) > 0 {
 					st.localGateways.Set(gws)
+					existing := st.providers.Peek()
+					for _, gw := range gws {
+						if len(gw.Models) == 0 {
+							continue
+						}
+						for _, ps := range existing {
+							if core.GatewayMatchesProvider(gw, ps.Provider) {
+								st.cacheProviderModels(ps.Provider.ID, gw.Models)
+							}
+						}
+					}
 				}
 			})
 		}()
@@ -3322,6 +3480,7 @@ func (a *app) providersTab(st *settingsState) {
 						locales.ProvidersOCRProtocolChat(),
 						locales.ProvidersOCRProtocolMistral(),
 						locales.ProvidersOCRProtocolZhipu(),
+						locales.ProvidersOCRProtocolDeepSeek(),
 					}).Label(locales.ProvidersOCRProtocolLabel).Style(s.Width(280))
 				})
 			})
@@ -3357,6 +3516,68 @@ func (a *app) providersTab(st *settingsState) {
 				}
 				return msg
 			}).Style(caption)
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				curPS, hasCur := st.providerByName(st.sceneOCR.Get())
+				curModel := strings.TrimSpace(st.sceneOCRModel.Get())
+				override := core.NormalizeOCRProtocol(st.ocrProtocol.Get())
+				act, hasAct := st.detectLocalOCRAction(true)
+
+				var curProf core.OCRModelProfile
+				if hasCur {
+					eff := curPS.Provider
+					if curModel != "" {
+						eff.Model = curModel
+					}
+					curProf = core.ResolveOCRProfile(eff, override)
+				}
+				if hasAct && !(hasCur && curProf.LocalOnDevice && curProf.Dedicated) {
+					ui.Row().Style(obGatewayBanner).Children(func() {
+						ui.Icon(providerIcon(act.kind, act.catalogID)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+						ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+							ui.Text(locales.ProvidersLocalOCRDetectedTitle(act.name, act.model)).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+							ui.Text(locales.ProvidersLocalOCRDetectedSub()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+						})
+						ui.PrimaryButton(locales.ProvidersLocalOCRUseBtn).Style(smallButton).OnClick(func() {
+							a.applyLocalOCR(st, act)
+						})
+					})
+					return
+				}
+				if !hasAct && hasCur && core.IsOnDeviceLocalProvider(curPS.Provider) && !curProf.Dedicated {
+					switch curPS.Provider.Kind {
+					case kindOllama:
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+							ui.Text(locales.ProvidersLocalOCROllamaHint).Style(caption)
+							ui.Button(func() string {
+								if st.ocrPullCopied.Get() {
+									return locales.ProvidersLocalOCRCopied()
+								}
+								return locales.ProvidersLocalOCRCopyCmd()
+							}).Style(linkButton).OnClick(func() {
+								if a.clip != nil {
+									_ = a.clip.Write(transfer.TextData("ollama pull glm-ocr"))
+								}
+								st.ocrPullCopyGen++
+								gen := st.ocrPullCopyGen
+								st.ocrPullCopied.Set(true)
+								post := st.post
+								if post != nil {
+									time.AfterFunc(2*time.Second, func() {
+										post(func() {
+											if st.ocrPullCopyGen == gen {
+												st.ocrPullCopied.Set(false)
+											}
+										})
+									})
+								}
+							})
+						})
+					case kindLMStudio:
+						ui.Text(locales.ProvidersLocalOCRLMStudioHint).Style(caption)
+					}
+				}
+			})
 		})
 		ui.Divider()
 		sceneRow(locales.ProvidersSceneTemplate, nil, "template", st.sceneTpl, st.sceneTplModel)
@@ -3438,7 +3659,11 @@ func (a *app) providersTab(st *settingsState) {
 						ui.Text(locales.OnboardLocalDetectedTitle(gw.Name)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
 						meta := locales.OnboardLocalDetectedMetaNoCount()
 						if len(gw.Models) > 0 {
-							meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
+							if core.IsOnDeviceLocalProvider(core.Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) && core.PickDefaultOCRModel(gw.Models) != "" {
+								meta = locales.OnboardLocalDetectedMetaWithOCR(len(gw.Models))
+							} else {
+								meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
+							}
 						}
 						ui.Text(meta).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 					})

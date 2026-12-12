@@ -1492,7 +1492,11 @@ func (a *app) modelStep(o *onboarding) {
 							ui.Text(locales.OnboardLocalDetectedTitle(gw.Name)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
 							meta := locales.OnboardLocalDetectedMetaNoCount()
 							if len(gw.Models) > 0 {
-								meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
+								if core.IsOnDeviceLocalProvider(core.Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) && core.PickDefaultOCRModel(gw.Models) != "" {
+									meta = locales.OnboardLocalDetectedMetaWithOCR(len(gw.Models))
+								} else {
+									meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
+								}
 							}
 							ui.Text(meta).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						})
@@ -1792,8 +1796,16 @@ func (a *app) onboardingModelChoices(o *onboarding, kind string) []onboardingMod
 	for _, id := range a.kernel.RecommendedFastModels(kind, o.catalogID.Get()) {
 		add(id)
 	}
-	for _, m := range o.models.Get() {
-		add(m.ID)
+	models := o.models.Get()
+	for _, m := range models {
+		if !m.OCR && !core.IsDedicatedOCRModel(m.ID) {
+			add(m.ID)
+		}
+	}
+	for _, m := range models {
+		if m.OCR || core.IsDedicatedOCRModel(m.ID) {
+			add(m.ID)
+		}
 	}
 	return out
 }
@@ -1847,6 +1859,9 @@ func isDigits(s string) bool {
 }
 
 func onboardingModelCaption(id string, opt modelOption, ok bool) string {
+	if (ok && opt.OCR) || core.IsDedicatedOCRModel(id) {
+		return locales.ProvidersTagOCR()
+	}
 	if ok {
 		if opt.Free {
 			return locales.OnboardModelFreeCaption()

@@ -11,7 +11,9 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"regexp"
 	"slices"
@@ -30,6 +32,7 @@ const (
 	OCRProtocolChat        OCRProtocol = "chat"
 	OCRProtocolMistral     OCRProtocol = "mistral"
 	OCRProtocolZhipuLayout OCRProtocol = "zhipu_layout"
+	OCRProtocolDeepSeek    OCRProtocol = "deepseek"
 )
 
 // NormalizeOCRProtocol maps empty or unknown protocol strings to OCRProtocolAuto.
@@ -41,6 +44,8 @@ func NormalizeOCRProtocol(raw string) OCRProtocol {
 		return OCRProtocolMistral
 	case OCRProtocolZhipuLayout:
 		return OCRProtocolZhipuLayout
+	case OCRProtocolDeepSeek:
+		return OCRProtocolDeepSeek
 	default:
 		return OCRProtocolAuto
 	}
@@ -50,7 +55,7 @@ func NormalizeOCRProtocol(raw string) OCRProtocol {
 // (including empty string as an alias for auto).
 func ValidOCRProtocol(raw string) bool {
 	switch OCRProtocol(strings.TrimSpace(strings.ToLower(raw))) {
-	case "", OCRProtocolAuto, OCRProtocolChat, OCRProtocolMistral, OCRProtocolZhipuLayout:
+	case "", OCRProtocolAuto, OCRProtocolChat, OCRProtocolMistral, OCRProtocolZhipuLayout, OCRProtocolDeepSeek:
 		return true
 	default:
 		return false
@@ -123,6 +128,31 @@ func isSiliconFlowEndpoint(p Provider) bool {
 	return ok && (host == "api.siliconflow.cn" || host == "api.siliconflow.com" || strings.Contains(host, "siliconflow"))
 }
 
+func isDeepSeekCloudEndpoint(p Provider) bool {
+	if p.Kind == KindMagpie || p.Kind == KindOpenRouter || p.Kind == KindOllama || p.Kind == KindLMStudio {
+		return false
+	}
+	raw := strings.TrimSpace(p.BaseURL)
+	if raw == "" {
+		return p.Kind == KindDeepseek || strings.EqualFold(strings.TrimSpace(p.CatalogID), "deepseek")
+	}
+	host, _, ok := parsedProviderURL(raw)
+	return ok && (host == "api.deepseek.com" || host == "deepseek.com" || strings.HasSuffix(host, ".deepseek.com"))
+}
+
+func isQwenCloudEndpoint(p Provider) bool {
+	if p.Kind == KindMagpie || p.Kind == KindOpenRouter || p.Kind == KindOllama || p.Kind == KindLMStudio {
+		return false
+	}
+	raw := strings.TrimSpace(p.BaseURL)
+	if raw == "" {
+		cid := strings.ToLower(strings.TrimSpace(p.CatalogID))
+		return p.Kind == KindQwen || cid == "alibaba-cn" || cid == "alibaba" || cid == "dashscope"
+	}
+	host, _, ok := parsedProviderURL(raw)
+	return ok && (host == "dashscope.aliyuncs.com" || host == "dashscope-intl.aliyuncs.com" || strings.HasSuffix(host, ".dashscope.aliyuncs.com"))
+}
+
 // IsDedicatedOCRModel reports whether modelID names a specialized OCR / document
 // parsing model (as opposed to a general-purpose multimodal chat model).
 func IsDedicatedOCRModel(modelID string) bool {
@@ -189,9 +219,14 @@ func ResolveOCRProfile(p Provider, override OCRProtocol) OCRModelProfile {
 	case strings.Contains(id, "deepseek-ocr") || strings.Contains(id, "deepseek_ocr"):
 		prof.Family = "deepseek-ocr"
 		prof.Dedicated = true
-		prof.Protocol = OCRProtocolChat
-		prof.DefaultPrompt = "Free OCR."
 		prof.StripGrounding = true
+		if isDeepSeekCloudEndpoint(p) {
+			prof.Protocol = OCRProtocolDeepSeek
+			prof.DefaultPrompt = ""
+		} else {
+			prof.Protocol = OCRProtocolChat
+			prof.DefaultPrompt = "Free OCR."
+		}
 	case strings.Contains(id, "paddleocr"):
 		prof.Family = "paddleocr-vl"
 		prof.Dedicated = true
@@ -216,6 +251,12 @@ func ResolveOCRProfile(p Provider, override OCRProtocol) OCRModelProfile {
 		prof.Protocol = OCRProtocolChat
 		prof.DefaultPrompt = "Transcribe all visible text faithfully in reading order. Output only the text."
 		prof.StripGrounding = true
+	case strings.Contains(id, "qwen") && slices.Contains(modelTokens(id), "ocr"):
+		prof.Family = "qwen-ocr"
+		prof.Dedicated = true
+		prof.Protocol = OCRProtocolChat
+		prof.DefaultPrompt = "Read all the text in the image."
+		prof.StripGrounding = true
 	case IsDedicatedOCRModel(id):
 		prof.Family = "ocr"
 		prof.Dedicated = true
@@ -227,6 +268,9 @@ func ResolveOCRProfile(p Provider, override OCRProtocol) OCRModelProfile {
 	ov := NormalizeOCRProtocol(string(override))
 	if ov != OCRProtocolAuto {
 		prof.Protocol = ov
+		if ov == OCRProtocolDeepSeek {
+			prof.StripGrounding = true
+		}
 		if ov == OCRProtocolChat && strings.TrimSpace(prof.DefaultPrompt) == "" {
 			prof.DefaultPrompt = OCRPrompt
 		}
@@ -235,10 +279,10 @@ func ResolveOCRProfile(p Provider, override OCRProtocol) OCRModelProfile {
 }
 
 var (
-	reOCRLayoutRefDet = regexp.MustCompile(`(?i)<\|ref\|>\s*(?:title|sub[_-]title|section[_-]header|text|table|table[_-]caption|table[_-]footnote|equation|formula|image|image[_-]caption|picture|figure|figure[_-]caption|header|page[_-]header|footer|page[_-]footer|footnote|page[_-]number|list|list[_-]item|caption|code|abstract|reference|author)\s*<\|/ref\|>\s*<\|det\|>[\s\S]*?<\|/det\|>[ \t]*\n?`)
-	reOCRDetBlock     = regexp.MustCompile(`<\|det\|>[\s\S]*?<\|/det\|>`)
-	reOCRRefBlock     = regexp.MustCompile(`<\|ref\|>([\s\S]*?)<\|/ref\|>`)
-	reOCRSpecialTok   = regexp.MustCompile(`<\|(?:grounding|end_of_sentence|endoftext)\|>`)
+	reOCRLayoutRefDet = regexp.MustCompile(`(?i)<[|｜]ref[|｜]>\s*(?:title|sub[_-]title|section[_-]header|text|table|table[_-]caption|table[_-]footnote|equation|formula|image|image[_-]caption|picture|figure|figure[_-]caption|header|page[_-]header|footer|page[_-]footer|footnote|page[_-]number|list|list[_-]item|caption|code|abstract|reference|author|标题|主标题|副标题|子标题|节标题|章节标题|一级标题|二级标题|三级标题|正文|文本|段落|表格|表|表格标题|表题|表注|公式|行间公式|图片|插图|图像|图片标题|图题|图注|页眉|页脚|脚注|页码|列表|列表项|代码|代码块|摘要|参考文献|引用|作者|目录|水印)\s*<[|｜]/ref[|｜]>\s*<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>[ \t]*\n?`)
+	reOCRDetBlock     = regexp.MustCompile(`<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>`)
+	reOCRRefBlock     = regexp.MustCompile(`<[|｜]ref[|｜]>([\s\S]*?)<[|｜]/ref[|｜]>`)
+	reOCRSpecialTok   = regexp.MustCompile(`<[|｜](?:grounding|end_of_sentence|endoftext|begin▁of▁sentence|end▁of▁sentence)[|｜]>`)
 	reOCRMultiBlank   = regexp.MustCompile(`\n{3,}`)
 	reOCRBase64Data   = regexp.MustCompile(`data:image/[^"'\s]+`)
 )
@@ -311,12 +355,20 @@ func extractJSONErrorMessage(raw json.RawMessage) string {
 	var asObj struct {
 		Message string `json:"message"`
 		Msg     string `json:"msg"`
+		Code    string `json:"code"`
+		Type    string `json:"type"`
 	}
 	if json.Unmarshal(trimmed, &asObj) == nil {
 		if m := strings.TrimSpace(asObj.Message); m != "" {
 			return m
 		}
 		if m := strings.TrimSpace(asObj.Msg); m != "" {
+			return m
+		}
+		if m := strings.TrimSpace(asObj.Code); m != "" {
+			return m
+		}
+		if m := strings.TrimSpace(asObj.Type); m != "" {
 			return m
 		}
 	}
@@ -522,11 +574,110 @@ func extractZhipuLayoutDetailsText(raw json.RawMessage) string {
 	return strings.Join(parts, "\n\n")
 }
 
+// RecognizeDeepSeekOCR sends pngData to DeepSeek's official
+// POST /v1/tools/ocr multipart endpoint (strictly two fields: purpose + file).
+func RecognizeDeepSeekOCR(ctx context.Context, client *http.Client, r ChatRequest, pngData []byte) (string, error) {
+	if len(pngData) == 0 {
+		return "", ErrOCRImageRequired
+	}
+	mimeType := http.DetectContentType(pngData)
+	filename := "screenshot.png"
+	contentType := "image/png"
+	switch mimeType {
+	case "image/jpeg":
+		filename = "screenshot.jpg"
+		contentType = "image/jpeg"
+	case "image/webp":
+		filename = "screenshot.webp"
+		contentType = "image/webp"
+	case "image/gif":
+		filename = "screenshot.gif"
+		contentType = "image/gif"
+	}
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if err := mw.WriteField("purpose", "text_recognition"); err != nil {
+		return "", err
+	}
+	hdr := make(textproto.MIMEHeader)
+	hdr.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename=%q`, filename))
+	hdr.Set("Content-Type", contentType)
+	part, err := mw.CreatePart(hdr)
+	if err != nil {
+		return "", err
+	}
+	if _, err := part.Write(pngData); err != nil {
+		return "", err
+	}
+	if err := mw.Close(); err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ocrEndpoint(r.BaseURL, "/tools/ocr", "/v1/tools/ocr"), &buf)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Accept", "application/json")
+	authorize(req, r.Kind, r.APIKey)
+	for k, v := range r.Headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", ocrHTTPError(resp)
+	}
+	var out struct {
+		Pages []struct {
+			Index int    `json:"index"`
+			Text  string `json:"text"`
+		} `json:"pages"`
+		Error json.RawMessage `json:"error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out); err != nil {
+		return "", fmt.Errorf("bad deepseek ocr response: %w", err)
+	}
+	if trimmed := bytes.TrimSpace(out.Error); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		m := extractJSONErrorMessage(trimmed)
+		if m == "" {
+			m = "deepseek ocr error"
+		}
+		return "", errors.New(m)
+	}
+	slices.SortStableFunc(out.Pages, func(a, b struct {
+		Index int    `json:"index"`
+		Text  string `json:"text"`
+	}) int {
+		return a.Index - b.Index
+	})
+	var parts []string
+	for _, pg := range out.Pages {
+		if t := strings.TrimSpace(pg.Text); t != "" {
+			parts = append(parts, t)
+		}
+	}
+	return strings.Join(parts, "\n\n"), nil
+}
+
 // RecommendedOCRModels returns curated dedicated OCR model IDs for known
 // providers whose /models listing may omit specialized OCR endpoints.
 func RecommendedOCRModels(kind, catalogID, baseURL string) []ModelOption {
 	p := Provider{Kind: kind, CatalogID: catalogID, BaseURL: baseURL}
 	switch {
+	case isDeepSeekCloudEndpoint(p):
+		return []ModelOption{
+			{ID: "deepseek-ocr", Label: "deepseek-ocr", Images: true, OCR: true},
+		}
+	case isQwenCloudEndpoint(p):
+		return []ModelOption{
+			{ID: "qwen-vl-ocr-latest", Label: "qwen-vl-ocr-latest", Images: true, OCR: true},
+			{ID: "qwen-vl-ocr", Label: "qwen-vl-ocr", Images: true, OCR: true},
+		}
 	case isMistralCloudEndpoint(p):
 		return []ModelOption{
 			{ID: "mistral-ocr-latest", Label: "mistral-ocr-latest", Images: true, OCR: true},
@@ -545,10 +696,64 @@ func RecommendedOCRModels(kind, catalogID, baseURL string) []ModelOption {
 	}
 }
 
+// PickDefaultOCRModel returns the best dedicated OCR model ID from models
+// using a deterministic family priority, or "" if none are dedicated OCR models.
+func PickDefaultOCRModel(models []ModelOption) string {
+	priorities := [][]string{
+		{"glm-ocr", "glm_ocr"},
+		{"deepseek-ocr", "deepseek_ocr"},
+		{"paddleocr"},
+		{"lightonocr"},
+		{"dots.ocr", "dots-ocr", "dots.mocr"},
+		{"olmocr"},
+	}
+	for _, subs := range priorities {
+		for _, m := range models {
+			id := strings.ToLower(strings.TrimSpace(m.ID))
+			if id == "" {
+				continue
+			}
+			for _, sub := range subs {
+				if strings.Contains(id, sub) {
+					return m.ID
+				}
+			}
+		}
+	}
+	for _, m := range models {
+		if strings.TrimSpace(m.ID) != "" && (m.OCR || IsDedicatedOCRModel(m.ID)) {
+			return m.ID
+		}
+	}
+	return ""
+}
+
+// LocalOCRCandidate pairs an on-device local runtime (Ollama or LM Studio on
+// loopback) with the best installed dedicated OCR model detected on it.
+type LocalOCRCandidate struct {
+	Gateway LocalGateway
+	Model   string
+}
+
+// FindLocalOCRCandidate scans discovered local gateways and returns the first
+// strictly on-device runtime (Ollama or LM Studio on loopback, never Magpie)
+// that already has a dedicated OCR model installed.
+func FindLocalOCRCandidate(gws []LocalGateway) (LocalOCRCandidate, bool) {
+	for _, gw := range gws {
+		if !IsOnDeviceLocalProvider(Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) {
+			continue
+		}
+		if model := PickDefaultOCRModel(gw.Models); model != "" {
+			return LocalOCRCandidate{Gateway: gw, Model: model}, true
+		}
+	}
+	return LocalOCRCandidate{}, false
+}
+
 var tinyTestPNG = sync.OnceValue(func() []byte {
-	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
-	for y := 0; y < 16; y++ {
-		for x := 0; x < 16; x++ {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := 0; y < 64; y++ {
+		for x := 0; x < 64; x++ {
 			img.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
 		}
 	}

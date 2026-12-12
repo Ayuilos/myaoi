@@ -1,9 +1,11 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,6 +32,75 @@ func TestResolveOCRProfile(t *testing.T) {
 			wantFamily:    "mistral-ocr",
 			wantDedicated: true,
 			wantProto:     OCRProtocolMistral,
+		},
+		{
+			name:          "deepseek_official_native",
+			provider:      Provider{Kind: KindDeepseek, BaseURL: "https://api.deepseek.com/v1", Model: "deepseek-ocr"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "deepseek-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolDeepSeek,
+			wantStrip:     true,
+		},
+		{
+			name:          "deepseek_on_siliconflow_stays_chat",
+			provider:      Provider{Kind: KindCustom, CatalogID: "siliconflow", BaseURL: "https://api.siliconflow.cn/v1", Model: "deepseek-ai/DeepSeek-OCR"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "deepseek-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Free OCR.",
+			wantStrip:     true,
+		},
+		{
+			name:          "deepseek_on_ollama_stays_chat_local",
+			provider:      Provider{Kind: KindOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "deepseek-ocr:latest"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "deepseek-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Free OCR.",
+			wantStrip:     true,
+			wantOnDevice:  true,
+		},
+		{
+			name:          "deepseek_on_custom_relay_stays_chat",
+			provider:      Provider{Kind: KindDeepseek, BaseURL: "https://relay.example.com/v1", Model: "deepseek-ocr"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "deepseek-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Free OCR.",
+			wantStrip:     true,
+		},
+		{
+			name:          "deepseek_manual_override_strips_grounding",
+			provider:      Provider{Kind: KindDeepseek, BaseURL: "https://api.deepseek.com/v1", Model: "deepseek-chat"},
+			override:      OCRProtocolDeepSeek,
+			wantFamily:    "general",
+			wantDedicated: false,
+			wantProto:     OCRProtocolDeepSeek,
+			wantStrip:     true,
+		},
+		{
+			name:          "qwen_vl_ocr_dedicated",
+			provider:      Provider{Kind: KindQwen, BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Model: "qwen-vl-ocr-latest"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "qwen-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Read all the text",
+			wantStrip:     true,
+		},
+		{
+			name:          "qwen35_ocr_dedicated",
+			provider:      Provider{Kind: KindQwen, BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", Model: "qwen3.5-ocr"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "qwen-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Read all the text",
+			wantStrip:     true,
 		},
 		{
 			name:          "mistral_via_openrouter_stays_chat",
@@ -90,7 +161,7 @@ func TestResolveOCRProfile(t *testing.T) {
 		},
 		{
 			name:          "generic_ocr_alias_keeps_rich_prompt",
-			provider:      Provider{Kind: KindOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "qwen2.5-vl-ocr"},
+			provider:      Provider{Kind: KindOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "custom-vl-ocr"},
 			override:      OCRProtocolAuto,
 			wantFamily:    "ocr",
 			wantDedicated: true,
@@ -238,6 +309,16 @@ func TestCleanOCROutput(t *testing.T) {
 	// Non-grounding general VLM preserves markdown fences verbatim.
 	if got := CleanOCROutput(fenced, false); got != fenced {
 		t.Fatalf("CleanOCROutput non-strip mutated fenced output: %q", got)
+	}
+
+	// DeepSeek official OCR fullwidth pipe (｜ U+FF5C) and <｜box｜> tags with Chinese labels.
+	dsRaw := "<｜ref｜>标题<｜/ref｜><｜box｜>[[52, 40, 948, 96]]<｜/box｜>\nDeepSeek API\n\n<｜ref｜>文本<｜/ref｜><｜box｜>[[52, 120, 948, 220]]<｜/box｜>\n正文内容"
+	if got := CleanOCROutput(dsRaw, true); got != "DeepSeek API\n\n正文内容" {
+		t.Fatalf("CleanOCROutput deepseek fullwidth layout = %q, want %q", got, "DeepSeek API\n\n正文内容")
+	}
+	dsInline := "<｜ref｜>Hello<｜/ref｜><｜box｜>[[1, 2, 3, 4]]<｜/box｜>"
+	if got := CleanOCROutput(dsInline, true); got != "Hello" {
+		t.Fatalf("CleanOCROutput deepseek fullwidth inline = %q, want Hello", got)
 	}
 }
 
@@ -629,7 +710,7 @@ func TestSetOCRProtocolPersistenceAndSanitize(t *testing.T) {
 	if err := c.SetOCRProtocol("invalid-proto"); err == nil {
 		t.Fatalf("expected error for invalid OCRProtocol")
 	}
-	for _, proto := range []OCRProtocol{OCRProtocolMistral, OCRProtocolZhipuLayout, OCRProtocolChat, OCRProtocolAuto} {
+	for _, proto := range []OCRProtocol{OCRProtocolMistral, OCRProtocolZhipuLayout, OCRProtocolDeepSeek, OCRProtocolChat, OCRProtocolAuto} {
 		if err := c.SetOCRProtocol(string(proto)); err != nil {
 			t.Fatalf("SetOCRProtocol(%q): %v", proto, err)
 		}
@@ -688,5 +769,270 @@ func TestOCRPreFlightAuthErrorNotMarkedSentAndSystemFallbackHistory(t *testing.T
 	}
 	if hist[0].Steps[0].Model == "system-ocr" {
 		t.Fatalf("AI pre-flight error after system OCR fallback must not be attributed to system-ocr: %+v", hist[0].Steps[0])
+	}
+}
+
+func TestRecognizeDeepSeekOCR(t *testing.T) {
+	// Verify endpoint resolution variants.
+	for _, tc := range []struct {
+		base, want string
+	}{
+		{"https://api.deepseek.com", "https://api.deepseek.com/v1/tools/ocr"},
+		{"https://api.deepseek.com/v1", "https://api.deepseek.com/v1/tools/ocr"},
+		{"https://api.deepseek.com/v1/chat/completions", "https://api.deepseek.com/v1/tools/ocr"},
+		{"https://api.deepseek.com/v1/tools/ocr", "https://api.deepseek.com/v1/tools/ocr"},
+	} {
+		if got := ocrEndpoint(tc.base, "/tools/ocr", "/v1/tools/ocr"); got != tc.want {
+			t.Fatalf("ocrEndpoint(%q) = %q, want %q", tc.base, got, tc.want)
+		}
+	}
+
+	var mode string
+	var gotPath, gotAuth, gotPurpose, gotFilename, gotFileCT string
+	var gotFieldKeys []string
+	var gotFileBytes []byte
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		if err := r.ParseMultipartForm(4 << 20); err != nil {
+			t.Errorf("ParseMultipartForm: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		gotFieldKeys = nil
+		for k := range r.MultipartForm.Value {
+			gotFieldKeys = append(gotFieldKeys, k)
+		}
+		for k := range r.MultipartForm.File {
+			gotFieldKeys = append(gotFieldKeys, k)
+		}
+		gotPurpose = r.FormValue("purpose")
+		fh := r.MultipartForm.File["file"]
+		if len(fh) == 1 {
+			gotFilename = fh[0].Filename
+			gotFileCT = fh[0].Header.Get("Content-Type")
+			f, err := fh[0].Open()
+			if err == nil {
+				gotFileBytes, _ = io.ReadAll(f)
+				_ = f.Close()
+			}
+		}
+		switch mode {
+		case "ok_keepalive":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("\n\n\n" + `{"id":"ocr-1","object":"ocr.result","created":1,"purpose":"text_recognition","page_count":2,"pages":[{"index":1,"text":"Second page"},{"index":0,"text":"<｜ref｜>标题<｜/ref｜><｜box｜>[[10,20,300,50]]<｜/box｜>\nFirst page"}]}`))
+		case "200_error":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("\n" + `{"error":{"message":"OCR did not finish in time","type":"gateway_timeout_error","code":"gateway_timeout_error"}}`))
+		case "http_402":
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = w.Write([]byte(`{"error":{"message":"Insufficient balance"}}`))
+		case "http_429":
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"error":{"message":"Too many concurrent OCR jobs"}}`))
+		}
+	}))
+	defer srv.Close()
+
+	// Verify tinyTestPNG is at least 64x64 for strict vision/OCR dimension checks.
+	cfgImg, err := png.DecodeConfig(bytes.NewReader(tinyTestPNG()))
+	if err != nil || cfgImg.Width < 64 || cfgImg.Height < 64 {
+		t.Fatalf("tinyTestPNG dimensions = %dx%d (err=%v), want >= 64x64", cfgImg.Width, cfgImg.Height, err)
+	}
+
+	c, err := OpenDataDir(t.TempDir(), newMemorySecrets(), Options{
+		HTTPClient:     srv.Client(),
+		DisableCatalog: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveProvider(Provider{
+		ID:      "ds",
+		Name:    "DeepSeek",
+		Kind:    KindDeepseek,
+		BaseURL: srv.URL + "/v1",
+		Model:   "deepseek-chat",
+	}, "sk-ds-test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSceneAssignments(
+		SceneTarget{ProviderID: "ds"},
+		SceneTarget{ProviderID: "ds", Model: "deepseek-ocr"},
+		SceneTarget{ProviderID: "ds"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetOCRProtocol(string(OCRProtocolDeepSeek)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetOCREngine(OCRAI); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Success with keep-alive leading newlines, out-of-order page indices, and fullwidth tag cleanup.
+	mode = "ok_keepalive"
+	text, err := c.RecognizeImage(context.Background(), tinyTestPNG())
+	if err != nil {
+		t.Fatalf("RecognizeImage deepseek: %v", err)
+	}
+	if text != "First page\n\nSecond page" {
+		t.Fatalf("RecognizeImage text = %q, want %q", text, "First page\n\nSecond page")
+	}
+	if gotPath != "/v1/tools/ocr" || gotAuth != "Bearer sk-ds-test" {
+		t.Fatalf("unexpected request path=%q auth=%q", gotPath, gotAuth)
+	}
+	if gotPurpose != "text_recognition" || gotFilename != "screenshot.png" || gotFileCT != "image/png" || !bytes.Equal(gotFileBytes, tinyTestPNG()) {
+		t.Fatalf("unexpected multipart fields: purpose=%q filename=%q ct=%q bytes=%d", gotPurpose, gotFilename, gotFileCT, len(gotFileBytes))
+	}
+	if len(gotFieldKeys) != 2 {
+		t.Fatalf("DeepSeek /v1/tools/ocr must send strictly 2 fields (purpose + file), got %v", gotFieldKeys)
+	}
+
+	// 2. 200-status {"error": ...} must return error, never empty success.
+	mode = "200_error"
+	if _, err := c.RecognizeImage(context.Background(), tinyTestPNG()); err == nil || !strings.Contains(err.Error(), "OCR did not finish in time") {
+		t.Fatalf("200-status error = %v, want timeout message", err)
+	}
+
+	// 3. HTTP 402 & 429 errors surface cleanly.
+	mode = "http_402"
+	if _, err := c.RecognizeImage(context.Background(), tinyTestPNG()); err == nil || !strings.Contains(err.Error(), "402") || !strings.Contains(err.Error(), "Insufficient balance") {
+		t.Fatalf("402 error = %v", err)
+	}
+	mode = "http_429"
+	if _, err := c.RecognizeImage(context.Background(), tinyTestPNG()); err == nil || !strings.Contains(err.Error(), "429") {
+		t.Fatalf("429 error = %v", err)
+	}
+
+	// 4. Core.TestProvider succeeds with empty Model when OCRProtocolDeepSeek is configured on the OCR provider.
+	mode = "ok_keepalive"
+	res, err := c.TestProvider(context.Background(), Provider{
+		ID:      "ds",
+		Kind:    KindDeepseek,
+		BaseURL: srv.URL + "/v1",
+		Model:   "",
+	}, "sk-ds-test")
+	if err != nil {
+		t.Fatalf("TestProvider deepseek empty model: %v", err)
+	}
+	if !strings.Contains(res.Text, "First page") {
+		t.Fatalf("TestProvider result = %q", res.Text)
+	}
+}
+
+func TestDedicatedOCRTemperatureZero(t *testing.T) {
+	var seenTemps []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		if v, ok := body["temperature"]; ok {
+			b, _ := json.Marshal(v)
+			seenTemps = append(seenTemps, string(b))
+		} else {
+			seenTemps = append(seenTemps, "<omitted>")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"recognized"}}]}`))
+	}))
+	defer srv.Close()
+
+	c, err := OpenDataDir(t.TempDir(), newMemorySecrets(), Options{
+		HTTPClient:     srv.Client(),
+		DisableCatalog: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Dedicated local OCR -> temperature: 0
+	if _, err := c.engine.recognizeImage(context.Background(), Provider{
+		ID: "ollama", Kind: KindOllama, BaseURL: srv.URL + "/v1", Model: "glm-ocr:latest",
+	}, "", OCRProtocolAuto, "", tinyTestPNG(), "ocr", nil, nil); err != nil {
+		t.Fatalf("dedicated ocr: %v", err)
+	}
+	// Dedicated cloud Qwen OCR -> temperature: 0
+	if _, err := c.engine.recognizeImage(context.Background(), Provider{
+		ID: "qwen", Kind: KindQwen, BaseURL: srv.URL + "/v1", Model: "qwen-vl-ocr-latest",
+	}, "sk-qwen", OCRProtocolAuto, "", tinyTestPNG(), "ocr", nil, nil); err != nil {
+		t.Fatalf("qwen ocr: %v", err)
+	}
+	// General multimodal vision model -> temperature omitted
+	if _, err := c.engine.recognizeImage(context.Background(), Provider{
+		ID: "openai", Kind: KindOpenAI, BaseURL: srv.URL + "/v1", Model: "gpt-4o-mini",
+	}, "sk-openai", OCRProtocolAuto, "", tinyTestPNG(), "ocr", nil, nil); err != nil {
+		t.Fatalf("general vision: %v", err)
+	}
+	// Normal text chat -> temperature omitted
+	if _, err := c.engine.runWithProvider(context.Background(), Provider{
+		ID: "openai", Kind: KindOpenAI, BaseURL: srv.URL + "/v1", Model: "gpt-4o-mini",
+	}, "sk-openai", "sys", "hello", nil, "translate", nil); err != nil {
+		t.Fatalf("text chat: %v", err)
+	}
+	want := []string{"0", "0", "<omitted>", "<omitted>"}
+	if len(seenTemps) != len(want) {
+		t.Fatalf("seenTemps = %v, want %v", seenTemps, want)
+	}
+	for i := range want {
+		if seenTemps[i] != want[i] {
+			t.Fatalf("seenTemps[%d] = %q, want %q (all=%v)", i, seenTemps[i], want[i], seenTemps)
+		}
+	}
+}
+
+func TestRecommendedOCRModelsQwenAndDeepSeek(t *testing.T) {
+	ds := RecommendedOCRModels(KindDeepseek, "", "https://api.deepseek.com/v1")
+	if len(ds) != 1 || ds[0].ID != "deepseek-ocr" || !ds[0].OCR {
+		t.Fatalf("DeepSeek recommendations = %+v", ds)
+	}
+	qw := RecommendedOCRModels(KindQwen, "", "https://dashscope.aliyuncs.com/compatible-mode/v1")
+	if len(qw) < 2 || qw[0].ID != "qwen-vl-ocr-latest" || qw[1].ID != "qwen-vl-ocr" {
+		t.Fatalf("Qwen recommendations = %+v", qw)
+	}
+	// Custom relays, Magpie, OpenRouter, and Ollama must not receive cloud-only recommendations.
+	for _, tc := range []struct{ kind, cid, base string }{
+		{KindDeepseek, "", "https://relay.example.com/v1"},
+		{KindQwen, "", "https://relay.example.com/v1"},
+		{KindMagpie, "", "http://127.0.0.1:3425/v1"},
+		{KindOpenRouter, "", "https://openrouter.ai/api/v1"},
+		{KindOllama, "ollama", "http://127.0.0.1:11434/v1"},
+	} {
+		if got := RecommendedOCRModels(tc.kind, tc.cid, tc.base); len(got) != 0 {
+			t.Fatalf("RecommendedOCRModels(%q, %q, %q) = %+v, want empty", tc.kind, tc.cid, tc.base, got)
+		}
+	}
+}
+
+func TestPickDefaultOCRModelAndFindLocalOCRCandidate(t *testing.T) {
+	models := []ModelOption{
+		{ID: "qwen3:8b"},
+		{ID: "olmocr-7b", OCR: true},
+		{ID: "deepseek-ocr:3b", OCR: true},
+		{ID: "glm-ocr:latest", OCR: true},
+	}
+	if got := PickDefaultOCRModel(models); got != "glm-ocr:latest" {
+		t.Fatalf("PickDefaultOCRModel = %q, want glm-ocr:latest", got)
+	}
+	if got := PickDefaultOCRModel([]ModelOption{{ID: "qwen3:8b"}, {ID: "llava:7b", Images: true}}); got != "" {
+		t.Fatalf("PickDefaultOCRModel chat/vision only = %q, want empty", got)
+	}
+
+	// Magpie must be strictly ignored even if it advertises glm-ocr; Ollama is picked.
+	gws := []LocalGateway{
+		{Kind: KindMagpie, ID: KindMagpie, Name: "Magpie", BaseURL: "http://127.0.0.1:3425/v1", Models: []ModelOption{{ID: "glm-ocr", OCR: true}}},
+		{Kind: KindOllama, ID: KindOllama, CatalogID: "ollama", Name: "Ollama", BaseURL: "http://127.0.0.1:11434/v1", Models: []ModelOption{{ID: "qwen3:8b"}, {ID: "deepseek-ocr:latest", OCR: true}}},
+		{Kind: KindLMStudio, ID: KindLMStudio, CatalogID: "lmstudio", Name: "LM Studio", BaseURL: "http://127.0.0.1:1234/v1", Models: []ModelOption{{ID: "glm-ocr", OCR: true}}},
+	}
+	cand, ok := FindLocalOCRCandidate(gws)
+	if !ok || cand.Gateway.Kind != KindOllama || cand.Model != "deepseek-ocr:latest" {
+		t.Fatalf("FindLocalOCRCandidate = (%+v, %v), want Ollama deepseek-ocr:latest", cand, ok)
+	}
+	// Non-loopback Ollama must also be ignored.
+	if _, ok := FindLocalOCRCandidate([]LocalGateway{
+		{Kind: KindOllama, BaseURL: "http://192.168.1.50:11434/v1", Models: []ModelOption{{ID: "glm-ocr", OCR: true}}},
+	}); ok {
+		t.Fatalf("non-loopback Ollama must not be returned as on-device local OCR candidate")
 	}
 }

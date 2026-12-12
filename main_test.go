@@ -2197,3 +2197,159 @@ func TestSettingsDedicatedOCRSceneAndProtocol(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
+	cfg := testConfig()
+	cfg.OCREngine = ocrSystem
+	cfg.OCRProtocol = string(core.OCRProtocolDeepSeek)
+	cfg.Providers = append(cfg.Providers,
+		provider{
+			ID:      "deepseek",
+			Name:    "DeepSeek",
+			Kind:    kindDeepseek,
+			BaseURL: "https://api.deepseek.com/v1",
+			Model:   "deepseek-chat",
+		},
+		provider{
+			ID:      "qwen",
+			Name:    "通义千问",
+			Kind:    kindQwen,
+			BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+			Model:   "qwen3.8-flash",
+		},
+	)
+	cfg.TextProvider = "openai"
+	cfg.OCRProvider = "deepseek"
+
+	h, tt := settingsHarness(t, cfg, newSecrets(
+		"provider.openai", "sk-openai",
+		"provider.deepseek", "sk-ds",
+		"provider.qwen", "sk-qwen",
+	))
+	st := h.a.settings
+
+	if err := tt.Click("服务商与模型"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+
+	// 1. DeepSeek & Qwen curated OCR models appear at top of OCR scene picker.
+	dsOCR := st.knownModelsForScene("deepseek", "ocr", false)
+	if len(dsOCR) == 0 || dsOCR[0].ID != "deepseek-ocr" || !dsOCR[0].OCR {
+		t.Fatalf("expected deepseek-ocr first for DeepSeek OCR scene, got %+v", dsOCR)
+	}
+	qwenOCR := st.knownModelsForScene("qwen", "ocr", false)
+	if len(qwenOCR) == 0 || qwenOCR[0].ID != "qwen-vl-ocr-latest" || !qwenOCR[0].OCR {
+		t.Fatalf("expected qwen-vl-ocr-latest first for Qwen OCR scene, got %+v", qwenOCR)
+	}
+
+	// 2. DeepSeek OCR protocol renders /v1/tools/ocr and survives locale switching.
+	if !tt.HasText("手动指定协议：通用多模态视觉模型 · /v1/tools/ocr") {
+		t.Fatalf("expected /v1/tools/ocr caption, got %q", tt.Texts())
+	}
+	tt.SetLocale("en")
+	tt.Frame()
+	if got := h.a.config().OCRProtocol; got != string(core.OCRProtocolDeepSeek) {
+		t.Fatalf("locale switch to en clobbered deepseek OCRProtocol: got %q", got)
+	}
+	if !tt.HasText("Manual protocol: multimodal vision model · /v1/tools/ocr") {
+		t.Fatalf("expected english /v1/tools/ocr caption, got %q", tt.Texts())
+	}
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// 3. Simulated local Ollama discovery with glm-ocr:latest shows 1-click local OCR banner.
+	st.localGateways.Set([]localGateway{{
+		Kind:      kindOllama,
+		ID:        kindOllama,
+		CatalogID: "ollama",
+		Name:      "Ollama",
+		BaseURL:   "http://127.0.0.1:11434/v1",
+		Models: []modelOption{
+			{ID: "qwen3:8b", Label: "qwen3:8b"},
+			{ID: "glm-ocr:latest", Label: "glm-ocr:latest", Images: true, OCR: true},
+		},
+	}})
+	tt.Frame()
+	if !tt.HasText("检测到本机 Ollama 已安装专用 OCR：glm-ocr:latest") {
+		t.Fatalf("missing 1-click local OCR banner: %q", tt.Texts())
+	}
+	if !tt.HasText("2 个可用模型（含本地 OCR）· 免填 API Key") {
+		t.Fatalf("missing local gateway OCR meta text: %q", tt.Texts())
+	}
+
+	// Clicking "设为截图识别" saves Ollama, keeps TextProvider=openai, switches OCR scene & engine, resets cloud protocol, hides banner.
+	if err := tt.Click("设为截图识别"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	after := h.a.config()
+	if after.TextProvider != "openai" {
+		t.Fatalf("applyLocalOCR altered TextProvider = %q, want openai", after.TextProvider)
+	}
+	if after.OCRModel != "glm-ocr:latest" {
+		t.Fatalf("OCRModel = %q, want glm-ocr:latest", after.OCRModel)
+	}
+	ocrProv, ok := after.ProviderExact(after.OCRProvider)
+	if !ok || ocrProv.Kind != kindOllama {
+		t.Fatalf("OCRProvider = %q (%+v), want saved Ollama provider", after.OCRProvider, ocrProv)
+	}
+	if after.OCRProtocol != string(core.OCRProtocolAuto) {
+		t.Fatalf("OCRProtocol = %q, want auto after switching from cloud-only deepseek protocol", after.OCRProtocol)
+	}
+	if after.OCREngine != ocrAI {
+		t.Fatalf("OCREngine = %q, want ai", after.OCREngine)
+	}
+	if tt.HasText("设为截图识别") {
+		t.Fatalf("local OCR banner should hide once local dedicated OCR is active")
+	}
+
+	// 4. Switching Ollama to only chat models shows quiet install hint and copy command works.
+	st.localGateways.Set(nil)
+	st.cacheProviderModels(ocrProv.ID, []modelOption{{ID: "qwen3:8b", Label: "qwen3:8b"}})
+	if err := h.a.kernel.SetSceneAssignments(
+		core.SceneTarget{ProviderID: after.TextProvider, Model: after.TextModel},
+		core.SceneTarget{ProviderID: ocrProv.ID, Model: "qwen3:8b"},
+		core.SceneTarget{ProviderID: after.TemplateProvider, Model: after.TemplateModel},
+	); err != nil {
+		t.Fatal(err)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	if !tt.HasText("提示：运行 ollama pull glm-ocr（约 1.8 GB）即可启用高精度本机离线 OCR。") {
+		t.Fatalf("missing ollama pull hint: %q", tt.Texts())
+	}
+	if err := tt.Click("复制命令"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := h.clip.ReadText(); got != "ollama pull glm-ocr" {
+		t.Fatalf("clipboard = %q, want ollama pull glm-ocr", got)
+	}
+
+	// 5. Onboarding prioritizes non-OCR chat models ahead of dedicated OCR models and labels OCR models with OCR.
+	o := &onboarding{
+		catalogID: ui.NewSignal(""),
+		models: ui.NewSignalFunc([]modelOption{
+			{ID: "deepseek-ocr:latest", Label: "deepseek-ocr:latest", Images: true, OCR: true},
+			{ID: "glm-ocr:latest", Label: "glm-ocr:latest", Images: true, OCR: true},
+			{ID: "qwen3:8b", Label: "qwen3:8b"},
+			{ID: "llama3.2:3b", Label: "llama3.2:3b"},
+		}, nil),
+	}
+	choices := h.a.onboardingModelChoices(o, kindOllama)
+	if len(choices) != 3 || choices[0].id != "qwen3:8b" || choices[1].id != "llama3.2:3b" || choices[2].id != "deepseek-ocr:latest" {
+		t.Fatalf("onboardingModelChoices = %+v, want chat models before dedicated OCR", choices)
+	}
+	if choices[2].caption != locales.ProvidersTagOCR() {
+		t.Fatalf("dedicated OCR model caption = %q, want %q", choices[2].caption, locales.ProvidersTagOCR())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
