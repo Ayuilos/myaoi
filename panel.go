@@ -337,9 +337,11 @@ type panel struct {
 	targetLangs *ui.Signal[[]string]
 	// style is the rewrite chosen, an index of rewriteStyles, or
 	// len(rewriteStyles) for the user's own instruction in custom.
-	style  *ui.Signal[int]
-	custom *ui.Signal[string]
-	busy   *ui.Signal[bool]
+	style    *ui.Signal[int]
+	custom   *ui.Signal[string]
+	busy     *ui.Signal[bool]
+	runKey   *ui.Signal[string]
+	hereBusy *ui.Memo[bool]
 	// fromSelection says the input is the selection of another app, which
 	// the result can replace.
 	fromSelection *ui.Signal[bool]
@@ -426,7 +428,7 @@ func newPanel(cfg config) *panel {
 		copied: ui.NewSignal(false), err: ui.NewSignal(""), status: ui.NewSignal(""),
 		mode: ui.NewSignal(0), target: ui.NewSignal(cfg.TargetLang),
 		targetLangs: ui.NewSignalFunc(cfg.AllTargetLanguages(), slices.Equal),
-		style:       ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false),
+		style:       ui.NewSignal(0), custom: ui.NewSignal(""), busy: ui.NewSignal(false), runKey: ui.NewSignal(""),
 		fromSelection: ui.NewSignal(false), sourceOpen: ui.NewSignal(false), axMissing: ui.NewSignal(false),
 		template: ui.NewSignal(""), query: ui.NewSignal(""), chosen: ui.NewSignal(""),
 		templates:         ui.NewSignalFunc(allTemplates(cfg.Templates), nil),
@@ -898,6 +900,9 @@ func (p *panel) moveOutputKey(oldKey, newKey string) {
 	if oldKey == newKey {
 		return
 	}
+	if p.runKey.Peek() == oldKey {
+		p.runKey.Set(newKey)
+	}
 	p.outputs.Update(func(m map[string]output) map[string]output {
 		n := make(map[string]output, len(m)+1)
 		for k, v := range m {
@@ -1089,6 +1094,7 @@ func (p *panel) startOCRForSlot(slotID string) {
 	}
 	p.input.Set("")
 	p.fromSelection.Set(false)
+	p.runKey.Set(p.keyPeek())
 	p.busy.Set(true)
 	p.status.Set(locales.PanelStatusRecognizing())
 	p.saveActiveSession()
@@ -1379,6 +1385,9 @@ func (a *app) panelView() {
 		}
 		return o.text
 	})
+	p.hereBusy = ui.NewMemo(func() bool {
+		return p.busy.Get() && p.runKey.Get() == p.key()
+	})
 	p.resultLabel = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].label })
 	p.maskedCount = ui.NewMemo(func() int { return p.outputs.Get()[p.key()].maskedCount })
 	p.maskedItems = ui.NewMemoFunc(func() []core.PrivacyMaskItem { return p.outputs.Get()[p.key()].maskedItems }, privacyItemsEqual)
@@ -1440,7 +1449,7 @@ func (a *app) panelView() {
 	}
 	p.measure = m
 	workingPeek := func() bool {
-		if p.result.Peek() != "" || p.busy.Peek() {
+		if p.result.Peek() != "" || p.hereBusy.Peek() {
 			return true
 		}
 		o := p.outputs.Peek()[p.keyPeek()]
@@ -1463,7 +1472,7 @@ func (a *app) panelView() {
 		_ = p.historyOpen.Get()
 		_ = p.listShown()
 		_ = p.result.Get()
-		_ = p.busy.Get()
+		_ = p.hereBusy.Get()
 		_ = p.outputs.Get()[p.key()]
 		_ = p.branchIDs.Get()
 		_ = p.parallelLayout.Get()
@@ -1577,7 +1586,7 @@ func (a *app) panelView() {
 			ui.Show(p.listShown, a.templateListView, a.workView)
 			ui.Divider().Ref(&dividerEl).Style(s.NoShrink(true))
 			attachSilkRailOver(dividerEl, func() bool {
-				return computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Footer
+				return computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Footer
 			}, func(r ui.Rect) ui.Rect {
 				return ui.Rect{X: r.X + 14, Y: r.Y, W: max(r.W-28, 0), H: max(r.H, 1.5)}
 			}, 0.32, true, p.motionEpoch)
@@ -1591,7 +1600,7 @@ func (a *app) panelView() {
 		})
 	})
 	attachSilkRailOver(rootEl, func() bool {
-		return computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Top
+		return computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Top
 	}, func(r ui.Rect) ui.Rect {
 		return ui.Rect{X: r.X + 16, Y: r.Y, W: max(r.W-32, 0), H: 2}
 	}, 0.34, false, p.motionEpoch)
@@ -2013,7 +2022,7 @@ func (a *app) workView() {
 	p := a.panel
 	c := ui.Current()
 	working := func() bool {
-		if p.result.Get() != "" || p.busy.Get() {
+		if p.result.Get() != "" || p.hereBusy.Get() {
 			return true
 		}
 		o := p.outputs.Get()[p.key()]
@@ -2264,11 +2273,16 @@ func (a *app) resultView() {
 	var resultTopEl ui.Element
 	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
 		ui.Row().Style(resultHead).Children(func() {
-			ui.Show(p.busy, func() { liveDotView(p.motionEpoch) })
+			ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch) })
 			ui.Text(p.resultLabel).Style(resultLabel)
-			shimmerStatusView(p.status.Get, p.busy.Get, p.motionEpoch)
+			shimmerStatusView(func() string {
+				if p.busy.Get() && !p.hereBusy.Get() {
+					return ""
+				}
+				return p.status.Get()
+			}, p.hereBusy.Get, p.motionEpoch)
 			ui.Show(func() bool {
-				return !p.busy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
+				return !p.hereBusy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
 			}, func() {
 				privacyChipText := func() string {
 					if p.sentImageToAI.Get() {
@@ -2325,7 +2339,7 @@ func (a *app) resultView() {
 					}
 				})
 			})
-			ui.Show(p.busy, func() {
+			ui.Show(p.hereBusy, func() {
 				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
 			})
 		})
@@ -2546,38 +2560,64 @@ func (a *app) stepProgressView() {
 	})
 }
 
+type resultBodyKind uint8
+
+const (
+	resultBodyEllipsis resultBodyKind = iota
+	resultBodyTTFT
+	resultBodyText
+	resultBodyMaskedInput
+	resultBodyPrivacyRestored
+	resultBodyError
+	resultBodySkipped
+)
+
+type resultBodyKey struct {
+	kind      resultBodyKind
+	fontSize  int
+	streaming bool
+}
+
 func (a *app) singleResultView() {
 	p := a.panel
 	var innerEl ui.Element
 	ui.ScrollView().Style(resultBox).Children(func() {
 		ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
-			ui.Dynamic(func() {
-				fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
-				if p.privacyShowMasked.Get() {
-					if maskedIn := strings.TrimSpace(p.maskedInput.Get()); maskedIn != "" {
-						renderRedactedRichText(maskedIn, fs)
-						return
-					}
+			ui.DynamicOn(func() resultBodyKey {
+				fsIdx := min(max(p.fontSize.Get(), 0), 2)
+				busy := p.hereBusy.Get()
+				if p.privacyShowMasked.Get() && strings.TrimSpace(p.maskedInput.Get()) != "" {
+					return resultBodyKey{kind: resultBodyMaskedInput, fontSize: fsIdx}
 				}
-				r := p.result.Get()
-				busy := p.busy.Get()
-				if r == "" {
+				hasText := p.result.Get() != ""
+				if !hasText {
 					if busy {
-						ttftSkeletonView(p.motionEpoch)
-						return
+						return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 					}
+					return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
+				}
+				if !busy && len(p.maskedItems.Get()) > 0 {
+					return resultBodyKey{kind: resultBodyPrivacyRestored, fontSize: fsIdx}
+				}
+				return resultBodyKey{kind: resultBodyText, fontSize: fsIdx, streaming: busy}
+			}, func(k resultBodyKey) {
+				fs := resultFontSizes[k.fontSize]
+				switch k.kind {
+				case resultBodyMaskedInput:
+					ui.Dynamic(func() {
+						renderRedactedRichText(strings.TrimSpace(p.maskedInput.Get()), fs)
+					})
+				case resultBodyTTFT:
+					ttftSkeletonView(p.motionEpoch, p.glassActive)
+				case resultBodyPrivacyRestored:
+					ui.Dynamic(func() {
+						renderRestoredPrivacyText(p.result.Get(), p.maskedItems.Get(), fs)
+					})
+				case resultBodyText:
+					streamingResultText(p.result.Get, fs, k.streaming, p.motionEpoch)
+				default:
 					ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
-					return
 				}
-				// Keep plain Text during streaming for smooth frame rate; apply inline
-				// pale-cyan + dotted-underline highlights once streaming completes.
-				if !busy {
-					if items := p.maskedItems.Get(); len(items) > 0 {
-						renderRestoredPrivacyText(r, items, fs)
-						return
-					}
-				}
-				streamingResultText(r, fs, busy, p.motionEpoch)
 			})
 		})
 	})
@@ -2623,7 +2663,7 @@ func (a *app) parallelResultView() {
 						}
 					})
 					chipSilkRailBox(func() bool {
-						pl := computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
+						pl := computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
 						b, _, ok := p.branchAt(stepID)
 						return pl.TabChips && ok && b.status == "running"
 					}, p.motionEpoch)
@@ -2696,7 +2736,7 @@ func (a *app) parallelSplitView() {
 			})).Children(func() {
 				ui.Row().Ref(&headEl).Style(branchHead).Children(func() {
 					ui.Show(func() bool {
-						busy := p.busy.Get()
+						busy := p.hereBusy.Get()
 						b, _, ok := p.branchAt(stepID)
 						return busy && ok && b.status == "running"
 					}, func() { liveDotView(p.motionEpoch) })
@@ -2736,50 +2776,74 @@ func (a *app) parallelSplitView() {
 						}
 					})
 				})
+				branchText := ui.NewMemo(func() string {
+					b, _, ok := p.branchAt(stepID)
+					if !ok {
+						return ""
+					}
+					return b.text
+				})
+				branchErr := ui.NewMemo(func() string {
+					b, _, ok := p.branchAt(stepID)
+					if !ok {
+						return ""
+					}
+					return b.errText
+				})
 				ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
 					ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
-						ui.Dynamic(func() {
+						ui.DynamicOn(func() resultBodyKey {
+							fsIdx := min(max(p.fontSize.Get(), 0), 2)
 							b, _, ok := p.branchAt(stepID)
-							fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
 							if !ok {
-								ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
-								return
+								return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 							}
 							if b.errText != "" {
-								ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
-								return
+								return resultBodyKey{kind: resultBodyError, fontSize: fsIdx}
 							}
-							busy := p.busy.Get()
-							branchRunning := busy && ok && b.status == "running"
+							busy := p.hereBusy.Get()
+							branchRunning := busy && b.status == "running"
 							if b.text != "" {
-								if !busy {
-									if items := p.maskedItems.Get(); len(items) > 0 {
-										renderRestoredPrivacyText(b.text, items, fs)
-										return
-									}
+								if !busy && len(p.maskedItems.Get()) > 0 {
+									return resultBodyKey{kind: resultBodyPrivacyRestored, fontSize: fsIdx}
 								}
-								streamingResultText(b.text, fs, branchRunning, p.motionEpoch)
-								return
+								return resultBodyKey{kind: resultBodyText, fontSize: fsIdx, streaming: branchRunning}
 							}
 							if b.status == "skipped" {
-								ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
-								return
+								return resultBodyKey{kind: resultBodySkipped, fontSize: fsIdx}
 							}
 							if branchRunning {
-								ttftSkeletonView(p.motionEpoch)
-								return
+								return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 							}
-							ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
+						}, func(k resultBodyKey) {
+							fs := resultFontSizes[k.fontSize]
+							switch k.kind {
+							case resultBodyError:
+								ui.Text(func() string { return locales.PanelErrorPrefix(branchErr.Get()) }).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
+							case resultBodyPrivacyRestored:
+								ui.Dynamic(func() {
+									renderRestoredPrivacyText(branchText.Get(), p.maskedItems.Get(), fs)
+								})
+							case resultBodyText:
+								streamingResultText(branchText.Get, fs, k.streaming, p.motionEpoch)
+							case resultBodySkipped:
+								ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							case resultBodyTTFT:
+								ttftSkeletonView(p.motionEpoch, p.glassActive)
+							default:
+								ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+							}
 						})
 					})
 				})
 			})
 			attachSilkRailOver(cardEl, func() bool {
-				pl := computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
+				pl := computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
 				b, _, ok := p.branchAt(stepID)
 				return pl.SplitCards && ok && b.status == "running"
 			}, func(r ui.Rect) ui.Rect {
-				return ui.Rect{X: r.X + 10, Y: r.Y + r.H - 2, W: max(r.W-20, 0), H: 2}
+				return ui.Rect{X: r.X + 12, Y: r.Y + r.H - 4, W: max(r.W-24, 0), H: 2}
 			}, 0.42, true, p.motionEpoch)
 			if p.measure != nil {
 				headSize := headEl.Size()
@@ -2801,42 +2865,68 @@ func (a *app) parallelSplitView() {
 func (a *app) parallelTabsView() {
 	p := a.panel
 	var innerEl ui.Element
+	activeBranchText := ui.NewMemo(func() string {
+		o := p.outputs.Get()[p.key()]
+		if len(o.branches) == 0 {
+			return ""
+		}
+		idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+		return o.branches[idx].text
+	})
+	activeBranchErr := ui.NewMemo(func() string {
+		o := p.outputs.Get()[p.key()]
+		if len(o.branches) == 0 {
+			return ""
+		}
+		idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+		return o.branches[idx].errText
+	})
 	ui.ScrollView().Style(resultBox).Children(func() {
 		ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
-			ui.Dynamic(func() {
+			ui.DynamicOn(func() resultBodyKey {
 				o := p.outputs.Get()[p.key()]
-				fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
+				fsIdx := min(max(p.fontSize.Get(), 0), 2)
 				if len(o.branches) == 0 {
-					ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
-					return
+					return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 				}
 				idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
 				b := o.branches[idx]
 				if b.errText != "" {
-					ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
-					return
+					return resultBodyKey{kind: resultBodyError, fontSize: fsIdx}
 				}
-				busy := p.busy.Get()
+				busy := p.hereBusy.Get()
 				branchRunning := busy && b.status == "running"
 				if b.text != "" {
-					if !busy {
-						if items := p.maskedItems.Get(); len(items) > 0 {
-							renderRestoredPrivacyText(b.text, items, fs)
-							return
-						}
+					if !busy && len(p.maskedItems.Get()) > 0 {
+						return resultBodyKey{kind: resultBodyPrivacyRestored, fontSize: fsIdx}
 					}
-					streamingResultText(b.text, fs, branchRunning, p.motionEpoch)
-					return
+					return resultBodyKey{kind: resultBodyText, fontSize: fsIdx, streaming: branchRunning}
 				}
 				if b.status == "skipped" {
-					ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
-					return
+					return resultBodyKey{kind: resultBodySkipped, fontSize: fsIdx}
 				}
 				if branchRunning {
-					ttftSkeletonView(p.motionEpoch)
-					return
+					return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 				}
-				ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
+			}, func(k resultBodyKey) {
+				fs := resultFontSizes[k.fontSize]
+				switch k.kind {
+				case resultBodyError:
+					ui.Text(func() string { return locales.PanelErrorPrefix(activeBranchErr.Get()) }).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
+				case resultBodyPrivacyRestored:
+					ui.Dynamic(func() {
+						renderRestoredPrivacyText(activeBranchText.Get(), p.maskedItems.Get(), fs)
+					})
+				case resultBodyText:
+					streamingResultText(activeBranchText.Get, fs, k.streaming, p.motionEpoch)
+				case resultBodySkipped:
+					ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				case resultBodyTTFT:
+					ttftSkeletonView(p.motionEpoch, p.glassActive)
+				default:
+					ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				}
 			})
 		})
 	})
@@ -2935,7 +3025,7 @@ func (a *app) footerView() {
 	p := a.panel
 	c := ui.Current()
 	isIdleEmpty := func() bool {
-		if p.listShown() || p.result.Get() != "" || p.busy.Get() || strings.TrimSpace(p.input.Get()) != "" {
+		if p.listShown() || p.result.Get() != "" || p.hereBusy.Get() || strings.TrimSpace(p.input.Get()) != "" {
 			return false
 		}
 		o := p.outputs.Get()[p.key()]
@@ -3390,6 +3480,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 	} else {
 		p.status.Set(locales.PanelStatusGenerating())
 	}
+	p.runKey.Set(activeKey)
 	p.busy.Set(true)
 	p.sourceOpen.Set(false)
 	post := p.post
@@ -3556,6 +3647,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				return
 			}
 			p.busy.Set(false)
+			p.runKey.Set("")
 			p.cancel = nil
 			if len(res.MaskedItems) > 0 || res.MaskedCount > 0 || res.MaskedInput != "" || res.SentImageToAI {
 				p.updateOutput(activeKey, func(o output) output {
@@ -3574,10 +3666,27 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 					return o
 				})
 			}
+			clearRunningStatuses := func(nextStatus string) {
+				p.updateOutput(activeKey, func(o output) output {
+					for i := range o.steps {
+						if o.steps[i].status == "running" {
+							o.steps[i].status = nextStatus
+						}
+					}
+					for i := range o.branches {
+						if o.branches[i].status == "running" {
+							o.branches[i].status = nextStatus
+						}
+					}
+					return o
+				})
+			}
 			switch {
 			case errors.Is(err, context.Canceled):
+				clearRunningStatuses("")
 				p.status.Set(locales.PanelStatusStopped())
 			case err != nil:
+				clearRunningStatuses("error")
 				p.status.Set("")
 				if errors.Is(err, core.ErrEmptyOCR) {
 					p.err.Set(localizeCoreError(core.ErrEmptyOCR))

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"image"
 	"math"
 	"slices"
 	"strings"
@@ -1171,6 +1172,9 @@ func TestPanelProgressiveHeightStreaming(t *testing.T) {
 	hLong := a.lastPanelHeight
 
 	t.Logf("streaming heights: start=%d h1=%d h4=%d h10=%d hLong=%d", hStart, h1, h4, h10, hLong)
+	if hStart > h1 {
+		t.Fatalf("TTFT height shrank on first token: hStart=%d > h1=%d", hStart, h1)
+	}
 	if !(h1 < h4 && h4 < h10 && h10 <= panelHeight) {
 		t.Fatalf("expected monotonic progressive growth: h1=%d h4=%d h10=%d (max=%d)", h1, h4, h10, panelHeight)
 	}
@@ -1724,56 +1728,107 @@ func TestPanelSilkRailMathAndPlacement(t *testing.T) {
 		}
 	}
 
-	// 2. Single-peak monotonic 5-stop gradient in both Light and Dark modes.
-	for _, dark := range []bool{false, true} {
-		stops := silkRailStops(dark, 1)
+	// 2. Single-peak monotonic 5-stop gradient with exact non-squared alphas in Light and Dark modes.
+	approxAlpha := func(got, want uint8) bool {
+		diff := int(got) - int(want)
+		return diff >= -1 && diff <= 1
+	}
+	for _, tc := range []struct {
+		dark      bool
+		scale     float32
+		wantEdgeA uint8
+		wantPeakA uint8
+	}{
+		{false, 1.0, 46, 235},
+		{false, 0.72, 33, 169},
+		{true, 1.0, 56, 245},
+		{true, 0.72, 40, 176},
+	} {
+		stops := silkRailStops(tc.dark, tc.scale)
 		if len(stops) != 5 {
-			t.Fatalf("dark=%v stops len = %d, want 5", dark, len(stops))
+			t.Fatalf("dark=%v stops len = %d, want 5", tc.dark, len(stops))
 		}
 		wantAt := []float32{0, 0.22, 0.50, 0.78, 1}
 		for i, want := range wantAt {
 			if stops[i].At != want {
-				t.Fatalf("dark=%v stop[%d].At = %v, want %v", dark, i, stops[i].At, want)
+				t.Fatalf("dark=%v stop[%d].At = %v, want %v", tc.dark, i, stops[i].At, want)
 			}
 		}
 		if stops[0].Color.A != 0 || stops[4].Color.A != 0 {
-			t.Fatalf("dark=%v end stops must be transparent: start=%d end=%d", dark, stops[0].Color.A, stops[4].Color.A)
+			t.Fatalf("dark=%v end stops must be transparent: start=%d end=%d", tc.dark, stops[0].Color.A, stops[4].Color.A)
 		}
 		if stops[1].Color.A != stops[3].Color.A {
-			t.Fatalf("dark=%v shoulders must be symmetric: %d vs %d", dark, stops[1].Color.A, stops[3].Color.A)
+			t.Fatalf("dark=%v shoulders must be symmetric: %d vs %d", tc.dark, stops[1].Color.A, stops[3].Color.A)
 		}
-		if !(stops[2].Color.A > stops[1].Color.A && stops[1].Color.A > 0) {
-			t.Fatalf("dark=%v stops must form a single peak at 0.50: edge=%d peak=%d", dark, stops[1].Color.A, stops[2].Color.A)
+		if !approxAlpha(stops[1].Color.A, tc.wantEdgeA) || !approxAlpha(stops[2].Color.A, tc.wantPeakA) {
+			t.Fatalf("dark=%v scale=%.2f alphas = (edge=%d, peak=%d), want (~%d, ~%d)",
+				tc.dark, tc.scale, stops[1].Color.A, stops[2].Color.A, tc.wantEdgeA, tc.wantPeakA)
 		}
 	}
 
-	// 3. Global top + localized opposing placement matrix.
+	// 3. Global top + localized opposing placement matrix (including background-busy slot isolation).
 	cases := []struct {
 		name           string
-		busy           bool
+		globalBusy     bool
+		localBusy      bool
 		listShown      bool
 		branchCount    int
 		parallelLayout int
 		want           panelRailPlacement
 	}{
-		{"idle", false, false, 0, 0, panelRailPlacement{}},
-		{"busy_list", true, true, 0, 0, panelRailPlacement{Top: true}},
-		{"single_stream_0", true, false, 0, 0, panelRailPlacement{Top: true, Footer: true}},
-		{"single_stream_1", true, false, 1, 0, panelRailPlacement{Top: true, Footer: true}},
-		{"parallel_2_split", true, false, 2, 0, panelRailPlacement{Top: true, SplitCards: true}},
-		{"parallel_2_tabs", true, false, 2, 1, panelRailPlacement{Top: true, TabChips: true}},
-		{"parallel_3_tabs", true, false, 3, 0, panelRailPlacement{Top: true, TabChips: true}},
+		{"idle", false, false, false, 0, 0, panelRailPlacement{}},
+		{"busy_other_slot", true, false, false, 0, 0, panelRailPlacement{Top: true}},
+		{"busy_other_slot_parallel", true, false, false, 2, 0, panelRailPlacement{Top: true}},
+		{"busy_list", true, true, true, 0, 0, panelRailPlacement{Top: true}},
+		{"single_stream_0", true, true, false, 0, 0, panelRailPlacement{Top: true, Footer: true}},
+		{"single_stream_1", true, true, false, 1, 0, panelRailPlacement{Top: true, Footer: true}},
+		{"parallel_2_split", true, true, false, 2, 0, panelRailPlacement{Top: true, SplitCards: true}},
+		{"parallel_2_tabs", true, true, false, 2, 1, panelRailPlacement{Top: true, TabChips: true}},
+		{"parallel_3_tabs", true, true, false, 3, 0, panelRailPlacement{Top: true, TabChips: true}},
 	}
 	for _, tc := range cases {
-		got := computePanelRailPlacement(tc.busy, tc.listShown, tc.branchCount, tc.parallelLayout)
+		got := computePanelRailPlacement(tc.globalBusy, tc.localBusy, tc.listShown, tc.branchCount, tc.parallelLayout)
 		if got != tc.want {
 			t.Fatalf("%s: placement = %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
 }
 
+func cloneRGBA(src *image.RGBA) *image.RGBA {
+	dst := image.NewRGBA(src.Rect)
+	copy(dst.Pix, src.Pix)
+	return dst
+}
+
+func rectPixelsDiffer(a, b *image.RGBA, r image.Rectangle) bool {
+	r = r.Intersect(a.Rect).Intersect(b.Rect)
+	if r.Empty() {
+		return false
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		offA := a.PixOffset(r.Min.X, y)
+		offB := b.PixOffset(r.Min.X, y)
+		rowLen := r.Dx() * 4
+		for i := 0; i < rowLen; i++ {
+			if a.Pix[offA+i] != b.Pix[offB+i] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pacedAnimating advances the tester clock by 50ms and checks whether any
+// paced 60fps animation frames (AnimationFrameRate(60)) painted.
+func pacedAnimating(tt *ui.Tester) bool {
+	before := tt.Stats().Frames
+	tt.Advance(50 * time.Millisecond)
+	return tt.Stats().Frames > before || tt.FrameRequested()
+}
+
 func TestPanelBreathingMotionLifecycle(t *testing.T) {
 	cfg := testConfig()
+	cfg.Theme = 0 // Light Mode: explicitly exercises P1-1 contrast on active split card
 	parallel2 := core.Flow{
 		ID:    "custom.motion_p2",
 		Name:  "双路动效",
@@ -1803,13 +1858,15 @@ func TestPanelBreathingMotionLifecycle(t *testing.T) {
 	a := h.a
 	p := a.panel
 
-	// Idle on mount: zero animation frames requested.
+	// Idle on mount: zero animation frames painted over 200ms.
 	tt.Frame()
-	if tt.FrameRequested() {
-		t.Fatalf("panel should not request animation frames while idle")
+	beforeIdle := tt.Stats().Frames
+	tt.Advance(200 * time.Millisecond)
+	if tt.Stats().Frames != beforeIdle || tt.FrameRequested() {
+		t.Fatalf("panel should not animate while idle (frames %d -> %d)", beforeIdle, tt.Stats().Frames)
 	}
 
-	// Single-stream TTFT -> streaming -> ReduceMotion -> done lifecycle.
+	// Single-stream TTFT -> streaming -> dial switch isolation -> ReduceMotion -> Quick History -> done.
 	chunkCh := make(chan string)
 	ackCh := make(chan struct{})
 	doneCh := make(chan struct{})
@@ -1826,48 +1883,78 @@ func TestPanelBreathingMotionLifecycle(t *testing.T) {
 	a.run()
 	tt.Frame()
 	tt.Frame()
-	if !tt.FrameRequested() {
-		t.Fatalf("panel should request animation frames during TTFT")
+	if !pacedAnimating(tt) {
+		t.Fatalf("panel should animate during TTFT")
 	}
 	if !tt.HasText(locales.PanelStatusGenerating()) {
 		t.Fatalf("shimmering status text should remain accessible: %q", tt.Texts())
 	}
-	tt.Advance(200 * time.Millisecond)
 
-	// Stream first chunk -> tail cursor + rails + shimmer stay animating.
-	chunkCh <- "流式译文第一句。"
+	// Stream RTL + trailing newline + long ellipsized status text to verify P2-1 & P2-3 paths.
+	p.status.Set("这是一个非常非常非常长会被单行截断省略的步骤运行状态名称用于测试流光归一化…")
+	chunkCh <- "مرحبا بالعالم\n"
 	<-ackCh
 	tt.Frame()
 	tt.Frame()
-	if !tt.FrameRequested() {
-		t.Fatalf("panel should request animation frames during streaming")
+	if !pacedAnimating(tt) {
+		t.Fatalf("panel should animate during RTL streaming")
 	}
-	tt.Advance(200 * time.Millisecond)
 
-	// ReduceMotion freezes all animations cleanly (zero animation frames).
+	// P1-3: Switching TargetLang dial while busy must NOT leak local busy/skeleton/status onto unrun dial.
+	p.target.Set("日本語")
+	tt.Frame()
+	tt.Frame()
+	if p.hereBusy.Peek() {
+		t.Fatalf("switching to unrun dial while busy must set hereBusy=false")
+	}
+	// Global top rail still animates while background key runs.
+	if !pacedAnimating(tt) {
+		t.Fatalf("global top rail should continue animating while another dial runs in background")
+	}
+	p.target.Set("简体中文")
+	tt.Frame()
+	tt.Frame()
+	if !p.hereBusy.Peek() {
+		t.Fatalf("returning to active running dial must restore hereBusy=true")
+	}
+
+	// ReduceMotion freezes all animations cleanly (0 frames over 200ms).
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 	tt.Frame()
-	if tt.FrameRequested() {
-		t.Fatalf("panel must stop requesting animation frames when ReduceMotion is enabled")
+	beforeRM := tt.Stats().Frames
+	tt.Advance(200 * time.Millisecond)
+	if tt.Stats().Frames != beforeRM || tt.FrameRequested() {
+		t.Fatalf("panel must stop animating when ReduceMotion is enabled (frames %d -> %d)", beforeRM, tt.Stats().Frames)
 	}
 	tt.SetPreferences(ui.Preferences{ReduceMotion: false})
 	tt.Frame()
 	tt.Frame()
-	if !tt.FrameRequested() {
-		t.Fatalf("panel should resume requesting animation frames when ReduceMotion is disabled")
+	if !pacedAnimating(tt) {
+		t.Fatalf("panel should resume animating when ReduceMotion is disabled")
 	}
 
+	// Quick History (⌘Y) open while busy and finishing cleanly.
+	tt.Key(ui.Cmd, ui.KeyY)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	tt.Advance(100 * time.Millisecond)
 	close(chunkCh)
 	<-doneCh
 	h.idle()
 	tt.Frame()
 	tt.Frame()
-	if tt.FrameRequested() {
-		t.Fatalf("panel must stop requesting animation frames once single-stream finishes")
+	beforeDone := tt.Stats().Frames
+	tt.Advance(200 * time.Millisecond)
+	if tt.Stats().Frames != beforeDone || tt.FrameRequested() {
+		t.Fatalf("panel must stop animating once stream finishes even with Quick History open")
 	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	tt.Frame()
 
-	// Parallel 2-branch split: branch 1 finishes while branch 2 stays running.
+	// Parallel 2-branch split (Light Mode): branch 1 finishes ("done") while branch 2 stays "running".
+	// Deterministic sync + active branch = running branch (exercises P1-1 border overlap fix!).
 	var mu sync.Mutex
 	calls := 0
 	releaseB2 := make(chan struct{})
@@ -1878,54 +1965,128 @@ func TestPanelBreathingMotionLifecycle(t *testing.T) {
 		n := calls
 		mu.Unlock()
 		if n == 1 {
-			onDelta("分支一完成。")
+			onDelta("分支一已完成内容。")
 			return nil
 		}
-		onDelta("分支二生成中")
+		onDelta("分支二正在流式生成")
 		close(startedB2)
 		<-releaseB2
 		return nil
 	}
 	a.useTemplate(parallel2.ID)
 	<-startedB2
+	// Settle deterministically until one branch is "done" and the other is "running".
+	var doneIdx, runningIdx = -1, -1
+	h.settle(func() bool {
+		o := p.outputs.Peek()[p.keyPeek()]
+		if len(o.branches) != 2 {
+			return false
+		}
+		doneIdx, runningIdx = -1, -1
+		for i, b := range o.branches {
+			if b.status == "done" {
+				doneIdx = i
+			} else if b.status == "running" {
+				runningIdx = i
+			}
+		}
+		return doneIdx >= 0 && runningIdx >= 0
+	})
+	// Select the running branch so it uses branchCardOn (2px opaque Accent border in Light Mode).
+	p.activeBranch.Set(runningIdx)
 	tt.Frame()
 	tt.Frame()
-	if !tt.FrameRequested() {
-		t.Fatalf("panel should request animation frames while parallel 2-branch split has a running branch")
+	if !pacedAnimating(tt) {
+		t.Fatalf("panel should animate while parallel 2-branch split has a running branch")
 	}
-	tt.Advance(200 * time.Millisecond)
+	img1 := cloneRGBA(tt.Image())
+	tt.Advance(250 * time.Millisecond)
+	img2 := cloneRGBA(tt.Image())
+	b := img1.Bounds()
+	// 1) Top silk rail strip (y: 0..3) MUST animate.
+	if !rectPixelsDiffer(img1, img2, image.Rect(b.Min.X+20, b.Min.Y, b.Max.X-20, b.Min.Y+3)) {
+		t.Fatalf("expected global top silk rail pixels to animate during 2-branch split")
+	}
+	// 2) Active running split card bottom strip (inset inside 2px accent border) MUST animate in Light Mode.
+	halfX := (b.Min.X + b.Max.X) / 2
+	runCardX0, runCardX1 := b.Min.X+24, halfX-16
+	doneCardX0, doneCardX1 := halfX+16, b.Max.X-24
+	if runningIdx == 1 {
+		runCardX0, runCardX1 = halfX+16, b.Max.X-24
+		doneCardX0, doneCardX1 = b.Min.X+24, halfX-16
+	}
+	// Footer is 42-45px tall at bottom; split cards end ~58px above panel bottom (12px splitRow pad + 1px divider + ~44px footer).
+	cardBottomBand := image.Rect(runCardX0, b.Max.Y-85, runCardX1, b.Max.Y-50)
+	if !rectPixelsDiffer(img1, img2, cardBottomBand) {
+		t.Fatalf("expected active running split card bottom silk rail pixels to animate in Light Mode (P1-1)")
+	}
+	// 3) Finished sibling card bottom & body MUST remain 100% static.
+	doneCardBand := image.Rect(doneCardX0, b.Max.Y-110, doneCardX1, b.Max.Y-50)
+	if rectPixelsDiffer(img1, img2, doneCardBand) {
+		t.Fatalf("finished sibling split card should remain completely static")
+	}
+	// 4) Panel bottom footer divider strip MUST remain static in parallel mode (no footer rail).
+	footerDividerBand := image.Rect(b.Min.X+20, b.Max.Y-48, b.Max.X-20, b.Max.Y-43)
+	if rectPixelsDiffer(img1, img2, footerDividerBand) {
+		t.Fatalf("footer divider must not animate during parallel 2-branch split")
+	}
+
 	close(releaseB2)
 	h.idle()
 	tt.Frame()
 	tt.Frame()
-	if tt.FrameRequested() {
-		t.Fatalf("panel must stop requesting animation frames after parallel 2-branch split finishes")
+	beforeP2Done := tt.Stats().Frames
+	tt.Advance(200 * time.Millisecond)
+	if tt.Stats().Frames != beforeP2Done || tt.FrameRequested() {
+		t.Fatalf("panel must stop animating after parallel 2-branch split finishes")
 	}
 
-	// Parallel 3-branch tabs: all 3 branches running simultaneously -> chip rails active, then idle.
+	// Parallel 3-branch tabs: all 3 running -> chip rails animate, footer stays static;
+	// Esc cancel clears leftover "running" statuses (P1-3).
 	var startWG sync.WaitGroup
 	startWG.Add(3)
 	releaseAll3 := make(chan struct{})
-	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+	h.stream = func(ctx context.Context, _ core.ChatRequest, onDelta func(string)) error {
 		onDelta("并行分支内容")
 		startWG.Done()
-		<-releaseAll3
+		select {
+		case <-releaseAll3:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 		return nil
 	}
 	a.useTemplate(parallel3.ID)
 	startWG.Wait()
 	tt.Frame()
 	tt.Frame()
-	if !tt.FrameRequested() {
-		t.Fatalf("panel should request animation frames while parallel 3-branch tabs are running")
+	if !pacedAnimating(tt) {
+		t.Fatalf("panel should animate while parallel 3-branch tabs are running")
 	}
-	tt.Advance(200 * time.Millisecond)
-	close(releaseAll3)
+	img3a := cloneRGBA(tt.Image())
+	tt.Advance(250 * time.Millisecond)
+	img3b := cloneRGBA(tt.Image())
+	b3 := img3a.Bounds()
+	footerDivider3 := image.Rect(b3.Min.X+20, b3.Max.Y-48, b3.Max.X-20, b3.Max.Y-43)
+	if rectPixelsDiffer(img3a, img3b, footerDivider3) {
+		t.Fatalf("footer divider must not animate during parallel 3-branch tabs")
+	}
+
+	// Cancel via Esc while running and verify all leftover "running" statuses are cleared.
+	tt.Key(0, ui.KeyEscape)
 	h.idle()
+	close(releaseAll3)
 	tt.Frame()
 	tt.Frame()
-	if tt.FrameRequested() {
-		t.Fatalf("panel must stop requesting animation frames after parallel 3-branch tabs finish")
+	for _, br := range p.outputs.Peek()[p.keyPeek()].branches {
+		if br.status == "running" {
+			t.Fatalf("canceled parallel branch retained stale running status: %+v", br)
+		}
+	}
+	beforeP3Done := tt.Stats().Frames
+	tt.Advance(200 * time.Millisecond)
+	if tt.Stats().Frames != beforeP3Done || tt.FrameRequested() {
+		t.Fatalf("panel must stop animating after parallel 3-branch cancel")
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {
