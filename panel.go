@@ -78,7 +78,6 @@ var (
 	langTriggerGlass  = s.Of(langTrigger, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
 	langMenu          = s.Of(s.Padding(4), s.Radius(8), s.MinWidth(148), s.Overflow(s.Scroll), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.16)}))
 	langOption        = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Padding(4, 8), s.MinHeight(24), s.Radius(5), s.FontSize(12), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover)), s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
-	smallLogo         = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
 	footer            = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.MinHeight(42))
 	hint              = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	copiedStyle       = s.Of(s.FontSize(12), s.Background(s.RGB(34, 150, 84)), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)), s.Radius(7), s.Hover(s.Background(s.RGB(28, 130, 72))), s.Pressed(s.Background(s.RGB(22, 112, 62))))
@@ -97,7 +96,7 @@ var (
 	stepPillErr       = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
 	inspectCard       = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
 	inspectCardGlass  = s.Of(inspectCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
-	branchBar         = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(false), s.NoShrink(true), s.MinHeight(30))
+	branchBar         = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(false), s.NoShrink(true), s.MinHeight(34))
 	splitRow          = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.MinHeight(64), s.Gap(10), s.Padding(6, 14, 12, 14))
 	branchCard        = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
 	branchCardGlass   = s.Of(branchCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
@@ -371,6 +370,10 @@ type panel struct {
 	historyItems      *ui.Signal[[]core.HistoryEntry]
 	historySelectedID *ui.Signal[string]
 	historySearch     *ui.TextInputElement
+
+	// motionEpoch is captured once in panelView so all silk-light rails and
+	// living indicators stay in exact phase lock across dynamic mounts.
+	motionEpoch time.Time
 
 	// sharedInput is the common text buffer shared across all InputShared slots.
 	sharedInput         string
@@ -1347,6 +1350,7 @@ func (a *app) stepBranchIfNoEditor(delta int) {
 func (a *app) panelView() {
 	p := a.panel
 	c := ui.Current()
+	p.motionEpoch = c.Now()
 	p.post, p.clip = c.Post, c.Clipboard()
 	p.readClip = func() string {
 		if t := p.clip.Text(); t != "" {
@@ -1523,7 +1527,8 @@ func (a *app) panelView() {
 	})
 	ui.OnCleanup(unsubHist)
 
-	ui.Column().Style(page).OnKey(func(k ui.KeyEvent) bool {
+	var rootEl ui.Element
+	ui.Column().Ref(&rootEl).Style(page).OnKey(func(k ui.KeyEvent) bool {
 		// In MyGo v1.0.0-beta.11+, window-level Alt+digit shortcuts yield to focused text
 		// fields on macOS (Option+digit types symbols). Intercept Alt+1..9 on the panel
 		// root so quick flow execution works from the always-focused panel input/search.
@@ -1571,6 +1576,11 @@ func (a *app) panelView() {
 
 			ui.Show(p.listShown, a.templateListView, a.workView)
 			ui.Divider().Ref(&dividerEl).Style(s.NoShrink(true))
+			attachSilkRailOver(dividerEl, func() bool {
+				return computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Footer
+			}, func(r ui.Rect) ui.Rect {
+				return ui.Rect{X: r.X + 14, Y: r.Y, W: max(r.W-28, 0), H: max(r.H, 1.5)}
+			}, 0.32, true, p.motionEpoch)
 			dividerSize := dividerEl.Size()
 			ui.Effect(func() {
 				m.dividerH = dividerSize.Get().Height
@@ -1580,6 +1590,11 @@ func (a *app) panelView() {
 			a.footerView()
 		})
 	})
+	attachSilkRailOver(rootEl, func() bool {
+		return computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Top
+	}, func(r ui.Rect) ui.Rect {
+		return ui.Rect{X: r.X + 16, Y: r.Y, W: max(r.W-32, 0), H: 2}
+	}, 0.34, false, p.motionEpoch)
 }
 
 func scrollOverflowStrength(x, maxX float32) (left, right float32) {
@@ -2249,8 +2264,9 @@ func (a *app) resultView() {
 	var resultTopEl ui.Element
 	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
 		ui.Row().Style(resultHead).Children(func() {
+			ui.Show(p.busy, func() { liveDotView(p.motionEpoch) })
 			ui.Text(p.resultLabel).Style(resultLabel)
-			ui.Text(p.status).Style(hint, s.Grow(1))
+			shimmerStatusView(p.status.Get, p.busy.Get, p.motionEpoch)
 			ui.Show(func() bool {
 				return !p.busy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
 			}, func() {
@@ -2310,7 +2326,6 @@ func (a *app) resultView() {
 				})
 			})
 			ui.Show(p.busy, func() {
-				ui.Image(mascot()).Style(smallLogo)
 				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
 			})
 		})
@@ -2545,19 +2560,24 @@ func (a *app) singleResultView() {
 					}
 				}
 				r := p.result.Get()
+				busy := p.busy.Get()
 				if r == "" {
+					if busy {
+						ttftSkeletonView(p.motionEpoch)
+						return
+					}
 					ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
 					return
 				}
 				// Keep plain Text during streaming for smooth frame rate; apply inline
 				// pale-cyan + dotted-underline highlights once streaming completes.
-				if !p.busy.Get() {
+				if !busy {
 					if items := p.maskedItems.Get(); len(items) > 0 {
 						renderRestoredPrivacyText(r, items, fs)
 						return
 					}
 				}
-				ui.Text(r).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+				streamingResultText(r, fs, busy, p.motionEpoch)
 			})
 		})
 	})
@@ -2578,28 +2598,35 @@ func (a *app) parallelResultView() {
 	ui.Row().Ref(&branchBarEl).Style(branchBar).Children(func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
 			ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
-				ui.Button(func() string {
-					b, i, ok := p.branchAt(stepID)
-					if !ok {
-						return stepID
-					}
-					return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
-				}).Style(s.Dynamic(func() s.Attr {
-					b, i, ok := p.branchAt(stepID)
-					if !ok {
+				ui.Column().Style(s.NoShrink(true), s.Align(s.Stretch), s.Gap(2)).Children(func() {
+					ui.Button(func() string {
+						b, i, ok := p.branchAt(stepID)
+						if !ok {
+							return stepID
+						}
+						return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
+					}).Style(s.Dynamic(func() s.Attr {
+						b, i, ok := p.branchAt(stepID)
+						if !ok {
+							return s.Of(chip, s.NoShrink(true))
+						}
+						if i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
+							return s.Of(chipOn, s.NoShrink(true))
+						}
+						if b.status == "error" {
+							return s.Of(stepPillErr, s.NoShrink(true))
+						}
 						return s.Of(chip, s.NoShrink(true))
-					}
-					if i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
-						return s.Of(chipOn, s.NoShrink(true))
-					}
-					if b.status == "error" {
-						return s.Of(stepPillErr, s.NoShrink(true))
-					}
-					return s.Of(chip, s.NoShrink(true))
-				})).OnClick(func() {
-					if _, i, ok := p.branchAtPeek(stepID); ok {
-						p.activeBranch.Set(i)
-					}
+					})).OnClick(func() {
+						if _, i, ok := p.branchAtPeek(stepID); ok {
+							p.activeBranch.Set(i)
+						}
+					})
+					chipSilkRailBox(func() bool {
+						pl := computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
+						b, _, ok := p.branchAt(stepID)
+						return pl.TabChips && ok && b.status == "running"
+					}, p.motionEpoch)
 				})
 			})
 		})
@@ -2651,8 +2678,8 @@ func (a *app) parallelSplitView() {
 			if b, _, ok := p.branchAtPeek(stepID); ok && b.name != "" {
 				initialName = b.name
 			}
-			var headEl, innerEl ui.Element
-			ui.Column().Style(s.Dynamic(func() s.Attr {
+			var cardEl, headEl, innerEl ui.Element
+			ui.Column().Ref(&cardEl).Style(s.Dynamic(func() s.Attr {
 				_, i, ok := p.branchAt(stepID)
 				active := ok && i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0))
 				glass := p.glassActive != nil && p.glassActive()
@@ -2668,6 +2695,11 @@ func (a *app) parallelSplitView() {
 				return branchCard
 			})).Children(func() {
 				ui.Row().Ref(&headEl).Style(branchHead).Children(func() {
+					ui.Show(func() bool {
+						busy := p.busy.Get()
+						b, _, ok := p.branchAt(stepID)
+						return busy && ok && b.status == "running"
+					}, func() { liveDotView(p.motionEpoch) })
 					ui.Button(func() string {
 						b, i, ok := p.branchAt(stepID)
 						if !ok {
@@ -2717,18 +2749,24 @@ func (a *app) parallelSplitView() {
 								ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
 								return
 							}
+							busy := p.busy.Get()
+							branchRunning := busy && ok && b.status == "running"
 							if b.text != "" {
-								if !p.busy.Get() {
+								if !busy {
 									if items := p.maskedItems.Get(); len(items) > 0 {
 										renderRestoredPrivacyText(b.text, items, fs)
 										return
 									}
 								}
-								ui.Text(b.text).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+								streamingResultText(b.text, fs, branchRunning, p.motionEpoch)
 								return
 							}
 							if b.status == "skipped" {
 								ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+								return
+							}
+							if branchRunning {
+								ttftSkeletonView(p.motionEpoch)
 								return
 							}
 							ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
@@ -2736,6 +2774,13 @@ func (a *app) parallelSplitView() {
 					})
 				})
 			})
+			attachSilkRailOver(cardEl, func() bool {
+				pl := computePanelRailPlacement(p.busy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
+				b, _, ok := p.branchAt(stepID)
+				return pl.SplitCards && ok && b.status == "running"
+			}, func(r ui.Rect) ui.Rect {
+				return ui.Rect{X: r.X + 10, Y: r.Y + r.H - 2, W: max(r.W-20, 0), H: 2}
+			}, 0.42, true, p.motionEpoch)
 			if p.measure != nil {
 				headSize := headEl.Size()
 				innerSize := innerEl.Size()
@@ -2771,18 +2816,24 @@ func (a *app) parallelTabsView() {
 					ui.Text(locales.PanelErrorPrefix(b.errText)).Selectable().Style(branchErrNotice, s.LineHeight(1.5))
 					return
 				}
+				busy := p.busy.Get()
+				branchRunning := busy && b.status == "running"
 				if b.text != "" {
-					if !p.busy.Get() {
+					if !busy {
 						if items := p.maskedItems.Get(); len(items) > 0 {
 							renderRestoredPrivacyText(b.text, items, fs)
 							return
 						}
 					}
-					ui.Text(b.text).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+					streamingResultText(b.text, fs, branchRunning, p.motionEpoch)
 					return
 				}
 				if b.status == "skipped" {
 					ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
+					return
+				}
+				if branchRunning {
+					ttftSkeletonView(p.motionEpoch)
 					return
 				}
 				ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))

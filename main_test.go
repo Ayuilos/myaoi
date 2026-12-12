@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
@@ -1696,5 +1699,242 @@ func TestHeaderSlotStripOverflowFeedback(t *testing.T) {
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestPanelSilkRailMathAndPlacement(t *testing.T) {
+	// 1. Ping-pong phase stays in [0, 1] and forward + reverse always sum to 1.0.
+	samples := []time.Duration{
+		0,
+		350 * time.Millisecond,
+		1300 * time.Millisecond,
+		2600 * time.Millisecond,
+		3900 * time.Millisecond,
+		5200 * time.Millisecond,
+		7150 * time.Millisecond,
+	}
+	for _, d := range samples {
+		fwd := silkRailPhase(d, silkRailPeriod, false)
+		rev := silkRailPhase(d, silkRailPeriod, true)
+		if fwd < 0 || fwd > 1 || rev < 0 || rev > 1 {
+			t.Fatalf("phase out of [0,1] at %v: fwd=%v rev=%v", d, fwd, rev)
+		}
+		if math.Abs(float64(fwd+rev-1)) > 1e-5 {
+			t.Fatalf("opposing phases do not sum to 1 at %v: fwd=%v rev=%v", d, fwd, rev)
+		}
+	}
+
+	// 2. Single-peak monotonic 5-stop gradient in both Light and Dark modes.
+	for _, dark := range []bool{false, true} {
+		stops := silkRailStops(dark, 1)
+		if len(stops) != 5 {
+			t.Fatalf("dark=%v stops len = %d, want 5", dark, len(stops))
+		}
+		wantAt := []float32{0, 0.22, 0.50, 0.78, 1}
+		for i, want := range wantAt {
+			if stops[i].At != want {
+				t.Fatalf("dark=%v stop[%d].At = %v, want %v", dark, i, stops[i].At, want)
+			}
+		}
+		if stops[0].Color.A != 0 || stops[4].Color.A != 0 {
+			t.Fatalf("dark=%v end stops must be transparent: start=%d end=%d", dark, stops[0].Color.A, stops[4].Color.A)
+		}
+		if stops[1].Color.A != stops[3].Color.A {
+			t.Fatalf("dark=%v shoulders must be symmetric: %d vs %d", dark, stops[1].Color.A, stops[3].Color.A)
+		}
+		if !(stops[2].Color.A > stops[1].Color.A && stops[1].Color.A > 0) {
+			t.Fatalf("dark=%v stops must form a single peak at 0.50: edge=%d peak=%d", dark, stops[1].Color.A, stops[2].Color.A)
+		}
+	}
+
+	// 3. Global top + localized opposing placement matrix.
+	cases := []struct {
+		name           string
+		busy           bool
+		listShown      bool
+		branchCount    int
+		parallelLayout int
+		want           panelRailPlacement
+	}{
+		{"idle", false, false, 0, 0, panelRailPlacement{}},
+		{"busy_list", true, true, 0, 0, panelRailPlacement{Top: true}},
+		{"single_stream_0", true, false, 0, 0, panelRailPlacement{Top: true, Footer: true}},
+		{"single_stream_1", true, false, 1, 0, panelRailPlacement{Top: true, Footer: true}},
+		{"parallel_2_split", true, false, 2, 0, panelRailPlacement{Top: true, SplitCards: true}},
+		{"parallel_2_tabs", true, false, 2, 1, panelRailPlacement{Top: true, TabChips: true}},
+		{"parallel_3_tabs", true, false, 3, 0, panelRailPlacement{Top: true, TabChips: true}},
+	}
+	for _, tc := range cases {
+		got := computePanelRailPlacement(tc.busy, tc.listShown, tc.branchCount, tc.parallelLayout)
+		if got != tc.want {
+			t.Fatalf("%s: placement = %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestPanelBreathingMotionLifecycle(t *testing.T) {
+	cfg := testConfig()
+	parallel2 := core.Flow{
+		ID:    "custom.motion_p2",
+		Name:  "双路动效",
+		Input: core.MediaText,
+		Stages: []core.FlowStage{{
+			Steps: []core.FlowStep{
+				{ID: "b1", Name: "直译", Block: "translate", Config: map[string]any{"target_lang": "简体中文"}},
+				{ID: "b2", Name: "意译", Block: "translate", Config: map[string]any{"target_lang": "English"}},
+			},
+		}},
+	}
+	parallel3 := core.Flow{
+		ID:    "custom.motion_p3",
+		Name:  "三路动效",
+		Input: core.MediaText,
+		Stages: []core.FlowStage{{
+			Steps: []core.FlowStep{
+				{ID: "t1", Name: "直译", Block: "translate", Config: map[string]any{"target_lang": "简体中文"}},
+				{ID: "t2", Name: "意译", Block: "translate", Config: map[string]any{"target_lang": "English"}},
+				{ID: "t3", Name: "润色", Block: "translate", Config: map[string]any{"target_lang": "日本語"}},
+			},
+		}},
+	}
+	cfg.Flows = append(cfg.Flows, parallel2, parallel3)
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	// Idle on mount: zero animation frames requested.
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("panel should not request animation frames while idle")
+	}
+
+	// Single-stream TTFT -> streaming -> ReduceMotion -> done lifecycle.
+	chunkCh := make(chan string)
+	ackCh := make(chan struct{})
+	doneCh := make(chan struct{})
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		defer close(doneCh)
+		for c := range chunkCh {
+			onDelta(c)
+			ackCh <- struct{}{}
+		}
+		return nil
+	}
+
+	p.input.Set("Calm streaming motion test")
+	a.run()
+	tt.Frame()
+	tt.Frame()
+	if !tt.FrameRequested() {
+		t.Fatalf("panel should request animation frames during TTFT")
+	}
+	if !tt.HasText(locales.PanelStatusGenerating()) {
+		t.Fatalf("shimmering status text should remain accessible: %q", tt.Texts())
+	}
+	tt.Advance(200 * time.Millisecond)
+
+	// Stream first chunk -> tail cursor + rails + shimmer stay animating.
+	chunkCh <- "流式译文第一句。"
+	<-ackCh
+	tt.Frame()
+	tt.Frame()
+	if !tt.FrameRequested() {
+		t.Fatalf("panel should request animation frames during streaming")
+	}
+	tt.Advance(200 * time.Millisecond)
+
+	// ReduceMotion freezes all animations cleanly (zero animation frames).
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("panel must stop requesting animation frames when ReduceMotion is enabled")
+	}
+	tt.SetPreferences(ui.Preferences{ReduceMotion: false})
+	tt.Frame()
+	tt.Frame()
+	if !tt.FrameRequested() {
+		t.Fatalf("panel should resume requesting animation frames when ReduceMotion is disabled")
+	}
+
+	close(chunkCh)
+	<-doneCh
+	h.idle()
+	tt.Frame()
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("panel must stop requesting animation frames once single-stream finishes")
+	}
+
+	// Parallel 2-branch split: branch 1 finishes while branch 2 stays running.
+	var mu sync.Mutex
+	calls := 0
+	releaseB2 := make(chan struct{})
+	startedB2 := make(chan struct{})
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		mu.Lock()
+		calls++
+		n := calls
+		mu.Unlock()
+		if n == 1 {
+			onDelta("分支一完成。")
+			return nil
+		}
+		onDelta("分支二生成中")
+		close(startedB2)
+		<-releaseB2
+		return nil
+	}
+	a.useTemplate(parallel2.ID)
+	<-startedB2
+	tt.Frame()
+	tt.Frame()
+	if !tt.FrameRequested() {
+		t.Fatalf("panel should request animation frames while parallel 2-branch split has a running branch")
+	}
+	tt.Advance(200 * time.Millisecond)
+	close(releaseB2)
+	h.idle()
+	tt.Frame()
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("panel must stop requesting animation frames after parallel 2-branch split finishes")
+	}
+
+	// Parallel 3-branch tabs: all 3 branches running simultaneously -> chip rails active, then idle.
+	var startWG sync.WaitGroup
+	startWG.Add(3)
+	releaseAll3 := make(chan struct{})
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("并行分支内容")
+		startWG.Done()
+		<-releaseAll3
+		return nil
+	}
+	a.useTemplate(parallel3.ID)
+	startWG.Wait()
+	tt.Frame()
+	tt.Frame()
+	if !tt.FrameRequested() {
+		t.Fatalf("panel should request animation frames while parallel 3-branch tabs are running")
+	}
+	tt.Advance(200 * time.Millisecond)
+	close(releaseAll3)
+	h.idle()
+	tt.Frame()
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("panel must stop requesting animation frames after parallel 3-branch tabs finish")
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %q", w)
 	}
 }
