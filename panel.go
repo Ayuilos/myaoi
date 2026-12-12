@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,7 +71,7 @@ var (
 	linkButton        = s.Of(s.Padding(0, 4), s.FontSize(12), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Accent), s.MinHeight(0))
 	resultHead        = s.Of(s.Direction(s.Horizontal), s.Padding(8, 16, 0, 16), s.Gap(8), s.Align(s.Center))
 	resultLabel       = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
-	resultBox         = s.Of(s.Grow(1), s.Height(0), s.Padding(6, 16, 12, 16))
+	resultBox         = s.Of(s.Grow(1), s.Height(0), s.MinHeight(64), s.Padding(6, 16, 12, 16))
 	ocrReadyStrip     = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(10), s.Align(s.Center))
 	settingsGhostBtn  = s.Of(s.FontSize(12), s.NoShrink(true), s.Gap(5), s.Padding(4, 8), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	langTrigger       = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Padding(4, 7), s.Radius(8), s.FontSize(12), s.NoShrink(true), s.Background(s.Palette.Surface.Alpha(0.70)), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.BorderStrong)), s.Pressed(s.Background(s.Palette.SurfacePressed)))
@@ -96,8 +97,8 @@ var (
 	stepPillErr       = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
 	inspectCard       = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
 	inspectCardGlass  = s.Of(inspectCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
-	branchBar         = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(true), s.NoShrink(true))
-	splitRow          = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Gap(10), s.Padding(6, 14, 12, 14))
+	branchBar         = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(false), s.NoShrink(true), s.MinHeight(30))
+	splitRow          = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.MinHeight(64), s.Gap(10), s.Padding(6, 14, 12, 14))
 	branchCard        = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
 	branchCardGlass   = s.Of(branchCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
 	branchCardOn      = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
@@ -113,6 +114,10 @@ var (
 // window based on native vibrancy, accessibility Reduce Transparency, and
 // macOS 26 Liquid Glass availability.
 func panelGlassRootStyle(vibrant, reduceTransparency, nativeGlass bool) s.Attr {
+	return panelGlassRootStyleForOS(runtime.GOOS, vibrant, reduceTransparency, nativeGlass)
+}
+
+func panelGlassRootStyleForOS(goos string, vibrant, reduceTransparency, nativeGlass bool) s.Attr {
 	if !vibrant || reduceTransparency {
 		return s.Attr{}
 	}
@@ -122,8 +127,17 @@ func panelGlassRootStyle(vibrant, reduceTransparency, nativeGlass bool) s.Attr {
 		// no flat wash dulls the refraction or highlights.
 		return s.Background(s.Transparent)
 	}
-	// Pre-macOS 26 NSVisualEffectView and Windows 11 Acrylic: apply a light
-	// warm Kaki wash + hairline glass rim so the blurred backdrop reads clearly.
+	if goos == "windows" {
+		// Windows 11 DWM rounds Acrylic windows to a fixed 8 DIPs and draws its
+		// own native border; match the 8 DIP corner radius and omit a duplicate
+		// inner border.
+		return s.Of(
+			s.Background(s.LightDark(s.Palette.Background.Alpha(0.24), s.Palette.Background.Alpha(0.32))),
+			s.Radius(8),
+		)
+	}
+	// Pre-macOS 26 NSVisualEffectView: apply a light warm Kaki wash + hairline
+	// glass rim so the blurred backdrop reads clearly.
 	return s.Of(
 		s.Background(s.LightDark(s.Palette.Background.Alpha(0.24), s.Palette.Background.Alpha(0.32))),
 		s.Radius(16),
@@ -165,7 +179,7 @@ func computeDesiredPanelHeight(st panelHeightState, m *panelHeightMeasure) (int,
 		return panelHeight, true
 	}
 	if m == nil || m.headerH <= 0 || m.footerH <= 0 {
-		return panelHeightCompact, true
+		return 0, false
 	}
 	chrome := m.headerH + m.topBarsH + m.workTopH + m.dividerH + m.footerH
 	if !st.working {
@@ -186,15 +200,17 @@ func computeDesiredPanelHeight(st panelHeightState, m *panelHeightMeasure) (int,
 		}
 		var maxBranchH, maxHeadH float32
 		for _, id := range st.branchIDs {
-			if bh := m.splitBranchH[id]; bh > maxBranchH {
+			bh := m.splitBranchH[id]
+			hh := m.splitHeadH[id]
+			if bh <= 0 || hh <= 0 {
+				return 0, false
+			}
+			if bh > maxBranchH {
 				maxBranchH = bh
 			}
-			if hh := m.splitHeadH[id]; hh > maxHeadH {
+			if hh > maxHeadH {
 				maxHeadH = hh
 			}
-		}
-		if maxBranchH <= 0 {
-			return 0, false
 		}
 		bodyH = m.branchBarH + panelSplitRowPadY + panelBranchCardChromeY + maxHeadH + max(maxBranchH, panelResultMinContentH) + panelHeightSlack
 	case len(st.branchIDs) > 1:
@@ -1742,69 +1758,69 @@ func (a *app) headerView() {
 				}
 				return false
 			}).Children(func() {
-			// Ephemeral shortcut tab (Option 1A) appears FIRST so it is always
-			// visible even when the user has 7–9 pinned tabs.
-			ui.Show(func() bool { return p.ephemeralFlowID.Get() != "" }, func() {
-				ui.Row().Style(ephemeralPill).Children(func() {
-					ui.Icon(iconZap).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-					ui.Text(func() string {
-						return flowNameByID(p.flows.Get(), p.ephemeralFlowID.Get())
-					}).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.MaxWidth(140), s.NoShrink(true))
-					ui.Show(func() bool { return p.ephemeralKeys.Get() != "" }, func() {
-						ui.Text(p.ephemeralKeys).Style(ephemeralKeyPill)
-					})
-					ui.Button("").Label(locales.PanelEphemeralDismiss).Style(ephemeralClose).Children(func() {
-						ui.Icon(iconClose).Style(s.Width(12), s.Height(12))
-					}).OnClick(a.dismissEphemeral)
-				})
-				ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.Palette.Border), s.NoShrink(true))
-			})
-			ui.For(p.slots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
-				slotID := sl.ID
-				labelFn := func() string {
-					cur, _, ok := slotByKey(slotID)
-					if !ok {
-						return slotDisplayName(sl, p.flows.Get())
-					}
-					return slotDisplayName(cur, p.flows.Get())
-				}
-				ui.Button("").Label(labelFn).Style(s.Dynamic(func() s.Attr {
-					held := cmdHeld(c)
-					active := p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID
-					if active {
-						if held {
-							return capsuleOnCompact
-						}
-						return capsuleOn
-					}
-					if held {
-						return capsuleCompact
-					}
-					return capsule
-				})).Children(func() {
-					ui.Text(labelFn).Style(s.NoWrap(true), s.MaxLines(1))
-					ui.Show(func() bool {
-						if !cmdHeld(c) {
-							return false
-						}
-						_, idx, ok := slotByKey(slotID)
-						return ok && idx >= 0 && idx < 9
-					}, func() {
+				// Ephemeral shortcut tab (Option 1A) appears FIRST so it is always
+				// visible even when the user has 7–9 pinned tabs.
+				ui.Show(func() bool { return p.ephemeralFlowID.Get() != "" }, func() {
+					ui.Row().Style(ephemeralPill).Children(func() {
+						ui.Icon(iconZap).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 						ui.Text(func() string {
-							_, idx, ok := slotByKey(slotID)
-							if !ok || idx < 0 || idx >= 9 {
-								return ""
-							}
-							return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
-						}).Style(s.Dynamic(func() s.Attr {
-							if p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID {
-								return kbdBadgeOnAccent
-							}
-							return kbdBadge
-						}))
+							return flowNameByID(p.flows.Get(), p.ephemeralFlowID.Get())
+						}).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent), s.SingleLine(true), s.MaxWidth(140), s.NoShrink(true))
+						ui.Show(func() bool { return p.ephemeralKeys.Get() != "" }, func() {
+							ui.Text(p.ephemeralKeys).Style(ephemeralKeyPill)
+						})
+						ui.Button("").Label(locales.PanelEphemeralDismiss).Style(ephemeralClose).Children(func() {
+							ui.Icon(iconClose).Style(s.Width(12), s.Height(12))
+						}).OnClick(a.dismissEphemeral)
 					})
-				}).OnClick(func() { a.selectSlot(slotID) })
-			})
+					ui.Box().Style(s.Width(1), s.Height(16), s.Background(s.Palette.Border), s.NoShrink(true))
+				})
+				ui.For(p.slots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
+					slotID := sl.ID
+					labelFn := func() string {
+						cur, _, ok := slotByKey(slotID)
+						if !ok {
+							return slotDisplayName(sl, p.flows.Get())
+						}
+						return slotDisplayName(cur, p.flows.Get())
+					}
+					ui.Button("").Label(labelFn).Style(s.Dynamic(func() s.Attr {
+						held := cmdHeld(c)
+						active := p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID
+						if active {
+							if held {
+								return capsuleOnCompact
+							}
+							return capsuleOn
+						}
+						if held {
+							return capsuleCompact
+						}
+						return capsule
+					})).Children(func() {
+						ui.Text(labelFn).Style(s.NoWrap(true), s.MaxLines(1))
+						ui.Show(func() bool {
+							if !cmdHeld(c) {
+								return false
+							}
+							_, idx, ok := slotByKey(slotID)
+							return ok && idx >= 0 && idx < 9
+						}, func() {
+							ui.Text(func() string {
+								_, idx, ok := slotByKey(slotID)
+								if !ok || idx < 0 || idx >= 9 {
+									return ""
+								}
+								return ui.ShortcutText(ui.Cmd, ui.Key1+ui.Key(idx))
+							}).Style(s.Dynamic(func() s.Attr {
+								if p.ephemeralFlowID.Get() == "" && p.activeSlotID.Get() == slotID {
+									return kbdBadgeOnAccent
+								}
+								return kbdBadge
+							}))
+						})
+					}).OnClick(func() { a.selectSlot(slotID) })
+				})
 			})
 		})
 		ui.Show(func() bool {
@@ -2001,7 +2017,12 @@ func (a *app) workView() {
 	}
 	ui.Column().Style(s.Grow(1), s.Height(0), s.Overflow(s.Clip)).Children(func() {
 		var workTopEl ui.Element
-		ui.Column().Ref(&workTopEl).Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+		ui.Column().Ref(&workTopEl).Style(s.Dynamic(func() s.Attr {
+			if working() {
+				return s.Of(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll))
+			}
+			return s.Of(s.Width(s.Fill), s.NoShrink(true))
+		})).Children(func() {
 			ui.Show(p.axMissing, func() {
 				ui.Row().Style(axBanner).Children(func() {
 					ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
@@ -2226,7 +2247,7 @@ func stepStatusMark(status string) string {
 func (a *app) resultView() {
 	p := a.panel
 	var resultTopEl ui.Element
-	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
 		ui.Row().Style(resultHead).Children(func() {
 			ui.Text(p.resultLabel).Style(resultLabel)
 			ui.Text(p.status).Style(hint, s.Grow(1))
@@ -2389,7 +2410,7 @@ func (a *app) privacyDrawerView() {
 				}
 			}
 			if len(items) > 4 {
-				ui.ScrollView().Style(s.Width(s.Fill), s.Height(148)).Children(func() {
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(92)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(renderRows)
 				})
 			} else {
@@ -2555,36 +2576,38 @@ func (a *app) parallelResultView() {
 	c := ui.Current()
 	var branchBarEl ui.Element
 	ui.Row().Ref(&branchBarEl).Style(branchBar).Children(func() {
-		ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
-			ui.Button(func() string {
-				b, i, ok := p.branchAt(stepID)
-				if !ok {
-					return stepID
-				}
-				return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
-			}).Style(s.Dynamic(func() s.Attr {
-				b, i, ok := p.branchAt(stepID)
-				if !ok {
-					return chip
-				}
-				if i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
-					return chipOn
-				}
-				if b.status == "error" {
-					return stepPillErr
-				}
-				return chip
-			})).OnClick(func() {
-				if _, i, ok := p.branchAtPeek(stepID); ok {
-					p.activeBranch.Set(i)
-				}
+		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+			ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
+				ui.Button(func() string {
+					b, i, ok := p.branchAt(stepID)
+					if !ok {
+						return stepID
+					}
+					return stepNumberBadge(i) + " " + b.name + stepStatusMark(b.status)
+				}).Style(s.Dynamic(func() s.Attr {
+					b, i, ok := p.branchAt(stepID)
+					if !ok {
+						return s.Of(chip, s.NoShrink(true))
+					}
+					if i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0)) {
+						return s.Of(chipOn, s.NoShrink(true))
+					}
+					if b.status == "error" {
+						return s.Of(stepPillErr, s.NoShrink(true))
+					}
+					return s.Of(chip, s.NoShrink(true))
+				})).OnClick(func() {
+					if _, i, ok := p.branchAtPeek(stepID); ok {
+						p.activeBranch.Set(i)
+					}
+				})
 			})
 		})
-		ui.Spacer()
 		ui.Show(func() bool { return altHeld(c) }, func() {
 			ui.Text(ui.ShortcutText(ui.Alt, ui.KeyLeft) + " / " + ui.ShortcutText(ui.Alt, ui.KeyRight)).Style(kbdBadge)
+		}, func() {
+			ui.Text(func() string { return locales.PanelBranchesCount(len(p.branchIDs.Get())) }).Style(badge, s.NoShrink(true))
 		})
-		ui.Text(func() string { return locales.PanelBranchesCount(len(p.branchIDs.Get())) }).Style(badge)
 		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
 			ui.Button("").Label(func() string {
 				if p.parallelLayout.Get() == 0 {
@@ -3991,11 +4014,13 @@ func (a *app) quickHistoryView() {
 						})
 					})
 					if src := formatRedactedPreview(firstLine(cur.InputText)); src != "" {
-						bg := s.Palette.Surface
-						if p.glassActive != nil && p.glassActive() {
-							bg = s.Palette.Surface.Alpha(0.50)
-						}
-						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
+						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.Dynamic(func() s.Attr {
+							bg := s.Palette.Surface
+							if p.glassActive != nil && p.glassActive() {
+								bg = s.Palette.Surface.Alpha(0.50)
+							}
+							return s.Of(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
+						}))
 					}
 					fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
 					ui.ScrollView().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
@@ -4015,8 +4040,7 @@ func (a *app) quickHistoryView() {
 
 		ui.Divider()
 		// Quick History Footer
-		var footerEl ui.Element
-	ui.Row().Ref(&footerEl).Style(footer).Children(func() {
+		ui.Row().Style(footer).Children(func() {
 			ui.Text(locales.PanelHistoryHint).Style(hint, s.Grow(1), s.SingleLine(true))
 			ui.Button(func() string {
 				return locales.PanelHistoryOpenFull(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyY))

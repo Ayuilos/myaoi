@@ -920,7 +920,9 @@ func TestScreenshotIsolationPersistenceAndEmptyAutoCapture(t *testing.T) {
 	if err := tt.Click("截图识别"); err != nil {
 		t.Fatal(err)
 	}
-	h.settle(func() bool { return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Screenshot OCR line" && !p.busy.Peek() })
+	h.settle(func() bool {
+		return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Screenshot OCR line" && !p.busy.Peek()
+	})
 	if !tt.HasText("截图译文结果") {
 		t.Fatalf("screenshot translation missing: %q", tt.Texts())
 	}
@@ -1013,7 +1015,9 @@ func TestCustomPanelSlotsAndFlexibleInputSources(t *testing.T) {
 	h.reply = "论文译文"
 	tt.Key(ui.Cmd, ui.Key4)
 	tt.HoldModifiers(0)
-	h.settle(func() bool { return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Recognized paper text" && !p.busy.Peek() })
+	h.settle(func() bool {
+		return p.activeSlotID.Peek() == "slot.ocr" && p.input.Peek() == "Recognized paper text" && !p.busy.Peek()
+	})
 
 	h.reply = "提炼笔记"
 	tt.Key(ui.Cmd, ui.Key6)
@@ -1171,17 +1175,29 @@ func TestPanelProgressiveHeightStreaming(t *testing.T) {
 		t.Fatalf("long streaming result height = %d, want capped %d", hLong, panelHeight)
 	}
 
-	// Holding Cmd to preview keyboard hints must not jitter panel height.
-	beforeCmd := a.lastPanelHeight
-	tt.HoldModifiers(ui.Cmd)
-	tt.Frame()
-	if a.lastPanelHeight != beforeCmd {
-		t.Fatalf("holding Cmd changed panel height: %d -> %d", beforeCmd, a.lastPanelHeight)
+	// Holding Cmd/Alt at uncapped heights (< 500) must not jitter panel height.
+	p.input.Set("short uncapped")
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("简短单行结果")
+		return nil
 	}
-	tt.HoldModifiers(0)
-	tt.Frame()
-	if a.lastPanelHeight != beforeCmd {
-		t.Fatalf("releasing Cmd changed panel height: %d -> %d", beforeCmd, a.lastPanelHeight)
+	a.run()
+	h.idle()
+	uncappedH := a.lastPanelHeight
+	if uncappedH >= panelHeight {
+		t.Fatalf("expected uncapped short result height < %d, got %d", panelHeight, uncappedH)
+	}
+	for _, mod := range []ui.Modifiers{ui.Cmd, ui.Alt} {
+		tt.HoldModifiers(mod)
+		tt.Frame()
+		if a.lastPanelHeight != uncappedH {
+			t.Fatalf("holding mod %v at uncapped height changed panel height: %d -> %d", mod, uncappedH, a.lastPanelHeight)
+		}
+		tt.HoldModifiers(0)
+		tt.Frame()
+		if a.lastPanelHeight != uncappedH {
+			t.Fatalf("releasing mod %v at uncapped height changed panel height: %d -> %d", mod, uncappedH, a.lastPanelHeight)
+		}
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {
@@ -1208,7 +1224,19 @@ func TestPanelProgressiveHeightParallelBranches(t *testing.T) {
 			},
 		}},
 	}
-	cfg.Flows = append(cfg.Flows, parallelFlow)
+	triFlow := core.Flow{
+		ID:    "custom.tri_height_test",
+		Name:  "三路对比",
+		Input: core.MediaText,
+		Stages: []core.FlowStage{{
+			Steps: []core.FlowStep{
+				{ID: "t1", Name: "非常长的分支名称一号", Block: "translate", Config: map[string]any{"target_lang": "简体中文"}},
+				{ID: "t2", Name: "非常长的分支名称二号", Block: "translate", Config: map[string]any{"target_lang": "English"}},
+				{ID: "t3", Name: "非常长的分支名称三号", Block: "translate", Config: map[string]any{"target_lang": "日本語"}},
+			},
+		}},
+	}
+	cfg.Flows = append(cfg.Flows, parallelFlow, triFlow)
 	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
 	tt := h.tt
 	a := h.a
@@ -1228,7 +1256,42 @@ func TestPanelProgressiveHeightParallelBranches(t *testing.T) {
 		t.Fatalf("parallel short branch height = %d, want < 360", hShort)
 	}
 
+	// Holding Alt on uncapped 2-branch split must not wrap branchBar or jitter height.
+	tt.HoldModifiers(ui.Alt)
+	tt.Frame()
+	if a.lastPanelHeight != hShort {
+		t.Fatalf("holding Alt on 2-branch split changed height: %d -> %d", hShort, a.lastPanelHeight)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+
+	// Toggling 2-branch layout to tabs (parallelLayout=1) stays compact for short text.
+	p.parallelLayout.Set(1)
+	tt.Frame()
+	tt.Frame()
+	if a.lastPanelHeight >= 360 {
+		t.Fatalf("2-branch tabs short height = %d, want < 360", a.lastPanelHeight)
+	}
+	p.parallelLayout.Set(0)
+	tt.Frame()
+
+	// 3-branch flow (auto-tabs) with long branch names must not wrap or jitter on Alt hold.
+	a.useTemplate(triFlow.ID)
+	h.idle()
+	hTri := a.lastPanelHeight
+	if hTri >= 360 {
+		t.Fatalf("3-branch short height = %d, want < 360", hTri)
+	}
+	tt.HoldModifiers(ui.Alt)
+	tt.Frame()
+	if a.lastPanelHeight != hTri {
+		t.Fatalf("holding Alt on 3-branch flow changed height: %d -> %d", hTri, a.lastPanelHeight)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+
 	// Long 25-line parallel branch outputs cap at panelHeight (500).
+	a.useTemplate(parallelFlow.ID)
 	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
 		onDelta(strings.Repeat("这是一段较长的并行分支输出内容。\n", 25))
 		return nil
@@ -1241,6 +1304,105 @@ func TestPanelProgressiveHeightParallelBranches(t *testing.T) {
 	if hLong != panelHeight {
 		t.Fatalf("parallel long branch height = %d, want %d", hLong, panelHeight)
 	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %q", w)
+	}
+}
+
+func TestPanelHistoryCloseNoCompactBounceAndNonStarvation(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	var transitions []int
+	a.setPanelHeight = func(px int) {
+		transitions = append(transitions, px)
+		tt.Resize(float32(panelWidth), float32(px))
+	}
+
+	// Produce a short result containing 6 masked tokens so privacy drawer can expand.
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("已翻译结果：包含核心译文内容。")
+		return nil
+	}
+	p.input.Set("Line1\nLine2\nLine3\nLine4\nLine5\nLine6")
+	a.run()
+	h.idle()
+	shortH := a.lastPanelHeight
+	if shortH <= panelHeightCompact || shortH >= 320 {
+		t.Fatalf("short result height = %d, want (%d, 320)", shortH, panelHeightCompact)
+	}
+
+	// Open Quick History (500) then close back to short result: must NOT bounce through 148px.
+	transitions = nil
+	tt.Key(ui.Cmd, ui.KeyY)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.lastPanelHeight != panelHeight {
+		t.Fatalf("history open height = %d, want %d", a.lastPanelHeight, panelHeight)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	tt.Frame()
+	for _, px := range transitions {
+		if px == panelHeightCompact {
+			t.Fatalf("closing quick history bounced through panelHeightCompact (%d): transitions=%v", panelHeightCompact, transitions)
+		}
+	}
+	if a.lastPanelHeight != shortH {
+		t.Fatalf("after closing quick history height = %d, want %d (transitions=%v)", a.lastPanelHeight, shortH, transitions)
+	}
+
+	// Expanding 6-line sourceOpen + 6-item privacy drawer must NOT starve resultBox to 0px.
+	items := make([]core.PrivacyMaskItem, 6)
+	for i := range items {
+		items[i] = core.PrivacyMaskItem{
+			Kind:        "email",
+			Original:    "user@example.com",
+			Preview:     "u***@example.com",
+			Placeholder: "[EMAIL_1]",
+			CanAllow:    true,
+		}
+	}
+	p.updateOutput(p.keyPeek(), func(o output) output {
+		o.maskedItems = items
+		o.maskedCount = len(items)
+		return o
+	})
+	tt.Frame()
+	withBadgeH := a.lastPanelHeight
+	p.sourceOpen.Set(true)
+	p.privacyDrawerOpen.Set(true)
+	tt.Frame()
+	tt.Frame()
+	if a.lastPanelHeight <= withBadgeH {
+		t.Fatalf("expanding sourceOpen + privacyDrawerOpen did not grow panel: expanded=%d, withBadge=%d", a.lastPanelHeight, withBadgeH)
+	}
+	if !tt.HasText("已翻译结果：包含核心译文内容。") {
+		t.Fatalf("result text missing when sourceOpen + privacyDrawerOpen are both open")
+	}
+	// Collapsing sourceOpen and privacyDrawerOpen shrinks smoothly back down.
+	p.privacyDrawerOpen.Set(false)
+	p.sourceOpen.Set(false)
+	tt.Frame()
+	tt.Frame()
+	if a.lastPanelHeight != withBadgeH {
+		t.Fatalf("after collapsing sourceOpen + privacyDrawer height = %d, want %d", a.lastPanelHeight, withBadgeH)
+	}
+
+	// Live vibrancy + ReduceTransparency toggling on mounted panelView stays clean.
+	tt.SetVibrancy(true)
+	tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	tt.SetPreferences(ui.Preferences{ReduceTransparency: false})
+	tt.SetVibrancy(false)
 
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("untracked reads: %q", u)
@@ -1275,9 +1437,15 @@ func TestPanelGlassStyleAndThemeSource(t *testing.T) {
 	if got := panelGlassRootStyle(true, false, true); got != s.Background(s.Transparent) {
 		t.Fatalf("native glass root style = %+v, want transparent", got)
 	}
-	// Non-native vibrant (older macOS / Windows 11 Acrylic) applies translucent wash + glass rim.
-	if got := panelGlassRootStyle(true, false, false); got == (s.Attr{}) || got == s.Background(s.Transparent) {
-		t.Fatalf("non-native vibrant root style = %+v, want translucent wash + rim", got)
+	// Pre-macOS 26 NSVisualEffectView applies translucent wash + 16px rim;
+	// Windows 11 Acrylic uses 8 DIP radius without duplicate border.
+	darwinNonNative := panelGlassRootStyleForOS("darwin", true, false, false)
+	winAcrylic := panelGlassRootStyleForOS("windows", true, false, false)
+	if darwinNonNative == (s.Attr{}) || darwinNonNative == s.Background(s.Transparent) {
+		t.Fatalf("darwin non-native vibrant root style = %+v, want translucent wash + rim", darwinNonNative)
+	}
+	if winAcrylic == (s.Attr{}) || winAcrylic == s.Background(s.Transparent) || winAcrylic == darwinNonNative {
+		t.Fatalf("windows acrylic root style = %+v, want distinct 8 DIP wash without duplicate rim (darwin=%+v)", winAcrylic, darwinNonNative)
 	}
 }
 

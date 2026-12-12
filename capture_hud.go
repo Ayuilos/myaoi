@@ -129,13 +129,20 @@ func (h *captureHUD) ensureWindows() {
 		h.frameWin.SetContentProtection(true)
 	}
 	if !unified && h.hudWin == nil {
+		// On Windows 11, DisableFocus: true (WS_EX_NOACTIVATE) keeps DWM Acrylic
+		// in an inactive opaque base with fixed 8 DIP corners, conflicting with
+		// the 23px pill silhouette. Use Myaoi's opaque Kaki pill there instead.
+		vib := mygo.VibrancyGlass
+		if runtime.GOOS == "windows" {
+			vib = ""
+		}
 		h.hudWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:             appName(),
 			Panel:             true,
 			Hidden:            true,
 			Frameless:         true,
 			Transparent:       true,
-			Vibrancy:          mygo.VibrancyGlass,
+			Vibrancy:          vib,
 			VibrancyTint:      panelVibrancyTint,
 			DisableFocus:      true,
 			AlwaysOnTop:       true,
