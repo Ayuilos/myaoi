@@ -2099,3 +2099,86 @@ func TestPanelBreathingMotionLifecycle(t *testing.T) {
 		t.Errorf("owned writes: %q", w)
 	}
 }
+
+func TestSettingsDedicatedOCRSceneAndProtocol(t *testing.T) {
+	cfg := testConfig()
+	cfg.Providers = append(cfg.Providers,
+		provider{
+			ID:        "mistral",
+			Name:      "Mistral",
+			Kind:      kindCustom,
+			CatalogID: "mistral",
+			BaseURL:   "https://api.mistral.ai/v1",
+			Model:     "mistral-small-latest",
+		},
+		provider{
+			ID:      "ollama",
+			Name:    "Ollama",
+			Kind:    kindOllama,
+			BaseURL: "http://127.0.0.1:11434/v1",
+			Model:   "qwen3:8b",
+		},
+	)
+	cfg.OCRProvider = "ollama"
+	cfg.OCRModel = "glm-ocr:latest"
+
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk-test", "provider.mistral", "msk-test"))
+	st := h.a.settings
+	st.providerModels.Update(func(m map[string][]modelOption) map[string][]modelOption {
+		cp := make(map[string][]modelOption, len(m)+1)
+		for k, v := range m {
+			cp[k] = v
+		}
+		cp["ollama"] = []modelOption{
+			{ID: "qwen3:8b", Label: "qwen3:8b"},
+			{ID: "llava:7b", Label: "llava:7b", Images: true},
+			{ID: "glm-ocr:latest", Label: "glm-ocr:latest", Images: true, OCR: true},
+		}
+		return cp
+	})
+
+	if err := tt.Click("服务商与模型"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+
+	// 1. OCR scene model list sorts dedicated OCR models first, then vision, then general.
+	ollamaOCR := st.knownModelsForScene("ollama", "ocr", false)
+	if len(ollamaOCR) < 3 || ollamaOCR[0].ID != "glm-ocr:latest" || !ollamaOCR[0].OCR {
+		t.Fatalf("expected dedicated OCR model first for ollama ocr scene, got %+v", ollamaOCR)
+	}
+	if ollamaOCR[1].ID != "llava:7b" {
+		t.Fatalf("expected vision model second, got %+v", ollamaOCR)
+	}
+	// Mistral OCR scene includes curated mistral-ocr-latest even before fetching /models.
+	mistralOCR := st.knownModelsForScene("mistral", "ocr", false)
+	if !slices.ContainsFunc(mistralOCR, func(o modelOption) bool { return o.ID == "mistral-ocr-latest" && o.OCR }) {
+		t.Fatalf("expected curated mistral-ocr-latest in mistral ocr scene, got %+v", mistralOCR)
+	}
+
+	// 2. Live auto-matched caption shows dedicated OCR + local offline notice for Ollama glm-ocr.
+	if !tt.HasText("当前自动匹配：专用 OCR（glm-ocr）· /chat/completions · 本机离线（图片不离机）") {
+		t.Fatalf("missing auto-matched local dedicated OCR caption: %q", tt.Texts())
+	}
+
+	// 3. Updating OCR protocol persists cleanly and updates the live caption.
+	if err := h.a.kernel.SetOCRProtocol(string(core.OCRProtocolMistral)); err != nil {
+		t.Fatal(err)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	if got := h.a.config().OCRProtocol; got != string(core.OCRProtocolMistral) {
+		t.Fatalf("OCRProtocol = %q, want mistral", got)
+	}
+	if !tt.HasText("当前自动匹配：专用 OCR（glm-ocr）· /v1/ocr · 本机离线（图片不离机）") {
+		t.Fatalf("caption did not reflect overridden OCR protocol: %q", tt.Texts())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

@@ -85,6 +85,9 @@ func PickDefaultChatModel(models []ModelOption) string {
 	}
 	skip := []string{"embed", "rerank", "whisper", "tts", "bge-"}
 	chat := func(m ModelOption) bool {
+		if m.OCR || IsDedicatedOCRModel(m.ID) {
+			return false
+		}
 		id := strings.ToLower(m.ID)
 		for _, k := range skip {
 			if strings.Contains(id, k) {
@@ -246,37 +249,38 @@ type Config struct {
 	OCRModel         string `json:"ocrModel,omitempty"`
 	TemplateModel    string `json:"templateModel,omitempty"`
 
-	TargetLang            string     `json:"targetLang"`
-	CustomTargetLanguages []string   `json:"customTargetLanguages,omitempty"`
-	PanelShortcut         string     `json:"panelShortcut"`
-	OCRShortcut           string     `json:"ocrShortcut"`
-	PanelShortcutFlowID   string     `json:"panelShortcutFlowID,omitempty"`
-	OCRShortcutFlowID     string     `json:"ocrShortcutFlowID,omitempty"`
-	SelectionTrigger    bool       `json:"selectionTrigger"`
-	ClipboardFallback   bool       `json:"clipboardFallback"`
-	Blocklist           []string   `json:"blocklist"`
-	OCREngine           string     `json:"ocrEngine"`
-	Theme               int        `json:"theme"`
-	FontSize            int        `json:"fontSize"`
-	Templates           []Template  `json:"templates"`
-	Flows               []Flow      `json:"flows,omitempty"`
-	OCRFlowID           string      `json:"ocrFlowID,omitempty"`
-	PanelSlots          []PanelSlot `json:"panelSlots,omitempty"`
-	AllowExternalBlocks bool        `json:"allowExternalBlocks,omitempty"`
-	AllowSystemBlocks   bool       `json:"allowSystemBlocks,omitempty"`
-	ExternalAPIEnabled     bool       `json:"externalAPIEnabled,omitempty"`
-	ExternalProviders      []string   `json:"externalProviders,omitempty"`
-	HistoryPaused               bool       `json:"historyPaused,omitempty"`
-	HistorySaveScreenshots      bool       `json:"historySaveScreenshots,omitempty"`
-	HistoryRetentionDays        int        `json:"historyRetentionDays,omitempty"`
-	HistoryMaxEntries           int        `json:"historyMaxEntries,omitempty"`
-	PrivacyMaskDisabled         bool       `json:"privacyMaskDisabled,omitempty"`
-	PrivacyMaskSecretsDisabled  bool       `json:"privacyMaskSecretsDisabled,omitempty"`
-	PrivacyMaskPersonalDisabled bool       `json:"privacyMaskPersonalDisabled,omitempty"`
-	PrivacyMaskWords            []string   `json:"privacyMaskWords,omitempty"`
-	PrivacyMaskAllow            []string   `json:"privacyMaskAllow,omitempty"`
-	BetaUpdates                 bool       `json:"betaUpdates,omitempty"`
-	Onboarded              bool       `json:"onboarded"`
+	TargetLang                  string      `json:"targetLang"`
+	CustomTargetLanguages       []string    `json:"customTargetLanguages,omitempty"`
+	PanelShortcut               string      `json:"panelShortcut"`
+	OCRShortcut                 string      `json:"ocrShortcut"`
+	PanelShortcutFlowID         string      `json:"panelShortcutFlowID,omitempty"`
+	OCRShortcutFlowID           string      `json:"ocrShortcutFlowID,omitempty"`
+	SelectionTrigger            bool        `json:"selectionTrigger"`
+	ClipboardFallback           bool        `json:"clipboardFallback"`
+	Blocklist                   []string    `json:"blocklist"`
+	OCREngine                   string      `json:"ocrEngine"`
+	OCRProtocol                 string      `json:"ocrProtocol,omitempty"`
+	Theme                       int         `json:"theme"`
+	FontSize                    int         `json:"fontSize"`
+	Templates                   []Template  `json:"templates"`
+	Flows                       []Flow      `json:"flows,omitempty"`
+	OCRFlowID                   string      `json:"ocrFlowID,omitempty"`
+	PanelSlots                  []PanelSlot `json:"panelSlots,omitempty"`
+	AllowExternalBlocks         bool        `json:"allowExternalBlocks,omitempty"`
+	AllowSystemBlocks           bool        `json:"allowSystemBlocks,omitempty"`
+	ExternalAPIEnabled          bool        `json:"externalAPIEnabled,omitempty"`
+	ExternalProviders           []string    `json:"externalProviders,omitempty"`
+	HistoryPaused               bool        `json:"historyPaused,omitempty"`
+	HistorySaveScreenshots      bool        `json:"historySaveScreenshots,omitempty"`
+	HistoryRetentionDays        int         `json:"historyRetentionDays,omitempty"`
+	HistoryMaxEntries           int         `json:"historyMaxEntries,omitempty"`
+	PrivacyMaskDisabled         bool        `json:"privacyMaskDisabled,omitempty"`
+	PrivacyMaskSecretsDisabled  bool        `json:"privacyMaskSecretsDisabled,omitempty"`
+	PrivacyMaskPersonalDisabled bool        `json:"privacyMaskPersonalDisabled,omitempty"`
+	PrivacyMaskWords            []string    `json:"privacyMaskWords,omitempty"`
+	PrivacyMaskAllow            []string    `json:"privacyMaskAllow,omitempty"`
+	BetaUpdates                 bool        `json:"betaUpdates,omitempty"`
+	Onboarded                   bool        `json:"onboarded"`
 
 	// BaseURL and Model are the first version's single provider, read to
 	// migrate it.
@@ -342,20 +346,21 @@ func sanitizeHistoryMaxEntries(v int) int {
 // DefaultConfig returns the configuration of a first run.
 func DefaultConfig() Config {
 	return Config{
-		Providers:         []Provider{{ID: "openai", Kind: KindOpenAI, Name: "OpenAI", BaseURL: KindBaseURL(KindOpenAI)}},
-		TextProvider:      "openai",
-		OCRProvider:       "openai",
-		TemplateProvider:  "openai",
-		TargetLang:        TargetLanguages[0],
-		PanelShortcut:     DefaultPanelShortcut,
-		OCRShortcut:       DefaultOCRShortcut,
-		ClipboardFallback: true,
-		Blocklist:         []string{},
-		OCREngine:         OCRSystem,
-		Theme:             2,
-		FontSize:          1,
-		Templates:         []Template{},
-		Flows:             []Flow{},
+		Providers:            []Provider{{ID: "openai", Kind: KindOpenAI, Name: "OpenAI", BaseURL: KindBaseURL(KindOpenAI)}},
+		TextProvider:         "openai",
+		OCRProvider:          "openai",
+		TemplateProvider:     "openai",
+		TargetLang:           TargetLanguages[0],
+		PanelShortcut:        DefaultPanelShortcut,
+		OCRShortcut:          DefaultOCRShortcut,
+		ClipboardFallback:    true,
+		Blocklist:            []string{},
+		OCREngine:            OCRSystem,
+		OCRProtocol:          string(OCRProtocolAuto),
+		Theme:                2,
+		FontSize:             1,
+		Templates:            []Template{},
+		Flows:                []Flow{},
 		OCRFlowID:            "builtin.ocr_translate",
 		PanelSlots:           DefaultPanelSlots(),
 		HistoryRetentionDays: DefaultHistoryRetentionDays,
@@ -519,6 +524,7 @@ func (c *Config) sanitize() {
 	if c.OCREngine != OCRSystem && c.OCREngine != OCRAI {
 		c.OCREngine = OCRSystem
 	}
+	c.OCRProtocol = string(NormalizeOCRProtocol(c.OCRProtocol))
 	c.TextModel = strings.TrimSpace(c.TextModel)
 	c.OCRModel = strings.TrimSpace(c.OCRModel)
 	c.TemplateModel = strings.TrimSpace(c.TemplateModel)

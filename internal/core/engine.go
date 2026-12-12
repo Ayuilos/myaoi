@@ -22,7 +22,9 @@ var (
 // WBRefreshError wraps a WorkBuddy session refresh failure.
 type WBRefreshError struct{ Err error }
 
-func (e *WBRefreshError) Error() string { return fmt.Sprintf("WorkBuddy 登录续期失败：%v", e.Err) }
+func (e *WBRefreshError) Error() string {
+	return fmt.Sprintf("WorkBuddy 登录续期失败：%v", e.Err)
+}
 func (e *WBRefreshError) Unwrap() error { return e.Err }
 
 type engine struct {
@@ -183,7 +185,7 @@ func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey
 
 	var unmasker *privacyStreamUnmasker
 	reqSystem, reqUser := system, user
-	if len(image) > 0 {
+	if len(image) > 0 && !IsOnDeviceLocalProvider(p) {
 		result.SentImageToAI = true
 	}
 	if !skipPrivacyMask && (strings.TrimSpace(user) != "" || strings.TrimSpace(system) != "") {
@@ -301,6 +303,67 @@ func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
 	return text, err
 }
 
+// recognizeImage executes AI OCR on png through provider p using either a
+// native dedicated OCR protocol (Mistral /v1/ocr, Zhipu /layout_parsing) or
+// OpenAI-compatible /chat/completions with dedicated OCR prompt & cleanup.
+func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey, customPrompt string, image []byte, label string, recordPrompt func(string), onDelta func(string)) (RunResult, error) {
+	start := time.Now()
+	result := RunResult{Label: label, ProviderID: p.ID}
+	if strings.TrimSpace(p.Model) == "" {
+		return result, ErrNoModel
+	}
+	cfg := e.store.Snapshot().Config
+	prof := ResolveOCRProfile(p, NormalizeOCRProtocol(cfg.OCRProtocol))
+	sentRemote := len(image) > 0 && !prof.LocalOnDevice
+	result.SentImageToAI = sentRemote
+
+	switch prof.Protocol {
+	case OCRProtocolMistral, OCRProtocolZhipuLayout:
+		req, err := e.prepareRequestWithKey(ctx, p, tempAPIKey)
+		if err != nil {
+			result.Elapsed = time.Since(start)
+			return result, err
+		}
+		var text string
+		if prof.Protocol == OCRProtocolMistral {
+			if recordPrompt != nil {
+				recordPrompt("[mistral /v1/ocr]")
+			}
+			text, err = RecognizeMistralOCR(ctx, e.client, req, image)
+		} else {
+			if recordPrompt != nil {
+				recordPrompt("[zhipu /layout_parsing]")
+			}
+			text, err = RecognizeZhipuLayoutOCR(ctx, e.client, req, image)
+		}
+		result.Elapsed = time.Since(start)
+		if err != nil {
+			return result, err
+		}
+		text = CleanOCROutput(text, prof.StripGrounding)
+		result.Text = text
+		if text != "" && onDelta != nil {
+			onDelta(text)
+		}
+		return result, nil
+	default:
+		prompt := strings.TrimSpace(customPrompt)
+		if prompt == "" {
+			prompt = prof.DefaultPrompt
+		}
+		if recordPrompt != nil {
+			recordPrompt(prompt)
+		}
+		res, err := e.runWithProviderOpts(ctx, p, tempAPIKey, "", prompt, image, label, true, onDelta)
+		res.SentImageToAI = sentRemote
+		if err != nil {
+			return res, err
+		}
+		res.Text = CleanOCROutput(res.Text, prof.StripGrounding)
+		return res, nil
+	}
+}
+
 func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (string, bool, error) {
 	cfg := e.store.Snapshot().Config
 	if cfg.OCREngine != OCRAI && e.systemOCR != nil {
@@ -313,7 +376,7 @@ func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (string, b
 	if !ok {
 		return "", false, ErrNoProvider
 	}
-	result, err := e.runWithProvider(ctx, p, "", "", OCRPrompt, png, "截图识别", nil)
+	result, err := e.recognizeImage(ctx, p, "", "", png, "截图识别", nil, nil)
 	return strings.TrimSpace(result.Text), false, err
 }
 

@@ -167,6 +167,7 @@ type Admin interface {
 	SetShortcuts(panel, ocr string) error
 	SetShortcutTargets(panelFlowID, ocrFlowID string) error
 	SetOCREngine(engine string) error
+	SetOCRProtocol(protocol string) error
 	SetOCRFlow(flowID string) error
 	SetPanelSlots(slots []PanelSlot) error
 	SetElevatedBlocks(allowExternal, allowSystem bool) error
@@ -1142,6 +1143,13 @@ func (c *Core) TestProvider(ctx context.Context, draft Provider, tempAPIKey stri
 	if err := ValidateBaseURL(strings.TrimSpace(draft.BaseURL)); err != nil {
 		return RunResult{}, err
 	}
+	if ResolveOCRProfile(draft, OCRProtocolAuto).Dedicated {
+		res, err := c.engine.recognizeImage(ctx, draft, strings.TrimSpace(tempAPIKey), "", tinyTestPNG(), "连接测试", nil, nil)
+		if err == nil && strings.TrimSpace(res.Text) == "" {
+			res.Text = "OK"
+		}
+		return res, err
+	}
 	return c.engine.runWithProvider(ctx, draft, strings.TrimSpace(tempAPIKey), "", "Reply with the single word OK.", nil, "连接测试", nil)
 }
 
@@ -1262,6 +1270,21 @@ func (c *Core) SetOCREngine(engine string) error {
 			return false, nil
 		}
 		cfg.OCREngine = engine
+		return true, nil
+	})
+}
+
+// SetOCRProtocol sets the AI OCR protocol mode ("auto", "chat", "mistral", "zhipu_layout").
+func (c *Core) SetOCRProtocol(protocol string) error {
+	if !ValidOCRProtocol(protocol) {
+		return errors.New("OCR 接口协议必须是 auto、chat、mistral 或 zhipu_layout")
+	}
+	norm := string(NormalizeOCRProtocol(protocol))
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.OCRProtocol == norm {
+			return false, nil
+		}
+		cfg.OCRProtocol = norm
 		return true, nil
 	})
 }

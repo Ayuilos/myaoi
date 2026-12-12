@@ -28,6 +28,7 @@ type CatalogModel struct {
 	ReleaseDate string  `json:"releaseDate,omitempty"`
 	Reasoning   bool    `json:"reasoning,omitempty"`
 	Vision      bool    `json:"vision,omitempty"`
+	OCR         bool    `json:"ocr,omitempty"`
 	InputCost   float64 `json:"inputCost,omitempty"`
 	OutputCost  float64 `json:"outputCost,omitempty"`
 }
@@ -69,18 +70,20 @@ func CatalogIDForKind(kind string) string {
 // canonicalProviderBaseURLs fills in standard OpenAI-compatible base URLs for
 // top providers whose models.dev entry omits the optional `api` field.
 var canonicalProviderBaseURLs = map[string]string{
-	"openai":     "https://api.openai.com/v1",
-	"anthropic":  "https://api.anthropic.com/v1",
-	"google":     "https://generativelanguage.googleapis.com/v1beta/openai",
-	"deepseek":   "https://api.deepseek.com/v1",
-	"groq":       "https://api.groq.com/openai/v1",
-	"xai":        "https://api.x.ai/v1",
-	"mistral":    "https://api.mistral.ai/v1",
-	"togetherai": "https://api.together.xyz/v1",
-	"fireworks":  "https://api.fireworks.ai/inference/v1",
-	"perplexity": "https://api.perplexity.ai",
-	"cohere":     "https://api.cohere.ai/compatibility/v1",
-	"ollama":     "http://127.0.0.1:11434/v1",
+	"openai":      "https://api.openai.com/v1",
+	"anthropic":   "https://api.anthropic.com/v1",
+	"google":      "https://generativelanguage.googleapis.com/v1beta/openai",
+	"deepseek":    "https://api.deepseek.com/v1",
+	"groq":        "https://api.groq.com/openai/v1",
+	"xai":         "https://api.x.ai/v1",
+	"mistral":     "https://api.mistral.ai/v1",
+	"zhipuai":     "https://open.bigmodel.cn/api/paas/v4",
+	"siliconflow": "https://api.siliconflow.cn/v1",
+	"togetherai":  "https://api.together.xyz/v1",
+	"fireworks":   "https://api.fireworks.ai/inference/v1",
+	"perplexity":  "https://api.perplexity.ai",
+	"cohere":      "https://api.cohere.ai/compatibility/v1",
+	"ollama":      "http://127.0.0.1:11434/v1",
 }
 
 // Curated fast everyday translation/OCR model fallbacks used when offline or
@@ -280,13 +283,15 @@ func parseModelsDevJSON(r io.Reader) (map[string]CatalogProvider, error) {
 			if mID == "" {
 				mID = mid
 			}
+			isOCR := IsDedicatedOCRModel(mID)
 			models = append(models, CatalogModel{
 				ID:          mID,
 				Name:        strings.TrimSpace(m.Name),
 				Family:      strings.TrimSpace(m.Family),
 				ReleaseDate: strings.TrimSpace(m.ReleaseDate),
 				Reasoning:   m.Reasoning,
-				Vision:      slices.Contains(m.Modalities.Input, "image"),
+				Vision:      slices.Contains(m.Modalities.Input, "image") || isOCR,
+				OCR:         isOCR,
 				InputCost:   m.Cost.Input,
 				OutputCost:  m.Cost.Output,
 			})
@@ -461,7 +466,7 @@ func pickFastModelFromCatalog(models []CatalogModel) string {
 	for i := range models {
 		m := &models[i]
 		tokens := modelTokens(m.ID)
-		if hasAnyModelToken(tokens, skipTokens) {
+		if m.OCR || IsDedicatedOCRModel(m.ID) || hasAnyModelToken(tokens, skipTokens) {
 			continue
 		}
 		score := 0

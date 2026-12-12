@@ -216,6 +216,7 @@ type settingsState struct {
 	sceneText, sceneOCR, sceneTpl          *ui.Signal[string]
 	sceneTextModel, sceneOCRModel          *ui.Signal[string]
 	sceneTplModel                          *ui.Signal[string]
+	ocrProtocol                            *ui.Signal[string]
 	sceneFetching                          *ui.Signal[string]
 	sceneStatus                            *ui.Signal[string]
 	sceneStatusErr                         *ui.Signal[bool]
@@ -398,6 +399,7 @@ func newSettingsState(a *app) *settingsState {
 		sceneTextModel:  ui.NewSignal(cfg.TextModel),
 		sceneOCRModel:   ui.NewSignal(cfg.OCRModel),
 		sceneTplModel:   ui.NewSignal(cfg.TemplateModel),
+		ocrProtocol:     ui.NewSignal(string(core.NormalizeOCRProtocol(cfg.OCRProtocol))),
 		sceneFetching:   ui.NewSignal(""),
 		sceneStatus:     ui.NewSignal(""),
 		sceneStatusErr:  ui.NewSignal(false),
@@ -2815,6 +2817,9 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	st.sceneTextModel.Set(cfg.TextModel)
 	st.sceneOCRModel.Set(cfg.OCRModel)
 	st.sceneTplModel.Set(cfg.TemplateModel)
+	if st.ocrProtocol != nil {
+		st.ocrProtocol.Set(string(core.NormalizeOCRProtocol(cfg.OCRProtocol)))
+	}
 	st.syncingScenes = false
 	if st.custom != nil {
 		st.custom.Set(append([]template(nil), cfg.Templates...))
@@ -3007,6 +3012,93 @@ func (st *settingsState) knownModelsForProvider(pid string, tracked bool) []mode
 	return out
 }
 
+func (st *settingsState) knownModelsForScene(pid, which string, tracked bool) []modelOption {
+	opts := st.knownModelsForProvider(pid, tracked)
+	if which != "ocr" {
+		return opts
+	}
+	var provs []core.ProviderStatus
+	if tracked {
+		provs = st.providers.Get()
+	} else {
+		provs = st.providers.Peek()
+	}
+	seen := make(map[string]bool, len(opts))
+	out := make([]modelOption, 0, len(opts)+2)
+	for _, o := range opts {
+		if core.IsDedicatedOCRModel(o.ID) {
+			o.OCR = true
+			o.Images = true
+		}
+		seen[o.ID] = true
+		out = append(out, o)
+	}
+	for _, ps := range provs {
+		if ps.Provider.ID == pid {
+			for _, rec := range core.RecommendedOCRModels(ps.Provider.Kind, ps.Provider.CatalogID, ps.Provider.BaseURL) {
+				if !seen[rec.ID] {
+					seen[rec.ID] = true
+					out = append(out, rec)
+				}
+			}
+			break
+		}
+	}
+	rank := func(o modelOption) int {
+		switch {
+		case o.OCR:
+			return 0
+		case o.Images:
+			return 1
+		case o.Free:
+			return 2
+		default:
+			return 3
+		}
+	}
+	slices.SortStableFunc(out, func(a, b modelOption) int {
+		return rank(a) - rank(b)
+	})
+	return out
+}
+
+func ocrProtocolLabel(code string) string {
+	switch core.NormalizeOCRProtocol(code) {
+	case core.OCRProtocolChat:
+		return locales.ProvidersOCRProtocolChat()
+	case core.OCRProtocolMistral:
+		return locales.ProvidersOCRProtocolMistral()
+	case core.OCRProtocolZhipuLayout:
+		return locales.ProvidersOCRProtocolZhipu()
+	default:
+		return locales.ProvidersOCRProtocolAuto()
+	}
+}
+
+func ocrProtocolFromLabel(label string) string {
+	switch label {
+	case locales.ProvidersOCRProtocolChat():
+		return string(core.OCRProtocolChat)
+	case locales.ProvidersOCRProtocolMistral():
+		return string(core.OCRProtocolMistral)
+	case locales.ProvidersOCRProtocolZhipu():
+		return string(core.OCRProtocolZhipuLayout)
+	default:
+		return string(core.OCRProtocolAuto)
+	}
+}
+
+func ocrProtocolShortLabel(proto core.OCRProtocol) string {
+	switch proto {
+	case core.OCRProtocolMistral:
+		return "/v1/ocr"
+	case core.OCRProtocolZhipuLayout:
+		return "/layout_parsing"
+	default:
+		return "/chat/completions"
+	}
+}
+
 func (st *settingsState) isProviderDirtyPeek() bool {
 	if st.editing.Peek() == "" {
 		return false
@@ -3100,7 +3192,7 @@ func (a *app) providersTab(st *settingsState) {
 			if !ok {
 				return nil
 			}
-			opts := st.knownModelsForProvider(ps.Provider.ID, true)
+			opts := st.knownModelsForScene(ps.Provider.ID, which, true)
 			out := make([]string, len(opts))
 			for i, o := range opts {
 				out[i] = o.ID
@@ -3131,7 +3223,7 @@ func (a *app) providersTab(st *settingsState) {
 			if ps.Provider.Model != "" {
 				defItem.Trailing(ps.Provider.Model)
 			}
-			opts := st.knownModelsForProvider(ps.Provider.ID, false)
+			opts := st.knownModelsForScene(ps.Provider.ID, which, false)
 			if len(opts) > 0 {
 				m.Separator()
 				for _, opt := range opts {
@@ -3140,7 +3232,9 @@ func (a *app) providersTab(st *settingsState) {
 						modelSig.Set(opt.ID)
 						a.saveSceneAssignments(st)
 					})
-					if opt.Images {
+					if opt.OCR {
+						it.Trailing(locales.ProvidersTagOCR())
+					} else if opt.Images {
 						it.Trailing(locales.ProvidersTagVision())
 					} else if opt.Free {
 						it.Trailing(locales.ProvidersTagFree())
@@ -3194,6 +3288,59 @@ func (a *app) providersTab(st *settingsState) {
 		sceneRow(locales.ProvidersSceneText, nil, "text", st.sceneText, st.sceneTextModel)
 		ui.Divider()
 		sceneRow(locales.ProvidersSceneOCR, locales.ProvidersSceneOCRNote, "ocr", st.sceneOCR, st.sceneOCRModel)
+		ui.Column().Style(s.Gap(4), s.Width(s.Fill), s.Padding(2, 0, 0, 0)).Children(func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Text(locales.ProvidersOCRProtocolLabel).Style(caption, s.Grow(1))
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					protoLabel := ui.NewSignal(ocrProtocolLabel(st.ocrProtocol.Peek()))
+					ui.Watch(st.ocrProtocol.Get, func(val, _ string) {
+						want := ocrProtocolLabel(val)
+						if protoLabel.Peek() != want {
+							protoLabel.Set(want)
+						}
+					})
+					ui.Watch(protoLabel.Get, func(lbl, prev string) {
+						if st.syncingScenes || prev == "" || lbl == prev {
+							return
+						}
+						code := ocrProtocolFromLabel(lbl)
+						if code != st.ocrProtocol.Peek() {
+							st.ocrProtocol.Set(code)
+							_ = a.kernel.SetOCRProtocol(code)
+						}
+					})
+					ui.Select(protoLabel, []string{
+						locales.ProvidersOCRProtocolAuto(),
+						locales.ProvidersOCRProtocolChat(),
+						locales.ProvidersOCRProtocolMistral(),
+						locales.ProvidersOCRProtocolZhipu(),
+					}).Label(locales.ProvidersOCRProtocolLabel).Style(s.Width(240))
+				})
+			})
+			ui.Text(func() string {
+				ps, ok := st.providerByName(st.sceneOCR.Get())
+				if !ok {
+					return ""
+				}
+				eff := ps.Provider
+				if ov := strings.TrimSpace(st.sceneOCRModel.Get()); ov != "" {
+					eff.Model = ov
+				}
+				prof := core.ResolveOCRProfile(eff, core.NormalizeOCRProtocol(st.ocrProtocol.Get()))
+				protoStr := ocrProtocolShortLabel(prof.Protocol)
+				var msg string
+				if prof.Dedicated {
+					msg = locales.ProvidersOCRProfileDedicated(prof.Family, protoStr)
+				} else {
+					msg = locales.ProvidersOCRProfileGeneral(protoStr)
+				}
+				if prof.LocalOnDevice {
+					msg += locales.ProvidersOCRProfileLocalSuffix()
+				}
+				return msg
+			}).Style(caption)
+		})
 		ui.Divider()
 		sceneRow(locales.ProvidersSceneTemplate, nil, "template", st.sceneTpl, st.sceneTplModel)
 		ui.Show(func() bool { return st.sceneStatus.Get() != "" }, func() {

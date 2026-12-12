@@ -3716,16 +3716,112 @@ func (msgs Messages) ProvidersSceneOCR() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCR", nil)
 }
 
-// ProvidersSceneOCRNote says "Requires an image-capable model when using AI Vision"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vi…"
 // in the language the app shows.
 func ProvidersSceneOCRNote() string {
 	return i18n.Say(func(l string) string { return In(l).ProvidersSceneOCRNote() })
 }
 
-// ProvidersSceneOCRNote says "Requires an image-capable model when using AI Vision"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vi…"
 // in the language of msgs.
 func (msgs Messages) ProvidersSceneOCRNote() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCRNote", nil)
+}
+
+// ProvidersOCRProtocolLabel says "OCR Protocol"
+// in the language the app shows.
+func ProvidersOCRProtocolLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolLabel() })
+}
+
+// ProvidersOCRProtocolLabel says "OCR Protocol"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolLabel() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolLabel", nil)
+}
+
+// ProvidersOCRProtocolAuto says "Auto-detect (Recommended)"
+// in the language the app shows.
+func ProvidersOCRProtocolAuto() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolAuto() })
+}
+
+// ProvidersOCRProtocolAuto says "Auto-detect (Recommended)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolAuto() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolAuto", nil)
+}
+
+// ProvidersOCRProtocolChat says "OpenAI Chat (/chat/completions)"
+// in the language the app shows.
+func ProvidersOCRProtocolChat() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolChat() })
+}
+
+// ProvidersOCRProtocolChat says "OpenAI Chat (/chat/completions)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolChat() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolChat", nil)
+}
+
+// ProvidersOCRProtocolMistral says "Mistral OCR (/v1/ocr)"
+// in the language the app shows.
+func ProvidersOCRProtocolMistral() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolMistral() })
+}
+
+// ProvidersOCRProtocolMistral says "Mistral OCR (/v1/ocr)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolMistral() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolMistral", nil)
+}
+
+// ProvidersOCRProtocolZhipu says "Zhipu Layout Parsing (/layout_parsing)"
+// in the language the app shows.
+func ProvidersOCRProtocolZhipu() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProtocolZhipu() })
+}
+
+// ProvidersOCRProtocolZhipu says "Zhipu Layout Parsing (/layout_parsing)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProtocolZhipu() string {
+	return Catalog.Format(msgs.locale, "providersOCRProtocolZhipu", nil)
+}
+
+// ProvidersOCRProfileDedicated says "Auto-matched: dedicated OCR ({family}) · {proto}"
+// in the language the app shows.
+func ProvidersOCRProfileDedicated(family string, proto string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProfileDedicated(family, proto) })
+}
+
+// ProvidersOCRProfileDedicated says "Auto-matched: dedicated OCR ({family}) · {proto}"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProfileDedicated(family string, proto string) string {
+	return Catalog.Format(msgs.locale, "providersOCRProfileDedicated", map[string]any{"family": family, "proto": proto})
+}
+
+// ProvidersOCRProfileLocalSuffix says " · Local offline (image stays on device)"
+// in the language the app shows.
+func ProvidersOCRProfileLocalSuffix() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProfileLocalSuffix() })
+}
+
+// ProvidersOCRProfileLocalSuffix says " · Local offline (image stays on device)"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProfileLocalSuffix() string {
+	return Catalog.Format(msgs.locale, "providersOCRProfileLocalSuffix", nil)
+}
+
+// ProvidersOCRProfileGeneral says "Auto-matched: multimodal vision model · {proto}"
+// in the language the app shows.
+func ProvidersOCRProfileGeneral(proto string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProfileGeneral(proto) })
+}
+
+// ProvidersOCRProfileGeneral says "Auto-matched: multimodal vision model · {proto}"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProfileGeneral(proto string) string {
+	return Catalog.Format(msgs.locale, "providersOCRProfileGeneral", map[string]any{"proto": proto})
 }
 
 // ProvidersSceneTemplate says "AI Pipeline & Template Composer"

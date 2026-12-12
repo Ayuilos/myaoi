@@ -176,6 +176,16 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 			}
 			return res, err
 		},
+		RunOCR: func(ctx context.Context, customPrompt string, image []byte, onDelta func(string)) (RunResult, error) {
+			if !hasProv {
+				return RunResult{Label: "流水线 · " + stepDisplayName(step), ProviderID: prov.ID}, ErrNoProvider
+			}
+			res, err := fe.engine.recognizeImage(ctx, prov, "", customPrompt, image, "流水线 · "+stepDisplayName(step), recordPrompt, onDelta)
+			if recordRunMeta != nil {
+				recordRunMeta(res)
+			}
+			return res, err
+		},
 		SystemOCR:  fe.engine.systemOCR,
 		HTTPClient: fe.engine.client,
 	}

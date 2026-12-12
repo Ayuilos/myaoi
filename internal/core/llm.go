@@ -117,6 +117,30 @@ func StreamChat(ctx context.Context, client *http.Client, r ChatRequest, onDelta
 	if resp.StatusCode != http.StatusOK {
 		return httpError(resp)
 	}
+	// Some OpenAI-compatible OCR endpoints ignore stream=true and return a
+	// single JSON completion object instead of SSE.
+	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "application/json") {
+		var full struct {
+			Choices []struct {
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+			Error *apiError `json:"error"`
+		}
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&full); err != nil {
+			return fmt.Errorf("bad completion response: %w", err)
+		}
+		if full.Error != nil && full.Error.Message != "" {
+			return errors.New(full.Error.Message)
+		}
+		for _, ch := range full.Choices {
+			if ch.Message.Content != "" && onDelta != nil {
+				onDelta(ch.Message.Content)
+			}
+		}
+		return ctx.Err()
+	}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -154,6 +178,7 @@ type ModelOption struct {
 	Label  string
 	Free   bool
 	Images bool
+	OCR    bool
 }
 
 // ListModels returns the models of an OpenAI-compatible API. OpenRouter's
@@ -196,10 +221,12 @@ func ListModels(ctx context.Context, client *http.Client, baseURL, kind, key str
 		if id == "" {
 			continue
 		}
+		isOCR := IsDedicatedOCRModel(id)
 		o := ModelOption{
 			ID:     id,
 			Label:  id,
-			Images: slices.Contains(m.Modalities.Input, "image"),
+			Images: slices.Contains(m.Modalities.Input, "image") || isOCR,
+			OCR:    isOCR,
 		}
 		if m.DisplayName != "" && kind == KindMagpie {
 			o.Label = m.DisplayName

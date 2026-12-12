@@ -46,14 +46,15 @@ type BlockInput struct {
 	RewriteStyle       *int
 	RewriteInstruction string
 	DefaultOCREngine   string
-	Source           SourceContext
-	StepOutputs      map[string]string
-	Params           map[string]any
-	EmitDelta        func(string)
-	RecordPrompt     func(string)
-	RunLLM           func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
-	SystemOCR        func(ctx context.Context, image []byte) (string, error)
-	HTTPClient       *http.Client
+	Source             SourceContext
+	StepOutputs        map[string]string
+	Params             map[string]any
+	EmitDelta          func(string)
+	RecordPrompt       func(string)
+	RunLLM             func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
+	RunOCR             func(ctx context.Context, customPrompt string, image []byte, onDelta func(string)) (RunResult, error)
+	SystemOCR          func(ctx context.Context, image []byte) (string, error)
+	HTTPClient         *http.Client
 }
 
 // BlockHandler executes one block and returns its text output.
@@ -450,14 +451,23 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	} else if mode == "system" {
 		return "", errors.ErrUnsupported
 	}
-	prompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))
-	if prompt == "" {
-		prompt = OCRPrompt
+	customPrompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))
+	var (
+		result RunResult
+		err    error
+	)
+	if in.RunOCR != nil {
+		result, err = in.RunOCR(ctx, customPrompt, in.Image, nil)
+	} else {
+		prompt := customPrompt
+		if prompt == "" {
+			prompt = OCRPrompt
+		}
+		if in.RecordPrompt != nil {
+			in.RecordPrompt(prompt)
+		}
+		result, err = in.RunLLM(ctx, "", prompt, in.Image, nil)
 	}
-	if in.RecordPrompt != nil {
-		in.RecordPrompt(prompt)
-	}
-	result, err := in.RunLLM(ctx, "", prompt, in.Image, nil)
 	text, err2 := llmText(result, err)
 	if err2 != nil {
 		return "", err2
