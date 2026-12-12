@@ -1,9 +1,27 @@
 package main
 
 import (
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+// panelVibrancyTint tints macOS 26 Liquid Glass with a light warm Kaki wash;
+// other materials and platforms ignore it.
+const panelVibrancyTint = "light-dark(rgba(251, 246, 238, 0.16), rgba(26, 20, 19, 0.22))"
+
+// themeSourceFor maps the appearance setting (0 light, 1 dark, 2 system) to
+// the OS-level appearance override so native glass/Acrylic backdrops match.
+func themeSourceFor(theme int) mygo.ThemeSource {
+	switch theme {
+	case 0:
+		return mygo.ThemeLight
+	case 1:
+		return mygo.ThemeDark
+	default:
+		return mygo.ThemeSystem
+	}
+}
 
 // Myaoi brand colors and subtle elevation shadows.
 var (

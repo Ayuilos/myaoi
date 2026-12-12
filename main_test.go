@@ -10,7 +10,9 @@ import (
 	"unicode/utf8"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -1044,9 +1046,10 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	a := h.a
 	p := a.panel
 
-	// Initial mount already ran during newHarness, so check lastPanelHeight directly.
-	if a.lastPanelHeight != panelHeightCompact {
-		t.Fatalf("initial idle height = %d, want %d", a.lastPanelHeight, panelHeightCompact)
+	t.Logf("idle measure=%+v height=%d", *p.measure, a.lastPanelHeight)
+	idleH := a.lastPanelHeight
+	if idleH < panelHeightCompact || idleH > 190 {
+		t.Fatalf("initial idle height = %d, want compact [%d, 190]", idleH, panelHeightCompact)
 	}
 	for _, want := range []string{"喵译就绪", "Tab", "↵", "Esc"} {
 		if !tt.HasText(want) {
@@ -1058,8 +1061,9 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	tt.Key(ui.Cmd, ui.Key2)
 	tt.HoldModifiers(0)
 	tt.Frame()
-	if a.lastPanelHeight != panelHeightCompact+34 {
-		t.Fatalf("empty rewrite height = %d, want %d", a.lastPanelHeight, panelHeightCompact+34)
+	t.Logf("rewrite idle measure=%+v height=%d", *p.measure, a.lastPanelHeight)
+	if a.lastPanelHeight <= idleH || a.lastPanelHeight >= 240 {
+		t.Fatalf("empty rewrite height = %d, want > %d and < 240", a.lastPanelHeight, idleH)
 	}
 
 	// Switching to Pipeline Library expands to full panelHeight (500).
@@ -1070,15 +1074,15 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 		t.Fatalf("flow library height = %d, want %d", a.lastPanelHeight, panelHeight)
 	}
 
-	// Switching back to empty Translate shrinks back to compact 148px.
+	// Switching back to empty Translate shrinks back to compact idle height.
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.HoldModifiers(0)
 	tt.Frame()
-	if a.lastPanelHeight != panelHeightCompact {
-		t.Fatalf("back to empty translate height = %d, want %d", a.lastPanelHeight, panelHeightCompact)
+	if a.lastPanelHeight != idleH {
+		t.Fatalf("back to empty translate height = %d, want %d", a.lastPanelHeight, idleH)
 	}
 
-	// Running a translation expands to full panelHeight (500).
+	// Running a short 1-line translation hugs its content instead of jumping straight to 500px.
 	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
 		onDelta("你好世界")
 		return nil
@@ -1086,15 +1090,19 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	p.input.Set("Hello world")
 	a.run()
 	h.idle()
-	if a.lastPanelHeight != panelHeight || !tt.HasText("你好世界") {
-		t.Fatalf("working result height = %d, want %d", a.lastPanelHeight, panelHeight)
+	t.Logf("short result measure=%+v height=%d", *p.measure, a.lastPanelHeight)
+	if !tt.HasText("你好世界") {
+		t.Fatalf("missing translated text in %q", tt.Texts())
+	}
+	if a.lastPanelHeight <= idleH || a.lastPanelHeight >= 310 {
+		t.Fatalf("short working result height = %d, want > %d and < 310 (not jumping to %d)", a.lastPanelHeight, idleH, panelHeight)
 	}
 
-	// Clearing input back to empty (no cached output for empty key) shrinks back to compact 148px.
+	// Clearing input back to empty (no cached output for empty key) shrinks back to compact idle height.
 	p.input.Set("")
 	tt.Frame()
-	if a.lastPanelHeight != panelHeightCompact {
-		t.Fatalf("cleared input height = %d, want %d (transitions=%v)", a.lastPanelHeight, panelHeightCompact, heights)
+	if a.lastPanelHeight != idleH {
+		t.Fatalf("cleared input height = %d, want %d (transitions=%v)", a.lastPanelHeight, idleH, heights)
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {
@@ -1102,6 +1110,174 @@ func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %q", w)
+	}
+}
+
+func TestPanelProgressiveHeightStreaming(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	stepCh := make(chan string)
+	ackCh := make(chan struct{})
+	doneCh := make(chan struct{})
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		defer close(doneCh)
+		for chunk := range stepCh {
+			onDelta(chunk)
+			ackCh <- struct{}{}
+		}
+		return nil
+	}
+	sendChunk := func(s string) int {
+		stepCh <- s
+		<-ackCh
+		tt.Frame()
+		tt.Frame()
+		return a.lastPanelHeight
+	}
+
+	p.input.Set("Long paragraph source text")
+	a.run()
+	tt.Frame()
+	tt.Frame()
+	hStart := a.lastPanelHeight
+	if hStart >= 300 {
+		t.Fatalf("initial streaming height = %d, expected compact (< 300)", hStart)
+	}
+
+	// 1 line
+	h1 := sendChunk("第一行译文。")
+	// 4 lines
+	h4 := sendChunk("\n第二行译文内容。\n第三行译文内容。\n第四行译文内容。")
+	// 10 lines
+	h10 := sendChunk("\n第5行\n第6行\n第7行\n第8行\n第9行\n第10行")
+	// 30 lines -> must cap at panelHeight (500)
+	_ = sendChunk(strings.Repeat("\n补充长译文段落内容以触发滚动区域上限。", 20))
+	close(stepCh)
+	<-doneCh
+	h.idle()
+	hLong := a.lastPanelHeight
+
+	t.Logf("streaming heights: start=%d h1=%d h4=%d h10=%d hLong=%d", hStart, h1, h4, h10, hLong)
+	if !(h1 < h4 && h4 < h10 && h10 <= panelHeight) {
+		t.Fatalf("expected monotonic progressive growth: h1=%d h4=%d h10=%d (max=%d)", h1, h4, h10, panelHeight)
+	}
+	if hLong != panelHeight {
+		t.Fatalf("long streaming result height = %d, want capped %d", hLong, panelHeight)
+	}
+
+	// Holding Cmd to preview keyboard hints must not jitter panel height.
+	beforeCmd := a.lastPanelHeight
+	tt.HoldModifiers(ui.Cmd)
+	tt.Frame()
+	if a.lastPanelHeight != beforeCmd {
+		t.Fatalf("holding Cmd changed panel height: %d -> %d", beforeCmd, a.lastPanelHeight)
+	}
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.lastPanelHeight != beforeCmd {
+		t.Fatalf("releasing Cmd changed panel height: %d -> %d", beforeCmd, a.lastPanelHeight)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %q", w)
+	}
+}
+
+func TestPanelProgressiveHeightParallelBranches(t *testing.T) {
+	cfg := testConfig()
+	parallelFlow := core.Flow{
+		ID:    "custom.parallel_height_test",
+		Name:  "双路对比",
+		Input: core.MediaText,
+		Stages: []core.FlowStage{{
+			Steps: []core.FlowStep{
+				{ID: "b1", Name: "译文A", Block: "translate", Config: map[string]any{"target_lang": "简体中文"}},
+				{ID: "b2", Name: "译文B", Block: "translate", Config: map[string]any{"target_lang": "English"}},
+			},
+		}},
+	}
+	cfg.Flows = append(cfg.Flows, parallelFlow)
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	// Short 1-line parallel branch outputs stay well below panelHeight (500).
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("简短结果")
+		return nil
+	}
+	p.input.Set("short")
+	a.useTemplate(parallelFlow.ID)
+	h.idle()
+	hShort := a.lastPanelHeight
+	t.Logf("parallel short height=%d measure=%+v", hShort, *p.measure)
+	if hShort >= 360 {
+		t.Fatalf("parallel short branch height = %d, want < 360", hShort)
+	}
+
+	// Long 25-line parallel branch outputs cap at panelHeight (500).
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta(strings.Repeat("这是一段较长的并行分支输出内容。\n", 25))
+		return nil
+	}
+	p.input.Set("long parallel input")
+	a.run()
+	h.idle()
+	hLong := a.lastPanelHeight
+	t.Logf("parallel long height=%d", hLong)
+	if hLong != panelHeight {
+		t.Fatalf("parallel long branch height = %d, want %d", hLong, panelHeight)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %q", w)
+	}
+}
+
+func TestPanelGlassStyleAndThemeSource(t *testing.T) {
+	if got := themeSourceFor(0); got != mygo.ThemeLight {
+		t.Fatalf("themeSourceFor(0) = %q, want %q", got, mygo.ThemeLight)
+	}
+	if got := themeSourceFor(1); got != mygo.ThemeDark {
+		t.Fatalf("themeSourceFor(1) = %q, want %q", got, mygo.ThemeDark)
+	}
+	if got := themeSourceFor(2); got != mygo.ThemeSystem {
+		t.Fatalf("themeSourceFor(2) = %q, want %q", got, mygo.ThemeSystem)
+	}
+
+	// Non-vibrant or ReduceTransparency must return empty attr (solid theme background).
+	if got := panelGlassRootStyle(false, false, false); got != (s.Attr{}) {
+		t.Fatalf("non-vibrant root style = %+v, want empty", got)
+	}
+	if got := panelGlassRootStyle(true, true, true); got != (s.Attr{}) {
+		t.Fatalf("reduceTransparency root style = %+v, want empty", got)
+	}
+	// Native Liquid Glass leaves root transparent so NSGlassEffectView + VibrancyTint shines through.
+	if got := panelGlassRootStyle(true, false, true); got != s.Background(s.Transparent) {
+		t.Fatalf("native glass root style = %+v, want transparent", got)
+	}
+	// Non-native vibrant (older macOS / Windows 11 Acrylic) applies translucent wash + glass rim.
+	if got := panelGlassRootStyle(true, false, false); got == (s.Attr{}) || got == s.Background(s.Transparent) {
+		t.Fatalf("non-native vibrant root style = %+v, want translucent wash + rim", got)
 	}
 }
 

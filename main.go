@@ -360,6 +360,7 @@ func (a *app) coreChanged(snap core.Snapshot) {
 // applyTheme is safe there; a window closed before the update runs is left
 // alone.
 func (a *app) syncWindowThemes(theme int) {
+	mygo.Theme.SetSource(themeSourceFor(theme))
 	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.historyWin, a.onboardWin}
 	if a.trigger != nil && a.trigger.win != nil {
 		wins = append(wins, a.trigger.win)
@@ -921,6 +922,7 @@ func (a *app) registerShortcuts() (errs []string) {
 }
 
 func (a *app) ready() {
+	mygo.Theme.SetSource(themeSourceFor(a.config().Theme))
 	a.panelWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:         appName(),
 		Panel:         true,
@@ -928,12 +930,14 @@ func (a *app) ready() {
 		Frameless:     true,
 		Transparent:   true,
 		Vibrancy:      mygo.VibrancyGlass,
+		VibrancyTint:  panelVibrancyTint,
 		CornerRadius:  16,
 		Width:         panelWidth,
 		Height:        panelHeightCompact,
 		DisableResize: true,
 		Content:       ui.View(a.panelView),
 	})
+	a.panelWin.SetActiveAppearance(true)
 	a.panelWinAtomic.Store(a.panelWin)
 	a.lastPanelHeight = panelHeightCompact
 	a.panelWin.OnClose(func(e *mygo.CloseEvent) {

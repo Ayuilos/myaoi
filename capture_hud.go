@@ -136,6 +136,7 @@ func (h *captureHUD) ensureWindows() {
 			Frameless:         true,
 			Transparent:       true,
 			Vibrancy:          mygo.VibrancyGlass,
+			VibrancyTint:      panelVibrancyTint,
 			DisableFocus:      true,
 			AlwaysOnTop:       true,
 			IgnoreMouseEvents: true,
@@ -145,6 +146,7 @@ func (h *captureHUD) ensureWindows() {
 			Height:            captureHUDHeight,
 			Content:           ui.View(h.hudView),
 		})
+		h.hudWin.SetActiveAppearance(true)
 		h.hudWin.SetContentProtection(true)
 	}
 }
@@ -203,14 +205,22 @@ func (h *captureHUD) hudView() {
 }
 
 func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
+	c := ui.Current()
 	attrs := []s.Attr{
 		s.Height(captureHUDHeight),
 		s.Padding(0, 14),
 		s.Gap(10),
 		s.Align(s.Center),
 		s.Radius(captureHUDHeight / 2),
-		s.Background(s.Palette.Background),
-		s.When(vibrant.Get, s.Background(s.Palette.Background.Alpha(0.88))),
+		s.Dynamic(func() s.Attr {
+			if vibrant.Get() && !c.Preferences().ReduceTransparency && fill {
+				if c.NativeGlassSupported() {
+					return s.Background(s.Transparent)
+				}
+				return s.Background(s.LightDark(s.Palette.Background.Alpha(0.30), s.Palette.Background.Alpha(0.40)))
+			}
+			return s.Background(s.Palette.Background)
+		}),
 		s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border),
 	}
