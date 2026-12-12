@@ -3716,13 +3716,13 @@ func (msgs Messages) ProvidersSceneOCR() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCR", nil)
 }
 
-// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen-VL-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen3.5-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
 // in the language the app shows.
 func ProvidersSceneOCRNote() string {
 	return i18n.Say(func(l string) string { return In(l).ProvidersSceneOCRNote() })
 }
 
-// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen-VL-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
+// ProvidersSceneOCRNote says "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen3.5-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and …"
 // in the language of msgs.
 func (msgs Messages) ProvidersSceneOCRNote() string {
 	return Catalog.Format(msgs.locale, "providersSceneOCRNote", nil)

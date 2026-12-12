@@ -382,7 +382,7 @@
   "@providersPickSceneModelLabel": { "placeholders": { "scene": { "type": "String" } } },
   "providersSceneText": "Text Translation & Rewrite",
   "providersSceneOCR": "Screenshot OCR",
-  "providersSceneOCRNote": "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen-VL-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vision models",
+  "providersSceneOCRNote": "Supports dedicated OCR models (GLM-OCR, DeepSeek-OCR, Qwen3.5-OCR, Mistral OCR, PaddleOCR-VL — local or cloud) and multimodal vision models",
   "providersOCRProtocolLabel": "OCR Protocol",
   "providersOCRProtocolAuto": "Auto-detect (Recommended)",
   "providersOCRProtocolChat": "OpenAI Chat (/chat/completions)",

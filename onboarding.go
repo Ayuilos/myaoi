@@ -557,7 +557,7 @@ func (a *app) syncOnboardingLocalGateway(o *onboarding) bool {
 			o.model.Set(core.PickDefaultChatModel(gw.Models))
 		}
 		if len(gw.Models) > 0 {
-			o.status.Set(locales.OnboardLocalDetectedMeta(len(gw.Models)))
+			o.status.Set(localGatewayDetectedMeta(gw))
 		} else {
 			o.status.Set(locales.OnboardLocalDetectedMetaNoCount())
 		}
@@ -1490,15 +1490,7 @@ func (a *app) modelStep(o *onboarding) {
 						ui.Icon(providerIcon(gw.Kind, gw.CatalogID)).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 						ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
 							ui.Text(locales.OnboardLocalDetectedTitle(gw.Name)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-							meta := locales.OnboardLocalDetectedMetaNoCount()
-							if len(gw.Models) > 0 {
-								if core.IsOnDeviceLocalProvider(core.Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) && core.PickDefaultOCRModel(gw.Models) != "" {
-									meta = locales.OnboardLocalDetectedMetaWithOCR(len(gw.Models))
-								} else {
-									meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
-								}
-							}
-							ui.Text(meta).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+							ui.Text(localGatewayDetectedMeta(gw)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						})
 						ui.PrimaryButton(locales.OnboardLocalOneClick).Style(smallButton).OnClick(func() {
 							a.applyOnboardingGateway(o, gw)
@@ -1798,12 +1790,12 @@ func (a *app) onboardingModelChoices(o *onboarding, kind string) []onboardingMod
 	}
 	models := o.models.Get()
 	for _, m := range models {
-		if !m.OCR && !core.IsDedicatedOCRModel(m.ID) {
+		if core.IsChatModelOption(m) {
 			add(m.ID)
 		}
 	}
 	for _, m := range models {
-		if m.OCR || core.IsDedicatedOCRModel(m.ID) {
+		if !core.IsChatModelOption(m) {
 			add(m.ID)
 		}
 	}
@@ -2254,7 +2246,7 @@ func (a *app) applyOnboardingGateway(o *onboarding, gw localGateway) {
 	o.models.Set(gw.Models)
 	if len(gw.Models) > 0 {
 		o.model.Set(core.PickDefaultChatModel(gw.Models))
-		o.status.Set(locales.OnboardLocalDetectedMeta(len(gw.Models)))
+		o.status.Set(localGatewayDetectedMeta(gw))
 	} else {
 		o.model.Set("")
 		o.status.Set(locales.OnboardLocalDetectedMetaNoCount())
@@ -2382,8 +2374,20 @@ func (a *app) saveOnboardingProvider(o *onboarding) error {
 	if err := validateBaseURL(p.BaseURL); err != nil {
 		return err
 	}
-	_, err := a.kernel.SaveOnboardingProvider(p, strings.TrimSpace(o.key.Peek()))
-	return err
+	saved, err := a.kernel.SaveOnboardingProvider(p, strings.TrimSpace(o.key.Peek()))
+	if err != nil {
+		return err
+	}
+	if core.IsOnDeviceLocalProvider(saved) && !core.IsDedicatedOCRModel(saved.Model) {
+		if ocrMod := core.PickDefaultOCRModel(o.models.Peek()); ocrMod != "" {
+			_ = a.kernel.SetSceneAssignments(
+				core.SceneTarget{ProviderID: saved.ID},
+				core.SceneTarget{ProviderID: saved.ID, Model: ocrMod},
+				core.SceneTarget{ProviderID: saved.ID},
+			)
+		}
+	}
+	return nil
 }
 
 // Step 4: Editable Global Shortcuts + Everyday Preferences.

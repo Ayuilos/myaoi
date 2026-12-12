@@ -3119,6 +3119,25 @@ type localOCRAction struct {
 	models     []modelOption
 }
 
+func isSameLocalEndpoint(p core.Provider, baseURL string) bool {
+	if !core.IsOnDeviceLocalProvider(p) {
+		return false
+	}
+	pb := core.NormalizeLocalBaseURL(p.BaseURL)
+	tb := core.NormalizeLocalBaseURL(baseURL)
+	return pb != "" && pb == tb
+}
+
+func localGatewayDetectedMeta(gw localGateway) string {
+	if len(gw.Models) == 0 {
+		return locales.OnboardLocalDetectedMetaNoCount()
+	}
+	if core.IsOnDeviceLocalProvider(core.Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) && core.PickDefaultOCRModel(gw.Models) != "" {
+		return locales.OnboardLocalDetectedMetaWithOCR(len(gw.Models))
+	}
+	return locales.OnboardLocalDetectedMeta(len(gw.Models))
+}
+
 func (st *settingsState) detectLocalOCRAction(tracked bool) (localOCRAction, bool) {
 	var gws []localGateway
 	var provs []core.ProviderStatus
@@ -3142,7 +3161,7 @@ func (st *settingsState) detectLocalOCRAction(tracked bool) (localOCRAction, boo
 			models:    append([]modelOption(nil), cand.Gateway.Models...),
 		}
 		for _, ps := range provs {
-			if core.GatewayMatchesProvider(cand.Gateway, ps.Provider) {
+			if isSameLocalEndpoint(ps.Provider, cand.Gateway.BaseURL) {
 				act.providerID = ps.Provider.ID
 				act.name = ps.Provider.Name
 				break
@@ -3175,15 +3194,14 @@ func (a *app) applyLocalOCR(st *settingsState, act localOCRAction) {
 	var prov core.Provider
 	found := false
 	if act.providerID != "" {
-		if p, ok := cfg.ProviderExact(act.providerID); ok {
+		if p, ok := cfg.ProviderExact(act.providerID); ok && isSameLocalEndpoint(p, act.baseURL) {
 			prov = p
 			found = true
 		}
 	}
 	if !found {
-		gw := core.LocalGateway{Kind: act.kind, CatalogID: act.catalogID, BaseURL: act.baseURL}
 		for _, ps := range snap.Providers {
-			if core.GatewayMatchesProvider(gw, ps.Provider) {
+			if isSameLocalEndpoint(ps.Provider, act.baseURL) {
 				prov = ps.Provider
 				found = true
 				break
@@ -3219,9 +3237,19 @@ func (a *app) applyLocalOCR(st *settingsState, act localOCRAction) {
 		st.cacheProviderModels(prov.ID, act.models)
 	}
 
-	text := core.SceneTarget{ProviderID: cfg.TextProvider, Model: cfg.TextModel}
+	resolveScene := func(id, model string) core.SceneTarget {
+		p, ok := cfg.Provider(id)
+		if !ok {
+			return core.SceneTarget{ProviderID: prov.ID}
+		}
+		if p.ID != id {
+			model = ""
+		}
+		return core.SceneTarget{ProviderID: p.ID, Model: model}
+	}
+	text := resolveScene(cfg.TextProvider, cfg.TextModel)
 	ocr := core.SceneTarget{ProviderID: prov.ID, Model: act.model}
-	tpl := core.SceneTarget{ProviderID: cfg.TemplateProvider, Model: cfg.TemplateModel}
+	tpl := resolveScene(cfg.TemplateProvider, cfg.TemplateModel)
 	if err := a.kernel.SetSceneAssignments(text, ocr, tpl); err != nil {
 		st.sceneStatusErr.Set(true)
 		st.sceneStatus.Set(localizeCoreError(err))
@@ -3295,8 +3323,9 @@ func (a *app) providersTab(st *settingsState) {
 						if len(gw.Models) == 0 {
 							continue
 						}
+						gwBase := core.NormalizeLocalBaseURL(gw.BaseURL)
 						for _, ps := range existing {
-							if core.GatewayMatchesProvider(gw, ps.Provider) {
+							if core.NormalizeLocalBaseURL(ps.Provider.BaseURL) == gwBase && gwBase != "" {
 								st.cacheProviderModels(ps.Provider.ID, gw.Models)
 							}
 						}
@@ -3493,11 +3522,11 @@ func (a *app) providersTab(st *settingsState) {
 				if ov := strings.TrimSpace(st.sceneOCRModel.Get()); ov != "" {
 					eff.Model = ov
 				}
-				if strings.TrimSpace(eff.Model) == "" {
-					return locales.ProvidersDefaultModelUnset()
-				}
 				override := core.NormalizeOCRProtocol(st.ocrProtocol.Get())
 				prof := core.ResolveOCRProfile(eff, override)
+				if strings.TrimSpace(eff.Model) == "" && prof.Protocol != core.OCRProtocolDeepSeek {
+					return locales.ProvidersDefaultModelUnset()
+				}
 				protoStr := ocrProtocolShortLabel(prof.Protocol)
 				var msg string
 				if override != core.OCRProtocolAuto {
@@ -3521,6 +3550,7 @@ func (a *app) providersTab(st *settingsState) {
 				curPS, hasCur := st.providerByName(st.sceneOCR.Get())
 				curModel := strings.TrimSpace(st.sceneOCRModel.Get())
 				override := core.NormalizeOCRProtocol(st.ocrProtocol.Get())
+				engineIdx := st.ocrEngine.Get()
 				act, hasAct := st.detectLocalOCRAction(true)
 
 				var curProf core.OCRModelProfile
@@ -3531,7 +3561,9 @@ func (a *app) providersTab(st *settingsState) {
 					}
 					curProf = core.ResolveOCRProfile(eff, override)
 				}
-				if hasAct && !(hasCur && curProf.LocalOnDevice && curProf.Dedicated) {
+				alreadyActive := hasCur && curProf.LocalOnDevice && curProf.Dedicated &&
+					curProf.Protocol == core.OCRProtocolChat && engineIdx == 1
+				if hasAct && !alreadyActive {
 					ui.Row().Style(obGatewayBanner).Children(func() {
 						ui.Icon(providerIcon(act.kind, act.catalogID)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 						ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
@@ -3657,15 +3689,7 @@ func (a *app) providersTab(st *settingsState) {
 					ui.Icon(providerIcon(gw.Kind, gw.CatalogID)).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 					ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
 						ui.Text(locales.OnboardLocalDetectedTitle(gw.Name)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-						meta := locales.OnboardLocalDetectedMetaNoCount()
-						if len(gw.Models) > 0 {
-							if core.IsOnDeviceLocalProvider(core.Provider{Kind: gw.Kind, BaseURL: gw.BaseURL}) && core.PickDefaultOCRModel(gw.Models) != "" {
-								meta = locales.OnboardLocalDetectedMetaWithOCR(len(gw.Models))
-							} else {
-								meta = locales.OnboardLocalDetectedMeta(len(gw.Models))
-							}
-						}
-						ui.Text(meta).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+						ui.Text(localGatewayDetectedMeta(gw)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 					})
 					ui.PrimaryButton(locales.OnboardLocalOneClick).Style(smallButton).OnClick(func() {
 						a.startNewProviderFromGateway(st, gw)
@@ -4545,9 +4569,6 @@ func (a *app) testProvider(st *settingsState) {
 		return
 	}
 	p, key, err := a.formProvider(st)
-	if err == nil && p.Model == "" {
-		err = errNoModel
-	}
 	if err != nil {
 		st.pStatusErr.Set(true)
 		st.pStatus.Set(localizeCoreError(err))

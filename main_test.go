@@ -2240,8 +2240,8 @@ func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
 		t.Fatalf("expected deepseek-ocr first for DeepSeek OCR scene, got %+v", dsOCR)
 	}
 	qwenOCR := st.knownModelsForScene("qwen", "ocr", false)
-	if len(qwenOCR) == 0 || qwenOCR[0].ID != "qwen-vl-ocr-latest" || !qwenOCR[0].OCR {
-		t.Fatalf("expected qwen-vl-ocr-latest first for Qwen OCR scene, got %+v", qwenOCR)
+	if len(qwenOCR) == 0 || qwenOCR[0].ID != "qwen3.5-ocr" || !qwenOCR[0].OCR {
+		t.Fatalf("expected qwen3.5-ocr first for Qwen OCR scene, got %+v", qwenOCR)
 	}
 
 	// 2. DeepSeek OCR protocol renders /v1/tools/ocr and survives locale switching.
@@ -2305,6 +2305,26 @@ func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
 		t.Fatalf("local OCR banner should hide once local dedicated OCR is active")
 	}
 
+	// Switching OCREngine back to system makes the 1-click banner reappear so 1 click re-enables AI OCR (P1-2).
+	if err := h.a.kernel.SetOCREngine(ocrSystem); err != nil {
+		t.Fatal(err)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	if !tt.HasText("设为截图识别") {
+		t.Fatalf("local OCR banner should reappear when OCREngine is system")
+	}
+	if err := h.a.kernel.SetOCREngine(ocrAI); err != nil {
+		t.Fatal(err)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+
+	// Remote LAN Ollama must never be matched as an on-device loopback endpoint (P1-1).
+	if isSameLocalEndpoint(provider{Kind: kindOllama, BaseURL: "http://192.168.1.50:11434/v1"}, "http://127.0.0.1:11434/v1") {
+		t.Fatalf("LAN Ollama must not match loopback endpoint")
+	}
+
 	// 4. Switching Ollama to only chat models shows quiet install hint and copy command works.
 	st.localGateways.Set(nil)
 	st.cacheProviderModels(ocrProv.ID, []modelOption{{ID: "qwen3:8b", Label: "qwen3:8b"}})
@@ -2328,10 +2348,12 @@ func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
 		t.Fatalf("clipboard = %q, want ollama pull glm-ocr", got)
 	}
 
-	// 5. Onboarding prioritizes non-OCR chat models ahead of dedicated OCR models and labels OCR models with OCR.
+	// 5. Onboarding prioritizes chat models ahead of embedding and dedicated OCR models, and labels OCR models with OCR (P3-1).
 	o := &onboarding{
 		catalogID: ui.NewSignal(""),
 		models: ui.NewSignalFunc([]modelOption{
+			{ID: "bge-m3:latest", Label: "bge-m3:latest"},
+			{ID: "nomic-embed-text:latest", Label: "nomic-embed-text:latest"},
 			{ID: "deepseek-ocr:latest", Label: "deepseek-ocr:latest", Images: true, OCR: true},
 			{ID: "glm-ocr:latest", Label: "glm-ocr:latest", Images: true, OCR: true},
 			{ID: "qwen3:8b", Label: "qwen3:8b"},
@@ -2339,11 +2361,11 @@ func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
 		}, nil),
 	}
 	choices := h.a.onboardingModelChoices(o, kindOllama)
-	if len(choices) != 3 || choices[0].id != "qwen3:8b" || choices[1].id != "llama3.2:3b" || choices[2].id != "deepseek-ocr:latest" {
-		t.Fatalf("onboardingModelChoices = %+v, want chat models before dedicated OCR", choices)
+	if len(choices) != 3 || choices[0].id != "qwen3:8b" || choices[1].id != "llama3.2:3b" {
+		t.Fatalf("onboardingModelChoices = %+v, want chat models before embed/OCR", choices)
 	}
-	if choices[2].caption != locales.ProvidersTagOCR() {
-		t.Fatalf("dedicated OCR model caption = %q, want %q", choices[2].caption, locales.ProvidersTagOCR())
+	if got := onboardingModelCaption("glm-ocr:latest", modelOption{ID: "glm-ocr:latest", Images: true, OCR: true}, true); got != locales.ProvidersTagOCR() {
+		t.Fatalf("dedicated OCR model caption = %q, want %q", got, locales.ProvidersTagOCR())
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {

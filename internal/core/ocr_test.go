@@ -320,6 +320,15 @@ func TestCleanOCROutput(t *testing.T) {
 	if got := CleanOCROutput(dsInline, true); got != "Hello" {
 		t.Fatalf("CleanOCROutput deepseek fullwidth inline = %q, want Hello", got)
 	}
+	// Inline-grounded words that happen to match layout terms MUST be preserved (P2-1).
+	dsInlineWord := "<｜ref｜>Code<｜/ref｜><｜box｜>[[1, 2, 3, 4]]<｜/box｜>"
+	if got := CleanOCROutput(dsInlineWord, true); got != "Code" {
+		t.Fatalf("CleanOCROutput stripped inline Code word: got %q, want Code", got)
+	}
+	dsInlineRow := "<｜ref｜>标题<｜/ref｜><｜box｜>[[10,10,80,30]]<｜/box｜> <｜ref｜>作者<｜/ref｜><｜box｜>[[100,10,180,30]]<｜/box｜>"
+	if got := CleanOCROutput(dsInlineRow, true); got != "标题 作者" {
+		t.Fatalf("CleanOCROutput stripped inline header row: got %q, want %q", got, "标题 作者")
+	}
 }
 
 func TestOCREndpointURLHandlingAndRecommendedExclusions(t *testing.T) {
@@ -988,13 +997,18 @@ func TestRecommendedOCRModelsQwenAndDeepSeek(t *testing.T) {
 		t.Fatalf("DeepSeek recommendations = %+v", ds)
 	}
 	qw := RecommendedOCRModels(KindQwen, "", "https://dashscope.aliyuncs.com/compatible-mode/v1")
-	if len(qw) < 2 || qw[0].ID != "qwen-vl-ocr-latest" || qw[1].ID != "qwen-vl-ocr" {
+	if len(qw) < 2 || qw[0].ID != "qwen3.5-ocr" || qw[1].ID != "qwen-vl-ocr" {
 		t.Fatalf("Qwen recommendations = %+v", qw)
 	}
-	// Custom relays, Magpie, OpenRouter, and Ollama must not receive cloud-only recommendations.
+	if qwUS := RecommendedOCRModels(KindQwen, "", "https://dashscope-us.aliyuncs.com/compatible-mode/v1"); len(qwUS) < 1 || qwUS[0].ID != "qwen3.5-ocr" {
+		t.Fatalf("Qwen US recommendations = %+v", qwUS)
+	}
+	// Custom relays, Coding Plan, Magpie, OpenRouter, and Ollama must not receive cloud-only recommendations.
 	for _, tc := range []struct{ kind, cid, base string }{
 		{KindDeepseek, "", "https://relay.example.com/v1"},
 		{KindQwen, "", "https://relay.example.com/v1"},
+		{KindQwen, "", "https://coding.dashscope.aliyuncs.com/v1"},
+		{KindCustom, "bailian-coding-plan", "https://dashscope.aliyuncs.com/compatible-mode/v1"},
 		{KindMagpie, "", "http://127.0.0.1:3425/v1"},
 		{KindOpenRouter, "", "https://openrouter.ai/api/v1"},
 		{KindOllama, "ollama", "http://127.0.0.1:11434/v1"},

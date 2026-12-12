@@ -322,7 +322,7 @@
   "providersPickSceneModelLabel": "选择{scene}模型",
   "providersSceneText": "文本翻译 & 改写",
   "providersSceneOCR": "截图 OCR 识别",
-  "providersSceneOCRNote": "支持专用 OCR 小模型（如 GLM-OCR、DeepSeek-OCR、Qwen-VL-OCR、Mistral OCR、PaddleOCR-VL，本地或云端）以及通用多模态视觉模型",
+  "providersSceneOCRNote": "支持专用 OCR 小模型（如 GLM-OCR、DeepSeek-OCR、Qwen3.5-OCR、Mistral OCR、PaddleOCR-VL，本地或云端）以及通用多模态视觉模型",
   "providersOCRProtocolLabel": "OCR 接口协议",
   "providersOCRProtocolAuto": "自动识别（推荐）",
   "providersOCRProtocolChat": "OpenAI 对话接口 (/chat/completions)",

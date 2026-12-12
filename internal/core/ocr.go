@@ -144,13 +144,26 @@ func isQwenCloudEndpoint(p Provider) bool {
 	if p.Kind == KindMagpie || p.Kind == KindOpenRouter || p.Kind == KindOllama || p.Kind == KindLMStudio {
 		return false
 	}
+	cid := strings.ToLower(strings.TrimSpace(p.CatalogID))
+	if strings.Contains(cid, "coding") {
+		return false
+	}
 	raw := strings.TrimSpace(p.BaseURL)
 	if raw == "" {
-		cid := strings.ToLower(strings.TrimSpace(p.CatalogID))
 		return p.Kind == KindQwen || cid == "alibaba-cn" || cid == "alibaba" || cid == "dashscope"
 	}
-	host, _, ok := parsedProviderURL(raw)
-	return ok && (host == "dashscope.aliyuncs.com" || host == "dashscope-intl.aliyuncs.com" || strings.HasSuffix(host, ".dashscope.aliyuncs.com"))
+	host, path, ok := parsedProviderURL(raw)
+	if !ok {
+		return false
+	}
+	if strings.HasPrefix(host, "coding.") || strings.Contains(host, "coding-") || strings.Contains(path, "/coding/") {
+		return false
+	}
+	return host == "dashscope.aliyuncs.com" ||
+		host == "dashscope-intl.aliyuncs.com" ||
+		host == "dashscope-us.aliyuncs.com" ||
+		host == "dashscope-finance.aliyuncs.com" ||
+		strings.HasSuffix(host, ".dashscope.aliyuncs.com")
 }
 
 // IsDedicatedOCRModel reports whether modelID names a specialized OCR / document
@@ -279,12 +292,13 @@ func ResolveOCRProfile(p Provider, override OCRProtocol) OCRModelProfile {
 }
 
 var (
-	reOCRLayoutRefDet = regexp.MustCompile(`(?i)<[|｜]ref[|｜]>\s*(?:title|sub[_-]title|section[_-]header|text|table|table[_-]caption|table[_-]footnote|equation|formula|image|image[_-]caption|picture|figure|figure[_-]caption|header|page[_-]header|footer|page[_-]footer|footnote|page[_-]number|list|list[_-]item|caption|code|abstract|reference|author|标题|主标题|副标题|子标题|节标题|章节标题|一级标题|二级标题|三级标题|正文|文本|段落|表格|表|表格标题|表题|表注|公式|行间公式|图片|插图|图像|图片标题|图题|图注|页眉|页脚|脚注|页码|列表|列表项|代码|代码块|摘要|参考文献|引用|作者|目录|水印)\s*<[|｜]/ref[|｜]>\s*<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>[ \t]*\n?`)
-	reOCRDetBlock     = regexp.MustCompile(`<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>`)
-	reOCRRefBlock     = regexp.MustCompile(`<[|｜]ref[|｜]>([\s\S]*?)<[|｜]/ref[|｜]>`)
-	reOCRSpecialTok   = regexp.MustCompile(`<[|｜](?:grounding|end_of_sentence|endoftext|begin▁of▁sentence|end▁of▁sentence)[|｜]>`)
-	reOCRMultiBlank   = regexp.MustCompile(`\n{3,}`)
-	reOCRBase64Data   = regexp.MustCompile(`data:image/[^"'\s]+`)
+	reOCRLayoutRefDet      = regexp.MustCompile(`(?mi)^[ \t]*<[|｜]ref[|｜]>\s*(?:title|sub[_-]title|section[_-]header|text|table|table[_-]caption|table[_-]footnote|equation|formula|image|image[_-]caption|picture|figure|figure[_-]caption|header|page[_-]header|footer|page[_-]footer|footnote|page[_-]number|list|list[_-]item|caption|code|abstract|reference|author|标题|主标题|副标题|子标题|节标题|章节标题|一级标题|二级标题|三级标题|正文|文本|段落|表格|表|表格标题|表题|表注|公式|行间公式|图片|插图|图像|图片标题|图题|图注|页眉|页脚|脚注|页码|列表|列表项|代码|代码块|摘要|参考文献|引用|作者|目录|水印)\s*<[|｜]/ref[|｜]>\s*<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>[ \t]*\n`)
+	reOCRNonTextLayoutLine = regexp.MustCompile(`(?mi)^[ \t]*<[|｜]ref[|｜]>\s*(?:image|picture|figure|图片|插图|图像)\s*<[|｜]/ref[|｜]>\s*<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>[ \t]*(?:\n|$)`)
+	reOCRDetBlock          = regexp.MustCompile(`<[|｜](?:det|box)[|｜]>[\s\S]*?<[|｜]/(?:det|box)[|｜]>`)
+	reOCRRefBlock          = regexp.MustCompile(`<[|｜]ref[|｜]>([\s\S]*?)<[|｜]/ref[|｜]>`)
+	reOCRSpecialTok        = regexp.MustCompile(`<[|｜](?:grounding|end_of_sentence|endoftext|begin▁of▁sentence|end▁of▁sentence)[|｜]>`)
+	reOCRMultiBlank        = regexp.MustCompile(`\n{3,}`)
+	reOCRBase64Data        = regexp.MustCompile(`data:image/[^"'\s]+`)
 )
 
 // CleanOCROutput normalizes line endings and, when stripGrounding is set,
@@ -297,10 +311,11 @@ func CleanOCROutput(raw string, stripGrounding bool) string {
 	if !stripGrounding {
 		return strings.TrimSpace(s)
 	}
+	s = reOCRSpecialTok.ReplaceAllString(s, "")
 	s = reOCRLayoutRefDet.ReplaceAllString(s, "")
+	s = reOCRNonTextLayoutLine.ReplaceAllString(s, "")
 	s = reOCRRefBlock.ReplaceAllString(s, "$1")
 	s = reOCRDetBlock.ReplaceAllString(s, "")
-	s = reOCRSpecialTok.ReplaceAllString(s, "")
 	s = strings.TrimSpace(s)
 	// Unwrap only a single outer plain/markdown/text wrapper fence; preserve
 	// language-tagged code screenshots (```go, ```python, etc.).
@@ -675,7 +690,7 @@ func RecommendedOCRModels(kind, catalogID, baseURL string) []ModelOption {
 		}
 	case isQwenCloudEndpoint(p):
 		return []ModelOption{
-			{ID: "qwen-vl-ocr-latest", Label: "qwen-vl-ocr-latest", Images: true, OCR: true},
+			{ID: "qwen3.5-ocr", Label: "qwen3.5-ocr", Images: true, OCR: true},
 			{ID: "qwen-vl-ocr", Label: "qwen-vl-ocr", Images: true, OCR: true},
 		}
 	case isMistralCloudEndpoint(p):

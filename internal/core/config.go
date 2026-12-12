@@ -77,32 +77,34 @@ func GatewayMatchesProvider(gw LocalGateway, p Provider) bool {
 	return pb != "" && pb == NormalizeLocalBaseURL(gw.BaseURL)
 }
 
+// IsChatModelOption reports whether m is a general chat/translation model
+// (excluding dedicated OCR, embedding, rerank, and speech models).
+func IsChatModelOption(m ModelOption) bool {
+	if m.OCR || IsDedicatedOCRModel(m.ID) {
+		return false
+	}
+	id := strings.ToLower(m.ID)
+	for _, k := range []string{"embed", "rerank", "whisper", "tts", "bge-"} {
+		if strings.Contains(id, k) {
+			return false
+		}
+	}
+	return true
+}
+
 // PickDefaultChatModel picks the model to preselect from a list: not an
-// embedding, rerank or speech model, free ones first.
+// embedding, rerank, speech or dedicated OCR model, free ones first.
 func PickDefaultChatModel(models []ModelOption) string {
 	if len(models) == 0 {
 		return ""
 	}
-	skip := []string{"embed", "rerank", "whisper", "tts", "bge-"}
-	chat := func(m ModelOption) bool {
-		if m.OCR || IsDedicatedOCRModel(m.ID) {
-			return false
-		}
-		id := strings.ToLower(m.ID)
-		for _, k := range skip {
-			if strings.Contains(id, k) {
-				return false
-			}
-		}
-		return true
-	}
 	for _, m := range models {
-		if m.Free && chat(m) {
+		if m.Free && IsChatModelOption(m) {
 			return m.ID
 		}
 	}
 	for _, m := range models {
-		if chat(m) {
+		if IsChatModelOption(m) {
 			return m.ID
 		}
 	}
