@@ -117,31 +117,66 @@ func StreamChat(ctx context.Context, client *http.Client, r ChatRequest, onDelta
 	if resp.StatusCode != http.StatusOK {
 		return httpError(resp)
 	}
-	// Some OpenAI-compatible OCR endpoints ignore stream=true and return a
-	// single JSON completion object instead of SSE.
-	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "application/json") {
+	// Peek the first non-whitespace byte so we handle both:
+	//   - SSE streams served behind proxies with Content-Type: application/json
+	//   - Single-object non-SSE JSON completions served with any Content-Type
+	br := bufio.NewReaderSize(resp.Body, 64*1024)
+	isJSONObject := false
+	for {
+		b, err := br.ReadByte()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return ctx.Err()
+			}
+			return err
+		}
+		if b == ' ' || b == '\t' || b == '\r' || b == '\n' {
+			continue
+		}
+		_ = br.UnreadByte()
+		isJSONObject = b == '{'
+		break
+	}
+	if isJSONObject {
 		var full struct {
 			Choices []struct {
 				Message struct {
 					Content string `json:"content"`
 				} `json:"message"`
+				Delta struct {
+					Content string `json:"content"`
+				} `json:"delta"`
 			} `json:"choices"`
-			Error *apiError `json:"error"`
+			Error   json.RawMessage `json:"error"`
+			Message string          `json:"message"`
+			Msg     string          `json:"msg"`
 		}
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&full); err != nil {
+		if err := json.NewDecoder(io.LimitReader(br, 16<<20)).Decode(&full); err != nil {
 			return fmt.Errorf("bad completion response: %w", err)
 		}
-		if full.Error != nil && full.Error.Message != "" {
-			return errors.New(full.Error.Message)
+		if m := extractJSONErrorMessage(full.Error); m != "" {
+			return errors.New(m)
+		}
+		if len(full.Choices) == 0 {
+			if m := strings.TrimSpace(full.Message); m != "" {
+				return errors.New(m)
+			}
+			if m := strings.TrimSpace(full.Msg); m != "" {
+				return errors.New(m)
+			}
 		}
 		for _, ch := range full.Choices {
-			if ch.Message.Content != "" && onDelta != nil {
-				onDelta(ch.Message.Content)
+			text := ch.Message.Content
+			if text == "" {
+				text = ch.Delta.Content
+			}
+			if text != "" && onDelta != nil {
+				onDelta(text)
 			}
 		}
 		return ctx.Err()
 	}
-	sc := bufio.NewScanner(resp.Body)
+	sc := bufio.NewScanner(br)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
 		data, ok := strings.CutPrefix(sc.Text(), "data:")

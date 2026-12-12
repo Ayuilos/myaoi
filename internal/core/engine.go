@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"runtime"
 	"strings"
 	"sync"
@@ -55,7 +56,7 @@ func newEngine(store *Store, opts Options) *engine {
 		authLog:     opts.AuthLog,
 	}
 	if e.client == nil {
-		e.client = &http.Client{}
+		e.client = &http.Client{Transport: loopbackDirectTransport()}
 	}
 	if e.stream == nil {
 		client := e.client
@@ -64,6 +65,25 @@ func newEngine(store *Store, opts Options) *engine {
 		}
 	}
 	return e
+}
+
+func loopbackDirectTransport() http.RoundTripper {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return http.DefaultTransport
+	}
+	tr := base.Clone()
+	origProxy := tr.Proxy
+	tr.Proxy = func(req *http.Request) (*url.URL, error) {
+		if req != nil && req.URL != nil && IsLoopbackBaseURL(req.URL.String()) {
+			return nil, nil
+		}
+		if origProxy != nil {
+			return origProxy(req)
+		}
+		return http.ProxyFromEnvironment(req)
+	}
+	return tr
 }
 
 func (e *engine) refreshLock(id string) *sync.Mutex {
@@ -299,23 +319,21 @@ func systemOCRName() string {
 // recognize reads the text of a screenshot, with the system OCR first and
 // the configured vision model where the system cannot.
 func (e *engine) recognize(ctx context.Context, png []byte) (string, error) {
-	text, _, err := e.recognizeWithSource(ctx, png)
-	return text, err
+	res, _, _, err := e.recognizeWithSource(ctx, png)
+	return res.Text, err
 }
 
 // recognizeImage executes AI OCR on png through provider p using either a
 // native dedicated OCR protocol (Mistral /v1/ocr, Zhipu /layout_parsing) or
 // OpenAI-compatible /chat/completions with dedicated OCR prompt & cleanup.
-func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey, customPrompt string, image []byte, label string, recordPrompt func(string), onDelta func(string)) (RunResult, error) {
+func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey string, protocolOverride OCRProtocol, customPrompt string, image []byte, label string, recordPrompt func(string), onDelta func(string)) (RunResult, error) {
 	start := time.Now()
 	result := RunResult{Label: label, ProviderID: p.ID}
 	if strings.TrimSpace(p.Model) == "" {
 		return result, ErrNoModel
 	}
-	cfg := e.store.Snapshot().Config
-	prof := ResolveOCRProfile(p, NormalizeOCRProtocol(cfg.OCRProtocol))
+	prof := ResolveOCRProfile(p, NormalizeOCRProtocol(string(protocolOverride)))
 	sentRemote := len(image) > 0 && !prof.LocalOnDevice
-	result.SentImageToAI = sentRemote
 
 	switch prof.Protocol {
 	case OCRProtocolMistral, OCRProtocolZhipuLayout:
@@ -324,6 +342,9 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey, cus
 			result.Elapsed = time.Since(start)
 			return result, err
 		}
+		// Only mark SentImageToAI after pre-flight auth succeeds and we are
+		// actually transmitting image bytes over the network.
+		result.SentImageToAI = sentRemote
 		var text string
 		if prof.Protocol == OCRProtocolMistral {
 			if recordPrompt != nil {
@@ -355,7 +376,6 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey, cus
 			recordPrompt(prompt)
 		}
 		res, err := e.runWithProviderOpts(ctx, p, tempAPIKey, "", prompt, image, label, true, onDelta)
-		res.SentImageToAI = sentRemote
 		if err != nil {
 			return res, err
 		}
@@ -364,20 +384,24 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey, cus
 	}
 }
 
-func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (string, bool, error) {
+func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (RunResult, bool, string, error) {
 	cfg := e.store.Snapshot().Config
 	if cfg.OCREngine != OCRAI && e.systemOCR != nil {
 		text, err := e.systemOCR(ctx, png)
 		if err == nil || !errors.Is(err, errors.ErrUnsupported) {
-			return text, true, err
+			return RunResult{Text: text}, true, systemOCRName() + " (system OCR)", err
 		}
 	}
 	p, ok := cfg.SceneProvider("ocr")
 	if !ok {
-		return "", false, ErrNoProvider
+		return RunResult{}, false, "", ErrNoProvider
 	}
-	result, err := e.recognizeImage(ctx, p, "", "", png, "截图识别", nil, nil)
-	return strings.TrimSpace(result.Text), false, err
+	recordedPrompt := ""
+	result, err := e.recognizeImage(ctx, p, "", NormalizeOCRProtocol(cfg.OCRProtocol), "", png, "截图识别", func(pr string) {
+		recordedPrompt = pr
+	}, nil)
+	result.Text = strings.TrimSpace(result.Text)
+	return result, false, recordedPrompt, err
 }
 
 // signInWorkBuddy runs WorkBuddy's browser sign-in and stores the session

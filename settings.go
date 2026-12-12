@@ -2985,6 +2985,9 @@ func (st *settingsState) knownModelsForProvider(pid string, tracked bool) []mode
 		seen[opt.ID] = true
 		out = append(out, opt)
 	}
+	for _, opt := range fetched {
+		add(opt)
+	}
 	provName := ""
 	for _, ps := range provs {
 		if ps.Provider.ID == pid {
@@ -2994,9 +2997,6 @@ func (st *settingsState) knownModelsForProvider(pid string, tracked bool) []mode
 			}
 			break
 		}
-	}
-	for _, opt := range fetched {
-		add(opt)
 	}
 	if provName != "" {
 		if textP == provName && textM != "" {
@@ -3030,14 +3030,15 @@ func (st *settingsState) knownModelsForScene(pid, which string, tracked bool) []
 			o.OCR = true
 			o.Images = true
 		}
-		seen[o.ID] = true
+		seen[strings.ToLower(o.ID)] = true
 		out = append(out, o)
 	}
 	for _, ps := range provs {
 		if ps.Provider.ID == pid {
 			for _, rec := range core.RecommendedOCRModels(ps.Provider.Kind, ps.Provider.CatalogID, ps.Provider.BaseURL) {
-				if !seen[rec.ID] {
-					seen[rec.ID] = true
+				key := strings.ToLower(rec.ID)
+				if !seen[key] {
+					seen[key] = true
 					out = append(out, rec)
 				}
 			}
@@ -3294,13 +3295,19 @@ func (a *app) providersTab(st *settingsState) {
 				ui.Dynamic(func() {
 					_ = c.Locale()
 					protoLabel := ui.NewSignal(ocrProtocolLabel(st.ocrProtocol.Peek()))
+					quietLabel := ""
 					ui.Watch(st.ocrProtocol.Get, func(val, _ string) {
 						want := ocrProtocolLabel(val)
 						if protoLabel.Peek() != want {
+							quietLabel = want
 							protoLabel.Set(want)
 						}
 					})
 					ui.Watch(protoLabel.Get, func(lbl, prev string) {
+						if lbl == quietLabel {
+							quietLabel = ""
+							return
+						}
 						if st.syncingScenes || prev == "" || lbl == prev {
 							return
 						}
@@ -3315,7 +3322,7 @@ func (a *app) providersTab(st *settingsState) {
 						locales.ProvidersOCRProtocolChat(),
 						locales.ProvidersOCRProtocolMistral(),
 						locales.ProvidersOCRProtocolZhipu(),
-					}).Label(locales.ProvidersOCRProtocolLabel).Style(s.Width(240))
+					}).Label(locales.ProvidersOCRProtocolLabel).Style(s.Width(280))
 				})
 			})
 			ui.Text(func() string {
@@ -3327,10 +3334,20 @@ func (a *app) providersTab(st *settingsState) {
 				if ov := strings.TrimSpace(st.sceneOCRModel.Get()); ov != "" {
 					eff.Model = ov
 				}
-				prof := core.ResolveOCRProfile(eff, core.NormalizeOCRProtocol(st.ocrProtocol.Get()))
+				if strings.TrimSpace(eff.Model) == "" {
+					return locales.ProvidersDefaultModelUnset()
+				}
+				override := core.NormalizeOCRProtocol(st.ocrProtocol.Get())
+				prof := core.ResolveOCRProfile(eff, override)
 				protoStr := ocrProtocolShortLabel(prof.Protocol)
 				var msg string
-				if prof.Dedicated {
+				if override != core.OCRProtocolAuto {
+					if prof.Dedicated {
+						msg = locales.ProvidersOCRProfileManualDedicated(prof.Family, protoStr)
+					} else {
+						msg = locales.ProvidersOCRProfileManualGeneral(protoStr)
+					}
+				} else if prof.Dedicated {
 					msg = locales.ProvidersOCRProfileDedicated(prof.Family, protoStr)
 				} else {
 					msg = locales.ProvidersOCRProfileGeneral(protoStr)
@@ -4288,14 +4305,9 @@ func (a *app) fetchProviderModelsWith(st *settingsState, p provider, key string,
 			st.modelList.Set(list)
 			st.cacheProviderModels(p.ID, list)
 			if st.pModel.Peek() == "" && len(list) > 0 {
-				pick := list[0].ID
-				for _, m := range list {
-					if m.Free {
-						pick = m.ID
-						break
-					}
+				if pick := core.PickDefaultChatModel(list); pick != "" {
+					st.pModel.Set(pick)
 				}
-				st.pModel.Set(pick)
 			}
 			st.pStatusErr.Set(false)
 			st.pStatus.Set(locales.ProvidersModelsFound(len(list)))

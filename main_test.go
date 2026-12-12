@@ -2144,12 +2144,13 @@ func TestSettingsDedicatedOCRSceneAndProtocol(t *testing.T) {
 	tt.Frame()
 
 	// 1. OCR scene model list sorts dedicated OCR models first, then vision, then general.
+	// Also verifies P2-7: fetched Vision metadata is preserved even when it matches provider's default model.
 	ollamaOCR := st.knownModelsForScene("ollama", "ocr", false)
 	if len(ollamaOCR) < 3 || ollamaOCR[0].ID != "glm-ocr:latest" || !ollamaOCR[0].OCR {
 		t.Fatalf("expected dedicated OCR model first for ollama ocr scene, got %+v", ollamaOCR)
 	}
-	if ollamaOCR[1].ID != "llava:7b" {
-		t.Fatalf("expected vision model second, got %+v", ollamaOCR)
+	if ollamaOCR[1].ID != "llava:7b" || !ollamaOCR[1].Images {
+		t.Fatalf("expected vision model second with Images=true, got %+v", ollamaOCR)
 	}
 	// Mistral OCR scene includes curated mistral-ocr-latest even before fetching /models.
 	mistralOCR := st.knownModelsForScene("mistral", "ocr", false)
@@ -2162,7 +2163,8 @@ func TestSettingsDedicatedOCRSceneAndProtocol(t *testing.T) {
 		t.Fatalf("missing auto-matched local dedicated OCR caption: %q", tt.Texts())
 	}
 
-	// 3. Updating OCR protocol persists cleanly and updates the live caption.
+	// 3. Updating OCR protocol persists cleanly, switches caption to manual prefix (P2-8),
+	// and survives live UI locale switching without clobbering cfg.OCRProtocol (P2-6).
 	if err := h.a.kernel.SetOCRProtocol(string(core.OCRProtocolMistral)); err != nil {
 		t.Fatal(err)
 	}
@@ -2171,8 +2173,21 @@ func TestSettingsDedicatedOCRSceneAndProtocol(t *testing.T) {
 	if got := h.a.config().OCRProtocol; got != string(core.OCRProtocolMistral) {
 		t.Fatalf("OCRProtocol = %q, want mistral", got)
 	}
-	if !tt.HasText("当前自动匹配：专用 OCR（glm-ocr）· /v1/ocr · 本机离线（图片不离机）") {
-		t.Fatalf("caption did not reflect overridden OCR protocol: %q", tt.Texts())
+	if !tt.HasText("手动指定协议：专用 OCR（glm-ocr）· /v1/ocr · 本机离线（图片不离机）") {
+		t.Fatalf("caption did not reflect manual overridden OCR protocol: %q", tt.Texts())
+	}
+	tt.SetLocale("en")
+	tt.Frame()
+	if got := h.a.config().OCRProtocol; got != string(core.OCRProtocolMistral) {
+		t.Fatalf("locale switch to en clobbered OCRProtocol: got %q, want mistral", got)
+	}
+	if !tt.HasText("Manual protocol: dedicated OCR (glm-ocr) · /v1/ocr · Local offline (image stays on device)") {
+		t.Fatalf("english manual OCR caption missing: %q", tt.Texts())
+	}
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	if got := h.a.config().OCRProtocol; got != string(core.OCRProtocolMistral) {
+		t.Fatalf("locale switch back to zh-Hans clobbered OCRProtocol: got %q, want mistral", got)
 	}
 
 	if u := tt.Untracked(); len(u) > 0 {

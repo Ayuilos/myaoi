@@ -151,12 +151,12 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 	sysPrompt := FlowComposerPrompt(c.registry.Blocks())
 	result, err := c.engine.runWithProvider(ctx, p, "", sysPrompt, user, nil, "流水线草稿", nil)
 	if err != nil {
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), err)
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
 		return Flow{}, err
 	}
 	draft, err := ParseFlowDraft(result.Text)
 	if err != nil {
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), err)
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
 		return Flow{}, err
 	}
 	if strings.HasPrefix(draft.ID, "builtin.") {
@@ -168,9 +168,9 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 	}
 	if err := ValidateFlow(c.registry, draft, false); err != nil {
 		verr := fmt.Errorf("AI 草稿未通过静态校验：%w", err)
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), verr)
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), verr)
 		return Flow{}, verr
 	}
-	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", draft.ID, "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, time.Since(start), nil)
+	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", draft.ID, "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), nil)
 	return draft, nil
 }

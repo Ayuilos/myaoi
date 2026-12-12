@@ -426,7 +426,7 @@ func llmText(result RunResult, err error) (string, error) {
 
 func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	if len(in.Image) == 0 {
-		return "", errors.New("ocr 步骤需要图像输入")
+		return "", ErrOCRImageRequired
 	}
 	mode := stringParam(in.Params, "engine")
 	if mode == "" {
@@ -434,11 +434,11 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	}
 	useSystem := mode == "system" || (mode == "auto" && in.DefaultOCREngine != OCRAI)
 	if useSystem && in.SystemOCR != nil {
-		if in.RecordPrompt != nil {
-			in.RecordPrompt(systemOCRName() + " (system OCR)")
-		}
 		text, err := in.SystemOCR(ctx, in.Image)
 		if err == nil {
+			if in.RecordPrompt != nil {
+				in.RecordPrompt(systemOCRName() + " (system OCR)")
+			}
 			text = strings.TrimSpace(text)
 			if text == "" {
 				return "", ErrEmptyOCR
@@ -446,9 +446,15 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 			return text, nil
 		}
 		if mode == "system" || !errors.Is(err, errors.ErrUnsupported) {
+			if in.RecordPrompt != nil {
+				in.RecordPrompt(systemOCRName() + " (system OCR)")
+			}
 			return "", err
 		}
 	} else if mode == "system" {
+		if in.RecordPrompt != nil {
+			in.RecordPrompt(systemOCRName() + " (system OCR)")
+		}
 		return "", errors.ErrUnsupported
 	}
 	customPrompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))

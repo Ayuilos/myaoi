@@ -246,6 +246,8 @@ func localizeCoreError(err error) string {
 		return locales.ErrNoProvider(settingsKey)
 	case errors.Is(err, core.ErrEmptyOCR):
 		return locales.ErrEmptyOCR()
+	case errors.Is(err, core.ErrOCRImageRequired):
+		return locales.ErrOCRImageRequired()
 	case errors.Is(err, core.ErrTemplateDraft):
 		return locales.ErrTemplateDraft()
 	case errors.Is(err, core.ErrInvalidTargetLang):

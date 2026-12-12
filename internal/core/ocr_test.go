@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -40,12 +41,63 @@ func TestResolveOCRProfile(t *testing.T) {
 			wantPromptSub: "Transcribe all the text",
 		},
 		{
+			name:          "mistral_via_magpie_stays_chat",
+			provider:      Provider{Kind: KindMagpie, BaseURL: "http://127.0.0.1:3425/v1", Model: "mistral-ocr-latest"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "mistral-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Transcribe all the text",
+		},
+		{
+			name:          "mistral_via_custom_proxy_stays_chat",
+			provider:      Provider{Kind: KindCustom, BaseURL: "https://oneapi.example.com/v1", Model: "mistral-ocr-latest"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "mistral-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Transcribe all the text",
+		},
+		{
 			name:          "zhipu_cloud_glm_ocr",
 			provider:      Provider{Kind: KindCustom, CatalogID: "zhipuai", BaseURL: "https://open.bigmodel.cn/api/paas/v4", Model: "glm-ocr"},
 			override:      OCRProtocolAuto,
 			wantFamily:    "glm-ocr",
 			wantDedicated: true,
 			wantProto:     OCRProtocolZhipuLayout,
+			wantPromptSub: "Text Recognition:",
+			wantStrip:     true,
+		},
+		{
+			name:          "zhipu_cloud_glm_ocr_override_to_chat_keeps_prompt",
+			provider:      Provider{Kind: KindCustom, CatalogID: "zhipuai", BaseURL: "https://open.bigmodel.cn/api/paas/v4", Model: "glm-ocr"},
+			override:      OCRProtocolChat,
+			wantFamily:    "glm-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Text Recognition:",
+			wantStrip:     true,
+		},
+		{
+			name:          "zhipu_coding_plan_excluded_from_layout_parsing",
+			provider:      Provider{Kind: KindCustom, CatalogID: "zhipuai-coding-plan", BaseURL: "https://open.bigmodel.cn/api/coding/paas/v4", Model: "glm-ocr"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "glm-ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Text Recognition:",
+			wantStrip:     true,
+		},
+		{
+			name:          "generic_ocr_alias_keeps_rich_prompt",
+			provider:      Provider{Kind: KindOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "qwen2.5-vl-ocr"},
+			override:      OCRProtocolAuto,
+			wantFamily:    "ocr",
+			wantDedicated: true,
+			wantProto:     OCRProtocolChat,
+			wantPromptSub: "Preserve paragraphs",
+			wantStrip:     true,
+			wantOnDevice:  true,
 		},
 		{
 			name:          "ollama_local_glm_ocr",
@@ -165,21 +217,65 @@ func TestResolveOCRProfile(t *testing.T) {
 }
 
 func TestCleanOCROutput(t *testing.T) {
-	raw := "<|grounding|><|ref|>sub_title<|/ref|><|det|>[[10, 20, 300, 50]]<|/det|>\nHello Title\n\n\n<|ref|>Body text<|/ref|><|det|>[[10, 60, 500, 120]]<|/det|><|end_of_sentence|>"
+	raw := "<|grounding|><|ref|>section_header<|/ref|><|det|>[[10, 20, 300, 50]]<|/det|>\nHello Title\n\n\n<|ref|>list_item<|/ref|><|det|>[[10, 55, 400, 70]]<|/det|>\n    Indented item\n<|ref|>Body text<|/ref|><|det|>[[10, 60, 500, 120]]<|/det|><|end_of_sentence|>"
 	got := CleanOCROutput(raw, true)
-	want := "Hello Title\n\nBody text"
+	want := "Hello Title\n\n    Indented item\nBody text"
 	if got != want {
 		t.Fatalf("CleanOCROutput grounding = %q, want %q", got, want)
 	}
 
 	fenced := "```markdown\n# Heading\n\nParagraph\n```"
 	if got := CleanOCROutput(fenced, true); got != "# Heading\n\nParagraph" {
-		t.Fatalf("CleanOCROutput fence = %q", got)
+		t.Fatalf("CleanOCROutput markdown fence = %q", got)
+	}
+
+	// Language-tagged code blocks MUST NOT be unwrapped (P1-5).
+	codeShot := "```go\nfunc main() {\n\tprintln(\"hi\")\n}\n```"
+	if got := CleanOCROutput(codeShot, true); got != codeShot {
+		t.Fatalf("CleanOCROutput stripped go code fence: got %q, want %q", got, codeShot)
 	}
 
 	// Non-grounding general VLM preserves markdown fences verbatim.
 	if got := CleanOCROutput(fenced, false); got != fenced {
 		t.Fatalf("CleanOCROutput non-strip mutated fenced output: %q", got)
+	}
+}
+
+func TestOCREndpointURLHandlingAndRecommendedExclusions(t *testing.T) {
+	cases := []struct {
+		base, suffix, bare, want string
+	}{
+		{"https://api.mistral.ai/v1", "/ocr", "/v1/ocr", "https://api.mistral.ai/v1/ocr"},
+		{"https://api.mistral.ai", "/ocr", "/v1/ocr", "https://api.mistral.ai/v1/ocr"},
+		{"https://api.mistral.ai/v1/chat/completions", "/ocr", "/v1/ocr", "https://api.mistral.ai/v1/ocr"},
+		{"https://gw.example.com/v1?api-version=2025-01-01", "/ocr", "/v1/ocr", "https://gw.example.com/v1/ocr?api-version=2025-01-01"},
+		{"https://open.bigmodel.cn", "/layout_parsing", "/api/paas/v4/layout_parsing", "https://open.bigmodel.cn/api/paas/v4/layout_parsing"},
+		{"https://open.bigmodel.cn/api/paas/v4/layout_parsing", "/layout_parsing", "/api/paas/v4/layout_parsing", "https://open.bigmodel.cn/api/paas/v4/layout_parsing"},
+	}
+	for _, tc := range cases {
+		if got := ocrEndpoint(tc.base, tc.suffix, tc.bare); got != tc.want {
+			t.Fatalf("ocrEndpoint(%q, %q, %q) = %q, want %q", tc.base, tc.suffix, tc.bare, got, tc.want)
+		}
+	}
+	if recs := RecommendedOCRModels(KindCustom, "zhipuai-coding-plan", "https://open.bigmodel.cn/api/coding/paas/v4"); len(recs) != 0 {
+		t.Fatalf("zhipuai-coding-plan must not be recommended glm-ocr: %+v", recs)
+	}
+}
+
+func TestMistral422DetailArrayAndBase64Scrubbing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"detail":[{"loc":["body","document"],"msg":"invalid image","input":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="}]}`))
+	}))
+	defer srv.Close()
+
+	_, err := RecognizeMistralOCR(context.Background(), srv.Client(), ChatRequest{
+		BaseURL: srv.URL + "/v1",
+		Model:   "mistral-ocr-latest",
+	}, tinyTestPNG())
+	if err == nil || !strings.Contains(err.Error(), "invalid image") || strings.Contains(err.Error(), "iVBORw0") {
+		t.Fatalf("expected clean parsed 422 message without base64, got %v", err)
 	}
 }
 
@@ -227,7 +323,7 @@ func TestRecognizeMistralOCRAndTestProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Direct RecognizeImage through Workspace.
+	// 1. Direct RecognizeImage through Workspace + verify history SentImageToAI & prompt (P1-6).
 	text, err := c.RecognizeImage(context.Background(), tinyTestPNG())
 	if err != nil {
 		t.Fatalf("Recognize: %v", err)
@@ -245,6 +341,13 @@ func TestRecognizeMistralOCRAndTestProvider(t *testing.T) {
 	if doc["type"] != "image_url" || !strings.HasPrefix(doc["image_url"].(string), "data:image/png;base64,") {
 		t.Fatalf("unexpected mistral document payload: %#v", gotBody)
 	}
+	hist := c.ListHistory(HistoryQuery{Limit: 5})
+	if len(hist) == 0 {
+		t.Fatalf("ListHistory empty")
+	}
+	if !hist[0].SentImageToAI || len(hist[0].Steps) == 0 || hist[0].Steps[0].Prompt != "[mistral /v1/ocr]" {
+		t.Fatalf("expected SentImageToAI=true and prompt=[mistral /v1/ocr] in history, got %+v", hist[0])
+	}
 
 	// 2. TestProvider on dedicated Mistral OCR provider succeeds cleanly.
 	res, err := c.TestProvider(context.Background(), p, "msk-test")
@@ -253,6 +356,30 @@ func TestRecognizeMistralOCRAndTestProvider(t *testing.T) {
 	}
 	if res.Text == "" {
 		t.Fatalf("expected non-empty TestProvider reply")
+	}
+
+	// 3. P1-3: Global cfg.OCRProtocol == "mistral" must NOT poison TestProvider on another provider (e.g. Ollama glm-ocr).
+	if err := c.SetOCRProtocol(string(OCRProtocolMistral)); err != nil {
+		t.Fatal(err)
+	}
+	var ollamaPath string
+	ollamaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ollamaPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"OK"}}]}`))
+	}))
+	defer ollamaSrv.Close()
+	if _, err := c.TestProvider(context.Background(), Provider{
+		ID:      "ollama-other",
+		Name:    "Ollama",
+		Kind:    KindOllama,
+		BaseURL: ollamaSrv.URL + "/v1",
+		Model:   "glm-ocr:latest",
+	}, ""); err != nil {
+		t.Fatalf("TestProvider on other provider failed under global mistral OCRProtocol: %v", err)
+	}
+	if ollamaPath != "/v1/chat/completions" {
+		t.Fatalf("other provider hit %q, want /v1/chat/completions", ollamaPath)
 	}
 }
 
@@ -303,25 +430,57 @@ func TestRecognizeZhipuLayoutOCRVariants(t *testing.T) {
 	}
 }
 
-func TestStreamChatNonSSEJSONFallback(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Non-SSE OCR Text"}}]}`))
+func TestStreamChatNonSSEJSONAndMisconfiguredProxySSE(t *testing.T) {
+	// 1. Non-SSE JSON served with text/plain still decodes cleanly.
+	srvJSON := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(`  {"choices":[{"message":{"role":"assistant","content":"Non-SSE OCR Text"}}]}`))
 	}))
-	defer srv.Close()
+	defer srvJSON.Close()
 
 	var got strings.Builder
-	err := StreamChat(context.Background(), srv.Client(), ChatRequest{
-		BaseURL: srv.URL,
+	if err := StreamChat(context.Background(), srvJSON.Client(), ChatRequest{
+		BaseURL: srvJSON.URL,
 		Model:   "glm-ocr",
 		User:    "Text Recognition:",
 		Image:   tinyTestPNG(),
-	}, func(d string) { got.WriteString(d) })
-	if err != nil {
+	}, func(d string) { got.WriteString(d) }); err != nil {
 		t.Fatalf("StreamChat JSON fallback: %v", err)
 	}
 	if got.String() != "Non-SSE OCR Text" {
 		t.Fatalf("got %q, want %q", got.String(), "Non-SSE OCR Text")
+	}
+
+	// 2. SSE stream behind proxy with Content-Type: application/json still streams cleanly (P1-4).
+	srvSSE := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"Hello \"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"SSE\"}}]}\n\ndata: [DONE]\n"))
+	}))
+	defer srvSSE.Close()
+	got.Reset()
+	if err := StreamChat(context.Background(), srvSSE.Client(), ChatRequest{
+		BaseURL: srvSSE.URL,
+		Model:   "gpt-6-luna",
+		User:    "hi",
+	}, func(d string) { got.WriteString(d) }); err != nil {
+		t.Fatalf("StreamChat SSE with application/json header: %v", err)
+	}
+	if got.String() != "Hello SSE" {
+		t.Fatalf("got %q, want %q", got.String(), "Hello SSE")
+	}
+
+	// 3. HTTP-200 JSON string error returns error instead of silent empty output.
+	srvErr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"error":"upstream quota exceeded"}`))
+	}))
+	defer srvErr.Close()
+	if err := StreamChat(context.Background(), srvErr.Client(), ChatRequest{
+		BaseURL: srvErr.URL,
+		Model:   "glm-ocr",
+		User:    "hi",
+	}, nil); err == nil || !strings.Contains(err.Error(), "upstream quota exceeded") {
+		t.Fatalf("expected string error surfaced, got %v", err)
 	}
 }
 
@@ -477,5 +636,57 @@ func TestSetOCRProtocolPersistenceAndSanitize(t *testing.T) {
 		if got := c.Snapshot().Config.OCRProtocol; got != string(proto) {
 			t.Fatalf("OCRProtocol = %q, want %q", got, proto)
 		}
+	}
+}
+
+func TestOCRPreFlightAuthErrorNotMarkedSentAndSystemFallbackHistory(t *testing.T) {
+	// System OCR returns ErrUnsupported -> falls back to AI provider without API key ->
+	// must NOT set SentImageToAI=true and must NOT attribute error to system-ocr in history (P2-1 & P2-9).
+	c, err := OpenDataDir(t.TempDir(), newMemorySecrets(), Options{
+		DisableCatalog: true,
+		SystemOCR: func(_ context.Context, _ []byte) (string, error) {
+			return "", errors.ErrUnsupported
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveProvider(Provider{
+		ID:      "openai-nokey",
+		Name:    "OpenAI NoKey",
+		Kind:    KindOpenAI,
+		BaseURL: "https://api.openai.com/v1",
+		Model:   "gpt-6-luna",
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSceneAssignments(
+		SceneTarget{ProviderID: "openai-nokey"},
+		SceneTarget{ProviderID: "openai-nokey", Model: "gpt-6-luna"},
+		SceneTarget{ProviderID: "openai-nokey"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	f := Flow{
+		ID:    "test.fallback_err",
+		Name:  "Fallback Err",
+		Input: MediaImage,
+		Stages: []FlowStage{{
+			Steps: []FlowStep{{ID: "s1", Name: "OCR", Block: "ocr", Config: map[string]any{"engine": "auto"}}},
+		}},
+	}
+	res, err := c.RunFlow(context.Background(), FlowRequest{Inline: &f, Input: FlowInput{Image: tinyTestPNG()}}, nil)
+	if err == nil {
+		t.Fatalf("expected ErrNoAPIKey")
+	}
+	if res.SentImageToAI {
+		t.Fatalf("pre-flight auth failure must keep SentImageToAI=false")
+	}
+	hist := c.ListHistory(HistoryQuery{Limit: 5})
+	if len(hist) == 0 || len(hist[0].Steps) == 0 {
+		t.Fatalf("ListHistory: hist=%+v", hist)
+	}
+	if hist[0].Steps[0].Model == "system-ocr" {
+		t.Fatalf("AI pre-flight error after system OCR fallback must not be attributed to system-ocr: %+v", hist[0].Steps[0])
 	}
 }

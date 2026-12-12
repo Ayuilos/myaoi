@@ -350,7 +350,7 @@ func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func
 	if req.Source.Origin == OriginExternal {
 		kind = HistoryKindExternal
 	}
-	c.recordDirectCall(cfg, kind, "快捷翻译", "builtin.translate", target, req.Source, p, "translate", "翻译", req.Text, prompt, res.Text, nil, time.Since(start), err)
+	c.recordDirectCall(cfg, kind, "快捷翻译", "builtin.translate", target, req.Source, p, "translate", "翻译", req.Text, prompt, res.Text, nil, false, time.Since(start), err)
 	return res, err
 }
 
@@ -395,7 +395,7 @@ func (c *Core) Rewrite(ctx context.Context, req RewriteRequest, onDelta func(str
 	if req.Source.Origin == OriginExternal {
 		kind = HistoryKindExternal
 	}
-	c.recordDirectCall(cfg, kind, label, "builtin.rewrite", "", req.Source, p, "rewrite", "重排", req.Text, prompt, res.Text, nil, time.Since(start), err)
+	c.recordDirectCall(cfg, kind, label, "builtin.rewrite", "", req.Source, p, "rewrite", "重排", req.Text, prompt, res.Text, nil, false, time.Since(start), err)
 	return res, err
 }
 
@@ -450,7 +450,7 @@ func (c *Core) RunTemplate(ctx context.Context, req TemplateRequest, onDelta fun
 	if promptSummary == "" {
 		promptSummary = t.Prompt
 	}
-	c.recordDirectCall(cfg, kind, label, t.ID, target, req.Source, p, "prompt", label, req.Text, promptSummary, res.Text, nil, time.Since(start), err)
+	c.recordDirectCall(cfg, kind, label, t.ID, target, req.Source, p, "prompt", label, req.Text, promptSummary, res.Text, nil, false, time.Since(start), err)
 	return res, err
 }
 
@@ -468,11 +468,11 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 	start := time.Now()
 	result, err := c.engine.runWithProvider(ctx, p, "", TemplateDraftPrompt, ask, nil, "模板草稿", nil)
 	if err != nil {
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, time.Since(start), err)
+		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, false, time.Since(start), err)
 		return Template{}, err
 	}
 	draft, perr := ParseTemplateDraft(result.Text)
-	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, time.Since(start), perr)
+	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成模板草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "模板草稿", ask, TemplateDraftPrompt, result.Text, nil, false, time.Since(start), perr)
 	return draft, perr
 }
 
@@ -481,17 +481,15 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
 	cfg := c.store.Snapshot().Config
 	start := time.Now()
-	text, usedSystem, err := c.engine.recognizeWithSource(ctx, png)
+	res, usedSystem, recordedPrompt, err := c.engine.recognizeWithSource(ctx, png)
 	var p Provider
-	prompt := ""
 	if usedSystem {
 		p = Provider{Name: systemOCRName(), Model: "system-ocr"}
 	} else {
 		p, _ = cfg.SceneProvider("ocr")
-		prompt = OCRPrompt
 	}
-	c.recordDirectCall(cfg, HistoryKindOCR, "截图识别", "", "", SourceContext{Origin: OriginCapture}, p, "ocr", "视觉 OCR", text, prompt, text, png, time.Since(start), err)
-	return text, err
+	c.recordDirectCall(cfg, HistoryKindOCR, "截图识别", "", "", SourceContext{Origin: OriginCapture}, p, "ocr", "视觉 OCR", res.Text, recordedPrompt, res.Text, png, res.SentImageToAI, time.Since(start), err)
+	return res.Text, err
 }
 
 // ListModels lists the models of a configured provider.
@@ -1143,8 +1141,13 @@ func (c *Core) TestProvider(ctx context.Context, draft Provider, tempAPIKey stri
 	if err := ValidateBaseURL(strings.TrimSpace(draft.BaseURL)); err != nil {
 		return RunResult{}, err
 	}
-	if ResolveOCRProfile(draft, OCRProtocolAuto).Dedicated {
-		res, err := c.engine.recognizeImage(ctx, draft, strings.TrimSpace(tempAPIKey), "", tinyTestPNG(), "连接测试", nil, nil)
+	override := OCRProtocolAuto
+	if cfg := c.store.Snapshot().Config; draft.ID != "" && draft.ID == cfg.OCRProvider {
+		override = NormalizeOCRProtocol(cfg.OCRProtocol)
+	}
+	prof := ResolveOCRProfile(draft, override)
+	if prof.Dedicated || prof.Protocol != OCRProtocolChat {
+		res, err := c.engine.recognizeImage(ctx, draft, strings.TrimSpace(tempAPIKey), override, "", tinyTestPNG(), "连接测试", nil, nil)
 		if err == nil && strings.TrimSpace(res.Text) == "" {
 			res.Text = "OK"
 		}
@@ -1380,7 +1383,7 @@ func (c *Core) RecommendedFastModels(kind, catalogID string) []string {
 	return c.catalog.RecommendedFastModels(kind, catalogID)
 }
 
-func (c *Core) recordDirectCall(cfg Config, kind HistoryKind, title, flowID, targetLang string, source SourceContext, p Provider, block, stepName, inputText, prompt, outputText string, imagePNG []byte, elapsed time.Duration, err error) {
+func (c *Core) recordDirectCall(cfg Config, kind HistoryKind, title, flowID, targetLang string, source SourceContext, p Provider, block, stepName, inputText, prompt, outputText string, imagePNG []byte, sentImageToAI bool, elapsed time.Duration, err error) {
 	if c.history == nil || cfg.HistoryPaused {
 		return
 	}
@@ -1398,34 +1401,36 @@ func (c *Core) recordDirectCall(cfg Config, kind HistoryKind, title, flowID, tar
 	}
 	ms := elapsed.Milliseconds()
 	c.history.Append(HistoryEntry{
-		Kind:         kind,
-		Status:       status,
-		Title:        title,
-		FlowID:       flowID,
-		TargetLang:   targetLang,
-		Source:       source,
-		ProviderID:   p.ID,
-		ProviderName: p.Name,
-		Model:        p.Model,
-		ElapsedMs:    ms,
-		InputText:    inputText,
-		OutputText:   outputText,
-		ErrText:      errText,
+		Kind:          kind,
+		Status:        status,
+		Title:         title,
+		FlowID:        flowID,
+		TargetLang:    targetLang,
+		Source:        source,
+		ProviderID:    p.ID,
+		ProviderName:  p.Name,
+		Model:         p.Model,
+		ElapsedMs:     ms,
+		InputText:     inputText,
+		OutputText:    outputText,
+		ErrText:       errText,
+		SentImageToAI: sentImageToAI,
 		Steps: []HistoryStep{{
-			StageIndex:   0,
-			StepID:       block,
-			StepName:     stepName,
-			Block:        block,
-			ProviderID:   p.ID,
-			ProviderName: p.Name,
-			Model:        p.Model,
-			StartMs:      0,
-			ElapsedMs:    ms,
-			Status:       stepStatus,
-			InputText:    inputText,
-			Prompt:       prompt,
-			OutputText:   outputText,
-			ErrText:      errText,
+			StageIndex:    0,
+			StepID:        block,
+			StepName:      stepName,
+			Block:         block,
+			ProviderID:    p.ID,
+			ProviderName:  p.Name,
+			Model:         p.Model,
+			StartMs:       0,
+			ElapsedMs:     ms,
+			Status:        stepStatus,
+			InputText:     inputText,
+			Prompt:        prompt,
+			OutputText:    outputText,
+			ErrText:       errText,
+			SentImageToAI: sentImageToAI,
 		}},
 	}, imagePNG, cfg)
 }

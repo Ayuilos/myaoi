@@ -3824,6 +3824,30 @@ func (msgs Messages) ProvidersOCRProfileGeneral(proto string) string {
 	return Catalog.Format(msgs.locale, "providersOCRProfileGeneral", map[string]any{"proto": proto})
 }
 
+// ProvidersOCRProfileManualDedicated says "Manual protocol: dedicated OCR ({family}) · {proto}"
+// in the language the app shows.
+func ProvidersOCRProfileManualDedicated(family string, proto string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProfileManualDedicated(family, proto) })
+}
+
+// ProvidersOCRProfileManualDedicated says "Manual protocol: dedicated OCR ({family}) · {proto}"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProfileManualDedicated(family string, proto string) string {
+	return Catalog.Format(msgs.locale, "providersOCRProfileManualDedicated", map[string]any{"family": family, "proto": proto})
+}
+
+// ProvidersOCRProfileManualGeneral says "Manual protocol: multimodal vision model · {proto}"
+// in the language the app shows.
+func ProvidersOCRProfileManualGeneral(proto string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCRProfileManualGeneral(proto) })
+}
+
+// ProvidersOCRProfileManualGeneral says "Manual protocol: multimodal vision model · {proto}"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCRProfileManualGeneral(proto string) string {
+	return Catalog.Format(msgs.locale, "providersOCRProfileManualGeneral", map[string]any{"proto": proto})
+}
+
 // ProvidersSceneTemplate says "AI Pipeline & Template Composer"
 // in the language the app shows.
 func ProvidersSceneTemplate() string {
@@ -8946,6 +8970,18 @@ func ErrEmptyOCR() string {
 // in the language of msgs.
 func (msgs Messages) ErrEmptyOCR() string {
 	return Catalog.Format(msgs.locale, "errEmptyOCR", nil)
+}
+
+// ErrOCRImageRequired says "OCR requires an image input"
+// in the language the app shows.
+func ErrOCRImageRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ErrOCRImageRequired() })
+}
+
+// ErrOCRImageRequired says "OCR requires an image input"
+// in the language of msgs.
+func (msgs Messages) ErrOCRImageRequired() string {
+	return Catalog.Format(msgs.locale, "errOCRImageRequired", nil)
 }
 
 // ErrTemplateDraft says "AI did not return a usable template; try phrasing it differently"

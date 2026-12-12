@@ -180,7 +180,13 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 			if !hasProv {
 				return RunResult{Label: "流水线 · " + stepDisplayName(step), ProviderID: prov.ID}, ErrNoProvider
 			}
-			res, err := fe.engine.recognizeImage(ctx, prov, "", customPrompt, image, "流水线 · "+stepDisplayName(step), recordPrompt, onDelta)
+			override := OCRProtocolAuto
+			if stepProto := stringParam(step.Config, "protocol"); stepProto != "" && ValidOCRProtocol(stepProto) {
+				override = NormalizeOCRProtocol(stepProto)
+			} else if cfg := fe.store.Snapshot().Config; prov.ID != "" && prov.ID == cfg.OCRProvider {
+				override = NormalizeOCRProtocol(cfg.OCRProtocol)
+			}
+			res, err := fe.engine.recognizeImage(ctx, prov, "", override, customPrompt, image, "流水线 · "+stepDisplayName(step), recordPrompt, onDelta)
 			if recordRunMeta != nil {
 				recordRunMeta(res)
 			}
