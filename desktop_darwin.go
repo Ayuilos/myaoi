@@ -447,6 +447,8 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 	win.SetBounds(bounds)
 }
 
+func activatePanelWindow(*mygo.Window) {}
+
 func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {
 	if err := loadMac(); err != nil {
 		return "", err

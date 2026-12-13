@@ -64,7 +64,7 @@ var (
 	chipOn            = s.Of(chip, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText), s.BorderColor(s.Palette.Accent), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
 	sourceBox         = s.Of(s.Width(s.Fill), s.FontSize(16), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.Focused(s.BorderColor(s.Transparent)), s.Padding(12, 16))
 	sourceCard        = s.Of(s.Margin(0, 14, 6, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
-	sourceCardGlass   = s.Of(sourceCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
+	sourceCardGlass   = s.Of(sourceCard, s.Background(s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))), s.BorderColor(s.Palette.Border.Alpha(panelGlassBorderAlphaForOS(runtime.GOOS))))
 	cardHead          = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.MinHeight(20))
 	cardTitle         = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 	preview           = s.Of(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
@@ -75,7 +75,7 @@ var (
 	ocrReadyStrip     = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(10), s.Align(s.Center))
 	settingsGhostBtn  = s.Of(s.FontSize(12), s.NoShrink(true), s.Gap(5), s.Padding(4, 8), s.Radius(8), s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	langTrigger       = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(3), s.Padding(4, 7), s.Radius(8), s.FontSize(12), s.NoShrink(true), s.Background(s.Palette.Surface.Alpha(0.70)), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.BorderStrong)), s.Pressed(s.Background(s.Palette.SurfacePressed)))
-	langTriggerGlass  = s.Of(langTrigger, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
+	langTriggerGlass  = s.Of(langTrigger, s.Background(s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))), s.BorderColor(s.Palette.Border.Alpha(panelGlassBorderAlphaForOS(runtime.GOOS))))
 	langMenu          = s.Of(s.Padding(4), s.Radius(8), s.MinWidth(148), s.Overflow(s.Scroll), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.16)}))
 	langOption        = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Padding(4, 8), s.MinHeight(24), s.Radius(5), s.FontSize(12), s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover)), s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
 	footer            = s.Of(s.Direction(s.Horizontal), s.Padding(8, 14), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.MinHeight(42))
@@ -95,11 +95,11 @@ var (
 	stepPillOn        = s.Of(stepPill, s.Background(s.Palette.Accent.Alpha(0.16)), s.TextColor(s.Palette.Accent))
 	stepPillErr       = s.Of(stepPill, s.Background(s.Palette.Danger.Alpha(0.14)), s.TextColor(s.Palette.Danger))
 	inspectCard       = s.Of(s.Margin(0, 14, 4, 14), s.Padding(8, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(4))
-	inspectCardGlass  = s.Of(inspectCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
+	inspectCardGlass  = s.Of(inspectCard, s.Background(s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))), s.BorderColor(s.Palette.Border.Alpha(panelGlassBorderAlphaForOS(runtime.GOOS))))
 	branchBar         = s.Of(s.Direction(s.Horizontal), s.Padding(4, 14, 2, 14), s.Gap(6), s.Align(s.Center), s.Wrap(false), s.NoShrink(true), s.MinHeight(34))
 	splitRow          = s.Of(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.MinHeight(64), s.Gap(10), s.Padding(6, 14, 12, 14))
 	branchCard        = s.Of(s.Grow(1), s.Width(0), s.Height(s.Fill), s.Padding(10, 12), s.Radius(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(6))
-	branchCardGlass   = s.Of(branchCard, s.Background(s.Palette.Surface.Alpha(0.48)), s.BorderColor(s.Palette.Border.Alpha(0.68)))
+	branchCardGlass   = s.Of(branchCard, s.Background(s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))), s.BorderColor(s.Palette.Border.Alpha(panelGlassBorderAlphaForOS(runtime.GOOS))))
 	branchCardOn      = s.Of(branchCard, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
 	branchCardOnGlass = s.Of(branchCardGlass, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
 	branchHead        = s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.NoShrink(true))
@@ -116,6 +116,20 @@ func panelGlassRootStyle(vibrant, reduceTransparency, nativeGlass bool) s.Attr {
 	return panelGlassRootStyleForOS(runtime.GOOS, vibrant, reduceTransparency, nativeGlass)
 }
 
+func panelGlassSurfaceAlphaForOS(goos string) float32 {
+	if goos == "windows" {
+		return 0.38
+	}
+	return 0.48
+}
+
+func panelGlassBorderAlphaForOS(goos string) float32 {
+	if goos == "windows" {
+		return 0.58
+	}
+	return 0.68
+}
+
 func panelGlassRootStyleForOS(goos string, vibrant, reduceTransparency, nativeGlass bool) s.Attr {
 	if !vibrant || reduceTransparency {
 		return s.Attr{}
@@ -127,11 +141,13 @@ func panelGlassRootStyleForOS(goos string, vibrant, reduceTransparency, nativeGl
 		return s.Background(s.Transparent)
 	}
 	if goos == "windows" {
-		// Windows 11 DWM rounds Acrylic windows to a fixed 8 DIPs and draws its
-		// own native border; match the 8 DIP corner radius and omit a duplicate
-		// inner border.
+		// Windows 11 Desktop Acrylic (DWMSBT_TRANSIENTWINDOW) already draws its
+		// native border and 8 DIP corners, but raw dark Acrylic sits brighter
+		// and more transparent than Myaoi's warm Kaki dark palette; add a
+		// calibrated wash (14% light / 26% dark) to restore depth while keeping
+		// the blurred backdrop clearly visible.
 		return s.Of(
-			s.Background(s.LightDark(s.Palette.Background.Alpha(0.24), s.Palette.Background.Alpha(0.32))),
+			s.Background(s.LightDark(s.Palette.Background.Alpha(0.14), s.Palette.Background.Alpha(0.26))),
 			s.Radius(8),
 		)
 	}
@@ -4177,7 +4193,7 @@ func (a *app) quickHistoryView() {
 						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.Dynamic(func() s.Attr {
 							bg := s.Palette.Surface
 							if p.glassActive != nil && p.glassActive() {
-								bg = s.Palette.Surface.Alpha(0.50)
+								bg = s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))
 							}
 							return s.Of(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
 						}))

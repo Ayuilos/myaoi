@@ -490,6 +490,7 @@ func (a *app) showPanel() {
 	} else {
 		a.panelWin.Focus()
 	}
+	activatePanelWindow(a.panelWin)
 	a.panelWin.Update(a.panel.focus)
 }
 

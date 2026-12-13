@@ -2807,10 +2807,8 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	}
 	st.providers.Set(append([]core.ProviderStatus(nil), snap.Providers...))
 	name := func(id string) string {
-		for _, p := range snap.Providers {
-			if p.Provider.ID == id {
-				return p.Provider.Name
-			}
+		if p, ok := cfg.Provider(id); ok {
+			return p.Name
 		}
 		return ""
 	}
@@ -3501,14 +3499,24 @@ func (a *app) providersTab(st *settingsState) {
 						}
 						code := ocrProtocolFromLabel(lbl)
 						if code != st.ocrProtocol.Peek() {
-							st.ocrProtocol.Set(code)
 							if err := a.kernel.SetOCRProtocol(code); err != nil {
+								prevLbl := ocrProtocolLabel(st.ocrProtocol.Peek())
+								quietLabel = prevLbl
+								protoLabel.Set(prevLbl)
 								st.sceneStatusErr.Set(true)
 								st.sceneStatus.Set(localizeCoreError(err))
 								return
 							}
+							st.ocrProtocol.Set(code)
+							if st.sceneStatusErr.Peek() {
+								st.sceneStatusErr.Set(false)
+								st.sceneStatus.Set("")
+							}
 							if code != string(core.OCRProtocolAuto) && a.config().OCREngine != core.OCRAI {
-								if err := a.kernel.SetOCREngine(core.OCRAI); err == nil {
+								if err := a.kernel.SetOCREngine(core.OCRAI); err != nil {
+									st.sceneStatusErr.Set(true)
+									st.sceneStatus.Set(localizeCoreError(err))
+								} else {
 									st.ocrEngine.Set(1)
 									st.sceneStatusErr.Set(false)
 									st.sceneStatus.Set(locales.ProvidersOCREngineAutoSwitchedAI())
@@ -3671,7 +3679,7 @@ func (a *app) providersTab(st *settingsState) {
 	})
 	watchScene := func(which string, provSig, modelSig *ui.Signal[string]) {
 		ui.Watch(provSig.Get, func(name, prev string) {
-			if st.syncingScenes || prev == "" || name == prev {
+			if st.syncingScenes || name == "" || prev == "" || name == prev {
 				return
 			}
 			cfg := a.config()
@@ -3854,23 +3862,31 @@ func (a *app) providersTab(st *settingsState) {
 
 func (a *app) saveSceneAssignments(st *settingsState) {
 	snap := a.kernel.Snapshot()
+	cfg := snap.Config
 	findID := func(name, fallback string) string {
 		for _, p := range snap.Providers {
 			if p.Provider.Name == name {
 				return p.Provider.ID
 			}
 		}
+		if p, ok := cfg.Provider(fallback); ok {
+			return p.ID
+		}
 		return fallback
 	}
-	cfg := snap.Config
 	prevOCRProv, prevOCRModel := cfg.OCRProvider, cfg.OCRModel
 	text := core.SceneTarget{ProviderID: findID(st.sceneText.Peek(), cfg.TextProvider), Model: strings.TrimSpace(st.sceneTextModel.Peek())}
 	ocr := core.SceneTarget{ProviderID: findID(st.sceneOCR.Peek(), cfg.OCRProvider), Model: strings.TrimSpace(st.sceneOCRModel.Peek())}
 	tpl := core.SceneTarget{ProviderID: findID(st.sceneTpl.Peek(), cfg.TemplateProvider), Model: strings.TrimSpace(st.sceneTplModel.Peek())}
 	if err := a.kernel.SetSceneAssignments(text, ocr, tpl); err != nil {
+		st.sync(a, snap)
 		st.sceneStatusErr.Set(true)
 		st.sceneStatus.Set(localizeCoreError(err))
 		return
+	}
+	if st.sceneStatusErr.Peek() {
+		st.sceneStatusErr.Set(false)
+		st.sceneStatus.Set("")
 	}
 	if ocr.ProviderID != prevOCRProv || ocr.Model != prevOCRModel {
 		after := a.kernel.Snapshot().Config
@@ -3878,7 +3894,10 @@ func (a *app) saveSceneAssignments(st *settingsState) {
 			if effProv, ok := after.SceneProvider("ocr"); ok {
 				prof := core.ResolveOCRProfile(effProv, core.NormalizeOCRProtocol(after.OCRProtocol))
 				if prof.Dedicated {
-					if err := a.kernel.SetOCREngine(core.OCRAI); err == nil {
+					if err := a.kernel.SetOCREngine(core.OCRAI); err != nil {
+						st.sceneStatusErr.Set(true)
+						st.sceneStatus.Set(localizeCoreError(err))
+					} else {
 						st.ocrEngine.Set(1)
 						st.sceneStatusErr.Set(false)
 						st.sceneStatus.Set(locales.ProvidersOCREngineAutoSwitchedAI())

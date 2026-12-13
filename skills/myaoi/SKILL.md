@@ -16,7 +16,7 @@ Use this skill when Myaoi is running on the user's machine and the user has enab
 ## Quick Commands
 
 ```bash
-# Check connection, authorized providers, safe flow/block counts
+# Check connection, OCR engine/provider/model, authorized providers, safe flow/block counts
 myaoi cli status --json
 
 # Inspect available safe pipeline blocks

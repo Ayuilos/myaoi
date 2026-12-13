@@ -39,6 +39,11 @@ var (
 	procSendInput                = user32.NewProc("SendInput")
 	procGetAsyncKeyState         = user32.NewProc("GetAsyncKeyState")
 	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
+	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procBringWindowToTop         = user32.NewProc("BringWindowToTop")
+	procAttachThreadInput        = user32.NewProc("AttachThreadInput")
+	procSetActiveWindow          = user32.NewProc("SetActiveWindow")
+	procIsHungAppWindow          = user32.NewProc("IsHungAppWindow")
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
 	procGetCursorPos             = user32.NewProc("GetCursorPos")
 	procWindowFromPoint          = user32.NewProc("WindowFromPoint")
@@ -1218,6 +1223,53 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 		}
 	})
 	win.SetBounds(display.Bounds)
+}
+
+// activatePanelWindow ensures the floating panel actually becomes the Win32
+// foreground window after Show/Focus so Windows 11 DWM renders active Acrylic
+// rather than falling back to its opaque inactive fill when an asynchronous
+// summon (ShowInactive -> readSelection -> Focus, or post-capture show) hits
+// Windows' foreground lock.
+func activatePanelWindow(win *mygo.Window) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	mygo.RunOnMain(func() {
+		if win.IsDestroyed() {
+			return
+		}
+		hwnd := win.NativeHandle()
+		if hwnd == 0 {
+			return
+		}
+		fg, _, _ := procGetForegroundWindow.Call()
+		if fg == hwnd {
+			return
+		}
+		procBringWindowToTop.Call(hwnd)
+		procSetForegroundWindow.Call(hwnd)
+		fg, _, _ = procGetForegroundWindow.Call()
+		if fg == hwnd || fg == 0 {
+			return
+		}
+		if hung, _, _ := procIsHungAppWindow.Call(fg); uint32(hung) != 0 {
+			return
+		}
+		rawFgTID, _, _ := procGetWindowThreadProcessId.Call(fg, 0)
+		rawMyTID, _, _ := procGetCurrentThreadId.Call()
+		fgTID, myTID := uintptr(uint32(rawFgTID)), uintptr(uint32(rawMyTID))
+		if fgTID == 0 || fgTID == myTID {
+			return
+		}
+		attached, _, _ := procAttachThreadInput.Call(myTID, fgTID, 1)
+		if uint32(attached) == 0 {
+			return
+		}
+		defer procAttachThreadInput.Call(myTID, fgTID, 0)
+		procBringWindowToTop.Call(hwnd)
+		procSetForegroundWindow.Call(hwnd)
+		procSetActiveWindow.Call(hwnd)
+	})
 }
 
 func displayTopSafeInset(int64) int { return 0 }

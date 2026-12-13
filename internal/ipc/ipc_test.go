@@ -293,3 +293,81 @@ func TestIPCRunFlowOCRProviderAuthorizationAndStatus(t *testing.T) {
 		t.Fatalf("FinalText = %q, want ocr-from:wb-ocr", res.FinalText)
 	}
 }
+
+func TestIPCSystemOCRFallbackRespectsExternalAllowlist(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "myaoi-ipc-ocr-fallback-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	var llmCalls atomic.Int32
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{
+		{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Model: "test-model"},
+		{ID: "workbuddy", Kind: core.KindWorkbuddy, Name: "WorkBuddy", BaseURL: core.WorkBuddyAPI, Model: "wb-model"},
+	}
+	cfg.TextProvider = "openai"
+	cfg.OCRProvider = "workbuddy"
+	cfg.TemplateProvider = "openai"
+	cfg.OCREngine = core.OCRSystem
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = nil // zero authorized external providers
+
+	secrets := &memSecretStore{m: map[string][]byte{
+		"provider.openai":    []byte("sk-super-secret-value-9999"),
+		"provider.workbuddy": []byte("sk-wb-secret-8888"),
+	}}
+	k, err := core.NewWithConfig(cfg, core.Options{
+		Secrets: secrets,
+		Stream: func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+			llmCalls.Add(1)
+			onDelta("unauthorized-ai-ocr")
+			return nil
+		},
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "", errors.ErrUnsupported
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(dir, "myaoi.sock")
+	srv := NewServer(k, sock)
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	cli := NewClient(sock)
+
+	// 1. POST /v1/ocr must NOT fall through to unauthorized OCRProvider when SystemOCR returns ErrUnsupported.
+	if _, err := cli.RecognizeImage(context.Background(), []byte("png")); err == nil || !strings.Contains(err.Error(), "未授权") {
+		t.Fatalf("expected unauthorized error from /v1/ocr fallback, got %v", err)
+	}
+	// 2. POST /v1/flows/run with auto OCR step (even targeting explicit workbuddy) must pin to system and NOT call AI.
+	autoFlow := core.Flow{
+		ID: "custom.auto_ocr", Name: "自动识图", Input: core.MediaImage, Enabled: true,
+		Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Provider: "workbuddy", Config: map[string]any{"engine": "auto"}}}}},
+	}
+	if _, err := cli.RunFlow(context.Background(), RunFlowReq{Inline: &autoFlow, ImageBase64: "cG5n"}, nil); err == nil {
+		t.Fatalf("expected system-pinned auto OCR flow to fail when SystemOCR is unsupported")
+	}
+	if llmCalls.Load() != 0 {
+		t.Fatalf("unauthorized LLM was called %d times on system OCR fallback", llmCalls.Load())
+	}
+
+	// 3. When SystemOCR succeeds, both /v1/ocr and /v1/flows/run work offline with zero authorized providers.
+	_, _, cliOffline := newTestIPC(t, func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		t.Errorf("unexpected LLM call during offline system OCR")
+		onDelta("bad")
+		return nil
+	}, nil)
+	ocrText, err := cliOffline.RecognizeImage(context.Background(), []byte("png"))
+	if err != nil || ocrText != "offline vision text" {
+		t.Fatalf("offline /v1/ocr = (%q, %v), want offline vision text", ocrText, err)
+	}
+	flowRes, err := cliOffline.RunFlow(context.Background(), RunFlowReq{Inline: &autoFlow, ImageBase64: "cG5n"}, nil)
+	if err != nil || flowRes.FinalText != "offline vision text" {
+		t.Fatalf("offline auto OCR flow = (%+v, %v), want offline vision text", flowRes, err)
+	}
+}

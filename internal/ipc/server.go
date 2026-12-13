@@ -183,32 +183,72 @@ func checkProviderAllowed(cfg core.Config, explicitID, fallbackID string) error 
 	return nil
 }
 
-type flowProviderNeed struct {
-	explicitID string
-	fallbackID string
+func cloneFlowForExternal(f core.Flow) core.Flow {
+	out := f
+	if len(f.Stages) > 0 {
+		out.Stages = make([]core.FlowStage, len(f.Stages))
+		for i, st := range f.Stages {
+			stCopy := st
+			if len(st.Steps) > 0 {
+				stCopy.Steps = make([]core.FlowStep, len(st.Steps))
+				for j, step := range st.Steps {
+					stepCopy := step
+					if len(step.Config) > 0 {
+						cfgCopy := make(map[string]any, len(step.Config))
+						for k, v := range step.Config {
+							cfgCopy[k] = v
+						}
+						stepCopy.Config = cfgCopy
+					}
+					stCopy.Steps[j] = stepCopy
+				}
+			}
+			out.Stages[i] = stCopy
+		}
+	}
+	return out
 }
 
-func flowNeedsExternalLLM(cfg core.Config, f core.Flow) (bool, []flowProviderNeed) {
-	var needs []flowProviderNeed
+func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, error) {
+	out := cloneFlowForExternal(f)
 	usesLLM := false
-	for _, st := range f.Stages {
-		for _, step := range st.Steps {
+	for si := range out.Stages {
+		for ti := range out.Stages[si].Steps {
+			step := &out.Stages[si].Steps[ti]
 			switch step.Block {
 			case "transform":
 				continue
 			case "ocr":
 				eng, _ := step.Config["engine"].(string)
+				if eng == "system" {
+					continue
+				}
 				if eng == "ai" || ((eng == "" || eng == "auto") && cfg.OCREngine == core.OCRAI) {
+					if err := checkProviderAllowed(cfg, step.Provider, cfg.OCRProvider); err != nil {
+						return core.Flow{}, false, err
+					}
 					usesLLM = true
-					needs = append(needs, flowProviderNeed{explicitID: step.Provider, fallbackID: cfg.OCRProvider})
+				} else {
+					if checkProviderAllowed(cfg, step.Provider, cfg.OCRProvider) != nil {
+						// Pin unauthorized auto OCR steps to offline system OCR so
+						// SystemOCR=nil / ErrUnsupported cannot fall through to AI.
+						if step.Config == nil {
+							step.Config = map[string]any{}
+						}
+						step.Config["engine"] = "system"
+					} else {
+						usesLLM = true
+					}
 				}
 			default:
+				if err := checkProviderAllowed(cfg, step.Provider, cfg.TextProvider); err != nil {
+					return core.Flow{}, false, err
+				}
 				usesLLM = true
-				needs = append(needs, flowProviderNeed{explicitID: step.Provider, fallbackID: cfg.TextProvider})
 			}
 		}
 	}
-	return usesLLM, needs
+	return out, usesLLM, nil
 }
 
 func (s *Server) safeBlocks() []core.BlockSpec {
@@ -458,13 +498,50 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer release()
+		text, err := s.ws.RecognizeImage(r.Context(), png)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, OCRResp{Text: text})
+		return
 	}
-	text, err := s.ws.RecognizeImage(r.Context(), png)
+	allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider)
+	if allowErr == nil {
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+		text, err := s.ws.RecognizeImage(r.Context(), png)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, OCRResp{Text: text})
+		return
+	}
+	sysOCR := core.Flow{
+		ID: "ipc.ocr_system", Name: "系统文字识别", Input: core.MediaImage, Enabled: true,
+		Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Config: map[string]any{"engine": "system"}}}}},
+	}
+	res, err := s.ws.RunFlow(r.Context(), core.FlowRequest{
+		Inline: &sysOCR,
+		Input: core.FlowInput{
+			Image:  png,
+			Source: core.SourceContext{Origin: core.OriginExternal, AppName: "CLI / MCP"},
+		},
+	}, nil)
 	if err != nil {
+		if errors.Is(err, errors.ErrUnsupported) {
+			writeErr(w, http.StatusForbidden, allowErr)
+			return
+		}
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, OCRResp{Text: text})
+	writeJSON(w, http.StatusOK, OCRResp{Text: res.FinalText})
 }
 
 func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
@@ -500,13 +577,12 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if usesLLM, needs := flowNeedsExternalLLM(snap.Config, targetFlow); usesLLM {
-		for _, need := range needs {
-			if err := checkProviderAllowed(snap.Config, need.explicitID, need.fallbackID); err != nil {
-				writeErr(w, http.StatusForbidden, err)
-				return
-			}
-		}
+	execFlow, usesLLM, err := prepareExternalFlow(snap.Config, targetFlow)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	if usesLLM {
 		release, err := s.acquire(r.Context())
 		if err != nil {
 			writeErr(w, http.StatusServiceUnavailable, err)
@@ -520,8 +596,7 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 		req.Source.AppName = "CLI / MCP"
 	}
 	freq := core.FlowRequest{
-		FlowID: req.FlowID,
-		Inline: req.Inline,
+		Inline: &execFlow,
 		Input: core.FlowInput{
 			Text:       req.Text,
 			Image:      img,

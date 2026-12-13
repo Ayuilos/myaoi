@@ -228,6 +228,7 @@ func New(opts Options) (*Core, error) {
 // NewWithConfig opens a core over cfg. It is primarily useful for tests and
 // for embedders that perform their own migration before construction.
 func NewWithConfig(cfg Config, opts Options) (*Core, error) {
+	cfg.sanitizeSceneProviders()
 	cfg.PanelSlots = sanitizePanelSlots(cfg.PanelSlots, cfg.OCRFlowID, AllFlows(cfg.Flows, cfg.Templates))
 	registry := DefaultBlockRegistry()
 	store := newStore(cfg, opts.DataDir, opts.Secrets)

@@ -1303,6 +1303,8 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 
 func displayTopSafeInset(int64) int { return 0 }
 
+func activatePanelWindow(*mygo.Window) {}
+
 // Keep unused imports referenced cleanly if needed.
 var (
 	_ = slices.Contains[[]string, string]

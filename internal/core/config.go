@@ -530,6 +530,7 @@ func (c *Config) sanitize() {
 	c.TextModel = strings.TrimSpace(c.TextModel)
 	c.OCRModel = strings.TrimSpace(c.OCRModel)
 	c.TemplateModel = strings.TrimSpace(c.TemplateModel)
+	c.sanitizeSceneProviders()
 	c.Templates = slices.DeleteFunc(c.Templates, func(t Template) bool {
 		return t.Builtin || strings.HasPrefix(t.ID, "builtin.")
 	})
@@ -571,6 +572,23 @@ func (c *Config) sanitize() {
 		}
 		c.ExternalProviders = clean
 	}
+}
+
+func (c *Config) sanitizeSceneProviders() {
+	if len(c.Providers) == 0 {
+		return
+	}
+	fallbackID := c.Providers[0].ID
+	repair := func(id, model *string) {
+		*id = strings.TrimSpace(*id)
+		if _, ok := c.ProviderExact(*id); !ok {
+			*id = fallbackID
+			*model = ""
+		}
+	}
+	repair(&c.TextProvider, &c.TextModel)
+	repair(&c.OCRProvider, &c.OCRModel)
+	repair(&c.TemplateProvider, &c.TemplateModel)
 }
 
 // MigrateLegacyKey moves the first version's API key to its provider.

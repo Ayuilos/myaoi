@@ -1445,14 +1445,43 @@ func TestPanelGlassStyleAndThemeSource(t *testing.T) {
 		t.Fatalf("native glass root style = %+v, want transparent", got)
 	}
 	// Pre-macOS 26 NSVisualEffectView applies translucent wash + 16px rim;
-	// Windows 11 Acrylic uses 8 DIP radius without duplicate border.
+	// Windows 11 Desktop Acrylic applies a calibrated warm wash + 8 DIP radius
+	// without a duplicate inner border.
 	darwinNonNative := panelGlassRootStyleForOS("darwin", true, false, false)
 	winAcrylic := panelGlassRootStyleForOS("windows", true, false, false)
 	if darwinNonNative == (s.Attr{}) || darwinNonNative == s.Background(s.Transparent) {
 		t.Fatalf("darwin non-native vibrant root style = %+v, want translucent wash + rim", darwinNonNative)
 	}
 	if winAcrylic == (s.Attr{}) || winAcrylic == s.Background(s.Transparent) || winAcrylic == darwinNonNative {
-		t.Fatalf("windows acrylic root style = %+v, want distinct 8 DIP wash without duplicate rim (darwin=%+v)", winAcrylic, darwinNonNative)
+		t.Fatalf("windows acrylic root style = %+v, want calibrated 8 DIP wash without duplicate rim (darwin=%+v)", winAcrylic, darwinNonNative)
+	}
+	if got := panelGlassSurfaceAlphaForOS("windows"); got != 0.38 {
+		t.Fatalf("panelGlassSurfaceAlphaForOS(windows) = %v, want 0.38", got)
+	}
+	if got := panelGlassSurfaceAlphaForOS("darwin"); got != 0.48 {
+		t.Fatalf("panelGlassSurfaceAlphaForOS(darwin) = %v, want 0.48", got)
+	}
+	if got := panelGlassBorderAlphaForOS("windows"); got != 0.58 {
+		t.Fatalf("panelGlassBorderAlphaForOS(windows) = %v, want 0.58", got)
+	}
+	if got := panelGlassBorderAlphaForOS("darwin"); got != 0.68 {
+		t.Fatalf("panelGlassBorderAlphaForOS(darwin) = %v, want 0.68", got)
+	}
+
+	// Verify NewWithConfig repairs stale scene provider IDs (P2-1).
+	staleCfg := core.DefaultConfig()
+	staleCfg.Providers = []core.Provider{{ID: "custom", Kind: core.KindCustom, Name: "Unsloth", BaseURL: "http://127.0.0.1:8888/v1", Model: "ocr-1"}}
+	staleCfg.TextProvider = "openai"
+	staleCfg.OCRProvider = "openai"
+	staleCfg.OCRModel = "stale-model"
+	staleCfg.TemplateProvider = "missing"
+	kStale, err := core.NewWithConfig(staleCfg, core.Options{Secrets: newSecrets(), DisableCatalog: true, DisableDiscovery: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotCfg := kStale.Snapshot().Config
+	if gotCfg.TextProvider != "custom" || gotCfg.OCRProvider != "custom" || gotCfg.TemplateProvider != "custom" || gotCfg.OCRModel != "" {
+		t.Fatalf("stale scene providers not repaired: text=%q ocr=%q(%q) tpl=%q", gotCfg.TextProvider, gotCfg.OCRProvider, gotCfg.OCRModel, gotCfg.TemplateProvider)
 	}
 }
 
