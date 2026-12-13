@@ -3,6 +3,13 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.10] - 2026-12-13
+
+### Improved & Fixed
+- **Windows 11 Frosted Glass (Acrylic) & Foreground Activation**: Calibrated Windows 11 Desktop Acrylic root translucency (`14%` Light / `26%` Dark with `8 DIP` corner radius) and glass card surface/border alpha (`0.38` / `0.58`), and added Win32 foreground activation (`activatePanelWindow`) so the central panel consistently displays active Acrylic blur rather than an inactive solid fill.
+- **OCR Engine Visibility & Settings Reliability**: Surfaced the System vs. AI OCR engine selector directly inside Settings › Providers & Models so users configuring a local or cloud AI OCR model can switch screenshot OCR immediately without leaving the tab, sanitized stale scene provider references on load and save, and rolled back local UI state cleanly on persistence errors.
+- **IPC External OCR Authorization & CLI Status**: Enforced the external provider allowlist on `auto` OCR flow steps and direct `/ocr` IPC requests (preventing unauthorized AI OCR fallback when system OCR is unavailable), and exposed the active OCR engine, provider, and model in `myaoi cli status --json`.
+
 ## [0.2.9] - 2026-12-13
 
 ### Added
