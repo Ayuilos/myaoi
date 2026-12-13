@@ -2375,3 +2375,95 @@ func TestSettingsLocalOCROneClickAndDeepSeekProtocol(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestSettingsOCREngineBannerAndAutoSwitch(t *testing.T) {
+	cfg := testConfig()
+	cfg.OCREngine = ocrSystem
+	cfg.Providers = append(cfg.Providers, provider{
+		ID:      "unsloth",
+		Name:    "unsloth",
+		Kind:    kindCustom,
+		BaseURL: "http://127.0.0.1:8888/v1",
+		Model:   "PaddlePaddle/PaddleOCR-VL-1.8-GGUF",
+	})
+	cfg.TextProvider = "openai"
+	cfg.OCRProvider = "openai"
+
+	h, tt := settingsHarness(t, cfg, newSecrets(
+		"provider.openai", "sk-openai",
+		"provider.unsloth", "sk-unsloth",
+	))
+	st := h.a.settings
+
+	if err := tt.Click("服务商与模型"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+
+	// 1. When OCREngine is system, the inline warning banner and 1-click switch button are visible.
+	if !tt.HasText("当前识别引擎为「系统识别（本机）」") || !tt.HasText("切换为 AI 识图") {
+		t.Fatalf("missing system OCR warning banner: %q", tt.Texts())
+	}
+	tt.SetLocale("en")
+	tt.Frame()
+	if !tt.HasText("Recognition engine is set to System OCR") || !tt.HasText("Switch to AI Vision") {
+		t.Fatalf("missing english system OCR warning banner: %q", tt.Texts())
+	}
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// 2. Modifying only the text scene model must NOT flip OCREngine away from system.
+	st.sceneTextModel.Set("gpt-4.1-mini")
+	h.a.saveSceneAssignments(st)
+	tt.Frame()
+	if got := h.a.config().OCREngine; got != ocrSystem {
+		t.Fatalf("text scene edit unexpectedly changed OCREngine = %q, want system", got)
+	}
+
+	// 3. Clicking "切换为 AI 识图" switches OCREngine to ai and hides the warning banner.
+	if err := tt.Click("切换为 AI 识图"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := h.a.config().OCREngine; got != ocrAI {
+		t.Fatalf("after 1-click switch OCREngine = %q, want ai", got)
+	}
+	if tt.HasText("当前识别引擎为「系统识别（本机）」") {
+		t.Fatalf("warning banner should hide after switching to AI Vision: %q", tt.Texts())
+	}
+
+	// 4. Switching OCREngine back to system makes the banner reappear; selecting a dedicated OCR
+	// provider (unsloth + PaddleOCR-VL-1.8-GGUF) auto-switches OCREngine to ai.
+	if err := h.a.kernel.SetOCREngine(ocrSystem); err != nil {
+		t.Fatal(err)
+	}
+	st.sync(h.a, h.a.kernel.Snapshot())
+	tt.Frame()
+	if !tt.HasText("当前识别引擎为「系统识别（本机）」") {
+		t.Fatalf("warning banner should reappear when OCREngine is system: %q", tt.Texts())
+	}
+	st.sceneOCR.Set("unsloth")
+	tt.Frame()
+	tt.Frame()
+	after := h.a.config()
+	if after.OCRProvider != "unsloth" {
+		t.Fatalf("OCRProvider = %q, want unsloth", after.OCRProvider)
+	}
+	if after.OCREngine != ocrAI {
+		t.Fatalf("selecting dedicated OCR provider did not auto-switch OCREngine: got %q, want ai", after.OCREngine)
+	}
+	if tt.HasText("当前识别引擎为「系统识别（本机）」") {
+		t.Fatalf("warning banner should hide after auto-switch to AI Vision: %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ProvidersOCREngineAutoSwitchedAI()) {
+		t.Fatalf("missing auto-switch confirmation text: %q", tt.Texts())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

@@ -172,7 +172,7 @@ There are **two installation paths** on Linux:
 - **Fast-model recommendations & region-aware onboarding**: Single-vendor providers recommend their fast translation-ready model by default; aggregators recommend fast models across labs. First-run onboarding hides Mainland China presets automatically when the system locale is not Simplified Chinese (`zh-Hans`), and informs non-Chinese users they can localize the entire UI with AI right after setup.
 - **Per-scene routing**: Assign different providers or specific models independently for:
   1. Text Translate & Rewrite
-  2. Screenshot AI OCR — supports both **dedicated lightweight OCR models** (`GLM-OCR`, `DeepSeek-OCR`, `Qwen3.5-OCR` / `qwen-vl-ocr`, `PaddleOCR-VL`, `Mistral OCR`, `olmOCR`, `dots.ocr`, `LightOnOCR`, local via Ollama/LM Studio or cloud via DeepSeek/Qwen DashScope/SiliconFlow/Mistral/Zhipu) and general multimodal vision models. Includes an **OCR Protocol** selector (`auto`, `chat` `/chat/completions` with non-SSE JSON fallback and deterministic `temperature: 0` decoding for dedicated OCR models, `mistral` `/v1/ocr`, `zhipu_layout` `/layout_parsing`, and `deepseek` `/v1/tools/ocr` multipart), model-tailored prompts & fullwidth/ASCII grounding-tag cleanup, automatic `OCR` badge prioritization in the picker, and a **local-first one-click Ollama / LM Studio OCR setup banner** (plus quiet install hints when no local OCR model is pulled yet).
+  2. Screenshot AI OCR — supports both **dedicated lightweight OCR models** (`GLM-OCR`, `DeepSeek-OCR`, `Qwen3.5-OCR` / `qwen-vl-ocr`, `PaddleOCR-VL`, `Mistral OCR`, `olmOCR`, `dots.ocr`, `LightOnOCR`, local via Ollama/LM Studio or cloud via DeepSeek/Qwen DashScope/SiliconFlow/Mistral/Zhipu) and general multimodal vision models. Includes an **OCR Protocol** selector (`auto`, `chat` `/chat/completions` with non-SSE JSON fallback and deterministic `temperature: 0` decoding for dedicated OCR models, `mistral` `/v1/ocr`, `zhipu_layout` `/layout_parsing`, and `deepseek` `/v1/tools/ocr` multipart), model-tailored prompts & fullwidth/ASCII grounding-tag cleanup, automatic `OCR` badge prioritization in the picker, a **local-first one-click Ollama / LM Studio OCR setup banner** (plus quiet install hints when no local OCR model is pulled yet), and an **inline Recognition Engine status banner** whenever System OCR is active (with a 1-click switch to AI Vision; assigning a dedicated OCR model or manual OCR protocol also switches Recognition Engine to AI Vision automatically).
   3. AI Pipeline & Template Composer
 
 ## 5. Customizable Panel Functional Tabs (Settings › Panel Tabs)
@@ -226,7 +226,7 @@ There are **two installation paths** on Linux:
 Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
 
 ```bash
-myaoi cli status --json
+myaoi cli status --json   # includes targetLang, ocrEngine, ocrProvider, ocrModel, ocrFlowID, providers
 cat notes.md | myaoi cli translate --to "简体中文"
 myaoi cli rewrite --instruction "concise" "pls fix asap"
 myaoi cli ocr /path/to/image.png

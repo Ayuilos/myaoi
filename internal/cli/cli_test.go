@@ -95,10 +95,14 @@ func TestCLIEndToEndCommands(t *testing.T) {
 		return code, out.String(), errBuf.String()
 	}
 
-	// status --json
+	// status --json & plain status
 	code, out, errOut := run("", "cli", "status", "--socket", sock, "--json")
-	if code != 0 || !strings.Contains(out, `"targetLang"`) {
+	if code != 0 || !strings.Contains(out, `"targetLang"`) || !strings.Contains(out, `"ocrEngine"`) || !strings.Contains(out, `"ocrProvider"`) {
 		t.Fatalf("status failed (%d): out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = run("", "cli", "status", "--socket", sock)
+	if code != 0 || !strings.Contains(out, "识别引擎:") {
+		t.Fatalf("plain status failed (%d): out=%q err=%q", code, out, errOut)
 	}
 
 	// blocks --json (must not include http or command)

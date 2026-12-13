@@ -3956,6 +3956,66 @@ func (msgs Messages) ProvidersLocalOCRCopied() string {
 	return Catalog.Format(msgs.locale, "providersLocalOCRCopied", nil)
 }
 
+// ProvidersOCREngineSystemTitle says "Recognition engine is set to System OCR"
+// in the language the app shows.
+func ProvidersOCREngineSystemTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCREngineSystemTitle() })
+}
+
+// ProvidersOCREngineSystemTitle says "Recognition engine is set to System OCR"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCREngineSystemTitle() string {
+	return Catalog.Format(msgs.locale, "providersOCREngineSystemTitle", nil)
+}
+
+// ProvidersOCREngineSystemNote says "Screenshots won't use the model above until you switch to AI Vision"
+// in the language the app shows.
+func ProvidersOCREngineSystemNote() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCREngineSystemNote() })
+}
+
+// ProvidersOCREngineSystemNote says "Screenshots won't use the model above until you switch to AI Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCREngineSystemNote() string {
+	return Catalog.Format(msgs.locale, "providersOCREngineSystemNote", nil)
+}
+
+// ProvidersOCREngineSwitchAIBtn says "Switch to AI Vision"
+// in the language the app shows.
+func ProvidersOCREngineSwitchAIBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCREngineSwitchAIBtn() })
+}
+
+// ProvidersOCREngineSwitchAIBtn says "Switch to AI Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCREngineSwitchAIBtn() string {
+	return Catalog.Format(msgs.locale, "providersOCREngineSwitchAIBtn", nil)
+}
+
+// ProvidersOCREngineSwitchedAI says "Switched recognition engine to AI Vision"
+// in the language the app shows.
+func ProvidersOCREngineSwitchedAI() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCREngineSwitchedAI() })
+}
+
+// ProvidersOCREngineSwitchedAI says "Switched recognition engine to AI Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCREngineSwitchedAI() string {
+	return Catalog.Format(msgs.locale, "providersOCREngineSwitchedAI", nil)
+}
+
+// ProvidersOCREngineAutoSwitchedAI says "Saved Screenshot OCR model and switched recognition engine to AI Vision"
+// in the language the app shows.
+func ProvidersOCREngineAutoSwitchedAI() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersOCREngineAutoSwitchedAI() })
+}
+
+// ProvidersOCREngineAutoSwitchedAI says "Saved Screenshot OCR model and switched recognition engine to AI Vision"
+// in the language of msgs.
+func (msgs Messages) ProvidersOCREngineAutoSwitchedAI() string {
+	return Catalog.Format(msgs.locale, "providersOCREngineAutoSwitchedAI", nil)
+}
+
 // ProvidersSceneTemplate says "AI Pipeline & Template Composer"
 // in the language the app shows.
 func ProvidersSceneTemplate() string {

@@ -29,6 +29,9 @@ type StatusResponse struct {
 	Rev                uint64            `json:"rev"`
 	TargetLang         string            `json:"targetLang"`
 	TargetLanguages    []string          `json:"targetLanguages,omitempty"`
+	OCREngine          string            `json:"ocrEngine,omitempty"`
+	OCRProvider        string            `json:"ocrProvider,omitempty"`
+	OCRModel           string            `json:"ocrModel,omitempty"`
 	OCRFlowID          string            `json:"ocrFlowID"`
 	ExternalAPIEnabled bool              `json:"externalAPIEnabled"`
 	Providers          []ProviderSummary `json:"providers"`

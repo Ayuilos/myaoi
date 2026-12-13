@@ -179,7 +179,15 @@ func cmdStatus(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if *asJSON {
 		return writeJSONOut(stdout, st)
 	}
-	fmt.Fprintf(stdout, "目标语言: %s\n默认截图流: %s\n可用流水线: %d  安全模块: %d\n", st.TargetLang, st.OCRFlowID, st.FlowCount, st.BlockCount)
+	engineDesc := st.OCREngine
+	if st.OCREngine == "ai" && st.OCRProvider != "" {
+		if st.OCRModel != "" {
+			engineDesc = fmt.Sprintf("ai (%s/%s)", st.OCRProvider, st.OCRModel)
+		} else {
+			engineDesc = fmt.Sprintf("ai (%s)", st.OCRProvider)
+		}
+	}
+	fmt.Fprintf(stdout, "目标语言: %s\n识别引擎: %s\n默认截图流: %s\n可用流水线: %d  安全模块: %d\n", st.TargetLang, engineDesc, st.OCRFlowID, st.FlowCount, st.BlockCount)
 	for _, p := range st.Providers {
 		mark := "未授权外部调用"
 		if p.ExternalAllowed {

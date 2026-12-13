@@ -236,3 +236,60 @@ func TestIPCConcurrencyThrottle(t *testing.T) {
 		t.Errorf("dead socket err = %v, want ErrNotRunning", err)
 	}
 }
+
+func TestIPCRunFlowOCRProviderAuthorizationAndStatus(t *testing.T) {
+	ocrOnlyFlow := core.Flow{
+		ID: "custom.ocr_only", Name: "仅识图", Input: core.MediaImage, Enabled: true,
+		Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Config: map[string]any{"engine": "auto"}}}}},
+	}
+
+	// Case 1: TextProvider (openai) is allowed, OCRProvider (workbuddy) is NOT allowed, OCREngine=ai.
+	k, _, cli := newTestIPC(t, nil, []string{"openai"})
+	if err := k.SetOCREngine(core.OCRAI); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetSceneAssignments(
+		core.SceneTarget{ProviderID: "openai"},
+		core.SceneTarget{ProviderID: "workbuddy", Model: "wb-ocr"},
+		core.SceneTarget{ProviderID: "openai"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	st, err := cli.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.OCREngine != core.OCRAI || st.OCRProvider != "workbuddy" || st.OCRModel != "wb-ocr" {
+		t.Fatalf("status OCR fields = (%q, %q, %q), want (ai, workbuddy, wb-ocr)", st.OCREngine, st.OCRProvider, st.OCRModel)
+	}
+	raw, _ := json.Marshal(st)
+	if strings.Contains(string(raw), "sk-super-secret") || strings.Contains(string(raw), "sk-wb-secret") {
+		t.Fatalf("status leaked secret: %s", raw)
+	}
+	if _, err := cli.RunFlow(context.Background(), RunFlowReq{Inline: &ocrOnlyFlow, ImageBase64: "cG5n"}, nil); err == nil || !strings.Contains(err.Error(), "未授权") {
+		t.Fatalf("expected OCRProvider authorization denial for workbuddy, got %v", err)
+	}
+
+	// Case 2: TextProvider (openai) is NOT allowed, OCRProvider (workbuddy) IS allowed, OCREngine=ai.
+	k2, _, cli2 := newTestIPC(t, func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+		onDelta("ocr-from:" + r.Model)
+		return nil
+	}, []string{"workbuddy"})
+	if err := k2.SetOCREngine(core.OCRAI); err != nil {
+		t.Fatal(err)
+	}
+	if err := k2.SetSceneAssignments(
+		core.SceneTarget{ProviderID: "openai"},
+		core.SceneTarget{ProviderID: "workbuddy", Model: "wb-ocr"},
+		core.SceneTarget{ProviderID: "openai"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	res, err := cli2.RunFlow(context.Background(), RunFlowReq{Inline: &ocrOnlyFlow, ImageBase64: "cG5n"}, nil)
+	if err != nil {
+		t.Fatalf("authorized OCRProvider flow failed: %v", err)
+	}
+	if res.FinalText != "ocr-from:wb-ocr" {
+		t.Fatalf("FinalText = %q, want ocr-from:wb-ocr", res.FinalText)
+	}
+}

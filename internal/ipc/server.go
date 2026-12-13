@@ -183,8 +183,13 @@ func checkProviderAllowed(cfg core.Config, explicitID, fallbackID string) error 
 	return nil
 }
 
-func flowNeedsExternalLLM(cfg core.Config, f core.Flow) (bool, []string) {
-	var providerIDs []string
+type flowProviderNeed struct {
+	explicitID string
+	fallbackID string
+}
+
+func flowNeedsExternalLLM(cfg core.Config, f core.Flow) (bool, []flowProviderNeed) {
+	var needs []flowProviderNeed
 	usesLLM := false
 	for _, st := range f.Stages {
 		for _, step := range st.Steps {
@@ -195,19 +200,15 @@ func flowNeedsExternalLLM(cfg core.Config, f core.Flow) (bool, []string) {
 				eng, _ := step.Config["engine"].(string)
 				if eng == "ai" || ((eng == "" || eng == "auto") && cfg.OCREngine == core.OCRAI) {
 					usesLLM = true
-					if step.Provider != "" {
-						providerIDs = append(providerIDs, step.Provider)
-					} else {
-						providerIDs = append(providerIDs, "")
-					}
+					needs = append(needs, flowProviderNeed{explicitID: step.Provider, fallbackID: cfg.OCRProvider})
 				}
 			default:
 				usesLLM = true
-				providerIDs = append(providerIDs, step.Provider)
+				needs = append(needs, flowProviderNeed{explicitID: step.Provider, fallbackID: cfg.TextProvider})
 			}
 		}
 	}
-	return usesLLM, providerIDs
+	return usesLLM, needs
 }
 
 func (s *Server) safeBlocks() []core.BlockSpec {
@@ -244,10 +245,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 			ExternalAllowed: slices.Contains(snap.Config.ExternalProviders, ps.Provider.ID),
 		})
 	}
+	ocrProvID, ocrModel := "", ""
+	if ocrProv, ok := snap.Config.SceneProvider("ocr"); ok {
+		ocrProvID, ocrModel = ocrProv.ID, ocrProv.Model
+	}
 	writeJSON(w, http.StatusOK, StatusResponse{
 		Rev:                snap.Rev,
 		TargetLang:         snap.Config.TargetLang,
 		TargetLanguages:    snap.Config.AllTargetLanguages(),
+		OCREngine:          snap.Config.OCREngine,
+		OCRProvider:        ocrProvID,
+		OCRModel:           ocrModel,
 		OCRFlowID:          snap.Config.OCRFlowID,
 		ExternalAPIEnabled: snap.Config.ExternalAPIEnabled,
 		Providers:          provs,
@@ -492,10 +500,9 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if usesLLM, provIDs := flowNeedsExternalLLM(snap.Config, targetFlow); usesLLM {
-		for _, pid := range provIDs {
-			fallback := snap.Config.TextProvider
-			if err := checkProviderAllowed(snap.Config, pid, fallback); err != nil {
+	if usesLLM, needs := flowNeedsExternalLLM(snap.Config, targetFlow); usesLLM {
+		for _, need := range needs {
+			if err := checkProviderAllowed(snap.Config, need.explicitID, need.fallbackID); err != nil {
 				writeErr(w, http.StatusForbidden, err)
 				return
 			}

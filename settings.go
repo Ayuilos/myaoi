@@ -80,8 +80,9 @@ var (
 	sectionHeadRow  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Margin(6, 0, 0, 0), s.Width(s.Fill))
 	sectionHeadText = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
 	dangerHeadText  = s.Of(sectionHeadText, s.TextColor(s.Palette.Danger))
-	group           = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(12), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(10))
-	cautionGroup    = s.Of(group, s.Background(s.Palette.Warning.Alpha(0.07)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1))
+	group               = s.Of(s.Width(s.Fill), s.Padding(12, 14), s.Radius(12), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), cardShadow, s.Gap(10))
+	cautionGroup        = s.Of(group, s.Background(s.Palette.Warning.Alpha(0.07)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1))
+	ocrEngineWarnBanner = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Width(s.Fill), s.Padding(7, 10), s.Radius(12), s.Background(s.Palette.Warning.Alpha(0.08)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1))
 	dangerZone      = s.Of(s.Width(s.Fill), s.Padding(14, 16), s.Radius(12), s.Background(s.Palette.Danger.Alpha(0.06)), s.BorderColor(s.Palette.Danger.Alpha(0.36)), s.BorderWidth(1), s.Gap(12))
 	dangerDivider   = s.Of(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Danger.Alpha(0.20)))
 	badgeWarning    = s.Of(badge, s.Background(s.Palette.Warning.Alpha(0.16)), s.TextColor(s.Palette.Warning))
@@ -3501,7 +3502,18 @@ func (a *app) providersTab(st *settingsState) {
 						code := ocrProtocolFromLabel(lbl)
 						if code != st.ocrProtocol.Peek() {
 							st.ocrProtocol.Set(code)
-							_ = a.kernel.SetOCRProtocol(code)
+							if err := a.kernel.SetOCRProtocol(code); err != nil {
+								st.sceneStatusErr.Set(true)
+								st.sceneStatus.Set(localizeCoreError(err))
+								return
+							}
+							if code != string(core.OCRProtocolAuto) && a.config().OCREngine != core.OCRAI {
+								if err := a.kernel.SetOCREngine(core.OCRAI); err == nil {
+									st.ocrEngine.Set(1)
+									st.sceneStatusErr.Set(false)
+									st.sceneStatus.Set(locales.ProvidersOCREngineAutoSwitchedAI())
+								}
+							}
 						}
 					})
 					ui.Select(protoLabel, []string{
@@ -3552,28 +3564,63 @@ func (a *app) providersTab(st *settingsState) {
 				override := core.NormalizeOCRProtocol(st.ocrProtocol.Get())
 				engineIdx := st.ocrEngine.Get()
 				act, hasAct := st.detectLocalOCRAction(true)
+				sysOCR := desktopSupportsSystemOCR(a.desk)
 
 				var curProf core.OCRModelProfile
+				effModel := curModel
 				if hasCur {
 					eff := curPS.Provider
 					if curModel != "" {
 						eff.Model = curModel
+					} else {
+						effModel = eff.Model
 					}
 					curProf = core.ResolveOCRProfile(eff, override)
 				}
 				alreadyActive := hasCur && curProf.LocalOnDevice && curProf.Dedicated &&
 					curProf.Protocol == core.OCRProtocolChat && engineIdx == 1
-				if hasAct && !alreadyActive {
-					ui.Row().Style(obGatewayBanner).Children(func() {
-						ui.Icon(providerIcon(act.kind, act.catalogID)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-						ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
-							ui.Text(locales.ProvidersLocalOCRDetectedTitle(act.name, act.model)).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
-							ui.Text(locales.ProvidersLocalOCRDetectedSub()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-						})
-						ui.PrimaryButton(locales.ProvidersLocalOCRUseBtn).Style(smallButton).OnClick(func() {
-							a.applyLocalOCR(st, act)
-						})
+				showLocalBanner := hasAct && !alreadyActive
+				localBannerCoversCurrent := showLocalBanner && hasCur &&
+					act.providerID == curPS.Provider.ID &&
+					strings.EqualFold(strings.TrimSpace(effModel), strings.TrimSpace(act.model)) &&
+					curProf.Protocol == core.OCRProtocolChat
+				showEngineBanner := sysOCR && engineIdx != 1 && !localBannerCoversCurrent
+				if showEngineBanner || showLocalBanner {
+					ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+						if showEngineBanner {
+							ui.Row().Style(ocrEngineWarnBanner).Children(func() {
+								ui.Icon(iconInfo).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Warning), s.NoShrink(true))
+								ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+									ui.Text(locales.ProvidersOCREngineSystemTitle()).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+									ui.Text(locales.ProvidersOCREngineSystemNote()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+								})
+								ui.PrimaryButton(locales.ProvidersOCREngineSwitchAIBtn).Style(smallButton).OnClick(func() {
+									if err := a.kernel.SetOCREngine(core.OCRAI); err != nil {
+										st.sceneStatusErr.Set(true)
+										st.sceneStatus.Set(localizeCoreError(err))
+										return
+									}
+									st.sync(a, a.kernel.Snapshot())
+									st.sceneStatusErr.Set(false)
+									st.sceneStatus.Set(locales.ProvidersOCREngineSwitchedAI())
+								})
+							})
+						}
+						if showLocalBanner {
+							ui.Row().Style(obGatewayBanner).Children(func() {
+								ui.Icon(providerIcon(act.kind, act.catalogID)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+								ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+									ui.Text(locales.ProvidersLocalOCRDetectedTitle(act.name, act.model)).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+									ui.Text(locales.ProvidersLocalOCRDetectedSub()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+								})
+								ui.PrimaryButton(locales.ProvidersLocalOCRUseBtn).Style(smallButton).OnClick(func() {
+									a.applyLocalOCR(st, act)
+								})
+							})
+						}
 					})
+				}
+				if showLocalBanner {
 					return
 				}
 				if !hasAct && hasCur && core.IsOnDeviceLocalProvider(curPS.Provider) && !curProf.Dedicated {
@@ -3816,10 +3863,30 @@ func (a *app) saveSceneAssignments(st *settingsState) {
 		return fallback
 	}
 	cfg := snap.Config
+	prevOCRProv, prevOCRModel := cfg.OCRProvider, cfg.OCRModel
 	text := core.SceneTarget{ProviderID: findID(st.sceneText.Peek(), cfg.TextProvider), Model: strings.TrimSpace(st.sceneTextModel.Peek())}
 	ocr := core.SceneTarget{ProviderID: findID(st.sceneOCR.Peek(), cfg.OCRProvider), Model: strings.TrimSpace(st.sceneOCRModel.Peek())}
 	tpl := core.SceneTarget{ProviderID: findID(st.sceneTpl.Peek(), cfg.TemplateProvider), Model: strings.TrimSpace(st.sceneTplModel.Peek())}
-	_ = a.kernel.SetSceneAssignments(text, ocr, tpl)
+	if err := a.kernel.SetSceneAssignments(text, ocr, tpl); err != nil {
+		st.sceneStatusErr.Set(true)
+		st.sceneStatus.Set(localizeCoreError(err))
+		return
+	}
+	if ocr.ProviderID != prevOCRProv || ocr.Model != prevOCRModel {
+		after := a.kernel.Snapshot().Config
+		if after.OCREngine != core.OCRAI {
+			if effProv, ok := after.SceneProvider("ocr"); ok {
+				prof := core.ResolveOCRProfile(effProv, core.NormalizeOCRProtocol(after.OCRProtocol))
+				if prof.Dedicated {
+					if err := a.kernel.SetOCREngine(core.OCRAI); err == nil {
+						st.ocrEngine.Set(1)
+						st.sceneStatusErr.Set(false)
+						st.sceneStatus.Set(locales.ProvidersOCREngineAutoSwitchedAI())
+					}
+				}
+			}
+		}
+	}
 }
 
 func (a *app) fetchSceneModels(st *settingsState, providerID string) {
