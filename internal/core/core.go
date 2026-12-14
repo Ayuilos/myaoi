@@ -164,6 +164,7 @@ type Admin interface {
 
 	SetBlocklist(apps []string) error
 	SetSelectionBehavior(trigger, clipboardFallback bool) error
+	SetDynamicIsland(mode string, alwaysShow bool) error
 	SetShortcuts(panel, ocr string) error
 	SetShortcutTargets(panelFlowID, ocrFlowID string) error
 	SetOCREngine(engine string) error
@@ -862,6 +863,28 @@ func (c *Core) SetAppearance(theme, fontSize int) error {
 			return false, nil
 		}
 		cfg.Theme, cfg.FontSize = theme, fontSize
+		return true, nil
+	})
+}
+
+// SetDynamicIsland changes the macOS Dynamic Island display mode and whether
+// it also mirrors active tasks while the main panel is open.
+func (c *Core) SetDynamicIsland(mode string, alwaysShow bool) error {
+	m := strings.ToLower(strings.TrimSpace(mode))
+	if m == "" {
+		m = DynamicIslandModeAuto
+	}
+	switch m {
+	case DynamicIslandModeAuto, DynamicIslandModeFloating, DynamicIslandModeNotch, DynamicIslandModeOff:
+	default:
+		return errors.New("无效的灵动岛显示模式")
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.DynamicIslandMode == m && cfg.DynamicIslandAlwaysShow == alwaysShow {
+			return false, nil
+		}
+		cfg.DynamicIslandMode = m
+		cfg.DynamicIslandAlwaysShow = alwaysShow
 		return true, nil
 	})
 }

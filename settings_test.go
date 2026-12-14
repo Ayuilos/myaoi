@@ -1835,3 +1835,45 @@ func TestSettingsProviderKindSwitchClearsCatalogURLAndName(t *testing.T) {
 		t.Fatal("pLoadingEditor remained armed after same-kind gateway apply")
 	}
 }
+
+func TestSettingsDynamicIslandAppearanceTab(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets())
+	a := h.a
+	st := a.settings
+	st.open(a, tabAppearance, "")
+	tt.Frame()
+
+	if err := a.kernel.SetDynamicIsland(core.DynamicIslandModeFloating, true); err != nil {
+		t.Fatalf("SetDynamicIsland: %v", err)
+	}
+	tt.Frame()
+	if got := st.diMode.Peek(); got != 1 {
+		t.Fatalf("diMode = %d, want 1 (floating)", got)
+	}
+	if !st.diAlwaysShow.Peek() {
+		t.Fatal("diAlwaysShow should sync to true")
+	}
+	if !st.diEnabled.Peek() {
+		t.Fatal("diEnabled should be true while mode is not off")
+	}
+	if err := a.kernel.SetDynamicIsland(core.DynamicIslandModeOff, true); err != nil {
+		t.Fatalf("SetDynamicIsland off: %v", err)
+	}
+	tt.Frame()
+	if st.diEnabled.Peek() {
+		t.Fatal("diEnabled should flip to false when mode is off")
+	}
+	if err := a.kernel.SetDynamicIsland(core.DynamicIslandModeAuto, true); err != nil {
+		t.Fatalf("SetDynamicIsland auto: %v", err)
+	}
+	tt.Frame()
+	if !st.diEnabled.Peek() {
+		t.Fatal("diEnabled should flip back to true when mode is auto")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("appearance tab untracked signal reads: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("appearance tab static effects: %v", se)
+	}
+}

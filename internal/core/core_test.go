@@ -133,6 +133,27 @@ func TestWorkspaceValidationAndBuiltinTemplateProtection(t *testing.T) {
 	if err := c.SetOCREngine("system;drop"); err == nil {
 		t.Error("invalid OCR engine accepted")
 	}
+	if err := c.SetDynamicIsland("invalid-mode", false); err == nil {
+		t.Error("invalid dynamic island mode accepted")
+	}
+	if got := c.Snapshot().Config; got.DynamicIslandMode != DynamicIslandModeAuto || got.DynamicIslandAlwaysShow {
+		t.Fatalf("unexpected default dynamic island config: mode=%q alwaysShow=%v", got.DynamicIslandMode, got.DynamicIslandAlwaysShow)
+	}
+	if err := c.SetDynamicIsland(DynamicIslandModeFloating, true); err != nil {
+		t.Fatalf("SetDynamicIsland valid failed: %v", err)
+	}
+	if got := c.Snapshot().Config; got.DynamicIslandMode != DynamicIslandModeFloating || !got.DynamicIslandAlwaysShow {
+		t.Fatalf("SetDynamicIsland did not persist: mode=%q alwaysShow=%v", got.DynamicIslandMode, got.DynamicIslandAlwaysShow)
+	}
+	if err := c.SetDynamicIsland("", false); err != nil {
+		t.Fatalf("SetDynamicIsland empty default failed: %v", err)
+	}
+	if got := c.Snapshot().Config; got.DynamicIslandMode != DynamicIslandModeAuto || got.DynamicIslandAlwaysShow {
+		t.Fatalf("SetDynamicIsland empty did not normalize to auto: mode=%q alwaysShow=%v", got.DynamicIslandMode, got.DynamicIslandAlwaysShow)
+	}
+	if NormalizeDynamicIslandMode("bogus") != DynamicIslandModeAuto || NormalizeDynamicIslandMode("OFF") != DynamicIslandModeOff {
+		t.Fatalf("NormalizeDynamicIslandMode unexpected results")
+	}
 	if _, err := c.SaveTemplate(Template{ID: "builtin.academic", Name: "x", Prompt: "p"}); !errors.Is(err, errBuiltinTemplate) {
 		t.Errorf("builtin overwrite: %v", err)
 	}

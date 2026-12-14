@@ -74,10 +74,12 @@ type app struct {
 	historyWin  *mygo.Window
 	history     *historyState
 	onboardWin  *mygo.Window
-	trigger        *trigger
-	captureHUD     *captureHUD
-	captureOverlay *captureOverlay
-	tray           *mygo.Tray
+	trigger          *trigger
+	captureHUD       *captureHUD
+	captureOverlay   *captureOverlay
+	island           *dynamicIsland
+	lastPanelDisplay mygo.Display
+	tray             *mygo.Tray
 
 	// panelKeys and ocrKeys are the global shortcuts registered.
 	panelKeys, ocrKeys string
@@ -145,6 +147,9 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	a.hide = func() {
 		a.cancelSummon()
 		a.panelWin.Hide()
+		if a.island != nil {
+			a.island.setPanelVisible(false)
+		}
 	}
 	a.show = a.showPanel
 	a.showInactive = a.showPanelInactive
@@ -269,6 +274,9 @@ func (a *app) refreshLocaleChrome() {
 	if a.onboardWin != nil && !a.onboardWin.IsDestroyed() {
 		a.onboardWin.SetTitle(locales.OnboardWindowTitle(appName()))
 	}
+	if a.island != nil && a.island.win != nil && !a.island.win.IsDestroyed() {
+		a.island.win.SetTitle(appName())
+	}
 	if a.panelWin != nil {
 		a.copyItem = a.newCopyItem()
 		if a.panel != nil && a.panel.result != nil {
@@ -368,6 +376,9 @@ func (a *app) syncWindowThemes(theme int) {
 	if a.captureHUD != nil {
 		wins = append(wins, a.captureHUD.hudWin, a.captureHUD.frameWin)
 	}
+	if a.island != nil && a.island.win != nil {
+		wins = append(wins, a.island.win)
+	}
 	for _, w := range wins {
 		if w == nil {
 			continue
@@ -386,6 +397,9 @@ func (a *app) syncWindowThemes(theme int) {
 func (a *app) applyPanelSnapshot(snap core.Snapshot) {
 	if a.panel != nil {
 		a.panel.sync(a, snap)
+	}
+	if a.island != nil {
+		a.island.syncConfig(snap.Config.DynamicIslandMode, snap.Config.DynamicIslandAlwaysShow)
 	}
 	a.setUpMouse()
 	a.updateTray()
@@ -459,6 +473,7 @@ func (a *app) applyPanelHeight(h int) {
 // the upper quarter using the expanded height so compact ↔ expanded never jumps.
 func (a *app) positionPanel() {
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	a.lastPanelDisplay = d
 	w, _ := a.panelWin.Size()
 	if w <= 0 {
 		w = panelWidth
@@ -476,6 +491,9 @@ func (a *app) showPanelInactive() {
 	}
 	a.positionPanel()
 	a.panelWin.ShowInactive()
+	if a.island != nil {
+		a.island.setPanelVisible(true)
+	}
 }
 
 // showPanel centers and shows the panel, or focuses it in place if it is
@@ -492,6 +510,9 @@ func (a *app) showPanel() {
 	}
 	activatePanelWindow(a.panelWin)
 	a.panelWin.Update(a.panel.focus)
+	if a.island != nil {
+		a.island.setPanelVisible(true)
+	}
 }
 
 func (a *app) beginSummon() (uint64, context.Context) {
@@ -766,6 +787,9 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 	a.captureCancel = cancel
 	wasVisible := a.visible()
 	a.hide()
+	if a.island != nil {
+		a.island.dismissTransient()
+	}
 
 	useEphemeral := slotID == ephemeralSlotID
 	resolveSlot := func() (core.PanelSlot, string, bool) {
@@ -953,6 +977,7 @@ func (a *app) ready() {
 	a.trigger = newTrigger(a)
 	a.captureHUD = newCaptureHUD(a)
 	a.captureOverlay = newCaptureOverlay(a)
+	a.island = newDynamicIsland(a)
 	a.showCaptureHUD = a.captureHUD.show
 	a.hideCaptureHUD = a.captureHUD.hide
 	a.setUpMouse()
@@ -1221,6 +1246,9 @@ func main() {
 		}
 		if a.captureOverlay != nil {
 			a.captureOverlay.cancelActive()
+		}
+		if a.island != nil {
+			a.island.close()
 		}
 		a.stopIPCServer()
 		if a.unsubscribe != nil {

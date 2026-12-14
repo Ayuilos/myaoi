@@ -229,6 +229,32 @@ const (
 	OCRAI     = "ai"
 )
 
+// macOS Dynamic Island display modes.
+const (
+	DynamicIslandModeAuto     = "auto"
+	DynamicIslandModeFloating = "floating"
+	DynamicIslandModeNotch    = "notch"
+	DynamicIslandModeOff      = "off"
+)
+
+// NormalizeDynamicIslandMode maps raw config input onto a supported Dynamic
+// Island display mode, defaulting to DynamicIslandModeAuto for empty or unknown
+// values.
+func NormalizeDynamicIslandMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case DynamicIslandModeAuto:
+		return DynamicIslandModeAuto
+	case DynamicIslandModeFloating:
+		return DynamicIslandModeFloating
+	case DynamicIslandModeNotch:
+		return DynamicIslandModeNotch
+	case DynamicIslandModeOff:
+		return DynamicIslandModeOff
+	default:
+		return DynamicIslandModeAuto
+	}
+}
+
 // Themes and font sizes of the appearance settings.
 var (
 	ThemeLabels    = []string{"浅色", "深色", "跟随系统"}
@@ -264,6 +290,8 @@ type Config struct {
 	OCRProtocol                 string      `json:"ocrProtocol,omitempty"`
 	Theme                       int         `json:"theme"`
 	FontSize                    int         `json:"fontSize"`
+	DynamicIslandMode           string      `json:"dynamicIslandMode,omitempty"`
+	DynamicIslandAlwaysShow     bool        `json:"dynamicIslandAlwaysShow,omitempty"`
 	Templates                   []Template  `json:"templates"`
 	Flows                       []Flow      `json:"flows,omitempty"`
 	OCRFlowID                   string      `json:"ocrFlowID,omitempty"`
@@ -361,6 +389,7 @@ func DefaultConfig() Config {
 		OCRProtocol:          string(OCRProtocolAuto),
 		Theme:                2,
 		FontSize:             1,
+		DynamicIslandMode:    DynamicIslandModeAuto,
 		Templates:            []Template{},
 		Flows:                []Flow{},
 		OCRFlowID:            "builtin.ocr_translate",
@@ -523,6 +552,7 @@ func (c *Config) sanitize() {
 	if c.FontSize < 0 || c.FontSize >= len(FontSizeLabels) {
 		c.FontSize = defaults.FontSize
 	}
+	c.DynamicIslandMode = NormalizeDynamicIslandMode(c.DynamicIslandMode)
 	if c.OCREngine != OCRSystem && c.OCREngine != OCRAI {
 		c.OCREngine = OCRSystem
 	}

@@ -59,6 +59,8 @@ var (
 	cgEventSetFlags              func(event uintptr, flags uint64)
 	cgEventPost                  func(tap uint32, event uintptr)
 	cgPreflightScreenCapture     func() bool
+	cgWindowListCopyWindowInfo   func(option uint32, relativeTo uint32) uintptr
+	cgRectMakeWithDict           func(dict uintptr, rect *cgRect) bool
 	msgRect                      func(obj objc.ID, sel objc.SEL) cgRect
 	msgEdgeInsets                func(obj objc.ID, sel objc.SEL) nsEdgeInsets
 	poolPush, poolPop            uintptr
@@ -67,6 +69,11 @@ var (
 	kAXSelectedText       uintptr
 	kAXRole               uintptr
 	kAXDOMClassList       uintptr
+	kCGWindowOwnerPID     uintptr
+	kCGWindowOwnerName    uintptr
+	kCGWindowLayer        uintptr
+	kCGWindowAlpha        uintptr
+	kCGWindowBounds       uintptr
 )
 
 func loadMac() error {
@@ -107,6 +114,12 @@ func loadMac() error {
 		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPreflightScreenCaptureAccess"); err == nil {
 			purego.RegisterFunc(&cgPreflightScreenCapture, p)
 		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGWindowListCopyWindowInfo"); err == nil {
+			purego.RegisterFunc(&cgWindowListCopyWindowInfo, p)
+		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGRectMakeWithDictionaryRepresentation"); err == nil {
+			purego.RegisterFunc(&cgRectMakeWithDict, p)
+		}
 		poolPush, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPush")
 		poolPop, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPop")
 		msgSendName := "objc_msgSend"
@@ -123,6 +136,11 @@ func loadMac() error {
 			kAXSelectedText = uintptr(nsString("AXSelectedText").Send(sel("retain")))
 			kAXRole = uintptr(nsString("AXRole").Send(sel("retain")))
 			kAXDOMClassList = uintptr(nsString("AXDOMClassList").Send(sel("retain")))
+			kCGWindowOwnerPID = uintptr(nsString("kCGWindowOwnerPID").Send(sel("retain")))
+			kCGWindowOwnerName = uintptr(nsString("kCGWindowOwnerName").Send(sel("retain")))
+			kCGWindowLayer = uintptr(nsString("kCGWindowLayer").Send(sel("retain")))
+			kCGWindowAlpha = uintptr(nsString("kCGWindowAlpha").Send(sel("retain")))
+			kCGWindowBounds = uintptr(nsString("kCGWindowBounds").Send(sel("retain")))
 		})
 		if _, err := purego.Dlopen(visionPath, purego.RTLD_LAZY|purego.RTLD_GLOBAL); err == nil {
 			visionLoaded = true
@@ -387,6 +405,205 @@ func displayTopSafeInset(displayID int64) int {
 	return inset
 }
 
+// displayNotchGeometry returns the physical camera notch rectangle (when
+// present) and menu-bar height for display in global logical DIPs.
+// Must be called on the main thread.
+func displayNotchGeometry(display mygo.Display) notchGeometry {
+	geom := notchGeometry{
+		MenuBarHeight: max(0, display.WorkArea.Y-display.Bounds.Y),
+	}
+	if display.ID == 0 || loadMac() != nil || msgEdgeInsets == nil {
+		return geom
+	}
+	withPool(func() {
+		screens := class("NSScreen").Send(sel("screens"))
+		if screens == 0 {
+			return
+		}
+		n := objc.Send[uint](screens, sel("count"))
+		key := nsString("NSScreenNumber")
+		safeSel := sel("safeAreaInsets")
+		frameSel := sel("frame")
+		leftSel := sel("auxiliaryTopLeftArea")
+		rightSel := sel("auxiliaryTopRightArea")
+		for i := range n {
+			scr := screens.Send(sel("objectAtIndex:"), i)
+			if scr == 0 {
+				continue
+			}
+			desc := scr.Send(sel("deviceDescription"))
+			if desc == 0 {
+				continue
+			}
+			num := desc.Send(sel("objectForKey:"), key)
+			if num == 0 {
+				continue
+			}
+			if int64(objc.Send[uint32](num, sel("unsignedIntValue"))) != display.ID {
+				continue
+			}
+			if !objc.Send[bool](scr, sel("respondsToSelector:"), safeSel) {
+				break
+			}
+			insets := msgEdgeInsets(scr, safeSel)
+			if insets.Top <= 0 {
+				break
+			}
+			geom.HasNotch = true
+			geom.NotchHeight = int(math.Ceil(insets.Top))
+			notchW := 190
+			notchX := display.Bounds.X + (display.Bounds.Width-notchW)/2
+			if msgRect != nil &&
+				objc.Send[bool](scr, sel("respondsToSelector:"), leftSel) &&
+				objc.Send[bool](scr, sel("respondsToSelector:"), rightSel) {
+				scrFrame := msgRect(scr, frameSel)
+				auxLeft := msgRect(scr, leftSel)
+				auxRight := msgRect(scr, rightSel)
+				leftEdge := auxLeft.Origin.X + auxLeft.Size.Width - scrFrame.Origin.X
+				rightEdge := auxRight.Origin.X - scrFrame.Origin.X
+				w := rightEdge - leftEdge
+				if w >= 80 && w <= float64(display.Bounds.Width)/2 {
+					notchW = int(math.Round(w))
+					notchX = display.Bounds.X + int(math.Round(leftEdge))
+				}
+			}
+			geom.NotchX = notchX
+			geom.NotchWidth = notchW
+			break
+		}
+	})
+	return geom
+}
+
+// listTopWindows queries CGWindowListCopyWindowInfo for on-screen non-desktop
+// windows without requiring Screen Recording permission (only window titles are
+// restricted; bounds, layer, alpha, owner PID and owner name are always visible).
+func listTopWindows() []topWindowInfo {
+	if loadMac() != nil || cgWindowListCopyWindowInfo == nil || cgRectMakeWithDict == nil || kCGWindowBounds == 0 {
+		return nil
+	}
+	const (
+		optOnScreenOnly          uint32 = 1 << 0
+		optExcludeDesktopElement uint32 = 1 << 4
+	)
+	var out []topWindowInfo
+	withPool(func() {
+		pidBundle := map[int32]string{}
+		if ws := class("NSWorkspace").Send(sel("sharedWorkspace")); ws != 0 {
+			if apps := ws.Send(sel("runningApplications")); apps != 0 {
+				n := objc.Send[uint](apps, sel("count"))
+				for i := range n {
+					ra := apps.Send(sel("objectAtIndex:"), i)
+					if ra == 0 {
+						continue
+					}
+					pid := objc.Send[int32](ra, sel("processIdentifier"))
+					if bid := goString(ra.Send(sel("bundleIdentifier"))); bid != "" {
+						pidBundle[pid] = bid
+					}
+				}
+			}
+		}
+
+		arr := cgWindowListCopyWindowInfo(optOnScreenOnly|optExcludeDesktopElement, 0)
+		if arr == 0 {
+			return
+		}
+		defer cfRelease(arr)
+
+		arrObj := objc.ID(arr)
+		n := objc.Send[uint](arrObj, sel("count"))
+		out = make([]topWindowInfo, 0, n)
+		objForKey := sel("objectForKey:")
+		for i := range n {
+			dict := arrObj.Send(sel("objectAtIndex:"), i)
+			if dict == 0 {
+				continue
+			}
+			boundsDict := dict.Send(objForKey, objc.ID(kCGWindowBounds))
+			if boundsDict == 0 {
+				continue
+			}
+			var rect cgRect
+			if !cgRectMakeWithDict(uintptr(boundsDict), &rect) {
+				continue
+			}
+			var pid int32
+			if kCGWindowOwnerPID != 0 {
+				if v := dict.Send(objForKey, objc.ID(kCGWindowOwnerPID)); v != 0 {
+					pid = objc.Send[int32](v, sel("intValue"))
+				}
+			}
+			var layer int64
+			if kCGWindowLayer != 0 {
+				if v := dict.Send(objForKey, objc.ID(kCGWindowLayer)); v != 0 {
+					layer = objc.Send[int64](v, sel("integerValue"))
+				}
+			}
+			alpha := 1.0
+			if kCGWindowAlpha != 0 {
+				if v := dict.Send(objForKey, objc.ID(kCGWindowAlpha)); v != 0 {
+					alpha = objc.Send[float64](v, sel("doubleValue"))
+				}
+			}
+			var owner string
+			if kCGWindowOwnerName != 0 {
+				owner = goString(dict.Send(objForKey, objc.ID(kCGWindowOwnerName)))
+			}
+			out = append(out, topWindowInfo{
+				PID:       pid,
+				BundleID:  pidBundle[pid],
+				OwnerName: owner,
+				Layer:     layer,
+				Alpha:     alpha,
+				X:         int(math.Round(rect.Origin.X)),
+				Y:         int(math.Round(rect.Origin.Y)),
+				Width:     int(math.Round(rect.Size.Width)),
+				Height:    int(math.Round(rect.Size.Height)),
+			})
+		}
+	})
+	return out
+}
+
+// configureDynamicIslandWindow configures win so it can sit flush at y=0 over
+// the macOS menu bar / camera notch across all Spaces and full-screen apps,
+// while staying below the screenshot freeze overlay (NSScreenSaverWindowLevel).
+func configureDynamicIslandWindow(win *mygo.Window, bounds mygo.Rectangle) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	mygo.RunOnMain(func() {
+		if win.IsDestroyed() {
+			return
+		}
+		if h := win.NativeHandle(); h != 0 && loadMac() == nil {
+			withPool(func() {
+				const (
+					nsWindowStyleMaskTitled              uint  = 1 << 0
+					nsWindowStyleMaskFullSizeContentView uint  = 1 << 15
+					nsStatusWindowLevelPlusOne           int64 = 26
+					nsCollectionCanJoinAllSpaces         uint  = 1 << 0
+					nsCollectionStationary               uint  = 1 << 4
+					nsCollectionIgnoresCycle             uint  = 1 << 6
+					nsCollectionFullScreenAuxiliary      uint  = 1 << 8
+				)
+				nsWin := objc.ID(h)
+				mask := objc.Send[uint](nsWin, sel("styleMask"))
+				newMask := mask &^ (nsWindowStyleMaskTitled | nsWindowStyleMaskFullSizeContentView)
+				if newMask != mask {
+					nsWin.Send(sel("setStyleMask:"), newMask)
+				}
+				nsWin.Send(sel("setLevel:"), nsStatusWindowLevelPlusOne)
+				nsWin.Send(sel("setCollectionBehavior:"), nsCollectionCanJoinAllSpaces|nsCollectionStationary|nsCollectionIgnoresCycle|nsCollectionFullScreenAuxiliary)
+				nsWin.Send(sel("setHidesOnDeactivate:"), false)
+				nsWin.Send(sel("setHasShadow:"), false)
+			})
+		}
+	})
+	win.SetBounds(bounds)
+}
+
 func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error) {
 	if bounds.Width <= 0 || bounds.Height <= 0 {
 		return nil, errors.New("invalid display bounds")
@@ -448,6 +665,8 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 }
 
 func activatePanelWindow(*mygo.Window) {}
+
+func raiseDynamicIslandWindow(*mygo.Window) {}
 
 func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {
 	if err := loadMac(); err != nil {

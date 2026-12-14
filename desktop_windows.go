@@ -182,6 +182,7 @@ const (
 
 	gwlExStyle      = ^uintptr(19) // -20 (GWL_EXSTYLE)
 	wsExToolWindow  = 0x00000080
+	wsExNoActivate  = 0x08000000
 	hwndTopMost     = ^uintptr(0) // -1
 	swpNoSize       = 0x0001
 	swpNoMove       = 0x0002
@@ -1273,3 +1274,46 @@ func activatePanelWindow(win *mygo.Window) {
 }
 
 func displayTopSafeInset(int64) int { return 0 }
+
+func displayNotchGeometry(d mygo.Display) notchGeometry {
+	return notchGeometry{MenuBarHeight: max(0, d.WorkArea.Y-d.Bounds.Y)}
+}
+
+func listTopWindows() []topWindowInfo { return nil }
+
+func configureDynamicIslandWindow(win *mygo.Window, bounds mygo.Rectangle) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	win.SetBounds(bounds)
+	mygo.RunOnMain(func() {
+		if win.IsDestroyed() {
+			return
+		}
+		hwnd := win.NativeHandle()
+		if hwnd == 0 {
+			return
+		}
+		ex, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
+		if want := ex | wsExToolWindow | wsExNoActivate; want != ex {
+			procSetWindowLongPtrW.Call(hwnd, gwlExStyle, want)
+		}
+		procSetWindowPos.Call(hwnd, hwndTopMost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpFrameChanged)
+	})
+}
+
+// raiseDynamicIslandWindow keeps the island above other topmost windows
+// without activating it, so it never takes the keyboard from the user's app.
+func raiseDynamicIslandWindow(win *mygo.Window) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	mygo.RunOnMain(func() {
+		if win.IsDestroyed() {
+			return
+		}
+		if hwnd := win.NativeHandle(); hwnd != 0 {
+			procSetWindowPos.Call(hwnd, hwndTopMost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+		}
+	})
+}

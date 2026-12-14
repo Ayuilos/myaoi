@@ -166,6 +166,9 @@ type settingsState struct {
 	privAllowSynced          string
 	syncingPrivacy           bool
 	ocrEngine, theme, fontSz *ui.Signal[int]
+	diMode                   *ui.Signal[int]
+	diAlwaysShow             *ui.Signal[bool]
+	diEnabled                *ui.Signal[bool]
 	uiChosenLocale           *ui.Signal[string]
 	userLocalePacks          *ui.Signal[[]userLocalePackInfo]
 	aiLocaleInput            *ui.Signal[string]
@@ -342,6 +345,9 @@ func newSettingsState(a *app) *settingsState {
 		privAllowSynced:  strings.Join(cfg.PrivacyMaskSettings().Allow, ", "),
 		ocrEngine:        ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:            ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
+		diMode:           ui.NewSignal(dynamicIslandModeIndex(cfg.DynamicIslandMode)),
+		diAlwaysShow:     ui.NewSignal(cfg.DynamicIslandAlwaysShow),
+		diEnabled:        ui.NewSignal(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff),
 		uiChosenLocale:         ui.NewSignal(chosenLoc),
 		userLocalePacks:        ui.NewSignalFunc(listUserLocalePacks(a.dataDir, a.snapshotPendingLocaleRestart()), slices.Equal),
 		aiLocaleInput:          ui.NewSignal(initInput),
@@ -2041,6 +2047,109 @@ func (a *app) appearanceTab(st *settingsState) {
 			_ = a.kernel.SetAppearance(a.config().Theme, v)
 		}
 	})
+
+	if runtime.GOOS == "darwin" {
+		ui.Text(locales.AppearanceDynamicIslandSection).Style(sectionTitle)
+		ui.Column().Style(group).Children(func() {
+			settingRowView(locales.AppearanceDynamicIslandMode, locales.AppearanceDynamicIslandModeNote, func() {
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					ui.Segmented(st.diMode, localizedDynamicIslandModeLabels()...).Label(locales.AppearanceDynamicIslandMode)
+				})
+			})
+			ui.Show(func() bool { return st.diMode.Get() != 3 }, func() {
+				settingRowView(locales.AppearanceDynamicIslandAlwaysShow, locales.AppearanceDynamicIslandAlwaysShowNote, func() {
+					ui.Switch(st.diAlwaysShow, "").Label(locales.AppearanceDynamicIslandAlwaysShow)
+				})
+			})
+		})
+		ui.Watch(st.diMode.Get, func(v, _ int) {
+			nextMode := dynamicIslandModeForIndex(v)
+			cfg := a.config()
+			if nextMode != core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) {
+				if err := a.kernel.SetDynamicIsland(nextMode, cfg.DynamicIslandAlwaysShow); err != nil {
+					st.diMode.Set(dynamicIslandModeIndex(cfg.DynamicIslandMode))
+				}
+			}
+		})
+		ui.Watch(st.diAlwaysShow.Get, func(v, _ bool) {
+			cfg := a.config()
+			if v != cfg.DynamicIslandAlwaysShow {
+				if err := a.kernel.SetDynamicIsland(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode), v); err != nil {
+					st.diAlwaysShow.Set(cfg.DynamicIslandAlwaysShow)
+				}
+			}
+		})
+	} else if runtime.GOOS == "windows" {
+		ui.Text(locales.AppearanceDynamicIslandSection).Style(sectionTitle)
+		ui.Column().Style(group).Children(func() {
+			settingRowView(locales.AppearanceDynamicIslandEnable, locales.AppearanceDynamicIslandEnableNote, func() {
+				ui.Switch(st.diEnabled, "").Label(locales.AppearanceDynamicIslandEnable)
+			})
+			ui.Show(st.diEnabled.Get, func() {
+				settingRowView(locales.AppearanceDynamicIslandAlwaysShow, locales.AppearanceDynamicIslandAlwaysShowNote, func() {
+					ui.Switch(st.diAlwaysShow, "").Label(locales.AppearanceDynamicIslandAlwaysShow)
+				})
+			})
+		})
+		ui.Watch(st.diEnabled.Get, func(v, _ bool) {
+			cfg := a.config()
+			curOn := core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff
+			if v == curOn {
+				return
+			}
+			mode := core.DynamicIslandModeOff
+			if v {
+				mode = core.DynamicIslandModeAuto
+			}
+			if err := a.kernel.SetDynamicIsland(mode, cfg.DynamicIslandAlwaysShow); err != nil {
+				st.diEnabled.Set(curOn)
+			}
+		})
+		ui.Watch(st.diAlwaysShow.Get, func(v, _ bool) {
+			cfg := a.config()
+			if v != cfg.DynamicIslandAlwaysShow {
+				if err := a.kernel.SetDynamicIsland(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode), v); err != nil {
+					st.diAlwaysShow.Set(cfg.DynamicIslandAlwaysShow)
+				}
+			}
+		})
+	}
+}
+
+func dynamicIslandModeIndex(mode string) int {
+	switch core.NormalizeDynamicIslandMode(mode) {
+	case core.DynamicIslandModeFloating:
+		return 1
+	case core.DynamicIslandModeNotch:
+		return 2
+	case core.DynamicIslandModeOff:
+		return 3
+	default:
+		return 0
+	}
+}
+
+func dynamicIslandModeForIndex(idx int) string {
+	switch idx {
+	case 1:
+		return core.DynamicIslandModeFloating
+	case 2:
+		return core.DynamicIslandModeNotch
+	case 3:
+		return core.DynamicIslandModeOff
+	default:
+		return core.DynamicIslandModeAuto
+	}
+}
+
+func localizedDynamicIslandModeLabels() []string {
+	return []string{
+		locales.AppearanceDynamicIslandModeAuto(),
+		locales.AppearanceDynamicIslandModeFloating(),
+		locales.AppearanceDynamicIslandModeNotch(),
+		locales.AppearanceDynamicIslandModeOff(),
+	}
 }
 
 func isFlowPinnedInSlots(flowID string, flows []core.Flow, slots []core.PanelSlot) bool {
@@ -2802,6 +2911,15 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])
 	st.theme.Set(cfg.Theme)
 	st.fontSz.Set(cfg.FontSize)
+	if st.diMode != nil {
+		st.diMode.Set(dynamicIslandModeIndex(cfg.DynamicIslandMode))
+	}
+	if st.diAlwaysShow != nil {
+		st.diAlwaysShow.Set(cfg.DynamicIslandAlwaysShow)
+	}
+	if st.diEnabled != nil {
+		st.diEnabled.Set(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff)
+	}
 	if st.betaUpdates != nil {
 		st.betaUpdates.Set(cfg.BetaUpdates)
 	}

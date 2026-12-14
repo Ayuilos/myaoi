@@ -11515,3 +11515,447 @@ func HistoryRedactedNotice() string {
 func (msgs Messages) HistoryRedactedNotice() string {
 	return Catalog.Format(msgs.locale, "historyRedactedNotice", nil)
 }
+
+// AppearanceDynamicIslandSection says "Dynamic Island"
+// in the language the app shows.
+func AppearanceDynamicIslandSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandSection() })
+}
+
+// AppearanceDynamicIslandSection says "Dynamic Island"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandSection() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandSection", nil)
+}
+
+// AppearanceDynamicIslandMode says "Display Mode"
+// in the language the app shows.
+func AppearanceDynamicIslandMode() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandMode() })
+}
+
+// AppearanceDynamicIslandMode says "Display Mode"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandMode() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandMode", nil)
+}
+
+// AppearanceDynamicIslandModeNote says "Shows live progress at the top of the screen during background translations, screenshot OCR, and pipelines. Auto-Yiel…"
+// in the language the app shows.
+func AppearanceDynamicIslandModeNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandModeNote() })
+}
+
+// AppearanceDynamicIslandModeNote says "Shows live progress at the top of the screen during background translations, screenshot OCR, and pipelines. Auto-Yiel…"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandModeNote() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandModeNote", nil)
+}
+
+// AppearanceDynamicIslandModeAuto says "Auto-Yield"
+// in the language the app shows.
+func AppearanceDynamicIslandModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandModeAuto() })
+}
+
+// AppearanceDynamicIslandModeAuto says "Auto-Yield"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandModeAuto() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandModeAuto", nil)
+}
+
+// AppearanceDynamicIslandModeFloating says "Floating"
+// in the language the app shows.
+func AppearanceDynamicIslandModeFloating() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandModeFloating() })
+}
+
+// AppearanceDynamicIslandModeFloating says "Floating"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandModeFloating() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandModeFloating", nil)
+}
+
+// AppearanceDynamicIslandModeNotch says "Notch Only"
+// in the language the app shows.
+func AppearanceDynamicIslandModeNotch() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandModeNotch() })
+}
+
+// AppearanceDynamicIslandModeNotch says "Notch Only"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandModeNotch() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandModeNotch", nil)
+}
+
+// AppearanceDynamicIslandModeOff says "Off"
+// in the language the app shows.
+func AppearanceDynamicIslandModeOff() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandModeOff() })
+}
+
+// AppearanceDynamicIslandModeOff says "Off"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandModeOff() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandModeOff", nil)
+}
+
+// AppearanceDynamicIslandAlwaysShow says "Also show while panel is open"
+// in the language the app shows.
+func AppearanceDynamicIslandAlwaysShow() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandAlwaysShow() })
+}
+
+// AppearanceDynamicIslandAlwaysShow says "Also show while panel is open"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandAlwaysShow() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandAlwaysShow", nil)
+}
+
+// AppearanceDynamicIslandEnable says "Show background tasks at the top of the screen"
+// in the language the app shows.
+func AppearanceDynamicIslandEnable() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandEnable() })
+}
+
+// AppearanceDynamicIslandEnable says "Show background tasks at the top of the screen"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandEnable() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandEnable", nil)
+}
+
+// AppearanceDynamicIslandEnableNote says "While a translation, screenshot OCR, or pipeline runs in the background, a small capsule at the top center shows its …"
+// in the language the app shows.
+func AppearanceDynamicIslandEnableNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandEnableNote() })
+}
+
+// AppearanceDynamicIslandEnableNote says "While a translation, screenshot OCR, or pipeline runs in the background, a small capsule at the top center shows its …"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandEnableNote() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandEnableNote", nil)
+}
+
+// AppearanceDynamicIslandAlwaysShowNote says "By default the island only takes over when a task keeps running after the panel hides. Enable to mirror progress at t…"
+// in the language the app shows.
+func AppearanceDynamicIslandAlwaysShowNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDynamicIslandAlwaysShowNote() })
+}
+
+// AppearanceDynamicIslandAlwaysShowNote says "By default the island only takes over when a task keeps running after the panel hides. Enable to mirror progress at t…"
+// in the language of msgs.
+func (msgs Messages) AppearanceDynamicIslandAlwaysShowNote() string {
+	return Catalog.Format(msgs.locale, "appearanceDynamicIslandAlwaysShowNote", nil)
+}
+
+// IslandWingTranslate says "Live"
+// in the language the app shows.
+func IslandWingTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).IslandWingTranslate() })
+}
+
+// IslandWingTranslate says "Live"
+// in the language of msgs.
+func (msgs Messages) IslandWingTranslate() string {
+	return Catalog.Format(msgs.locale, "islandWingTranslate", nil)
+}
+
+// IslandWingRewrite says "Edit"
+// in the language the app shows.
+func IslandWingRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).IslandWingRewrite() })
+}
+
+// IslandWingRewrite says "Edit"
+// in the language of msgs.
+func (msgs Messages) IslandWingRewrite() string {
+	return Catalog.Format(msgs.locale, "islandWingRewrite", nil)
+}
+
+// IslandWingOCR says "OCR"
+// in the language the app shows.
+func IslandWingOCR() string {
+	return i18n.Say(func(l string) string { return In(l).IslandWingOCR() })
+}
+
+// IslandWingOCR says "OCR"
+// in the language of msgs.
+func (msgs Messages) IslandWingOCR() string {
+	return Catalog.Format(msgs.locale, "islandWingOCR", nil)
+}
+
+// IslandWingRunning says "Run"
+// in the language the app shows.
+func IslandWingRunning() string {
+	return i18n.Say(func(l string) string { return In(l).IslandWingRunning() })
+}
+
+// IslandWingRunning says "Run"
+// in the language of msgs.
+func (msgs Messages) IslandWingRunning() string {
+	return Catalog.Format(msgs.locale, "islandWingRunning", nil)
+}
+
+// IslandWingBranches says "{count}x"
+// in the language the app shows.
+func IslandWingBranches(count int) string {
+	return i18n.Say(func(l string) string { return In(l).IslandWingBranches(count) })
+}
+
+// IslandWingBranches says "{count}x"
+// in the language of msgs.
+func (msgs Messages) IslandWingBranches(count int) string {
+	return Catalog.Format(msgs.locale, "islandWingBranches", map[string]any{"count": count})
+}
+
+// IslandFloatingTranslate says "Translating…"
+// in the language the app shows.
+func IslandFloatingTranslate() string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingTranslate() })
+}
+
+// IslandFloatingTranslate says "Translating…"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingTranslate() string {
+	return Catalog.Format(msgs.locale, "islandFloatingTranslate", nil)
+}
+
+// IslandFloatingRewrite says "Rewriting…"
+// in the language the app shows.
+func IslandFloatingRewrite() string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingRewrite() })
+}
+
+// IslandFloatingRewrite says "Rewriting…"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingRewrite() string {
+	return Catalog.Format(msgs.locale, "islandFloatingRewrite", nil)
+}
+
+// IslandFloatingOCR says "Recognizing…"
+// in the language the app shows.
+func IslandFloatingOCR() string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingOCR() })
+}
+
+// IslandFloatingOCR says "Recognizing…"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingOCR() string {
+	return Catalog.Format(msgs.locale, "islandFloatingOCR", nil)
+}
+
+// IslandFloatingRunning says "Running…"
+// in the language the app shows.
+func IslandFloatingRunning() string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingRunning() })
+}
+
+// IslandFloatingRunning says "Running…"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingRunning() string {
+	return Catalog.Format(msgs.locale, "islandFloatingRunning", nil)
+}
+
+// IslandFloatingSteps says "Flow · {done}/{total}"
+// in the language the app shows.
+func IslandFloatingSteps(done int, total int) string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingSteps(done, total) })
+}
+
+// IslandFloatingSteps says "Flow · {done}/{total}"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingSteps(done int, total int) string {
+	return Catalog.Format(msgs.locale, "islandFloatingSteps", map[string]any{"done": done, "total": total})
+}
+
+// IslandFloatingParallel says "Parallel · {count}"
+// in the language the app shows.
+func IslandFloatingParallel(count int) string {
+	return i18n.Say(func(l string) string { return In(l).IslandFloatingParallel(count) })
+}
+
+// IslandFloatingParallel says "Parallel · {count}"
+// in the language of msgs.
+func (msgs Messages) IslandFloatingParallel(count int) string {
+	return Catalog.Format(msgs.locale, "islandFloatingParallel", map[string]any{"count": count})
+}
+
+// IslandStreamingFallback says "Streaming response…"
+// in the language the app shows.
+func IslandStreamingFallback() string {
+	return i18n.Say(func(l string) string { return In(l).IslandStreamingFallback() })
+}
+
+// IslandStreamingFallback says "Streaming response…"
+// in the language of msgs.
+func (msgs Messages) IslandStreamingFallback() string {
+	return Catalog.Format(msgs.locale, "islandStreamingFallback", nil)
+}
+
+// IslandBranchRunning says "Running"
+// in the language the app shows.
+func IslandBranchRunning() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBranchRunning() })
+}
+
+// IslandBranchRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) IslandBranchRunning() string {
+	return Catalog.Format(msgs.locale, "islandBranchRunning", nil)
+}
+
+// IslandBranchDone says "Done"
+// in the language the app shows.
+func IslandBranchDone() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBranchDone() })
+}
+
+// IslandBranchDone says "Done"
+// in the language of msgs.
+func (msgs Messages) IslandBranchDone() string {
+	return Catalog.Format(msgs.locale, "islandBranchDone", nil)
+}
+
+// IslandBranchError says "Error"
+// in the language the app shows.
+func IslandBranchError() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBranchError() })
+}
+
+// IslandBranchError says "Error"
+// in the language of msgs.
+func (msgs Messages) IslandBranchError() string {
+	return Catalog.Format(msgs.locale, "islandBranchError", nil)
+}
+
+// IslandDoneTitle says "Done"
+// in the language the app shows.
+func IslandDoneTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IslandDoneTitle() })
+}
+
+// IslandDoneTitle says "Done"
+// in the language of msgs.
+func (msgs Messages) IslandDoneTitle() string {
+	return Catalog.Format(msgs.locale, "islandDoneTitle", nil)
+}
+
+// IslandDoneTitleWithLabel says "{label} · Done"
+// in the language the app shows.
+func IslandDoneTitleWithLabel(label string) string {
+	return i18n.Say(func(l string) string { return In(l).IslandDoneTitleWithLabel(label) })
+}
+
+// IslandDoneTitleWithLabel says "{label} · Done"
+// in the language of msgs.
+func (msgs Messages) IslandDoneTitleWithLabel(label string) string {
+	return Catalog.Format(msgs.locale, "islandDoneTitleWithLabel", map[string]any{"label": label})
+}
+
+// IslandErrorTitle says "Failed"
+// in the language the app shows.
+func IslandErrorTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IslandErrorTitle() })
+}
+
+// IslandErrorTitle says "Failed"
+// in the language of msgs.
+func (msgs Messages) IslandErrorTitle() string {
+	return Catalog.Format(msgs.locale, "islandErrorTitle", nil)
+}
+
+// IslandBtnOpenPanel says "Open Panel"
+// in the language the app shows.
+func IslandBtnOpenPanel() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBtnOpenPanel() })
+}
+
+// IslandBtnOpenPanel says "Open Panel"
+// in the language of msgs.
+func (msgs Messages) IslandBtnOpenPanel() string {
+	return Catalog.Format(msgs.locale, "islandBtnOpenPanel", nil)
+}
+
+// IslandBtnStop says "Stop"
+// in the language the app shows.
+func IslandBtnStop() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBtnStop() })
+}
+
+// IslandBtnStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) IslandBtnStop() string {
+	return Catalog.Format(msgs.locale, "islandBtnStop", nil)
+}
+
+// IslandBtnCopy says "Copy"
+// in the language the app shows.
+func IslandBtnCopy() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBtnCopy() })
+}
+
+// IslandBtnCopy says "Copy"
+// in the language of msgs.
+func (msgs Messages) IslandBtnCopy() string {
+	return Catalog.Format(msgs.locale, "islandBtnCopy", nil)
+}
+
+// IslandBtnCopied says "Copied"
+// in the language the app shows.
+func IslandBtnCopied() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBtnCopied() })
+}
+
+// IslandBtnCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) IslandBtnCopied() string {
+	return Catalog.Format(msgs.locale, "islandBtnCopied", nil)
+}
+
+// IslandBtnRetry says "Open & Retry"
+// in the language the app shows.
+func IslandBtnRetry() string {
+	return i18n.Say(func(l string) string { return In(l).IslandBtnRetry() })
+}
+
+// IslandBtnRetry says "Open & Retry"
+// in the language of msgs.
+func (msgs Messages) IslandBtnRetry() string {
+	return Catalog.Format(msgs.locale, "islandBtnRetry", nil)
+}
+
+// IslandHintHoverPause says "Leave to retract"
+// in the language the app shows.
+func IslandHintHoverPause() string {
+	return i18n.Say(func(l string) string { return In(l).IslandHintHoverPause() })
+}
+
+// IslandHintHoverPause says "Leave to retract"
+// in the language of msgs.
+func (msgs Messages) IslandHintHoverPause() string {
+	return Catalog.Format(msgs.locale, "islandHintHoverPause", nil)
+}
+
+// IslandHintPaused says "Paused"
+// in the language the app shows.
+func IslandHintPaused() string {
+	return i18n.Say(func(l string) string { return In(l).IslandHintPaused() })
+}
+
+// IslandHintPaused says "Paused"
+// in the language of msgs.
+func (msgs Messages) IslandHintPaused() string {
+	return Catalog.Format(msgs.locale, "islandHintPaused", nil)
+}
+
+// IslandHintAutoHide says "Hides in {sec}s"
+// in the language the app shows.
+func IslandHintAutoHide(sec string) string {
+	return i18n.Say(func(l string) string { return In(l).IslandHintAutoHide(sec) })
+}
+
+// IslandHintAutoHide says "Hides in {sec}s"
+// in the language of msgs.
+func (msgs Messages) IslandHintAutoHide(sec string) string {
+	return Catalog.Format(msgs.locale, "islandHintAutoHide", map[string]any{"sec": sec})
+}

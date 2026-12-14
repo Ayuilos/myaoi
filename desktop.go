@@ -302,3 +302,162 @@ func pasteText(d desktop, cb clipboard, text string) error {
 	}
 	return cb.Write(saved)
 }
+
+// notchGeometry describes a display's top hardware camera notch (when present)
+// and menu-bar thickness in logical display DIPs.
+type notchGeometry struct {
+	HasNotch      bool
+	NotchX        int
+	NotchWidth    int
+	NotchHeight   int
+	MenuBarHeight int
+}
+
+// topWindowInfo is a platform-neutral snapshot of an on-screen window used to
+// detect whether a third-party Dynamic Island / notch utility occupies the top
+// notch area.
+type topWindowInfo struct {
+	PID       int32
+	BundleID  string
+	OwnerName string
+	Layer     int64
+	Alpha     float64
+	X, Y      int
+	Width     int
+	Height    int
+}
+
+// notchConflict reports whether another app's floating notch window occupies
+// the display's hardware notch hot-zone and where its bottom edge sits.
+type notchConflict struct {
+	Occupied bool
+	BottomY  int
+	Owner    string
+}
+
+var knownNotchAppTokens = []string{
+	"alcove",
+	"boringnotch",
+	"boring.notch",
+	"theboringnotch",
+	"boring notch",
+	"notchnook",
+	"dynamiclake",
+	"mediamate",
+	"atoll",
+	"peninsula",
+	"dropnotch",
+	"notchdrop",
+	"klack",
+	"dynamicnotch",
+	"topnotch",
+	"notchbar",
+	"notchbox",
+}
+
+func isKnownNotchApp(bundleID, ownerName string) bool {
+	b := strings.ToLower(strings.TrimSpace(bundleID))
+	n := strings.ToLower(strings.TrimSpace(ownerName))
+	for _, tok := range knownNotchAppTokens {
+		if (b != "" && strings.Contains(b, tok)) || (n != "" && strings.Contains(n, tok)) {
+			return true
+		}
+	}
+	return false
+}
+
+var systemMenuBarOwners = []string{
+	"window server",
+	"windowserver",
+	"dock",
+	"systemuiserver",
+	"control center",
+	"controlcenter",
+	"windowmanager",
+	"spotlight",
+	"wallpaper",
+	"loginwindow",
+	"finder",
+	"notification center",
+	"notificationcenter",
+	"universalaccessauthwarn",
+}
+
+func isSystemMenuBarOwner(bundleID, ownerName string) bool {
+	b := strings.ToLower(strings.TrimSpace(bundleID))
+	if strings.HasPrefix(b, "com.apple.") {
+		return true
+	}
+	n := strings.ToLower(strings.TrimSpace(ownerName))
+	for _, sys := range systemMenuBarOwners {
+		if n == sys {
+			return true
+		}
+	}
+	return false
+}
+
+// computeNotchConflict checks whether any third-party floating/menu-bar window
+// overlaps the physical notch hot-zone on display. Pure and unit-testable.
+func computeNotchConflict(display mygo.Display, geom notchGeometry, myPID int32, windows []topWindowInfo) notchConflict {
+	if !geom.HasNotch || display.Bounds.Width <= 0 || display.Bounds.Height <= 0 {
+		return notchConflict{}
+	}
+	dispLeft := display.Bounds.X
+	dispRight := display.Bounds.X + display.Bounds.Width
+	dispTop := display.Bounds.Y
+	notchH := max(geom.NotchHeight, 34)
+	zoneLeft := geom.NotchX - 40
+	zoneRight := geom.NotchX + geom.NotchWidth + 40
+	maxWidth := min(int(float64(display.Bounds.Width)*0.65), 760)
+	const maxHeight = 420
+
+	var out notchConflict
+	for _, w := range windows {
+		if myPID != 0 && w.PID == myPID {
+			continue
+		}
+		if ownApp(appInfo{ID: w.BundleID, Name: w.OwnerName}) {
+			continue
+		}
+		if w.Alpha <= 0.01 || w.Width < 40 || w.Height < 16 {
+			continue
+		}
+		if isSystemMenuBarOwner(w.BundleID, w.OwnerName) {
+			continue
+		}
+		known := isKnownNotchApp(w.BundleID, w.OwnerName)
+		if known {
+			if w.Layer < 3 || w.Layer > 1005 {
+				continue
+			}
+		} else {
+			if w.Layer < 24 || w.Layer > 1005 {
+				continue
+			}
+		}
+		if w.Width > maxWidth || w.Height > maxHeight {
+			continue
+		}
+		wRight := w.X + w.Width
+		if wRight <= dispLeft || w.X >= dispRight {
+			continue
+		}
+		if wRight <= zoneLeft || w.X >= zoneRight {
+			continue
+		}
+		if w.Y < dispTop-6 || w.Y > dispTop+notchH+12 {
+			continue
+		}
+		bottom := min(w.Y+w.Height, dispTop+maxHeight)
+		if !out.Occupied || bottom > out.BottomY {
+			out.Occupied = true
+			out.BottomY = bottom
+			out.Owner = w.OwnerName
+			if out.Owner == "" {
+				out.Owner = w.BundleID
+			}
+		}
+	}
+	return out
+}

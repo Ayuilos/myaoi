@@ -3458,6 +3458,43 @@ func (a *app) runCaptureFlowForSlot(slotID, flowID string, img []byte) {
 	}, true)
 }
 
+// islandRunDescriptor builds the Dynamic Island's compact wing tag, floating
+// title, and expanded header title for a running flow.
+func islandRunDescriptor(f core.Flow, label string, isCapture bool, steps, branches []stepView) (islandRunKind, string, string, string) {
+	title := strings.TrimSpace(label)
+	if title == "" {
+		title = strings.TrimSpace(f.Name)
+	}
+	if len(branches) > 1 {
+		n := len(branches)
+		return islandRunParallel, locales.IslandWingBranches(n), locales.IslandFloatingParallel(n), title
+	}
+	if len(steps) > 1 {
+		activeIdx := 1
+		for i, st := range steps {
+			if st.status == "running" {
+				activeIdx = i + 1
+				break
+			}
+			if st.status == "done" {
+				activeIdx = min(i+2, len(steps))
+			}
+		}
+		wing := fmt.Sprintf("%d/%d", activeIdx, len(steps))
+		return islandRunPipeline, wing, locales.IslandFloatingSteps(activeIdx, len(steps)), title
+	}
+	if isCapture || core.FlowIsImageInput(f) || (len(steps) == 1 && steps[0].block == "ocr") {
+		return islandRunOCR, locales.IslandWingOCR(), locales.IslandFloatingOCR(), title
+	}
+	if f.ID == "builtin.rewrite" || core.FlowUsesRuntimeRewriteStyle(f) {
+		return islandRunText, locales.IslandWingRewrite(), locales.IslandFloatingRewrite(), title
+	}
+	if f.ID == "builtin.translate" || (len(steps) == 1 && steps[0].block == "translate") {
+		return islandRunText, locales.IslandWingTranslate(), locales.IslandFloatingTranslate(), title
+	}
+	return islandRunText, locales.IslandWingRunning(), locales.IslandFloatingRunning(), title
+}
+
 // runFlowInPanel executes f through Workspace.RunFlow, streaming step progress
 // and parallel branch outputs cleanly into slotID's isolated session & outputs.
 func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, isCapture bool) {
@@ -3499,6 +3536,18 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 	p.runKey.Set(activeKey)
 	p.busy.Set(true)
 	p.sourceOpen.Set(false)
+	if a.island != nil {
+		kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(f, label, isCapture, initSteps, initBranches)
+		a.island.onRunStart(islandRunInfo{
+			Gen:           gen,
+			Kind:          kind,
+			WingTag:       wingTag,
+			FloatingTitle: floatingTitle,
+			Title:         runTitle,
+			Steps:         initSteps,
+			Branches:      initBranches,
+		})
+	}
 	post := p.post
 	start := time.Now()
 	flowCopy := f
@@ -3522,6 +3571,15 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					if a.island != nil {
+						if cur, ok := p.outputs.Peek()[activeKey]; ok {
+							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
+							a.island.onRunProgress(islandRunInfo{
+								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
+								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
+							})
+						}
+					}
 				case core.EventStepStart:
 					if isCapture && ev.Block == "ocr" {
 						p.status.Set(locales.PanelStatusRecognizing())
@@ -3541,6 +3599,15 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					if a.island != nil {
+						if cur, ok := p.outputs.Peek()[activeKey]; ok {
+							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
+							a.island.onRunProgress(islandRunInfo{
+								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
+								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
+							})
+						}
+					}
 				case core.EventStepDelta:
 					p.updateOutput(activeKey, func(o output) output {
 						for i := range o.steps {
@@ -3565,6 +3632,11 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					if a.island != nil {
+						if cur, ok := p.outputs.Peek()[activeKey]; ok {
+							a.island.onRunDelta(gen, cur.text, cur.branches)
+						}
+					}
 				case core.EventStepDone:
 					if isCapture && ev.Block == "ocr" {
 						// Store OCR text ONLY in this screenshot slot's session; never overwrite sharedInput!
@@ -3615,6 +3687,15 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					if a.island != nil {
+						if cur, ok := p.outputs.Peek()[activeKey]; ok {
+							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
+							a.island.onRunProgress(islandRunInfo{
+								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
+								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
+							})
+						}
+					}
 				case core.EventStepSkip:
 					p.updateOutput(activeKey, func(o output) output {
 						for i := range o.steps {
@@ -3701,18 +3782,26 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 			case errors.Is(err, context.Canceled):
 				clearRunningStatuses("")
 				p.status.Set(locales.PanelStatusStopped())
+				if a.island != nil {
+					a.island.onRunStopped(gen)
+				}
 			case err != nil:
 				clearRunningStatuses("error")
 				p.status.Set("")
+				var uiErr string
 				if errors.Is(err, core.ErrEmptyOCR) {
-					p.err.Set(localizeCoreError(core.ErrEmptyOCR))
+					uiErr = localizeCoreError(core.ErrEmptyOCR)
 				} else if isCapture && strings.TrimSpace(p.input.Peek()) == "" {
-					p.err.Set(locales.PanelErrOCRFailed(localizeCoreError(err)))
+					uiErr = locales.PanelErrOCRFailed(localizeCoreError(err))
 				} else {
-					p.err.Set(localizeCoreError(err))
+					uiErr = localizeCoreError(err)
 				}
+				p.err.Set(uiErr)
 				if p.result.Peek() == "" {
 					p.sourceOpen.Set(true)
+				}
+				if a.island != nil {
+					a.island.onRunError(gen, uiErr, elapsed)
 				}
 			default:
 				finalOut := res.FinalText
@@ -3745,6 +3834,9 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 					p.status.Set(locales.PanelStatusStepsDone(doneCount, fmt.Sprintf("%.1f", elapsed.Seconds())))
 				} else {
 					p.status.Set(locales.PanelStatusDone(fmt.Sprintf("%.1f", elapsed.Seconds())))
+				}
+				if a.island != nil {
+					a.island.onRunDone(gen, finalOut, elapsed)
 				}
 			}
 		})

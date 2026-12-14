@@ -1303,6 +1303,16 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 
 func displayTopSafeInset(int64) int { return 0 }
 
+func displayNotchGeometry(d mygo.Display) notchGeometry {
+	return notchGeometry{MenuBarHeight: max(0, d.WorkArea.Y-d.Bounds.Y)}
+}
+
+func listTopWindows() []topWindowInfo { return nil }
+
+func configureDynamicIslandWindow(*mygo.Window, mygo.Rectangle) {}
+
+func raiseDynamicIslandWindow(*mygo.Window) {}
+
 func activatePanelWindow(*mygo.Window) {}
 
 // Keep unused imports referenced cleanly if needed.

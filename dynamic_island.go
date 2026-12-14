@@ -1,0 +1,1935 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+)
+
+type islandPhase int
+
+const (
+	islandHidden islandPhase = iota
+	islandRunning
+	islandDone
+	islandError
+)
+
+type islandRunKind int
+
+const (
+	islandRunText islandRunKind = iota
+	islandRunOCR
+	islandRunPipeline
+	islandRunParallel
+)
+
+const (
+	islandDoneDuration     = 4000 * time.Millisecond
+	islandErrorDuration    = 5000 * time.Millisecond
+	islandHoverLeaveDelay  = 160 * time.Millisecond
+	islandDeltaThrottle    = 80 * time.Millisecond
+	islandConflictPollFreq = 350 * time.Millisecond
+	islandCopiedFlashDur   = 1600 * time.Millisecond
+	islandYieldGap         = 8
+)
+
+var (
+	islandBlack       = s.RGB(0, 0, 0)
+	islandInk         = s.Hex("#F6EDE2")
+	islandInkMuted    = s.Hex("#AD988D")
+	islandRimColor    = s.RGBA(255, 255, 255, 0.14)
+	islandEmerald     = s.Hex("#34D399")
+	islandEmeraldSoft = s.RGBA(52, 211, 153, 0.18)
+	islandCoralRed    = s.Hex("#F87171")
+	islandCoralSoft   = s.RGBA(248, 113, 113, 0.20)
+	islandCoralText   = s.Hex("#FCA5A5")
+	islandTagGold     = s.Hex("#F8B882")
+
+	islandPrimaryBtn = s.Of(
+		s.Padding(4, 11),
+		s.Radius(999),
+		s.FontSize(11),
+		s.FontWeight(s.Bold),
+		s.MinHeight(0),
+		s.NoShrink(true),
+		s.Background(kakiApricot),
+		s.BorderColor(s.Transparent),
+		s.TextColor(kakiDarkInk),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Hex("#F5A068"))),
+		s.Pressed(s.Background(s.Hex("#DC7A3D"))),
+	)
+	islandCopiedBtn = s.Of(
+		islandPrimaryBtn,
+		s.Background(s.RGB(34, 150, 84)),
+		s.TextColor(s.RGB(255, 255, 255)),
+		s.Hover(s.Background(s.RGB(28, 130, 72))),
+	)
+	islandGhostBtn = s.Of(
+		s.Padding(4, 11),
+		s.Radius(999),
+		s.FontSize(11),
+		s.FontWeight(s.Medium),
+		s.MinHeight(0),
+		s.NoShrink(true),
+		s.Background(s.RGBA(255, 255, 255, 0.11)),
+		s.BorderColor(s.Transparent),
+		s.TextColor(islandInk),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.20))),
+	)
+	islandDangerBtn = s.Of(
+		s.Padding(4, 11),
+		s.Radius(999),
+		s.FontSize(11),
+		s.FontWeight(s.Bold),
+		s.MinHeight(0),
+		s.NoShrink(true),
+		s.Background(s.RGBA(248, 113, 113, 0.18)),
+		s.BorderColor(s.Transparent),
+		s.TextColor(islandCoralText),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.RGBA(248, 113, 113, 0.28))),
+	)
+	islandCloseBtn = s.Of(
+		s.Width(20),
+		s.Height(20),
+		s.Padding(0),
+		s.Radius(999),
+		s.FontSize(12),
+		s.MinHeight(0),
+		s.NoShrink(true),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.Background(s.RGBA(255, 255, 255, 0.08)),
+		s.BorderColor(s.Transparent),
+		s.TextColor(s.RGBA(246, 237, 226, 0.72)),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.18)), s.TextColor(s.RGB(255, 255, 255))),
+	)
+)
+
+// islandRunInfo describes a panel flow run surfaced in the Dynamic Island.
+type islandRunInfo struct {
+	Gen           int
+	Kind          islandRunKind
+	WingTag       string
+	FloatingTitle string
+	Title         string
+	Snippet       string
+	Steps         []stepView
+	Branches      []stepView
+}
+
+// islandLayout describes the resolved geometry of the Dynamic Island window and
+// its inner pure-black pill silhouette in logical DIPs.
+type islandLayout struct {
+	Floating      bool
+	Expanded      bool
+	WinBounds     mygo.Rectangle
+	PillX, PillY  int
+	PillW, PillH  int
+	NotchW        int
+	ChinH         int // black strip below the camera notch (notch-fusion compact)
+	TopSafeInset  int // camera-notch height kept clear above expanded content
+	EarR          float32
+	Radius        float32
+	ConflictOwner string
+}
+
+const islandNotchChin = 7
+
+// islandPillGeo is the animated geometry of the black pill in window-local DIPs.
+type islandPillGeo struct {
+	X, Y, W, H float32
+	Radius     float32
+	EarR       float32
+	Alpha      float32
+}
+
+// islandMorphAnim describes a spring morph between two pill geometries.
+type islandMorphAnim struct {
+	Gen    uint64
+	From   islandPillGeo
+	To     islandPillGeo
+	Spring ui.SpringOptions
+	Settle time.Duration
+}
+
+var (
+	islandSpringExpand   = ui.SpringOptions{Duration: 340 * time.Millisecond, Bounce: 0.14, Precision: 0.002}
+	islandSpringCollapse = ui.SpringOptions{Duration: 280 * time.Millisecond, Bounce: 0.04, Precision: 0.002}
+	islandSpringRetract  = ui.SpringOptions{Duration: 210 * time.Millisecond, Bounce: 0, Precision: 0.004}
+)
+
+func islandSettleOf(sp ui.SpringOptions, capDur time.Duration) time.Duration {
+	return min(sp.SettleTime(), capDur)
+}
+
+// evalIslandMorph returns the pill geometry elapsed after the morph started,
+// and whether it is still moving. Under reduceMotion it jumps to the target.
+func evalIslandMorph(a islandMorphAnim, elapsed time.Duration, reduceMotion bool) (islandPillGeo, bool) {
+	if reduceMotion || a.Settle <= 0 || elapsed >= a.Settle {
+		return a.To, false
+	}
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	p := float32(a.Spring.Progress(elapsed))
+	pc := min(max(p, 0), 1)
+	lerp := func(x, y, t float32) float32 { return x + (y-x)*t }
+	return islandPillGeo{
+		X:      lerp(a.From.X, a.To.X, p),
+		Y:      lerp(a.From.Y, a.To.Y, p),
+		W:      max(16, lerp(a.From.W, a.To.W, p)),
+		H:      max(16, lerp(a.From.H, a.To.H, p)),
+		Radius: max(0, lerp(a.From.Radius, a.To.Radius, pc)),
+		EarR:   max(0, lerp(a.From.EarR, a.To.EarR, pc)),
+		Alpha:  min(max(lerp(a.From.Alpha, a.To.Alpha, pc), 0), 1),
+	}, true
+}
+
+func islandGlobalPill(l islandLayout) islandPillGeo {
+	return islandPillGeo{
+		X: float32(l.WinBounds.X + l.PillX), Y: float32(l.WinBounds.Y + l.PillY),
+		W: float32(l.PillW), H: float32(l.PillH),
+		Radius: l.Radius, EarR: l.EarR, Alpha: 1,
+	}
+}
+
+func (g islandPillGeo) shifted(dx, dy float32) islandPillGeo {
+	g.X += dx
+	g.Y += dy
+	return g
+}
+
+func staticIslandMorph(gen uint64, g islandPillGeo) islandMorphAnim {
+	return islandMorphAnim{Gen: gen, From: g, To: g}
+}
+
+type islandCountdownPaint struct {
+	Active  bool
+	Paused  bool
+	IsError bool
+	Start   time.Time
+	Total   time.Duration
+	Remain  time.Duration
+}
+
+// computeIslandLayout resolves the exact window bounds and inner pill geometry
+// for a given display, hardware notch, conflict state, mode, and expansion.
+func computeIslandLayout(display mygo.Display, geom notchGeometry, conflict notchConflict, mode string, phase islandPhase, expanded bool, parallel bool) islandLayout {
+	mode = core.NormalizeDynamicIslandMode(mode)
+	floating := mode == core.DynamicIslandModeFloating ||
+		!geom.HasNotch ||
+		(mode == core.DynamicIslandModeAuto && conflict.Occupied)
+
+	var pillW, pillH, notchW, chinH, topSafe int
+	var radius, earR float32
+
+	if !expanded {
+		if !floating {
+			notchW = max(geom.NotchWidth, 180)
+			pillW = max(344, notchW+156)
+			chinH = islandNotchChin
+			pillH = max(34, geom.NotchHeight) + chinH
+			radius = 16
+			earR = 12
+		} else {
+			pillW = 224
+			pillH = 36
+			radius = 18
+			earR = 0
+		}
+	} else {
+		switch {
+		case phase == islandDone:
+			pillW, pillH = 404, 142
+		case phase == islandError:
+			pillW, pillH = 396, 128
+		case phase == islandRunning && parallel:
+			pillW, pillH = 416, 154
+		default:
+			pillW, pillH = 396, 136
+		}
+		radius = 24
+		if !floating {
+			topSafe = max(34, geom.NotchHeight)
+			notchW = max(geom.NotchWidth, 180)
+			minW := notchW + 214
+			switch {
+			case phase == islandDone:
+				pillW, pillH = max(404, minW), topSafe+104
+			case phase == islandError:
+				pillW, pillH = max(404, minW), topSafe+92
+			case phase == islandRunning && parallel:
+				pillW, pillH = max(420, minW), topSafe+120
+			default:
+				pillW, pillH = max(404, minW), topSafe+104
+			}
+			earR = 12
+		}
+	}
+
+	centerX := display.Bounds.X + display.Bounds.Width/2
+	if geom.HasNotch && (!floating || conflict.Occupied) && geom.NotchWidth > 0 {
+		centerX = geom.NotchX + geom.NotchWidth/2
+	}
+
+	// Every state of one display/conflict situation shares one fixed window
+	// envelope (sized for the largest card): the pill morphs inside it and the
+	// window itself is never resized, which would repaint it with a flash.
+	var padX, padTop, padBottom int
+	var winW, winH, winX, winY int
+	if !floating {
+		padX, padTop, padBottom = 18, 0, 18
+		envW := max(420, max(geom.NotchWidth, 180)+214)
+		envH := max(34, geom.NotchHeight) + 120
+		winW = envW + padX*2
+		winH = envH + padBottom
+		winX = centerX - winW/2
+		winY = display.Bounds.Y
+	} else {
+		padX, padTop, padBottom = 16, 10, 18
+		var targetTop int
+		switch {
+		case mode == core.DynamicIslandModeAuto && conflict.Occupied && conflict.BottomY > display.Bounds.Y:
+			targetTop = conflict.BottomY + islandYieldGap
+		case geom.HasNotch:
+			targetTop = display.Bounds.Y + max(geom.NotchHeight, 34) + islandYieldGap
+		case geom.MenuBarHeight > 0:
+			targetTop = display.Bounds.Y + geom.MenuBarHeight + islandYieldGap
+		default:
+			targetTop = display.Bounds.Y + 12
+		}
+		winW = 416 + padX*2
+		winH = 154 + padTop + padBottom
+		winX = centerX - winW/2
+		winY = targetTop - padTop
+	}
+
+	if display.Bounds.Width > 0 && winW <= display.Bounds.Width {
+		minX := display.Bounds.X
+		maxX := display.Bounds.X + display.Bounds.Width - winW
+		if winX < minX {
+			winX = minX
+		} else if winX > maxX {
+			winX = maxX
+		}
+	}
+
+	owner := ""
+	if mode == core.DynamicIslandModeAuto && conflict.Occupied {
+		owner = conflict.Owner
+	}
+
+	return islandLayout{
+		Floating:      floating,
+		Expanded:      expanded,
+		WinBounds:     mygo.Rectangle{X: winX, Y: winY, Width: winW, Height: winH},
+		PillX:         (winW - pillW) / 2,
+		PillY:         padTop,
+		PillW:         pillW,
+		PillH:         pillH,
+		NotchW:        notchW,
+		ChinH:         chinH,
+		TopSafeInset:  topSafe,
+		EarR:          earR,
+		Radius:        radius,
+		ConflictOwner: owner,
+	}
+}
+
+func islandStepsEqual(a, b []stepView) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].id != b[i].id || a[i].name != b[i].name || a[i].status != b[i].status ||
+			a[i].text != b[i].text || a[i].errText != b[i].errText {
+			return false
+		}
+	}
+	return true
+}
+
+func islandCollapseSnippet(raw string, maxRunes int) string {
+	s := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
+	if s == "" || maxRunes <= 0 {
+		return s
+	}
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes]) + "…"
+}
+
+// dynamicIsland manages the macOS top-of-screen native notch-fusion / floating
+// Dynamic Island window that tracks background panel runs and completion cards.
+type dynamicIsland struct {
+	a         *app
+	win       *mygo.Window
+	supported bool
+
+	// Test seams (default to real OS implementations on darwin).
+	nowFn           func() time.Time
+	queryGeometryFn func(mygo.Display) notchGeometry
+	queryTopWinsFn  func() []topWindowInfo
+	cursorPointFn   func() mygo.Point
+	displayForRunFn func() mygo.Display
+
+	// Controller state (mutated on the main/UI thread).
+	mode          string
+	alwaysShow    bool
+	panelVisible  bool
+	phase         islandPhase
+	kind          islandRunKind
+	hovered       bool
+	runGen        int
+	runTitle      string
+	finalText     string
+	startedAt     time.Time
+	lastDeltaAt   time.Time
+	geom          notchGeometry
+	conflict      notchConflict
+	layout        islandLayout
+	windowVisible bool
+	epoch         time.Time
+
+	// Spring morph state (see transitionTo / retract).
+	activeWin     mygo.Rectangle
+	currentAnim   islandMorphAnim
+	animStartWall time.Time
+	animGen       uint64
+	settleTimer   *time.Timer
+	retracting    bool
+	lastTarget    islandLayout
+	curDisp       mygo.Display
+
+	// Timers & background conflict watcher.
+	elapsedTimer    *time.Timer
+	countdownTimer  *time.Timer
+	countdownTick   *time.Timer
+	countdownTotal  time.Duration
+	countdownRemain time.Duration
+	countdownStart  time.Time
+	hoverLeaveTimer *time.Timer
+	copiedTimer     *time.Timer
+	pollMu          sync.Mutex
+	pollCancel      context.CancelFunc
+
+	// Reactive signals read by di.view().
+	phaseSig          *ui.Signal[islandPhase]
+	kindSig           *ui.Signal[islandRunKind]
+	layoutSig         *ui.Signal[islandLayout]
+	animSig           *ui.Signal[islandMorphAnim]
+	wingTagSig        *ui.Signal[string]
+	floatingTitleSig  *ui.Signal[string]
+	titleSig          *ui.Signal[string]
+	runLabelSig       *ui.Signal[string]
+	snippetSig        *ui.Signal[string]
+	stepsSig          *ui.Signal[[]stepView]
+	branchesSig       *ui.Signal[[]stepView]
+	finalTextSig      *ui.Signal[string]
+	errTextSig        *ui.Signal[string]
+	elapsedSig        *ui.Signal[string]
+	copiedSig         *ui.Signal[bool]
+	pausedSig         *ui.Signal[bool]
+	countdownHintSig  *ui.Signal[string]
+	countdownPaintSig *ui.Signal[islandCountdownPaint]
+}
+
+// dynamicIslandSupportedForOS reports where the Dynamic Island is available.
+func dynamicIslandSupportedForOS(goos string) bool {
+	return goos == "darwin" || goos == "windows"
+}
+
+func newDynamicIsland(a *app) *dynamicIsland {
+	cfg := a.config()
+	now := time.Now()
+	di := &dynamicIsland{
+		a:               a,
+		supported:       dynamicIslandSupportedForOS(runtime.GOOS),
+		mode:            core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode),
+		alwaysShow:      cfg.DynamicIslandAlwaysShow,
+		nowFn:           time.Now,
+		queryGeometryFn: displayNotchGeometry,
+		queryTopWinsFn:  listTopWindows,
+		cursorPointFn:   mygo.Screen.CursorScreenPoint,
+		epoch:           now,
+
+		phaseSig:          ui.NewSignal(islandHidden),
+		kindSig:           ui.NewSignal(islandRunText),
+		layoutSig:         ui.NewSignal(islandLayout{}),
+		animSig:           ui.NewSignal(islandMorphAnim{}),
+		wingTagSig:        ui.NewSignal(""),
+		floatingTitleSig:  ui.NewSignal(""),
+		titleSig:          ui.NewSignal(""),
+		runLabelSig:       ui.NewSignal(""),
+		snippetSig:        ui.NewSignal(""),
+		stepsSig:          ui.NewSignalFunc[[]stepView](nil, islandStepsEqual),
+		branchesSig:       ui.NewSignalFunc[[]stepView](nil, islandStepsEqual),
+		finalTextSig:      ui.NewSignal(""),
+		errTextSig:        ui.NewSignal(""),
+		elapsedSig:        ui.NewSignal("0.0s"),
+		copiedSig:         ui.NewSignal(false),
+		pausedSig:         ui.NewSignal(false),
+		countdownHintSig:  ui.NewSignal(""),
+		countdownPaintSig: ui.NewSignal(islandCountdownPaint{}),
+	}
+	di.displayForRunFn = func() mygo.Display {
+		if a != nil && a.lastPanelDisplay.Bounds.Width > 0 && a.lastPanelDisplay.Bounds.Height > 0 {
+			return a.lastPanelDisplay
+		}
+		return mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	}
+	return di
+}
+
+func (di *dynamicIsland) now() time.Time {
+	if di.nowFn != nil {
+		return di.nowFn()
+	}
+	return time.Now()
+}
+
+func (di *dynamicIsland) onUI(fn func()) {
+	if di.win != nil && !di.win.IsDestroyed() {
+		di.win.Update(fn)
+		return
+	}
+	if di.a != nil && di.a.panelWin != nil && !di.a.panelWin.IsDestroyed() {
+		di.a.panelWin.Update(fn)
+		return
+	}
+	fn()
+}
+
+func (di *dynamicIsland) shouldBeVisible() bool {
+	if !di.supported || di.mode == core.DynamicIslandModeOff {
+		return false
+	}
+	switch di.phase {
+	case islandRunning:
+		return !di.panelVisible || di.alwaysShow
+	case islandDone, islandError:
+		return !di.panelVisible
+	default:
+		return false
+	}
+}
+
+func (di *dynamicIsland) shouldBeExpanded() bool {
+	switch di.phase {
+	case islandDone, islandError:
+		return true
+	case islandRunning:
+		return di.hovered
+	default:
+		return false
+	}
+}
+
+func (di *dynamicIsland) syncConfig(mode string, alwaysShow bool) {
+	di.mode = core.NormalizeDynamicIslandMode(mode)
+	di.alwaysShow = alwaysShow
+	if di.mode == core.DynamicIslandModeOff {
+		di.hovered = false
+		di.stopTimers()
+	}
+	di.reconcile()
+}
+
+func (di *dynamicIsland) setPanelVisible(visible bool) {
+	if di.panelVisible == visible {
+		return
+	}
+	di.panelVisible = visible
+	if visible {
+		if di.phase == islandDone || di.phase == islandError {
+			di.clearToHidden()
+			return
+		}
+		if !di.alwaysShow {
+			di.hovered = false
+		}
+	}
+	di.reconcile()
+}
+
+func (di *dynamicIsland) dismissTransient() {
+	if di.phase == islandDone || di.phase == islandError {
+		di.clearToHidden()
+	}
+}
+
+func (di *dynamicIsland) onRunStart(info islandRunInfo) {
+	di.stopTimers()
+	di.runGen = info.Gen
+	di.phase = islandRunning
+	di.kind = info.Kind
+	di.runTitle = info.Title
+	di.runLabelSig.Set(info.Title)
+	di.finalText = ""
+	di.hovered = false
+	di.startedAt = di.now()
+	di.lastDeltaAt = time.Time{}
+
+	di.phaseSig.Set(islandRunning)
+	di.kindSig.Set(info.Kind)
+	di.wingTagSig.Set(info.WingTag)
+	di.floatingTitleSig.Set(info.FloatingTitle)
+	di.titleSig.Set(info.Title)
+	di.snippetSig.Set(islandCollapseSnippet(info.Snippet, 180))
+	di.stepsSig.Set(append([]stepView(nil), info.Steps...))
+	di.branchesSig.Set(append([]stepView(nil), info.Branches...))
+	di.finalTextSig.Set("")
+	di.errTextSig.Set("")
+	di.elapsedSig.Set("0.0s")
+	di.copiedSig.Set(false)
+	di.pausedSig.Set(false)
+	di.countdownHintSig.Set("")
+	di.countdownPaintSig.Set(islandCountdownPaint{})
+
+	di.scheduleElapsedTick()
+	di.reconcile()
+}
+
+func (di *dynamicIsland) onRunProgress(info islandRunInfo) {
+	if info.Gen != di.runGen || di.phase != islandRunning {
+		return
+	}
+	prevParallel := di.kind == islandRunParallel
+	di.kind = info.Kind
+	di.kindSig.Set(info.Kind)
+	if info.WingTag != "" {
+		di.wingTagSig.Set(info.WingTag)
+	}
+	if info.FloatingTitle != "" {
+		di.floatingTitleSig.Set(info.FloatingTitle)
+	}
+	if info.Title != "" {
+		di.runTitle = info.Title
+		di.runLabelSig.Set(info.Title)
+		di.titleSig.Set(info.Title)
+	}
+	if info.Snippet != "" {
+		di.snippetSig.Set(islandCollapseSnippet(info.Snippet, 180))
+	}
+	di.stepsSig.Set(append([]stepView(nil), info.Steps...))
+	di.branchesSig.Set(append([]stepView(nil), info.Branches...))
+	if prevParallel != (info.Kind == islandRunParallel) && di.windowVisible && di.hovered {
+		di.reconcile()
+	}
+}
+
+func (di *dynamicIsland) onRunDelta(gen int, rawText string, branches []stepView) {
+	if gen != di.runGen || di.phase != islandRunning {
+		return
+	}
+	now := di.now()
+	if !di.lastDeltaAt.IsZero() && now.Sub(di.lastDeltaAt) < islandDeltaThrottle {
+		return
+	}
+	di.lastDeltaAt = now
+	if rawText != "" {
+		di.snippetSig.Set(islandCollapseSnippet(rawText, 180))
+	}
+	if len(branches) > 0 {
+		di.branchesSig.Set(append([]stepView(nil), branches...))
+	}
+}
+
+func (di *dynamicIsland) onRunStopped(gen int) {
+	if gen != di.runGen {
+		return
+	}
+	di.clearToHidden()
+}
+
+func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Duration) {
+	if gen != di.runGen {
+		return
+	}
+	di.stopElapsedTimer()
+	if di.panelVisible || !di.supported || di.mode == core.DynamicIslandModeOff {
+		di.clearToHidden()
+		return
+	}
+	di.phase = islandDone
+	di.finalText = finalText
+	di.copiedSig.Set(false)
+	di.phaseSig.Set(islandDone)
+	if di.runTitle != "" {
+		di.titleSig.Set(locales.IslandDoneTitleWithLabel(di.runTitle))
+	} else {
+		di.titleSig.Set(locales.IslandDoneTitle())
+	}
+	di.finalTextSig.Set(islandCollapseSnippet(finalText, 200))
+	di.elapsedSig.Set(fmt.Sprintf("%.1fs", elapsed.Seconds()))
+	di.startCountdown(islandDoneDuration, false)
+	di.reconcile()
+}
+
+func (di *dynamicIsland) onRunError(gen int, errText string, elapsed time.Duration) {
+	if gen != di.runGen {
+		return
+	}
+	di.stopElapsedTimer()
+	if di.panelVisible || !di.supported || di.mode == core.DynamicIslandModeOff {
+		di.clearToHidden()
+		return
+	}
+	di.phase = islandError
+	di.finalText = ""
+	di.phaseSig.Set(islandError)
+	di.titleSig.Set(locales.IslandErrorTitle())
+	di.errTextSig.Set(islandCollapseSnippet(errText, 200))
+	di.elapsedSig.Set(fmt.Sprintf("%.1fs", elapsed.Seconds()))
+	di.startCountdown(islandErrorDuration, true)
+	di.reconcile()
+}
+
+func (di *dynamicIsland) clearToHidden() {
+	di.stopTimers()
+	di.stopConflictPoll()
+	di.phase = islandHidden
+	di.hovered = false
+	di.phaseSig.Set(islandHidden)
+	di.pausedSig.Set(false)
+	di.countdownHintSig.Set("")
+	di.countdownPaintSig.Set(islandCountdownPaint{})
+	di.hideWindow()
+}
+
+func (di *dynamicIsland) setHovered(in bool) {
+	if di.hoverLeaveTimer != nil {
+		di.hoverLeaveTimer.Stop()
+		di.hoverLeaveTimer = nil
+	}
+	if in {
+		if di.hovered {
+			return
+		}
+		di.hovered = true
+		di.pauseCountdown()
+		di.reconcile()
+		return
+	}
+	if !di.hovered {
+		return
+	}
+	if di.a == nil || di.a.panelWin == nil {
+		// Headless unit test path: apply immediately without sleeping.
+		di.applyHoverLeave()
+		return
+	}
+	di.hoverLeaveTimer = time.AfterFunc(islandHoverLeaveDelay, func() {
+		di.onUI(func() {
+			if di.win != nil && !di.win.IsDestroyed() && di.win.IsVisible() && di.cursorPointFn != nil {
+				pt := di.cursorPointFn()
+				px, py := di.layout.WinBounds.X+di.layout.PillX, di.layout.WinBounds.Y+di.layout.PillY
+				if pt.X >= px-2 && pt.X <= px+di.layout.PillW+2 && pt.Y >= py-2 && pt.Y <= py+di.layout.PillH+2 {
+					return
+				}
+			}
+			di.applyHoverLeave()
+		})
+	})
+}
+
+func (di *dynamicIsland) applyHoverLeave() {
+	if !di.hovered {
+		return
+	}
+	di.hovered = false
+	di.resumeCountdown()
+	di.reconcile()
+}
+
+func (di *dynamicIsland) startCountdown(dur time.Duration, isError bool) {
+	di.stopCountdownTimers()
+	di.countdownTotal = dur
+	di.countdownRemain = dur
+	di.countdownStart = di.now()
+	di.pausedSig.Set(di.hovered)
+	di.updateCountdownSignals(isError)
+	if !di.hovered {
+		di.armCountdownTimers(dur, isError)
+	}
+}
+
+func (di *dynamicIsland) pauseCountdown() {
+	if di.phase != islandDone && di.phase != islandError {
+		return
+	}
+	if !di.countdownStart.IsZero() {
+		elapsed := di.now().Sub(di.countdownStart)
+		if elapsed > 0 {
+			di.countdownRemain = max(0, di.countdownRemain-elapsed)
+		}
+		di.countdownStart = time.Time{}
+	}
+	di.stopCountdownTimers()
+	di.pausedSig.Set(true)
+	di.updateCountdownSignals(di.phase == islandError)
+}
+
+func (di *dynamicIsland) resumeCountdown() {
+	if di.phase != islandDone && di.phase != islandError {
+		return
+	}
+	di.pausedSig.Set(false)
+	if di.countdownRemain <= 0 {
+		di.clearToHidden()
+		return
+	}
+	di.countdownStart = di.now()
+	isErr := di.phase == islandError
+	di.updateCountdownSignals(isErr)
+	di.armCountdownTimers(di.countdownRemain, isErr)
+}
+
+func (di *dynamicIsland) updateCountdownSignals(isError bool) {
+	if di.hovered {
+		di.countdownHintSig.Set(locales.IslandHintPaused())
+	} else {
+		di.countdownHintSig.Set(locales.IslandHintAutoHide(fmt.Sprintf("%.1f", di.countdownRemain.Seconds())))
+	}
+	di.countdownPaintSig.Set(islandCountdownPaint{
+		Active:  di.phase == islandDone || di.phase == islandError,
+		Paused:  di.hovered,
+		IsError: isError,
+		Start:   di.countdownStart,
+		Total:   di.countdownTotal,
+		Remain:  di.countdownRemain,
+	})
+}
+
+func (di *dynamicIsland) armCountdownTimers(rem time.Duration, isError bool) {
+	di.stopCountdownTimers()
+	if di.a == nil || di.a.panelWin == nil {
+		return
+	}
+	gen := di.runGen
+	phase := di.phase
+	di.countdownTimer = time.AfterFunc(rem, func() {
+		di.onUI(func() {
+			if di.runGen != gen || di.phase != phase || di.hovered {
+				return
+			}
+			di.clearToHidden()
+		})
+	})
+	var scheduleHint func()
+	scheduleHint = func() {
+		di.countdownTick = time.AfterFunc(120*time.Millisecond, func() {
+			di.onUI(func() {
+				if di.runGen != gen || di.phase != phase || di.hovered {
+					return
+				}
+				left := max(0, di.countdownRemain-di.now().Sub(di.countdownStart))
+				di.countdownHintSig.Set(locales.IslandHintAutoHide(fmt.Sprintf("%.1f", left.Seconds())))
+				if left > 0 {
+					scheduleHint()
+				}
+			})
+		})
+	}
+	_ = isError
+	scheduleHint()
+}
+
+func (di *dynamicIsland) scheduleElapsedTick() {
+	di.stopElapsedTimer()
+	if di.a == nil || di.a.panelWin == nil {
+		return
+	}
+	gen := di.runGen
+	var tick func()
+	tick = func() {
+		di.elapsedTimer = time.AfterFunc(150*time.Millisecond, func() {
+			di.onUI(func() {
+				if di.runGen != gen || di.phase != islandRunning {
+					return
+				}
+				di.elapsedSig.Set(fmt.Sprintf("%.1fs", di.now().Sub(di.startedAt).Seconds()))
+				tick()
+			})
+		})
+	}
+	tick()
+}
+
+func (di *dynamicIsland) stopElapsedTimer() {
+	if di.elapsedTimer != nil {
+		di.elapsedTimer.Stop()
+		di.elapsedTimer = nil
+	}
+}
+
+func (di *dynamicIsland) stopCountdownTimers() {
+	if di.countdownTimer != nil {
+		di.countdownTimer.Stop()
+		di.countdownTimer = nil
+	}
+	if di.countdownTick != nil {
+		di.countdownTick.Stop()
+		di.countdownTick = nil
+	}
+}
+
+func (di *dynamicIsland) stopTimers() {
+	di.stopElapsedTimer()
+	di.stopCountdownTimers()
+	di.cancelSettle()
+	if di.hoverLeaveTimer != nil {
+		di.hoverLeaveTimer.Stop()
+		di.hoverLeaveTimer = nil
+	}
+	if di.copiedTimer != nil {
+		di.copiedTimer.Stop()
+		di.copiedTimer = nil
+	}
+}
+
+func (di *dynamicIsland) openPanel() {
+	if di.phase == islandDone || di.phase == islandError {
+		di.clearToHidden()
+	} else {
+		di.hovered = false
+		di.reconcile()
+	}
+	if di.a != nil && di.a.show != nil {
+		di.a.show()
+	}
+}
+
+func (di *dynamicIsland) stopRun() {
+	if di.a != nil {
+		di.a.stop()
+	}
+	di.clearToHidden()
+}
+
+func (di *dynamicIsland) copyDone() {
+	txt := di.finalText
+	if txt == "" {
+		return
+	}
+	if di.a != nil && di.a.clip != nil {
+		_ = di.a.clip.Write(transfer.TextData(txt))
+	}
+	di.copiedSig.Set(true)
+	if di.copiedTimer != nil {
+		di.copiedTimer.Stop()
+		di.copiedTimer = nil
+	}
+	if di.a != nil && di.a.panelWin != nil {
+		di.copiedTimer = time.AfterFunc(islandCopiedFlashDur, func() {
+			di.onUI(func() { di.copiedSig.Set(false) })
+		})
+	}
+}
+
+func (di *dynamicIsland) dismiss() {
+	di.clearToHidden()
+}
+
+func (di *dynamicIsland) close() {
+	di.stopTimers()
+	di.stopConflictPoll()
+	di.retracting = false
+	if di.win != nil && !di.win.IsDestroyed() {
+		di.setInputRect(nil)
+		di.win.Hide()
+		di.win.Destroy()
+		di.win = nil
+	}
+	di.windowVisible = false
+}
+
+func (di *dynamicIsland) ensureWindow(bounds mygo.Rectangle) {
+	if di.win != nil && !di.win.IsDestroyed() {
+		return
+	}
+	if di.a == nil || di.a.panelWin == nil || !di.supported {
+		return
+	}
+	di.win = mygo.NewWindow(mygo.WindowOptions{
+		Title:         appName(),
+		Panel:         true,
+		Hidden:        true,
+		Frameless:     true,
+		Transparent:   true,
+		DisableShadow: true,
+		DisableFocus:  true,
+		DisableResize: true,
+		AlwaysOnTop:   true,
+		Width:         max(bounds.Width, 240),
+		Height:        max(bounds.Height, 48),
+		Content:       ui.View(di.view),
+	})
+}
+
+func (di *dynamicIsland) cancelSettle() {
+	if di.settleTimer != nil {
+		di.settleTimer.Stop()
+		di.settleTimer = nil
+	}
+}
+
+func (di *dynamicIsland) realWindow() bool {
+	return di.a != nil && di.a.panelWin != nil && di.supported && di.win != nil && !di.win.IsDestroyed()
+}
+
+// livePill is the pill's current on-screen geometry in global DIPs.
+func (di *dynamicIsland) livePill() (islandPillGeo, bool) {
+	if di.currentAnim.To.W <= 0 {
+		return islandPillGeo{}, false
+	}
+	cur, _ := evalIslandMorph(di.currentAnim, di.now().Sub(di.animStartWall), false)
+	return cur.shifted(float32(di.activeWin.X), float32(di.activeWin.Y)), true
+}
+
+// restPill is the geometry the pill morphs from/to when it is not shown: the
+// camera notch itself when fused, a smaller faded pill when floating.
+func (di *dynamicIsland) restPill(l islandLayout) islandPillGeo {
+	g := islandGlobalPill(l)
+	if l.Floating {
+		return islandPillGeo{X: g.X + g.W*0.08, Y: g.Y - 8, W: g.W * 0.84, H: 28, Radius: 14, Alpha: 0}
+	}
+	geom, disp := di.geom, di.curDisp
+	if geom.HasNotch {
+		return islandPillGeo{X: float32(geom.NotchX), Y: float32(disp.Bounds.Y), W: float32(geom.NotchWidth), H: float32(geom.NotchHeight), Radius: 13, Alpha: 1}
+	}
+	return islandPillGeo{X: g.X + g.W*0.08, Y: g.Y - 8, W: g.W * 0.84, H: 28, Radius: 14, Alpha: 0}
+}
+
+func (di *dynamicIsland) setAnim(from, to islandPillGeo, spring ui.SpringOptions, capDur time.Duration) islandMorphAnim {
+	di.animGen++
+	anim := islandMorphAnim{
+		Gen:    di.animGen,
+		From:   from.shifted(-float32(di.activeWin.X), -float32(di.activeWin.Y)),
+		To:     to.shifted(-float32(di.activeWin.X), -float32(di.activeWin.Y)),
+		Spring: spring,
+		Settle: islandSettleOf(spring, capDur),
+	}
+	di.currentAnim = anim
+	di.animStartWall = di.now()
+	di.animSig.Set(anim)
+	return anim
+}
+
+// setInputRect limits the part of the (fixed-size) window that takes the
+// mouse to the pill; the rest passes through to the apps behind it. nil gives
+// the whole window back (and stops the OS from watching the pointer), an empty
+// rectangle lets everything through.
+func (di *dynamicIsland) setInputRect(r *mygo.Rectangle) {
+	if !di.realWindow() {
+		return
+	}
+	switch {
+	case r == nil:
+		di.win.SetInputRegion(nil)
+	case r.Width <= 0 || r.Height <= 0:
+		di.win.SetInputRegion([]mygo.Rectangle{})
+	default:
+		di.win.SetInputRegion([]mygo.Rectangle{*r})
+	}
+}
+
+// transitionTo morphs the pill to target. The window keeps one fixed size for
+// a display/conflict situation, so an expand or collapse never resizes it (a
+// resize repaints the window with a flash); only the pill animates inside.
+func (di *dynamicIsland) transitionTo(target islandLayout) {
+	if di.windowVisible && !di.retracting && target == di.lastTarget {
+		return
+	}
+	di.cancelSettle()
+	targetPill := islandGlobalPill(target)
+	visible := di.win.IsVisible()
+	from, haveLive := islandPillGeo{}, false
+	if visible {
+		from, haveLive = di.livePill()
+	}
+	spring := islandSpringExpand
+	if haveLive {
+		if targetPill.H < from.H || targetPill.W < from.W {
+			spring = islandSpringCollapse
+		}
+	} else {
+		from = di.restPill(target)
+	}
+	di.retracting = false
+	needMove := !visible || target.WinBounds != di.activeWin
+	if needMove {
+		di.activeWin = target.WinBounds
+	}
+	di.lastTarget = target
+	// Signals first, so a frame painted synchronously by a move already has
+	// the new coordinates.
+	di.layoutSig.Set(target)
+	di.setAnim(from, targetPill, spring, 600*time.Millisecond)
+	if needMove {
+		configureDynamicIslandWindow(di.win, target.WinBounds)
+	}
+	di.setInputRect(&mygo.Rectangle{X: target.PillX, Y: target.PillY, Width: target.PillW, Height: target.PillH})
+	if !visible {
+		di.win.ShowInactive()
+		raiseDynamicIslandWindow(di.win)
+	}
+	di.windowVisible = true
+}
+
+func (di *dynamicIsland) hideWindow() {
+	di.cancelSettle()
+	wasShown := di.windowVisible
+	di.windowVisible = false
+	if !di.realWindow() || !di.win.IsVisible() {
+		di.retracting = false
+		return
+	}
+	if di.retracting || !wasShown {
+		return
+	}
+	from, ok := di.livePill()
+	if !ok {
+		di.win.Hide()
+		di.setInputRect(nil)
+		return
+	}
+	di.retracting = true
+	di.setInputRect(&mygo.Rectangle{})
+	anim := di.setAnim(from, di.restPill(di.lastTarget), islandSpringRetract, 280*time.Millisecond)
+	gen := anim.Gen
+	di.settleTimer = time.AfterFunc(anim.Settle+30*time.Millisecond, func() {
+		di.onUI(func() {
+			if di.animGen != gen || !di.retracting || !di.realWindow() {
+				return
+			}
+			di.retracting = false
+			di.lastTarget = islandLayout{}
+			di.currentAnim = islandMorphAnim{}
+			di.animSig.Set(islandMorphAnim{Gen: gen})
+			di.win.Hide()
+			di.setInputRect(nil)
+		})
+	})
+}
+
+func (di *dynamicIsland) reconcile() {
+	if !di.shouldBeVisible() {
+		di.stopConflictPoll()
+		di.hideWindow()
+		return
+	}
+	// Resolve display & notch geometry when showing or updating layout.
+	var disp mygo.Display
+	if di.a != nil && di.a.panelWin != nil && di.displayForRunFn != nil {
+		disp = di.displayForRunFn()
+	}
+	if disp.Bounds.Width <= 0 || disp.Bounds.Height <= 0 {
+		disp = mygo.Display{
+			Bounds:   mygo.Rectangle{X: 0, Y: 0, Width: 1512, Height: 982},
+			WorkArea: mygo.Rectangle{X: 0, Y: 38, Width: 1512, Height: 944},
+		}
+	}
+	if di.queryGeometryFn != nil && di.a != nil && di.a.panelWin != nil {
+		di.geom = di.queryGeometryFn(disp)
+	}
+	// Run immediate conflict check before first show so we never flash over
+	// another notch app even for one frame.
+	if !di.windowVisible && di.mode == core.DynamicIslandModeAuto && di.geom.HasNotch && di.queryTopWinsFn != nil && di.a != nil && di.a.panelWin != nil {
+		di.conflict = computeNotchConflict(disp, di.geom, int32(os.Getpid()), di.queryTopWinsFn())
+	} else if di.mode != core.DynamicIslandModeAuto || !di.geom.HasNotch {
+		di.conflict = notchConflict{}
+	}
+
+	expanded := di.shouldBeExpanded()
+	parallel := di.kind == islandRunParallel
+	nextLayout := computeIslandLayout(disp, di.geom, di.conflict, di.mode, di.phase, expanded, parallel)
+	di.layout = nextLayout
+	di.curDisp = disp
+
+	if di.a == nil || di.a.panelWin == nil || !di.supported {
+		di.layoutSig.Set(nextLayout)
+		di.animSig.Set(staticIslandMorph(0, islandGlobalPill(nextLayout).shifted(-float32(nextLayout.WinBounds.X), -float32(nextLayout.WinBounds.Y))))
+		di.windowVisible = true
+		return
+	}
+	di.ensureWindow(nextLayout.WinBounds)
+	if di.win == nil || di.win.IsDestroyed() {
+		return
+	}
+	di.transitionTo(nextLayout)
+
+	if di.mode == core.DynamicIslandModeAuto && di.geom.HasNotch {
+		di.startConflictPoll(disp, di.geom)
+	} else {
+		di.stopConflictPoll()
+	}
+}
+
+func (di *dynamicIsland) startConflictPoll(disp mygo.Display, geom notchGeometry) {
+	di.pollMu.Lock()
+	if di.pollCancel != nil {
+		di.pollMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	di.pollCancel = cancel
+	di.pollMu.Unlock()
+
+	myPID := int32(os.Getpid())
+	queryFn := di.queryTopWinsFn
+	go func() {
+		ticker := time.NewTicker(islandConflictPollFreq)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if queryFn == nil {
+					continue
+				}
+				conf := computeNotchConflict(disp, geom, myPID, queryFn())
+				di.onUI(func() {
+					if !di.windowVisible || di.mode != core.DynamicIslandModeAuto {
+						return
+					}
+					if conf == di.conflict {
+						return
+					}
+					di.conflict = conf
+					di.reconcile()
+				})
+			}
+		}
+	}()
+}
+
+func (di *dynamicIsland) stopConflictPoll() {
+	di.pollMu.Lock()
+	cancel := di.pollCancel
+	di.pollCancel = nil
+	di.pollMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// paintIslandSilkRailDark draws the single-peak persimmon/apricot silk shuttle
+// specifically calibrated for the pure-black #000000 Dynamic Island surface,
+// independent of the host OS Light/Dark theme.
+func paintIslandSilkRailDark(pt *ui.Painter, trackRect ui.Rect, epoch time.Time) {
+	if trackRect.W <= 4 || trackRect.H <= 0 {
+		return
+	}
+	radius := trackRect.H / 2
+	pt.FillGradient(trackRect, silkTrackGradDark, radius)
+	barW := min(max(trackRect.W*0.42, 18), trackRect.W)
+	pt.Clip(trackRect, radius, func() {
+		if pt.ReduceMotion() {
+			barX := trackRect.X + (trackRect.W-barW)/2
+			pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, silkBarGradDarkStill, radius)
+			return
+		}
+		u := silkRailPhase(pt.Now().Sub(epoch), silkRailPeriod, false)
+		barX := trackRect.X - 0.08*trackRect.W + u*(trackRect.W-barW+0.16*trackRect.W)
+		pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, silkBarGradDark, radius)
+		pt.AnimationFrameRate(60)
+	})
+}
+
+func paintIslandNotchEars(pt *ui.Painter, pillX, pillY, pillW, earR float32, col s.Color) {
+	if earR <= 0 {
+		return
+	}
+	// Left outward concave ear joining top bezel to pill left edge.
+	left := &ui.Path{}
+	left.MoveTo(pillX+0.5, pillY)
+	left.LineTo(pillX-earR, pillY)
+	left.QuadTo(pillX, pillY, pillX, pillY+earR)
+	left.LineTo(pillX+0.5, pillY+earR)
+	left.Close()
+	pt.FillPath(left, col)
+
+	// Right outward concave ear joining top bezel to pill right edge.
+	pillRight := pillX + pillW
+	right := &ui.Path{}
+	right.MoveTo(pillRight-0.5, pillY)
+	right.LineTo(pillRight+earR, pillY)
+	right.QuadTo(pillRight, pillY, pillRight, pillY+earR)
+	right.LineTo(pillRight-0.5, pillY+earR)
+	right.Close()
+	pt.FillPath(right, col)
+}
+
+func islandMascotAuraView(epoch time.Time, size float32) {
+	ui.Box().Style(s.Width(size+4), s.Height(size+4), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).
+		Draw(func(pt *ui.Painter, r ui.Rect) {
+			cx := r.X + r.W/2
+			cy := r.Y + r.H/2
+			alpha := float32(0.32)
+			rad := size * 0.62
+			if !pt.ReduceMotion() {
+				const period = 2100 * time.Millisecond
+				rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(period))
+				if rem < 0 {
+					rem += float64(period)
+				}
+				p := 0.5 * (1 - float32(math.Cos(2*math.Pi*rem/float64(period))))
+				alpha = 0.20 + 0.24*p
+				rad = size * (0.54 + 0.12*p)
+				pt.AnimationFrameRate(60)
+			}
+			pt.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: rad * 2, H: rad * 2}, kakiApricot.Alpha(alpha), rad)
+		}).Children(func() {
+		ui.Image(mascot()).Style(s.Width(size), s.Height(size))
+	})
+}
+
+func islandLiveDotView(epoch time.Time) {
+	ui.Box().Style(s.Width(10), s.Height(10), s.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
+		cx := r.X + r.W/2
+		cy := r.Y + r.H/2
+		if pt.ReduceMotion() {
+			pt.Fill(ui.Rect{X: cx - 4, Y: cy - 4, W: 8, H: 8}, kakiApricot.Alpha(0.28), 4)
+			pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, kakiApricot, 2.5)
+			return
+		}
+		rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(liveDotPeriod))
+		if rem < 0 {
+			rem += float64(liveDotPeriod)
+		}
+		t := float32(rem / float64(liveDotPeriod))
+		if t < 0.72 {
+			u := t / 0.72
+			e := 1 - (1-u)*(1-u)
+			d := 5.0 + 5.5*e
+			pt.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, islandTagGold.Alpha(0.45*(1-e)), d/2)
+		}
+		pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, kakiApricot, 2.5)
+		pt.AnimationFrameRate(60)
+	})
+}
+
+func islandSilkWaveView(epoch time.Time) {
+	ui.Box().Style(s.Width(12), s.Height(12), s.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
+		const barW float32 = 2
+		const gap float32 = 2
+		baseH := [3]float32{5, 11, 7}
+		phases := [3]float64{0, 0.28, 0.56}
+		startX := r.X + (r.W-(barW*3+gap*2))/2
+		cy := r.Y + r.H/2
+		for i := range 3 {
+			h := baseH[i]
+			alpha := float32(0.88)
+			if !pt.ReduceMotion() {
+				const period = 1250 * time.Millisecond
+				t := math.Mod(float64(pt.Now().Sub(epoch))/float64(period)+phases[i], 1.0)
+				wave := float32(0.5 * (1 - math.Cos(2*math.Pi*t)))
+				h = baseH[i] * (0.45 + 0.60*wave)
+				alpha = 0.62 + 0.38*wave
+			}
+			x := startX + float32(i)*(barW+gap)
+			pt.Fill(ui.Rect{X: x, Y: cy - h/2, W: barW, H: h}, islandTagGold.Alpha(alpha), 1)
+		}
+		if !pt.ReduceMotion() {
+			pt.AnimationFrameRate(60)
+		}
+	})
+}
+
+func (di *dynamicIsland) view() {
+	c := ui.Current()
+	c.Root().Style(s.Background(s.Transparent))
+
+	// Content fades in shortly after the pill starts morphing so text never
+	// pops over a pill that has not yet grown to hold it.
+	fade := ui.NewAnimated(1, ui.Animation{Duration: 170 * time.Millisecond, Delay: 70 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true})
+	ui.Watch(func() islandContentKey {
+		return islandContentKey{phase: di.phaseSig.Get(), expanded: di.layoutSig.Get().Expanded}
+	}, func(v, _ islandContentKey) {
+		if v.phase == islandHidden {
+			return
+		}
+		fade.Jump(0)
+		fade.Set(1)
+	})
+
+	var shellEl ui.Element
+	var (
+		paintLayout    islandLayout
+		paintPhase     islandPhase
+		paintCountdown islandCountdownPaint
+		paintAnim      islandMorphAnim
+		drawnGen       uint64
+		drawStart      time.Time
+	)
+
+	ui.Box().Ref(&shellEl).Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Background(s.Transparent),
+	).Draw(func(pt *ui.Painter, r ui.Rect) {
+		lay := paintLayout
+		if paintAnim.Gen != drawnGen {
+			drawnGen = paintAnim.Gen
+			drawStart = pt.Now()
+		}
+		cur, animating := evalIslandMorph(paintAnim, pt.Now().Sub(drawStart), pt.ReduceMotion())
+		if animating {
+			pt.AnimationFrameRate(60)
+		}
+		if cur.W <= 0 || cur.H <= 0 || cur.Alpha <= 0.005 {
+			return
+		}
+		pillRect := ui.Rect{X: cur.X, Y: cur.Y, W: cur.W, H: cur.H}
+		black := islandBlack.Alpha(cur.Alpha)
+		var radii [4]float32
+		if lay.Floating {
+			radii = [4]float32{cur.Radius, cur.Radius, cur.Radius, cur.Radius}
+			pt.ShadowRadii(pillRect, radii, 0, 6, 14, 0, s.RGB(0, 0, 0).Alpha(0.36*cur.Alpha))
+			pt.FillRadii(pillRect, radii, black)
+			pt.Border(pillRect, islandRimColor.Alpha(cur.Alpha), 1, cur.Radius)
+		} else {
+			radii = [4]float32{0, 0, cur.Radius, cur.Radius}
+			pt.ShadowRadii(pillRect, radii, 0, 6, 14, 0, s.RGB(0, 0, 0).Alpha(0.32*cur.Alpha))
+			pt.FillRadii(pillRect, radii, black)
+			paintIslandNotchEars(pt, pillRect.X, pillRect.Y, pillRect.W, cur.EarR, black)
+		}
+
+		// Bottom 2px single-peak silk-light rail while running.
+		if paintPhase == islandRunning {
+			inset := float32(18)
+			if pillRect.W > inset*2+12 {
+				railRect := ui.Rect{
+					X: pillRect.X + inset,
+					Y: pillRect.Y + pillRect.H - 3.5,
+					W: pillRect.W - inset*2,
+					H: 2,
+				}
+				paintIslandSilkRailDark(pt, railRect, di.epoch)
+			}
+			return
+		}
+
+		// Bottom 2px countdown hairline for Done / Error cards.
+		cd := paintCountdown
+		if cd.Active && cd.Total > 0 {
+			inset := float32(22)
+			if pillRect.W > inset*2+12 {
+				track := ui.Rect{
+					X: pillRect.X + inset,
+					Y: pillRect.Y + pillRect.H - 3.5,
+					W: pillRect.W - inset*2,
+					H: 2,
+				}
+				pt.Fill(track, s.RGBA(255, 255, 255, 0.08), 1)
+				rem := cd.Remain
+				if !cd.Paused && !pt.ReduceMotion() {
+					rem = max(0, cd.Remain-pt.Now().Sub(cd.Start))
+				}
+				frac := float32(rem) / float32(cd.Total)
+				frac = min(max(frac, 0), 1)
+				if frac > 0 {
+					col := islandEmerald
+					if cd.IsError {
+						col = islandCoralRed
+					}
+					pt.Fill(ui.Rect{X: track.X, Y: track.Y, W: track.W * frac, H: track.H}, col, 1)
+				}
+				if !cd.Paused && !pt.ReduceMotion() && rem > 0 {
+					pt.AnimationFrameRate(60)
+				}
+			}
+		}
+	}).Children(func() {
+		ui.Box().Style(s.Dynamic(func() s.Attr {
+			lay := di.layoutSig.Get()
+			if lay.PillW <= 0 || lay.PillH <= 0 {
+				return s.Of(s.Width(s.Fill), s.Height(s.Fill))
+			}
+			return s.Of(
+				s.Margin(float32(lay.PillY), 0, 0, float32(lay.PillX)),
+				s.Width(float32(lay.PillW)),
+				s.Height(float32(lay.PillH)),
+				s.Overflow(s.Clip),
+			)
+		}), ui.LiveOpacity(fade)).OnHover(di.setHovered).Children(func() {
+			// 1. Compact Running View
+			ui.Show(func() bool {
+				return di.phaseSig.Get() == islandRunning && !di.layoutSig.Get().Expanded
+			}, func() {
+				di.compactView()
+			})
+
+			// 2. Expanded Running View (Hover)
+			ui.Show(func() bool {
+				return di.phaseSig.Get() == islandRunning && di.layoutSig.Get().Expanded
+			}, func() {
+				di.expandedRunningView()
+			})
+
+			// 3. Expanded Done Card (4s auto-retract, hover pauses)
+			ui.Show(func() bool {
+				return di.phaseSig.Get() == islandDone
+			}, func() {
+				di.expandedDoneView()
+			})
+
+			// 4. Expanded Error Card (5s auto-retract, hover pauses)
+			ui.Show(func() bool {
+				return di.phaseSig.Get() == islandError
+			}, func() {
+				di.expandedErrorView()
+			})
+		})
+	})
+
+	ui.Effect(func() {
+		paintLayout = di.layoutSig.Get()
+		paintPhase = di.phaseSig.Get()
+		paintCountdown = di.countdownPaintSig.Get()
+		paintAnim = di.animSig.Get()
+		shellEl.Repaint()
+	})
+}
+
+type islandContentKey struct {
+	phase    islandPhase
+	expanded bool
+}
+
+func (di *dynamicIsland) inNotchMode() bool {
+	l := di.layoutSig.Get()
+	return !l.Floating && l.TopSafeInset > 0
+}
+
+func (di *dynamicIsland) inFloatingMode() bool {
+	l := di.layoutSig.Get()
+	return l.Floating || l.TopSafeInset == 0
+}
+
+// bodyPadding keeps expanded content clear of the header wings in notch mode.
+func (di *dynamicIsland) bodyPadding() s.Attr {
+	return s.Dynamic(func() s.Attr {
+		if di.inNotchMode() {
+			return s.Padding(4, 16, 12, 16)
+		}
+		return s.Padding(12, 16, 12, 16)
+	})
+}
+
+// notchHeaderBar lays a header straddling the camera notch: content sits in the
+// visible wings either side of it, so the strip beside the camera is used.
+func (di *dynamicIsland) notchHeaderBar(left, right func()) {
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Padding(0, 14),
+		s.Align(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.NoShrink(true),
+		s.Dynamic(func() s.Attr { return s.Height(float32(di.layoutSig.Get().TopSafeInset)) }),
+	).Children(func() {
+		ui.Row().Style(s.Grow(1), s.Width(0), s.Align(s.Center), s.Justify(s.Start), s.Gap(6), s.Overflow(s.Clip)).Children(left)
+		ui.Box().Style(s.Dynamic(func() s.Attr {
+			w := max(di.layoutSig.Get().NotchW, 180)
+			return s.Of(s.Width(float32(w)), s.Height(1), s.NoShrink(true))
+		}))
+		ui.Row().Style(s.Grow(1), s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(6), s.Overflow(s.Clip)).Children(right)
+	})
+}
+
+func (di *dynamicIsland) compactView() {
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Dynamic(func() s.Attr {
+			return s.Padding(0, 12, float32(di.layoutSig.Get().ChinH), 12)
+		}),
+		s.Align(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.Cursor(s.CursorPointer),
+	).OnClick(di.openPanel).Children(func() {
+		// Left wing: mascot + breathing aura + (live dot in notch mode | label in floating mode)
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			islandMascotAuraView(di.epoch, 16)
+			ui.Show(func() bool { return !di.layoutSig.Get().Floating }, func() {
+				islandLiveDotView(di.epoch)
+			})
+			ui.Show(func() bool { return di.layoutSig.Get().Floating }, func() {
+				ui.Text(di.floatingTitleSig).Style(
+					s.FontSize(12),
+					s.FontWeight(s.Medium),
+					s.TextColor(islandInk),
+					s.SingleLine(true),
+					s.MaxWidth(118),
+					s.Ellipsis("…"),
+				)
+			})
+		})
+
+		// Center physical camera notch spacer (notch-fusion mode only)
+		ui.Show(func() bool { return !di.layoutSig.Get().Floating }, func() {
+			ui.Box().Style(s.Dynamic(func() s.Attr {
+				w := di.layoutSig.Get().NotchW
+				if w <= 0 {
+					w = 180
+				}
+				return s.Of(s.Width(float32(w)), s.Height(1), s.NoShrink(true))
+			}))
+		})
+
+		// Right wing: 3-bar silk wave + concise status tag
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			islandSilkWaveView(di.epoch)
+			ui.Text(di.wingTagSig).Style(
+				s.FontSize(11),
+				s.FontWeight(s.Bold),
+				s.TextColor(islandTagGold),
+				s.NoWrap(true),
+			)
+		})
+	})
+}
+
+func (di *dynamicIsland) expandedRunningView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Show(di.inNotchMode, func() {
+			di.notchHeaderBar(func() {
+				islandMascotAuraView(di.epoch, 16)
+				ui.Text(di.wingTagSig).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandTagGold), s.NoWrap(true))
+			}, func() {
+				islandSilkWaveView(di.epoch)
+				ui.Text(di.elapsedSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Justify(s.SpaceBetween), s.Gap(5), di.bodyPadding()).Children(func() {
+			// Header row (floating / no camera notch): mascot + task title + live elapsed timer
+			ui.Show(di.inFloatingMode, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(7), s.Grow(1), s.Width(0)).Children(func() {
+						islandMascotAuraView(di.epoch, 15)
+						ui.Text(di.titleSig).Style(
+							s.FontSize(12),
+							s.FontWeight(s.Bold),
+							s.TextColor(islandInk),
+							s.SingleLine(true),
+							s.Ellipsis("…"),
+							s.Grow(1),
+						)
+					})
+					ui.Text(di.elapsedSig).Style(
+						s.FontSize(11),
+						s.TextColor(islandInkMuted),
+						s.NoWrap(true),
+						s.NoShrink(true),
+					)
+				})
+			})
+			ui.Show(di.inNotchMode, func() {
+				ui.Text(di.titleSig).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk), s.SingleLine(true), s.Ellipsis("…"))
+			})
+
+			// Body: Text/OCR streaming snippet
+			ui.Show(func() bool {
+				k := di.kindSig.Get()
+				return k == islandRunText || k == islandRunOCR
+			}, func() {
+				ui.Text(func() string {
+					if t := di.snippetSig.Get(); t != "" {
+						return t
+					}
+					return locales.IslandStreamingFallback()
+				}).Style(
+					s.FontSize(12),
+					s.LineHeight(1.45),
+					s.TextColor(islandInk.Alpha(0.86)),
+					s.MaxLines(2),
+					s.Ellipsis("…"),
+				)
+			})
+
+			// Body: Multi-step pipeline pills + 1-line snippet
+			ui.Show(func() bool { return di.kindSig.Get() == islandRunPipeline }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(5)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(5), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+						ui.For(func() []stepView {
+							st := di.stepsSig.Get()
+							if len(st) > 4 {
+								return st[:4]
+							}
+							return st
+						}, func(sv stepView) string { return sv.id }, func(sv stepView) {
+							stepID := sv.id
+							ui.Text(func() string {
+								for idx, cur := range di.stepsSig.Get() {
+									if cur.id == stepID {
+										name := cur.name
+										if name == "" {
+											name = cur.id
+										}
+										suffix := ""
+										switch cur.status {
+										case "done":
+											suffix = " ✓"
+										case "running":
+											suffix = " ↻"
+										case "error":
+											suffix = " !"
+										}
+										return stepNumberBadge(idx) + " " + name + suffix
+									}
+								}
+								return sv.name
+							}).Style(s.Dynamic(func() s.Attr {
+								st := ""
+								for _, cur := range di.stepsSig.Get() {
+									if cur.id == stepID {
+										st = cur.status
+										break
+									}
+								}
+								base := s.Of(s.Padding(2, 7), s.Radius(999), s.FontSize(10), s.SingleLine(true), s.NoShrink(true))
+								switch st {
+								case "done":
+									return s.Of(base, s.Background(islandEmeraldSoft), s.TextColor(islandEmerald))
+								case "running":
+									return s.Of(base, s.Background(kakiApricot.Alpha(0.22)), s.TextColor(islandTagGold))
+								case "error":
+									return s.Of(base, s.Background(islandCoralSoft), s.TextColor(islandCoralText))
+								default:
+									return s.Of(base, s.Background(s.RGBA(255, 255, 255, 0.07)), s.TextColor(islandInkMuted))
+								}
+							}))
+						})
+					})
+					ui.Text(func() string {
+						if t := di.snippetSig.Get(); t != "" {
+							return t
+						}
+						return locales.IslandStreamingFallback()
+					}).Style(
+						s.FontSize(11),
+						s.TextColor(islandInk.Alpha(0.76)),
+						s.SingleLine(true),
+						s.Ellipsis("…"),
+					)
+				})
+			})
+
+			// Body: Parallel branches (2-column compact cards)
+			ui.Show(func() bool { return di.kindSig.Get() == islandRunParallel }, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					ui.For(func() []stepView {
+						br := di.branchesSig.Get()
+						if len(br) > 2 {
+							return br[:2]
+						}
+						return br
+					}, func(sv stepView) string { return sv.id }, func(sv stepView) {
+						brID := sv.id
+						ui.Column().Style(
+							s.Grow(1),
+							s.Width(0),
+							s.Padding(6, 9),
+							s.Gap(3),
+							s.Radius(10),
+							s.Background(s.RGBA(255, 255, 255, 0.06)),
+							s.BorderWidth(1),
+							s.BorderColor(s.RGBA(255, 255, 255, 0.10)),
+						).Children(func() {
+							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(4)).Children(func() {
+								ui.Text(func() string {
+									for _, cur := range di.branchesSig.Get() {
+										if cur.id == brID {
+											if cur.name != "" {
+												return cur.name
+											}
+											return cur.id
+										}
+									}
+									return sv.name
+								}).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(islandTagGold), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1))
+								ui.Text(func() string {
+									for _, cur := range di.branchesSig.Get() {
+										if cur.id == brID {
+											switch cur.status {
+											case "done":
+												return locales.IslandBranchDone()
+											case "error":
+												return locales.IslandBranchError()
+											default:
+												return locales.IslandBranchRunning()
+											}
+										}
+									}
+									return locales.IslandBranchRunning()
+								}).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
+							})
+							ui.Text(func() string {
+								for _, cur := range di.branchesSig.Get() {
+									if cur.id == brID {
+										if t := islandCollapseSnippet(cur.text, 60); t != "" {
+											return t
+										}
+									}
+								}
+								return locales.IslandStreamingFallback()
+							}).Style(s.FontSize(11), s.TextColor(islandInk.Alpha(0.80)), s.SingleLine(true), s.Ellipsis("…"))
+						})
+					})
+				})
+			})
+
+			// Footer actions
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Button(locales.IslandBtnOpenPanel).Style(islandPrimaryBtn).OnClick(di.openPanel)
+					ui.Button(locales.IslandBtnStop).Style(islandGhostBtn).OnClick(di.stopRun)
+				})
+				ui.Text(locales.IslandHintHoverPause).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+	})
+}
+
+func (di *dynamicIsland) expandedDoneView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Show(di.inNotchMode, func() {
+			di.notchHeaderBar(func() {
+				ui.Box().Style(
+					s.Width(18), s.Height(18), s.Radius(999),
+					s.Background(islandEmeraldSoft), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+				).Children(func() {
+					ui.Text("✓").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandEmerald))
+				})
+				ui.Text(locales.IslandDoneTitle).Style(s.FontSize(11.5), s.FontWeight(s.Bold), s.TextColor(islandInk), s.SingleLine(true), s.Ellipsis("…"))
+			}, func() {
+				ui.Text(di.elapsedSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.NoWrap(true))
+				ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Justify(s.SpaceBetween), s.Gap(5), di.bodyPadding()).Children(func() {
+			// Header row (floating / no camera notch): emerald checkmark + title + elapsed + close button
+			ui.Show(di.inFloatingMode, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(7), s.Grow(1), s.Width(0)).Children(func() {
+						ui.Box().Style(
+							s.Width(18), s.Height(18), s.Radius(999),
+							s.Background(islandEmeraldSoft), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+						).Children(func() {
+							ui.Text("✓").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandEmerald))
+						})
+						ui.Text(di.titleSig).Style(
+							s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk),
+							s.SingleLine(true), s.Ellipsis("…"), s.Grow(1),
+						)
+						ui.Text(di.elapsedSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.NoWrap(true), s.NoShrink(true))
+					})
+					ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+				})
+			})
+			ui.Show(func() bool { return di.inNotchMode() && di.runLabelSig.Get() != "" }, func() {
+				ui.Text(di.runLabelSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.SingleLine(true), s.Ellipsis("…"))
+			})
+
+			// 1-2 line translated result preview
+			ui.Text(di.finalTextSig).Style(
+				s.FontSize(12),
+				s.LineHeight(1.48),
+				s.TextColor(islandInk.Alpha(0.92)),
+				s.MaxLines(2),
+				s.Ellipsis("…"),
+			)
+
+			// Footer actions: Copy + Open Panel + Countdown hint
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Button(func() string {
+						if di.copiedSig.Get() {
+							return "✓ " + locales.IslandBtnCopied()
+						}
+						return locales.IslandBtnCopy()
+					}).Style(
+						islandPrimaryBtn,
+						s.When(di.copiedSig.Get, islandCopiedBtn),
+					).OnClick(di.copyDone)
+					ui.Button(locales.IslandBtnOpenPanel).Style(islandGhostBtn).OnClick(di.openPanel)
+				})
+				ui.Text(di.countdownHintSig).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+	})
+}
+
+func (di *dynamicIsland) expandedErrorView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Show(di.inNotchMode, func() {
+			di.notchHeaderBar(func() {
+				ui.Box().Style(
+					s.Width(18), s.Height(18), s.Radius(999),
+					s.Background(islandCoralSoft), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+				).Children(func() {
+					ui.Text("!").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandCoralRed))
+				})
+				ui.Text(di.titleSig).Style(s.FontSize(11.5), s.FontWeight(s.Bold), s.TextColor(islandInk), s.SingleLine(true), s.Ellipsis("…"))
+			}, func() {
+				ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Justify(s.SpaceBetween), s.Gap(5), di.bodyPadding()).Children(func() {
+			// Header row (floating / no camera notch): coral ! badge + error title + close button
+			ui.Show(di.inFloatingMode, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(7), s.Grow(1), s.Width(0)).Children(func() {
+						ui.Box().Style(
+							s.Width(18), s.Height(18), s.Radius(999),
+							s.Background(islandCoralSoft), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+						).Children(func() {
+							ui.Text("!").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandCoralRed))
+						})
+						ui.Text(di.titleSig).Style(
+							s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk),
+							s.SingleLine(true), s.Ellipsis("…"), s.Grow(1),
+						)
+					})
+					ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+				})
+			})
+
+			// 1-2 line error summary
+			ui.Text(di.errTextSig).Style(
+				s.FontSize(12),
+				s.LineHeight(1.45),
+				s.TextColor(islandCoralText),
+				s.MaxLines(2),
+				s.Ellipsis("…"),
+			)
+
+			// Footer: Open & Retry + countdown hint
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+				ui.Button(locales.IslandBtnRetry).Style(islandDangerBtn).OnClick(di.openPanel)
+				ui.Text(di.countdownHintSig).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+	})
+}
