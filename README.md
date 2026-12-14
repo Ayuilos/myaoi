@@ -25,7 +25,7 @@
 ## Feature Overview
 
 <p align="center">
-  <img src="design/marketing/kaki-bento-poster.png" alt="Myaoi (喵译) Feature Bento Overview — instant selection translation, freeze-screen OCR, in-place replace, local privacy masking, <10MB native build, BYOK & local models, modular pipelines" width="760">
+  <img src="design/marketing/kaki-bento-poster.png" alt="Myaoi (喵译) Feature Bento Overview — instant selection translation, freeze-screen OCR, in-place replace, local privacy masking, Dynamic Island background progress, <10MB native build, BYOK & local models, modular pipelines" width="760">
 </p>
 
 ## Live App Showcase

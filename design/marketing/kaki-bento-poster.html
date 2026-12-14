@@ -32,7 +32,7 @@
     body {
       margin: 0;
       width: 1080px;
-      height: 1350px;
+      height: 1440px;
       overflow: hidden;
     }
 
@@ -46,8 +46,8 @@
     .poster {
       position: relative;
       width: 1080px;
-      height: 1350px;
-      padding: 40px 48px 32px;
+      height: 1440px;
+      padding: 36px 48px 30px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -123,8 +123,8 @@
 
     /* Hero */
     h1 {
-      margin: 28px 0 0;
-      font-size: 70px;
+      margin: 22px 0 0;
+      font-size: 66px;
       line-height: 1.12;
       letter-spacing: -3px;
       color: var(--light);
@@ -132,7 +132,7 @@
     }
 
     .subtitle {
-      margin: 12px 0 0;
+      margin: 10px 0 0;
       font-size: 19px;
       line-height: 1.4;
       font-weight: 400;
@@ -143,11 +143,11 @@
 
     /* Bento Grid */
     .grid {
-      margin-top: 28px;
+      margin-top: 24px;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: 230px 232px 220px 196px;
-      gap: 16px;
+      grid-template-rows: 224px 226px 148px 214px 190px;
+      gap: 14px;
       flex-shrink: 0;
     }
 
@@ -569,6 +569,231 @@
       height: 86px;
     }
 
+    /* Card: Dynamic Island */
+    .island-card {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 0 0 0 34px;
+    }
+
+    .island-card .copy {
+      width: 372px;
+      flex-shrink: 0;
+    }
+
+    .island-card h2 {
+      font-size: 31px;
+      letter-spacing: -1.2px;
+      white-space: nowrap;
+    }
+
+    .island-card p {
+      margin-top: 8px;
+      font-size: 15.5px;
+      white-space: nowrap;
+    }
+
+    .island-badges {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .island-badge {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      color: var(--cream);
+      background: rgba(244, 216, 177, 0.11);
+      border: 1px solid rgba(244, 216, 177, 0.22);
+      border-radius: 9px;
+      padding: 5px 11px;
+      white-space: nowrap;
+    }
+
+    .island-scene {
+      position: relative;
+      width: 556px;
+      align-self: stretch;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: linear-gradient(160deg, #2E1311 0%, #1F0C0B 100%);
+      border-left: 1px solid rgba(244, 216, 177, 0.14);
+    }
+
+    .scene-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 240, 226, 0.07);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      color: rgba(246, 237, 226, 0.7);
+    }
+
+    .scene-bar b {
+      font-weight: 700;
+      margin-right: 12px;
+      color: rgba(246, 237, 226, 0.9);
+    }
+
+    .island {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 404px;
+      height: 126px;
+      margin-left: -202px;
+      background: #000;
+      border-radius: 0 0 22px 22px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      font-family: var(--sans);
+      color: #F6EDE2;
+    }
+
+    .island::before,
+    .island::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      width: 11px;
+      height: 11px;
+    }
+
+    .island::before {
+      left: -11px;
+      background: radial-gradient(circle at 0 100%, transparent 10.2px, #000 10.8px);
+    }
+
+    .island::after {
+      right: -11px;
+      background: radial-gradient(circle at 100% 100%, transparent 10.2px, #000 10.8px);
+    }
+
+    .i-wings {
+      height: 30px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .i-left,
+    .i-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 120px;
+    }
+
+    .i-right {
+      justify-content: flex-end;
+    }
+
+    .i-left img {
+      width: 17px;
+      height: 17px;
+    }
+
+    .i-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(52, 211, 153, 0.18);
+      color: #34D399;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .i-title {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .i-time {
+      font-size: 11px;
+      color: #AD988D;
+    }
+
+    .i-x {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.09);
+      color: rgba(246, 237, 226, 0.7);
+      font-size: 11px;
+    }
+
+    .i-body {
+      padding: 3px 18px 0;
+    }
+
+    .i-label {
+      font-size: 11px;
+      color: #AD988D;
+    }
+
+    .i-text {
+      margin-top: 4px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: rgba(246, 237, 226, 0.92);
+    }
+
+    .i-actions {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .i-btn {
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 3px 11px;
+      background: rgba(255, 255, 255, 0.11);
+      color: #F6EDE2;
+    }
+
+    .i-btn.primary {
+      background: #F18F50;
+      color: #2A1210;
+    }
+
+    .i-hint {
+      margin-left: auto;
+      font-size: 10px;
+      color: #AD988D;
+    }
+
+    .i-rail {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 4px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #34D399 0 68%, rgba(255, 255, 255, 0.1) 68%);
+    }
+
     /* Card 6: BYOK / Model Choice */
     .byok h2 {
       font-size: 42px;
@@ -847,6 +1072,37 @@
             <path d="M32 3L58 13V33C58 50 47 62 32 69C17 62 6 50 6 33V13L32 3Z" stroke="#7CC2AE" stroke-width="2.2" opacity="0.62"/>
             <path d="M22 34L29 41L44 25" stroke="#9ADBC8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
+        </div>
+      </div>
+    </article>
+
+    <!-- Card: Dynamic Island -->
+    <article class="tile dark island-card">
+      <div class="copy">
+        <h2>后台翻译，灵动岛相伴。</h2>
+        <p>面板隐藏不中断，译完顶栏一键复制。</p>
+        <div class="island-badges">
+          <span class="island-badge">macOS 融入刘海 · 自动避让</span>
+          <span class="island-badge">Windows 顶部悬浮</span>
+        </div>
+      </div>
+      <div class="island-scene">
+        <div class="scene-bar"><span><b>Safari</b></span><span>14:20</span></div>
+        <div class="island">
+          <div class="i-wings">
+            <div class="i-left"><img src="../../resources/mascot.png" alt=""><span class="i-check">✓</span><span class="i-title">已完成</span></div>
+            <div class="i-right"><span class="i-time">1.8s</span><span class="i-x">×</span></div>
+          </div>
+          <div class="i-body">
+            <div class="i-label">翻译 · 简体中文</div>
+            <div class="i-text">选中即译，后台继续生成，完成后一键复制，不必切回面板。</div>
+            <div class="i-actions">
+              <span class="i-btn primary">一键复制</span>
+              <span class="i-btn">打开面板</span>
+              <span class="i-hint">悬停暂停收回</span>
+            </div>
+          </div>
+          <div class="i-rail"></div>
         </div>
       </div>
     </article>
