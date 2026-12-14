@@ -41,6 +41,7 @@ go tool mygo build                  # package into build/<os>-<arch>/ (+ .dmg on
 - `llms.txt` — authoritative AI usage & reference manual embedded into the binary via `version.go` (`//go:embed llms.txt`) for Settings › About › Copy for AI.
 - `theme.go` — light/dark/system themes.
 - `trigger.go` — 划词悬浮 floating icon window.
+- `dynamic_island.go` — native macOS (notch-fusion / auto-yield floating) and Windows (floating top-center) Dynamic Island window: fixed-envelope `SetInputRegion` click pass-through, 60fps spring morph, hover preview, 4s/5s hover-pausable completion/error cards. Timer/poller callbacks go through `onUI` (atomic window pointers, dropped after `close()`); `hideWindow` is re-entrant and must never cancel `settleTimer` mid-retract.
 - `desktop.go` + `desktop_darwin.go` / `desktop_windows.go` / `desktop_linux.go` — platform integration. macOS is implemented in **pure Go** via `github.com/ebitengine/purego` + the objc runtime (AX selected-text read, synthetic Cmd+C/V, frontmost-app detection, global mouse monitor, Vision OCR). Windows/Linux are stubs. **No cgo anywhere.** The Swift native module approach was abandoned (broken toolchain on the dev machine); do not resurrect `modules/macdesktop`.
 - `e2e.go` — build tag `e2e`: imports the automation plugin (`MYGO_AUTOMATION` socket) and honors `MYAOI_DATA` for an isolated config dir.
 - `resources/` — icon and tray PNGs rendered from `brand/mascot/*.svg` with `rsvg-convert`.

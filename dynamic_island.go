@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
@@ -378,19 +379,60 @@ func islandCollapseSnippet(raw string, maxRunes int) string {
 	return string(runes[:maxRunes]) + "…"
 }
 
+// islandWindowHost is the slice of the native island window the controller
+// drives. It exists so tests can observe the window lifecycle (Hide,
+// SetInputRegion) without a real OS window.
+type islandWindowHost interface {
+	IsVisible() bool
+	IsDestroyed() bool
+	ShowInactive()
+	Hide()
+	Destroy()
+	SetInputRegion(rects []mygo.Rectangle)
+	Configure(bounds mygo.Rectangle)
+	Raise()
+}
+
+type mygoIslandWindow struct{ win *mygo.Window }
+
+func (w mygoIslandWindow) IsVisible() bool                   { return w.win.IsVisible() }
+func (w mygoIslandWindow) IsDestroyed() bool                 { return w.win.IsDestroyed() }
+func (w mygoIslandWindow) ShowInactive()                     { w.win.ShowInactive() }
+func (w mygoIslandWindow) Hide()                             { w.win.Hide() }
+func (w mygoIslandWindow) Destroy()                          { w.win.Destroy() }
+func (w mygoIslandWindow) SetInputRegion(r []mygo.Rectangle) { w.win.SetInputRegion(r) }
+func (w mygoIslandWindow) Configure(bounds mygo.Rectangle) {
+	configureDynamicIslandWindow(w.win, bounds)
+}
+func (w mygoIslandWindow) Raise() { raiseDynamicIslandWindow(w.win) }
+
 // dynamicIsland manages the macOS top-of-screen native notch-fusion / floating
 // Dynamic Island window that tracks background panel runs and completion cards.
 type dynamicIsland struct {
 	a         *app
 	win       *mygo.Window
+	host      islandWindowHost
 	supported bool
 
+	// winAtomic mirrors win for background goroutines (timer callbacks, the
+	// conflict poller); closed turns every late callback into a no-op.
+	winAtomic atomic.Pointer[mygo.Window]
+	closed    atomic.Bool
+
 	// Test seams (default to real OS implementations on darwin).
-	nowFn           func() time.Time
-	queryGeometryFn func(mygo.Display) notchGeometry
-	queryTopWinsFn  func() []topWindowInfo
-	cursorPointFn   func() mygo.Point
-	displayForRunFn func() mygo.Display
+	nowFn              func() time.Time
+	queryGeometryFn    func(mygo.Display) notchGeometry
+	queryTopWinsFn     func() []topWindowInfo
+	cursorPointFn      func() mygo.Point
+	displayForRunFn    func() mygo.Display
+	uiDispatchFn       func(func())
+	hoverLeaveDelay    time.Duration
+	copiedFlashDur     time.Duration
+	retractSettleDelay func(islandMorphAnim) time.Duration
+	conflictPollFreq   time.Duration
+
+	hoverGen uint64
+	copyGen  uint64
 
 	// Controller state (mutated on the main/UI thread).
 	mode          string
@@ -431,8 +473,11 @@ type dynamicIsland struct {
 	copiedTimer     *time.Timer
 	pollMu          sync.Mutex
 	pollCancel      context.CancelFunc
+	pollDisp        mygo.Display
+	pollGeom        notchGeometry
 
 	// Reactive signals read by di.view().
+	showingSig        *ui.Signal[bool]
 	phaseSig          *ui.Signal[islandPhase]
 	kindSig           *ui.Signal[islandRunKind]
 	layoutSig         *ui.Signal[islandLayout]
@@ -472,6 +517,7 @@ func newDynamicIsland(a *app) *dynamicIsland {
 		cursorPointFn:   mygo.Screen.CursorScreenPoint,
 		epoch:           now,
 
+		showingSig:        ui.NewSignal(false),
 		phaseSig:          ui.NewSignal(islandHidden),
 		kindSig:           ui.NewSignal(islandRunText),
 		layoutSig:         ui.NewSignal(islandLayout{}),
@@ -507,14 +553,44 @@ func (di *dynamicIsland) now() time.Time {
 	return time.Now()
 }
 
+// hasTimerRuntime reports whether timers may be armed: either a UI dispatcher
+// is injected (tests) or a native panel window exists.
+func (di *dynamicIsland) hasTimerRuntime() bool {
+	return di.uiDispatchFn != nil || (di.a != nil && di.a.panelWin != nil)
+}
+
+// onUI runs fn on the UI thread. It is called from timer and poller
+// goroutines, so it only reads the atomic window pointers, and a late callback
+// after shutdown is dropped instead of mutating UI state off the main thread.
 func (di *dynamicIsland) onUI(fn func()) {
-	if di.win != nil && !di.win.IsDestroyed() {
-		di.win.Update(fn)
+	if di.closed.Load() {
 		return
 	}
-	if di.a != nil && di.a.panelWin != nil && !di.a.panelWin.IsDestroyed() {
-		di.a.panelWin.Update(fn)
+	if dispatch := di.uiDispatchFn; dispatch != nil {
+		dispatch(fn)
 		return
+	}
+	if w := di.winAtomic.Load(); w != nil && !w.IsDestroyed() {
+		w.Update(func() {
+			if !di.closed.Load() {
+				fn()
+			}
+		})
+		return
+	}
+	if di.a != nil {
+		if pw := di.a.panelWinAtomic.Load(); pw != nil {
+			if !pw.IsDestroyed() {
+				pw.Update(func() {
+					if !di.closed.Load() {
+						fn()
+					}
+				})
+			}
+			// A native panel window existed; if it is gone, drop the late
+			// callback rather than touching UI state from this goroutine.
+			return
+		}
 	}
 	fn()
 }
@@ -565,15 +641,30 @@ func (di *dynamicIsland) setPanelVisible(visible bool) {
 			return
 		}
 		if !di.alwaysShow {
+			di.stopHoverLeaveTimer()
 			di.hovered = false
 		}
 	}
 	di.reconcile()
 }
 
+// dismissTransient takes a Done/Error card (or a card still retracting) off
+// screen immediately, so a screenshot taken right afterwards never captures it.
 func (di *dynamicIsland) dismissTransient() {
 	if di.phase == islandDone || di.phase == islandError {
-		di.clearToHidden()
+		di.stopTimers()
+		di.stopConflictPoll()
+		di.phase = islandHidden
+		di.hovered = false
+		di.phaseSig.Set(islandHidden)
+		di.pausedSig.Set(false)
+		di.countdownHintSig.Set("")
+		di.countdownPaintSig.Set(islandCountdownPaint{})
+		di.hideWindowImmediate()
+		return
+	}
+	if di.retracting {
+		di.hideWindowImmediate()
 	}
 }
 
@@ -672,6 +763,7 @@ func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Durat
 	}
 	di.phase = islandDone
 	di.finalText = finalText
+	di.stopCopiedTimer()
 	di.copiedSig.Set(false)
 	di.phaseSig.Set(islandDone)
 	if di.runTitle != "" {
@@ -717,10 +809,8 @@ func (di *dynamicIsland) clearToHidden() {
 }
 
 func (di *dynamicIsland) setHovered(in bool) {
-	if di.hoverLeaveTimer != nil {
-		di.hoverLeaveTimer.Stop()
-		di.hoverLeaveTimer = nil
-	}
+	di.stopHoverLeaveTimer()
+	gen := di.hoverGen
 	if in {
 		if di.hovered {
 			return
@@ -733,17 +823,36 @@ func (di *dynamicIsland) setHovered(in bool) {
 	if !di.hovered {
 		return
 	}
-	if di.a == nil || di.a.panelWin == nil {
+	if !di.hasTimerRuntime() {
 		// Headless unit test path: apply immediately without sleeping.
 		di.applyHoverLeave()
 		return
 	}
-	di.hoverLeaveTimer = time.AfterFunc(islandHoverLeaveDelay, func() {
+	di.scheduleHoverLeaveCheck(gen)
+}
+
+// scheduleHoverLeaveCheck confirms a hover leave after a short delay. While the
+// pointer still rests in the thin band around the pill the leave is suppressed
+// and re-checked, because the toolkit only fires one edge-triggered leave.
+func (di *dynamicIsland) scheduleHoverLeaveCheck(gen uint64) {
+	delay := islandHoverLeaveDelay
+	if di.hoverLeaveDelay > 0 {
+		delay = di.hoverLeaveDelay
+	}
+	di.hoverLeaveTimer = time.AfterFunc(delay, func() {
 		di.onUI(func() {
-			if di.win != nil && !di.win.IsDestroyed() && di.win.IsVisible() && di.cursorPointFn != nil {
+			if di.hoverGen != gen || !di.hovered {
+				return
+			}
+			if !di.windowVisible {
+				di.applyHoverLeave()
+				return
+			}
+			if di.realWindow() && di.host.IsVisible() && di.cursorPointFn != nil {
 				pt := di.cursorPointFn()
 				px, py := di.layout.WinBounds.X+di.layout.PillX, di.layout.WinBounds.Y+di.layout.PillY
 				if pt.X >= px-2 && pt.X <= px+di.layout.PillW+2 && pt.Y >= py-2 && pt.Y <= py+di.layout.PillH+2 {
+					di.scheduleHoverLeaveCheck(gen)
 					return
 				}
 			}
@@ -822,7 +931,7 @@ func (di *dynamicIsland) updateCountdownSignals(isError bool) {
 
 func (di *dynamicIsland) armCountdownTimers(rem time.Duration, isError bool) {
 	di.stopCountdownTimers()
-	if di.a == nil || di.a.panelWin == nil {
+	if !di.hasTimerRuntime() {
 		return
 	}
 	gen := di.runGen
@@ -856,7 +965,7 @@ func (di *dynamicIsland) armCountdownTimers(rem time.Duration, isError bool) {
 
 func (di *dynamicIsland) scheduleElapsedTick() {
 	di.stopElapsedTimer()
-	if di.a == nil || di.a.panelWin == nil {
+	if !di.hasTimerRuntime() {
 		return
 	}
 	gen := di.runGen
@@ -893,14 +1002,25 @@ func (di *dynamicIsland) stopCountdownTimers() {
 	}
 }
 
+// stopTimers stops the run/card timers. It deliberately leaves settleTimer
+// alone: that timer owns the window teardown of a retract in flight.
 func (di *dynamicIsland) stopTimers() {
 	di.stopElapsedTimer()
 	di.stopCountdownTimers()
-	di.cancelSettle()
+	di.stopHoverLeaveTimer()
+	di.stopCopiedTimer()
+}
+
+func (di *dynamicIsland) stopHoverLeaveTimer() {
+	di.hoverGen++
 	if di.hoverLeaveTimer != nil {
 		di.hoverLeaveTimer.Stop()
 		di.hoverLeaveTimer = nil
 	}
+}
+
+func (di *dynamicIsland) stopCopiedTimer() {
+	di.copyGen++
 	if di.copiedTimer != nil {
 		di.copiedTimer.Stop()
 		di.copiedTimer = nil
@@ -911,6 +1031,7 @@ func (di *dynamicIsland) openPanel() {
 	if di.phase == islandDone || di.phase == islandError {
 		di.clearToHidden()
 	} else {
+		di.stopHoverLeaveTimer()
 		di.hovered = false
 		di.reconcile()
 	}
@@ -934,14 +1055,21 @@ func (di *dynamicIsland) copyDone() {
 	if di.a != nil && di.a.clip != nil {
 		_ = di.a.clip.Write(transfer.TextData(txt))
 	}
+	di.stopCopiedTimer()
+	gen := di.copyGen
 	di.copiedSig.Set(true)
-	if di.copiedTimer != nil {
-		di.copiedTimer.Stop()
-		di.copiedTimer = nil
-	}
-	if di.a != nil && di.a.panelWin != nil {
-		di.copiedTimer = time.AfterFunc(islandCopiedFlashDur, func() {
-			di.onUI(func() { di.copiedSig.Set(false) })
+	if di.hasTimerRuntime() {
+		dur := islandCopiedFlashDur
+		if di.copiedFlashDur > 0 {
+			dur = di.copiedFlashDur
+		}
+		di.copiedTimer = time.AfterFunc(dur, func() {
+			di.onUI(func() {
+				if di.copyGen != gen {
+					return
+				}
+				di.copiedSig.Set(false)
+			})
 		})
 	}
 }
@@ -951,26 +1079,31 @@ func (di *dynamicIsland) dismiss() {
 }
 
 func (di *dynamicIsland) close() {
+	di.closed.Store(true)
 	di.stopTimers()
+	di.cancelSettle()
 	di.stopConflictPoll()
 	di.retracting = false
-	if di.win != nil && !di.win.IsDestroyed() {
+	di.showingSig.Set(false)
+	if di.host != nil && !di.host.IsDestroyed() {
 		di.setInputRect(nil)
-		di.win.Hide()
-		di.win.Destroy()
-		di.win = nil
+		di.host.Hide()
+		di.host.Destroy()
 	}
+	di.host = nil
+	di.win = nil
+	di.winAtomic.Store(nil)
 	di.windowVisible = false
 }
 
 func (di *dynamicIsland) ensureWindow(bounds mygo.Rectangle) {
-	if di.win != nil && !di.win.IsDestroyed() {
+	if di.host != nil && !di.host.IsDestroyed() {
 		return
 	}
 	if di.a == nil || di.a.panelWin == nil || !di.supported {
 		return
 	}
-	di.win = mygo.NewWindow(mygo.WindowOptions{
+	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:         appName(),
 		Panel:         true,
 		Hidden:        true,
@@ -984,6 +1117,9 @@ func (di *dynamicIsland) ensureWindow(bounds mygo.Rectangle) {
 		Height:        max(bounds.Height, 48),
 		Content:       ui.View(di.view),
 	})
+	di.win = win
+	di.winAtomic.Store(win)
+	di.host = mygoIslandWindow{win: win}
 }
 
 func (di *dynamicIsland) cancelSettle() {
@@ -994,7 +1130,7 @@ func (di *dynamicIsland) cancelSettle() {
 }
 
 func (di *dynamicIsland) realWindow() bool {
-	return di.a != nil && di.a.panelWin != nil && di.supported && di.win != nil && !di.win.IsDestroyed()
+	return di.supported && di.host != nil && !di.host.IsDestroyed()
 }
 
 // livePill is the pill's current on-screen geometry in global DIPs.
@@ -1045,11 +1181,11 @@ func (di *dynamicIsland) setInputRect(r *mygo.Rectangle) {
 	}
 	switch {
 	case r == nil:
-		di.win.SetInputRegion(nil)
+		di.host.SetInputRegion(nil)
 	case r.Width <= 0 || r.Height <= 0:
-		di.win.SetInputRegion([]mygo.Rectangle{})
+		di.host.SetInputRegion([]mygo.Rectangle{})
 	default:
-		di.win.SetInputRegion([]mygo.Rectangle{*r})
+		di.host.SetInputRegion([]mygo.Rectangle{*r})
 	}
 }
 
@@ -1062,7 +1198,7 @@ func (di *dynamicIsland) transitionTo(target islandLayout) {
 	}
 	di.cancelSettle()
 	targetPill := islandGlobalPill(target)
-	visible := di.win.IsVisible()
+	visible := di.host.IsVisible()
 	from, haveLive := islandPillGeo{}, false
 	if visible {
 		from, haveLive = di.livePill()
@@ -1084,32 +1220,46 @@ func (di *dynamicIsland) transitionTo(target islandLayout) {
 	// Signals first, so a frame painted synchronously by a move already has
 	// the new coordinates.
 	di.layoutSig.Set(target)
+	di.showingSig.Set(true)
 	di.setAnim(from, targetPill, spring, 600*time.Millisecond)
 	if needMove {
-		configureDynamicIslandWindow(di.win, target.WinBounds)
+		di.host.Configure(target.WinBounds)
 	}
 	di.setInputRect(&mygo.Rectangle{X: target.PillX, Y: target.PillY, Width: target.PillW, Height: target.PillH})
 	if !visible {
-		di.win.ShowInactive()
-		raiseDynamicIslandWindow(di.win)
+		di.host.ShowInactive()
+		di.host.Raise()
 	}
 	di.windowVisible = true
 }
 
+// hideWindow retracts the pill and hides the window once the retract settles.
+// It is re-entrant: a second call while the retract is running must not touch
+// settleTimer, the only thing that finishes the teardown.
 func (di *dynamicIsland) hideWindow() {
-	di.cancelSettle()
 	wasShown := di.windowVisible
 	di.windowVisible = false
-	if !di.realWindow() || !di.win.IsVisible() {
+	di.showingSig.Set(false)
+	if !di.realWindow() || !di.host.IsVisible() {
+		di.cancelSettle()
 		di.retracting = false
 		return
 	}
-	if di.retracting || !wasShown {
+	if di.retracting {
+		return
+	}
+	di.cancelSettle()
+	if !wasShown {
+		di.lastTarget = islandLayout{}
+		di.currentAnim = islandMorphAnim{}
+		di.host.Hide()
+		di.setInputRect(nil)
 		return
 	}
 	from, ok := di.livePill()
 	if !ok {
-		di.win.Hide()
+		di.lastTarget = islandLayout{}
+		di.host.Hide()
 		di.setInputRect(nil)
 		return
 	}
@@ -1117,7 +1267,11 @@ func (di *dynamicIsland) hideWindow() {
 	di.setInputRect(&mygo.Rectangle{})
 	anim := di.setAnim(from, di.restPill(di.lastTarget), islandSpringRetract, 280*time.Millisecond)
 	gen := anim.Gen
-	di.settleTimer = time.AfterFunc(anim.Settle+30*time.Millisecond, func() {
+	delay := anim.Settle + 30*time.Millisecond
+	if di.retractSettleDelay != nil {
+		delay = di.retractSettleDelay(anim)
+	}
+	di.settleTimer = time.AfterFunc(delay, func() {
 		di.onUI(func() {
 			if di.animGen != gen || !di.retracting || !di.realWindow() {
 				return
@@ -1126,10 +1280,27 @@ func (di *dynamicIsland) hideWindow() {
 			di.lastTarget = islandLayout{}
 			di.currentAnim = islandMorphAnim{}
 			di.animSig.Set(islandMorphAnim{Gen: gen})
-			di.win.Hide()
+			di.host.Hide()
 			di.setInputRect(nil)
 		})
 	})
+}
+
+// hideWindowImmediate hides the window now, with no retract animation.
+func (di *dynamicIsland) hideWindowImmediate() {
+	di.cancelSettle()
+	di.windowVisible = false
+	di.retracting = false
+	di.showingSig.Set(false)
+	di.lastTarget = islandLayout{}
+	di.currentAnim = islandMorphAnim{}
+	if !di.realWindow() {
+		return
+	}
+	di.setInputRect(nil)
+	if di.host.IsVisible() {
+		di.host.Hide()
+	}
 }
 
 func (di *dynamicIsland) reconcile() {
@@ -1166,39 +1337,51 @@ func (di *dynamicIsland) reconcile() {
 	di.layout = nextLayout
 	di.curDisp = disp
 
-	if di.a == nil || di.a.panelWin == nil || !di.supported {
+	native := di.a != nil && di.a.panelWin != nil
+	if di.host == nil && (!native || !di.supported) {
 		di.layoutSig.Set(nextLayout)
+		di.showingSig.Set(true)
 		di.animSig.Set(staticIslandMorph(0, islandGlobalPill(nextLayout).shifted(-float32(nextLayout.WinBounds.X), -float32(nextLayout.WinBounds.Y))))
 		di.windowVisible = true
 		return
 	}
 	di.ensureWindow(nextLayout.WinBounds)
-	if di.win == nil || di.win.IsDestroyed() {
+	if !di.realWindow() {
 		return
 	}
 	di.transitionTo(nextLayout)
 
-	if di.mode == core.DynamicIslandModeAuto && di.geom.HasNotch {
-		di.startConflictPoll(disp, di.geom)
-	} else {
-		di.stopConflictPoll()
+	if native {
+		if di.mode == core.DynamicIslandModeAuto && di.geom.HasNotch {
+			di.startConflictPoll(disp, di.geom)
+		} else {
+			di.stopConflictPoll()
+		}
 	}
 }
 
 func (di *dynamicIsland) startConflictPoll(disp mygo.Display, geom notchGeometry) {
 	di.pollMu.Lock()
+	// The running poller must follow the island to another display or a
+	// changed notch geometry, so the target is refreshed on every call.
+	di.pollDisp = disp
+	di.pollGeom = geom
 	if di.pollCancel != nil {
 		di.pollMu.Unlock()
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	di.pollCancel = cancel
+	freq := islandConflictPollFreq
+	if di.conflictPollFreq > 0 {
+		freq = di.conflictPollFreq
+	}
 	di.pollMu.Unlock()
 
 	myPID := int32(os.Getpid())
 	queryFn := di.queryTopWinsFn
 	go func() {
-		ticker := time.NewTicker(islandConflictPollFreq)
+		ticker := time.NewTicker(freq)
 		defer ticker.Stop()
 		for {
 			select {
@@ -1208,7 +1391,10 @@ func (di *dynamicIsland) startConflictPoll(disp mygo.Display, geom notchGeometry
 				if queryFn == nil {
 					continue
 				}
-				conf := computeNotchConflict(disp, geom, myPID, queryFn())
+				di.pollMu.Lock()
+				curDisp, curGeom := di.pollDisp, di.pollGeom
+				di.pollMu.Unlock()
+				conf := computeNotchConflict(curDisp, curGeom, myPID, queryFn())
 				di.onUI(func() {
 					if !di.windowVisible || di.mode != core.DynamicIslandModeAuto {
 						return
@@ -1365,9 +1551,10 @@ func (di *dynamicIsland) view() {
 	// pops over a pill that has not yet grown to hold it.
 	fade := ui.NewAnimated(1, ui.Animation{Duration: 170 * time.Millisecond, Delay: 70 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true})
 	ui.Watch(func() islandContentKey {
-		return islandContentKey{phase: di.phaseSig.Get(), expanded: di.layoutSig.Get().Expanded}
+		return islandContentKey{showing: di.showingSig.Get(), phase: di.phaseSig.Get(), expanded: di.layoutSig.Get().Expanded}
 	}, func(v, _ islandContentKey) {
-		if v.phase == islandHidden {
+		if !v.showing || v.phase == islandHidden {
+			fade.Jump(0)
 			return
 		}
 		fade.Jump(0)
@@ -1378,6 +1565,7 @@ func (di *dynamicIsland) view() {
 	var (
 		paintLayout    islandLayout
 		paintPhase     islandPhase
+		paintShowing   bool
 		paintCountdown islandCountdownPaint
 		paintAnim      islandMorphAnim
 		drawnGen       uint64
@@ -1417,7 +1605,7 @@ func (di *dynamicIsland) view() {
 		}
 
 		// Bottom 2px single-peak silk-light rail while running.
-		if paintPhase == islandRunning {
+		if paintShowing && paintPhase == islandRunning {
 			inset := float32(18)
 			if pillRect.W > inset*2+12 {
 				railRect := ui.Rect{
@@ -1433,7 +1621,7 @@ func (di *dynamicIsland) view() {
 
 		// Bottom 2px countdown hairline for Done / Error cards.
 		cd := paintCountdown
-		if cd.Active && cd.Total > 0 {
+		if paintShowing && cd.Active && cd.Total > 0 {
 			inset := float32(22)
 			if pillRect.W > inset*2+12 {
 				track := ui.Rect{
@@ -1476,28 +1664,28 @@ func (di *dynamicIsland) view() {
 		}), ui.LiveOpacity(fade)).OnHover(di.setHovered).Children(func() {
 			// 1. Compact Running View
 			ui.Show(func() bool {
-				return di.phaseSig.Get() == islandRunning && !di.layoutSig.Get().Expanded
+				return di.showingSig.Get() && di.phaseSig.Get() == islandRunning && !di.layoutSig.Get().Expanded
 			}, func() {
 				di.compactView()
 			})
 
 			// 2. Expanded Running View (Hover)
 			ui.Show(func() bool {
-				return di.phaseSig.Get() == islandRunning && di.layoutSig.Get().Expanded
+				return di.showingSig.Get() && di.phaseSig.Get() == islandRunning && di.layoutSig.Get().Expanded
 			}, func() {
 				di.expandedRunningView()
 			})
 
 			// 3. Expanded Done Card (4s auto-retract, hover pauses)
 			ui.Show(func() bool {
-				return di.phaseSig.Get() == islandDone
+				return di.showingSig.Get() && di.phaseSig.Get() == islandDone
 			}, func() {
 				di.expandedDoneView()
 			})
 
 			// 4. Expanded Error Card (5s auto-retract, hover pauses)
 			ui.Show(func() bool {
-				return di.phaseSig.Get() == islandError
+				return di.showingSig.Get() && di.phaseSig.Get() == islandError
 			}, func() {
 				di.expandedErrorView()
 			})
@@ -1507,6 +1695,7 @@ func (di *dynamicIsland) view() {
 	ui.Effect(func() {
 		paintLayout = di.layoutSig.Get()
 		paintPhase = di.phaseSig.Get()
+		paintShowing = di.showingSig.Get()
 		paintCountdown = di.countdownPaintSig.Get()
 		paintAnim = di.animSig.Get()
 		shellEl.Repaint()
@@ -1514,6 +1703,7 @@ func (di *dynamicIsland) view() {
 }
 
 type islandContentKey struct {
+	showing  bool
 	phase    islandPhase
 	expanded bool
 }
@@ -1695,6 +1885,8 @@ func (di *dynamicIsland) expandedRunningView() {
 											suffix = " ↻"
 										case "error":
 											suffix = " !"
+										case "skipped":
+											suffix = locales.PanelStepMarkSkipped()
 										}
 										return stepNumberBadge(idx) + " " + name + suffix
 									}
@@ -1777,6 +1969,8 @@ func (di *dynamicIsland) expandedRunningView() {
 												return locales.IslandBranchDone()
 											case "error":
 												return locales.IslandBranchError()
+											case "skipped":
+												return strings.TrimSpace(locales.PanelStepMarkSkipped())
 											default:
 												return locales.IslandBranchRunning()
 											}
@@ -1790,6 +1984,15 @@ func (di *dynamicIsland) expandedRunningView() {
 									if cur.id == brID {
 										if t := islandCollapseSnippet(cur.text, 60); t != "" {
 											return t
+										}
+										switch cur.status {
+										case "error":
+											if t := islandCollapseSnippet(cur.errText, 60); t != "" {
+												return t
+											}
+											return locales.IslandBranchError()
+										case "skipped":
+											return locales.PanelStepSkippedShort()
 										}
 									}
 								}

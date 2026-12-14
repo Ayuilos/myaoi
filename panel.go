@@ -3476,7 +3476,7 @@ func islandRunDescriptor(f core.Flow, label string, isCapture bool, steps, branc
 				activeIdx = i + 1
 				break
 			}
-			if st.status == "done" {
+			if st.status == "done" || st.status == "skipped" || st.status == "error" {
 				activeIdx = min(i+2, len(steps))
 			}
 		}
@@ -3552,6 +3552,18 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 	start := time.Now()
 	flowCopy := f
 	isMulti := len(initSteps) > 1
+	pushIslandProgress := func() {
+		if a.island == nil {
+			return
+		}
+		if cur, ok := p.outputs.Peek()[activeKey]; ok {
+			kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
+			a.island.onRunProgress(islandRunInfo{
+				Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
+				Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
+			})
+		}
+	}
 	go func() {
 		defer cancel()
 		runFn := a.workspace().RunFlow
@@ -3571,15 +3583,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
-					if a.island != nil {
-						if cur, ok := p.outputs.Peek()[activeKey]; ok {
-							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
-							a.island.onRunProgress(islandRunInfo{
-								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
-								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
-							})
-						}
-					}
+					pushIslandProgress()
 				case core.EventStepStart:
 					if isCapture && ev.Block == "ocr" {
 						p.status.Set(locales.PanelStatusRecognizing())
@@ -3599,15 +3603,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
-					if a.island != nil {
-						if cur, ok := p.outputs.Peek()[activeKey]; ok {
-							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
-							a.island.onRunProgress(islandRunInfo{
-								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
-								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
-							})
-						}
-					}
+					pushIslandProgress()
 				case core.EventStepDelta:
 					p.updateOutput(activeKey, func(o output) output {
 						for i := range o.steps {
@@ -3687,15 +3683,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
-					if a.island != nil {
-						if cur, ok := p.outputs.Peek()[activeKey]; ok {
-							kind, wingTag, floatingTitle, runTitle := islandRunDescriptor(flowCopy, label, isCapture, cur.steps, cur.branches)
-							a.island.onRunProgress(islandRunInfo{
-								Gen: gen, Kind: kind, WingTag: wingTag, FloatingTitle: floatingTitle, Title: runTitle,
-								Snippet: cur.text, Steps: cur.steps, Branches: cur.branches,
-							})
-						}
-					}
+					pushIslandProgress()
 				case core.EventStepSkip:
 					p.updateOutput(activeKey, func(o output) output {
 						for i := range o.steps {
@@ -3710,6 +3698,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					pushIslandProgress()
 				case core.EventStepError:
 					errMsg := ""
 					if ev.Err != nil {
@@ -3732,6 +3721,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						}
 						return o
 					})
+					pushIslandProgress()
 				}
 			})
 		})

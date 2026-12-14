@@ -1,10 +1,13 @@
 package main
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -454,4 +457,429 @@ func TestDynamicIslandSupportedForOS(t *testing.T) {
 			t.Errorf("dynamicIslandSupportedForOS(%q) = %v, want %v", goos, got, want)
 		}
 	}
+}
+
+// fakeIslandWindow records the native window lifecycle the controller drives.
+type fakeIslandWindow struct {
+	mu         sync.Mutex
+	visible    bool
+	destroyed  bool
+	regionNil  bool
+	region     []mygo.Rectangle
+	hideCalls  int
+	showCalls  int
+	regionSets int
+}
+
+func (f *fakeIslandWindow) IsVisible() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.visible && !f.destroyed
+}
+func (f *fakeIslandWindow) IsDestroyed() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.destroyed
+}
+func (f *fakeIslandWindow) ShowInactive() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.visible = true
+	f.showCalls++
+}
+func (f *fakeIslandWindow) Hide() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.visible = false
+	f.hideCalls++
+}
+func (f *fakeIslandWindow) Destroy() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.destroyed = true
+	f.visible = false
+}
+func (f *fakeIslandWindow) SetInputRegion(r []mygo.Rectangle) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.regionNil = r == nil
+	f.region = append([]mygo.Rectangle(nil), r...)
+	f.regionSets++
+}
+func (f *fakeIslandWindow) Configure(mygo.Rectangle) {}
+func (f *fakeIslandWindow) Raise()                   {}
+
+func (f *fakeIslandWindow) snapshot() (visible, regionNil bool, regionLen int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.visible, f.regionNil, len(f.region)
+}
+
+// islandRig drives a dynamicIsland on a fake window, serializing the test
+// goroutine and every timer callback the way the real UI thread would.
+type islandRig struct {
+	t    *testing.T
+	mu   sync.Mutex
+	h    *harness
+	di   *dynamicIsland
+	host *fakeIslandWindow
+}
+
+func newIslandRig(t *testing.T) *islandRig {
+	t.Helper()
+	r := &islandRig{t: t, h: newHarness(t, testConfig(), newSecrets(key, "sk-test")), host: &fakeIslandWindow{}}
+	di := newDynamicIsland(r.h.a)
+	di.supported = true
+	di.geom = notchGeometry{HasNotch: true, NotchX: 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	di.host = r.host
+	di.uiDispatchFn = func(fn func()) { r.do(fn) }
+	di.retractSettleDelay = func(islandMorphAnim) time.Duration { return 20 * time.Millisecond }
+	di.hoverLeaveDelay = 15 * time.Millisecond
+	di.copiedFlashDur = 400 * time.Millisecond
+	di.conflictPollFreq = 10 * time.Millisecond
+	r.di = di
+	t.Cleanup(func() { r.do(di.close) })
+	return r
+}
+
+func (r *islandRig) do(fn func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	fn()
+}
+
+func (r *islandRig) startRun(gen int) {
+	r.do(func() {
+		r.di.setPanelVisible(false)
+		r.di.onRunStart(islandRunInfo{Gen: gen, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译 · 简体中文"})
+	})
+}
+
+func (r *islandRig) showDone(gen int) {
+	r.startRun(gen)
+	r.do(func() { r.di.onRunDone(gen, "你好世界", time.Second) })
+	if v, _, _ := r.host.snapshot(); !v {
+		r.t.Fatal("done card should be on screen")
+	}
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func (r *islandRig) waitSettled(what string) {
+	r.t.Helper()
+	waitFor(r.t, what, func() bool {
+		v, _, _ := r.host.snapshot()
+		var retracting bool
+		r.do(func() { retracting = r.di.retracting })
+		return !v && !retracting
+	})
+	if _, regionNil, _ := r.host.snapshot(); !regionNil {
+		r.t.Fatalf("%s: SetInputRegion(nil) was never restored; the pointer watcher would leak", what)
+	}
+}
+
+// P1-1: a second hideWindow() while the retract is running used to cancel the
+// settle timer, leaving the topmost window visible and the input watcher alive.
+func TestDynamicIslandRetractReentrantHide(t *testing.T) {
+	t.Run("open panel from done card", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.h.a.show = func() { r.di.setPanelVisible(true) }
+		r.do(r.di.openPanel)
+		r.waitSettled("open panel retract")
+	})
+	t.Run("run starts while retracting with panel open", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(func() {
+			r.di.setPanelVisible(true)
+			r.di.onRunStart(islandRunInfo{Gen: 2, Kind: islandRunText, WingTag: "译中", Title: "翻译"})
+		})
+		r.waitSettled("run start during retract")
+	})
+	t.Run("config off while retracting", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(func() {
+			r.di.dismiss()
+			r.di.syncConfig(core.DynamicIslandModeOff, false)
+		})
+		r.waitSettled("config off during retract")
+	})
+	t.Run("run stops then panel opens during retract", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		r.do(func() {
+			r.di.onRunStopped(1)
+			r.di.setPanelVisible(true)
+		})
+		r.waitSettled("stop then open")
+	})
+	t.Run("re-show mid retract keeps the window", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		r.do(func() { r.di.setPanelVisible(true) })
+		r.do(func() { r.di.setPanelVisible(false) })
+		time.Sleep(80 * time.Millisecond)
+		v, regionNil, n := r.host.snapshot()
+		var retracting bool
+		r.do(func() { retracting = r.di.retracting })
+		if !v || retracting || regionNil || n == 0 {
+			t.Fatalf("island must stay up with a live input rect: visible=%v retracting=%v regionNil=%v rects=%d", v, retracting, regionNil, n)
+		}
+	})
+}
+
+// P1-2: callbacks that outlive close() are dropped, never run off-thread.
+func TestDynamicIslandOnUIDropsAfterClose(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	var ran atomic.Int64
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					di.onUI(func() { ran.Add(1) })
+				}
+			}
+		}()
+	}
+	time.Sleep(10 * time.Millisecond)
+	di.close()
+	close(stop)
+	wg.Wait()
+	before := ran.Load()
+	for range 100 {
+		di.onUI(func() { ran.Add(1) })
+	}
+	if got := ran.Load(); got != before {
+		t.Fatalf("%d callbacks ran after close()", got-before)
+	}
+	if di.winAtomic.Load() != nil {
+		t.Fatal("winAtomic must be cleared by close()")
+	}
+}
+
+// P2-1: a hover leave suppressed near the pill edge must be re-checked.
+func TestDynamicIslandHoverLeaveRearmsAndGenGuards(t *testing.T) {
+	r := newIslandRig(t)
+	var cursor mygo.Point
+	r.di.cursorPointFn = func() mygo.Point { return cursor }
+	r.startRun(1)
+	r.do(func() { r.di.setHovered(true) })
+	r.do(func() {
+		l := r.di.layout
+		cursor = mygo.Point{X: l.WinBounds.X + l.PillX + l.PillW + 1, Y: l.WinBounds.Y + l.PillY + l.PillH/2}
+		r.di.setHovered(false)
+	})
+	time.Sleep(90 * time.Millisecond)
+	var hovered bool
+	r.do(func() { hovered = r.di.hovered })
+	if !hovered {
+		t.Fatal("leave must stay suppressed while the pointer rests next to the pill")
+	}
+	r.do(func() { cursor = mygo.Point{X: -5000, Y: -5000} })
+	waitFor(t, "hover leave after the pointer moved away", func() bool {
+		var h bool
+		r.do(func() { h = r.di.hovered })
+		return !h
+	})
+
+	// A queued leave check must not fire after a newer hover-in.
+	r.do(func() { r.di.setHovered(true) })
+	r.do(func() {
+		r.di.setHovered(false)
+		r.di.setHovered(true)
+	})
+	time.Sleep(90 * time.Millisecond)
+	r.do(func() { hovered = r.di.hovered })
+	if !hovered {
+		t.Fatal("stale hover-leave callback collapsed the island")
+	}
+}
+
+func TestDynamicIslandParallelErrorAndSkippedSteps(t *testing.T) {
+	steps := func(st ...string) []stepView {
+		out := make([]stepView, len(st))
+		for i, v := range st {
+			out[i] = stepView{id: string(rune('a' + i)), name: "s", status: v}
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		statuses []string
+		want     string
+	}{
+		{[]string{"done", "skipped", "pending"}, "3/3"},
+		{[]string{"done", "error", "pending"}, "3/3"},
+		{[]string{"done", "pending", "pending"}, "2/3"},
+		{[]string{"skipped", "pending", "pending"}, "2/3"},
+	} {
+		_, wing, _, _ := islandRunDescriptor(core.Flow{}, "x", false, steps(tc.statuses...), nil)
+		if wing != tc.want {
+			t.Errorf("statuses %v: wing = %q, want %q", tc.statuses, wing, tc.want)
+		}
+	}
+
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	di.geom = notchGeometry{HasNotch: true, NotchX: 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	di.onRunStart(islandRunInfo{Gen: 1, Kind: islandRunText, WingTag: "译中", Title: "x"})
+	di.setHovered(true)
+	di.onRunProgress(islandRunInfo{
+		Gen: 1, Kind: islandRunParallel, WingTag: "2路", FloatingTitle: "并行", Title: "对照",
+		Branches: []stepView{
+			{id: "b1", name: "甲路", status: "error", errText: "请求超时"},
+			{id: "b2", name: "乙路", status: "skipped"},
+		},
+	})
+	tt := ui.NewTester(di.view, float32(di.layout.WinBounds.Width), float32(di.layout.WinBounds.Height))
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	if !tt.HasText("请求超时") {
+		t.Errorf("failed branch must show its error, got %q", tt.Texts())
+	}
+	zh := locales.In("zh-Hans")
+	if !tt.HasText(zh.PanelStepSkippedShort()) {
+		t.Errorf("skipped branch must be marked, got %q", tt.Texts())
+	}
+	if tt.HasText(zh.IslandStreamingFallback()) {
+		t.Errorf("no branch should show the streaming fallback, got %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("static effects: %v", se)
+	}
+}
+
+// P2-3: opening the panel mid-run must unmount the pill content, not leave it
+// floating over the desktop while the pill background retracts.
+func TestDynamicIslandMidRunPanelOpenHidesContent(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	di.geom = notchGeometry{HasNotch: true, NotchX: 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	di.onRunStart(islandRunInfo{Gen: 1, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译"})
+
+	render := func() *ui.Tester {
+		tt := ui.NewTester(di.view, float32(di.layout.WinBounds.Width), float32(di.layout.WinBounds.Height))
+		t.Cleanup(func() { tt.SetLocale("") })
+		tt.SetLocale("")
+		tt.SetLocale("zh-Hans")
+		tt.Frame()
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("untracked: %v", u)
+		}
+		if se := tt.StaticEffects(); len(se) > 0 {
+			t.Errorf("static effects: %v", se)
+		}
+		return tt
+	}
+	if !di.showingSig.Peek() || !render().HasText("译中") {
+		t.Fatal("running island should show its content while on screen")
+	}
+	di.setPanelVisible(true)
+	if di.phase != islandRunning || di.showingSig.Peek() {
+		t.Fatalf("phase=%v showing=%v, want running + not showing", di.phase, di.showingSig.Peek())
+	}
+	if render().HasText("译中") {
+		t.Fatal("content must be unmounted once the pill is retracting")
+	}
+}
+
+// P2-4: the running poller follows the island to another display.
+func TestDynamicIslandConflictPollUpdatesDisplay(t *testing.T) {
+	r := newIslandRig(t)
+	disp1 := mygo.Display{ID: 1, Bounds: mygo.Rectangle{X: 0, Y: 0, Width: 1512, Height: 982}}
+	disp2 := mygo.Display{ID: 2, Bounds: mygo.Rectangle{X: 1512, Y: 0, Width: 1512, Height: 982}}
+	geom1 := notchGeometry{HasNotch: true, NotchX: 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	geom2 := notchGeometry{HasNotch: true, NotchX: 1512 + 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	r.di.queryTopWinsFn = func() []topWindowInfo {
+		return []topWindowInfo{{PID: 800, BundleID: "com.henrikruscon.Alcove", OwnerName: "Alcove", Layer: 25, Alpha: 1, X: 1512 + 606, Y: 0, Width: 300, Height: 38}}
+	}
+	r.startRun(1)
+	r.do(func() { r.di.startConflictPoll(disp1, geom1) })
+	time.Sleep(60 * time.Millisecond)
+	var occupied bool
+	r.do(func() { occupied = r.di.conflict.Occupied })
+	if occupied {
+		t.Fatal("no notch app sits on display 1")
+	}
+	r.do(func() { r.di.startConflictPoll(disp2, geom2) })
+	waitFor(t, "conflict on display 2", func() bool {
+		var o bool
+		r.do(func() { o = r.di.conflict.Occupied })
+		return o
+	})
+}
+
+func TestDynamicIslandCopyGenAndDismissTransientImmediate(t *testing.T) {
+	t.Run("copy flash is not cleared early by a stale timer", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(r.di.copyDone)
+		time.Sleep(250 * time.Millisecond)
+		r.do(r.di.copyDone)
+		time.Sleep(250 * time.Millisecond) // past the first deadline (400ms)
+		var copied bool
+		r.do(func() { copied = r.di.copiedSig.Peek() })
+		if !copied {
+			t.Fatal("first copy timer cleared the second copy's flash early")
+		}
+		waitFor(t, "copy flash to clear", func() bool {
+			var c bool
+			r.do(func() { c = r.di.copiedSig.Peek() })
+			return !c
+		})
+	})
+	t.Run("done card hides synchronously", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(r.di.dismissTransient)
+		v, regionNil, _ := r.host.snapshot()
+		var retracting bool
+		r.do(func() { retracting = r.di.retracting })
+		if v || !regionNil || retracting {
+			t.Fatalf("visible=%v regionNil=%v retracting=%v, want hidden/true/false", v, regionNil, retracting)
+		}
+	})
+	t.Run("mid retract flushes synchronously", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(r.di.dismiss)
+		var retracting bool
+		r.do(func() { retracting = r.di.retracting })
+		if !retracting {
+			t.Fatal("dismiss should start a retract")
+		}
+		r.do(r.di.dismissTransient)
+		v, regionNil, _ := r.host.snapshot()
+		r.do(func() { retracting = r.di.retracting })
+		if v || !regionNil || retracting {
+			t.Fatalf("visible=%v regionNil=%v retracting=%v, want hidden/true/false", v, regionNil, retracting)
+		}
+	})
 }
