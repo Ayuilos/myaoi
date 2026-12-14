@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -537,6 +539,8 @@ func newIslandRig(t *testing.T) *islandRig {
 	di.hoverLeaveDelay = 15 * time.Millisecond
 	di.copiedFlashDur = 400 * time.Millisecond
 	di.conflictPollFreq = 10 * time.Millisecond
+	di.cursorPointFn = func() mygo.Point { return mygo.Point{X: -1 << 20, Y: -1 << 20} }
+	di.queryTopWinsFn = func() []topWindowInfo { return nil }
 	r.di = di
 	t.Cleanup(func() { r.do(di.close) })
 	return r
@@ -642,10 +646,10 @@ func TestDynamicIslandRetractReentrantHide(t *testing.T) {
 
 // P1-2: callbacks that outlive close() are dropped, never run off-thread.
 func TestDynamicIslandOnUIDropsAfterClose(t *testing.T) {
-	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
-	di := newDynamicIsland(h.a)
-	di.supported = true
-	var ran atomic.Int64
+	r := newIslandRig(t)
+	r.startRun(1)
+	var closed bool // guarded by r.mu
+	var late atomic.Int64
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	for range 8 {
@@ -657,24 +661,57 @@ func TestDynamicIslandOnUIDropsAfterClose(t *testing.T) {
 				case <-stop:
 					return
 				default:
-					di.onUI(func() { ran.Add(1) })
+					r.di.onUI(func() {
+						if closed {
+							late.Add(1)
+						}
+					})
 				}
 			}
 		}()
 	}
 	time.Sleep(10 * time.Millisecond)
-	di.close()
+	r.do(func() {
+		r.di.winAtomic.Store(&mygo.Window{}) // close() must clear it
+		r.di.close()
+		closed = true
+	})
+	time.Sleep(20 * time.Millisecond)
 	close(stop)
 	wg.Wait()
-	before := ran.Load()
-	for range 100 {
-		di.onUI(func() { ran.Add(1) })
+	if n := late.Load(); n != 0 {
+		t.Fatalf("%d callbacks ran after close()", n)
 	}
-	if got := ran.Load(); got != before {
-		t.Fatalf("%d callbacks ran after close()", got-before)
-	}
-	if di.winAtomic.Load() != nil {
+	r.do(func() {
+		if r.di.phase != islandHidden {
+			t.Errorf("close() must reset the phase, got %v", r.di.phase)
+		}
+	})
+	if r.di.winAtomic.Load() != nil {
 		t.Fatal("winAtomic must be cleared by close()")
+	}
+	if !r.host.IsDestroyed() {
+		t.Fatal("close() must destroy the window")
+	}
+	// A late callback after shutdown must not resurrect the island.
+	r.host.mu.Lock()
+	showsBefore := r.host.showCalls
+	r.host.mu.Unlock()
+	r.do(func() {
+		r.di.setPanelVisible(false)
+		r.di.setCaptureActive(true)
+		r.di.setCaptureActive(false)
+		r.di.onRunStart(islandRunInfo{Gen: 9, Kind: islandRunText, WingTag: "译中", Title: "x"})
+		r.di.reconcile()
+		if r.di.phase != islandHidden || r.di.windowVisible {
+			t.Errorf("island came back after close(): phase=%v visible=%v", r.di.phase, r.di.windowVisible)
+		}
+	})
+	r.host.mu.Lock()
+	showsAfter := r.host.showCalls
+	r.host.mu.Unlock()
+	if showsAfter != showsBefore {
+		t.Fatal("a closed island must never show its window again")
 	}
 }
 
@@ -840,10 +877,16 @@ func TestDynamicIslandCopyGenAndDismissTransientImmediate(t *testing.T) {
 	t.Run("copy flash is not cleared early by a stale timer", func(t *testing.T) {
 		r := newIslandRig(t)
 		r.showDone(1)
-		r.do(r.di.copyDone)
-		time.Sleep(250 * time.Millisecond)
-		r.do(r.di.copyDone)
-		time.Sleep(250 * time.Millisecond) // past the first deadline (400ms)
+		r.do(func() {
+			r.di.copiedFlashDur = 40 * time.Millisecond
+			r.di.copyDone()
+		})
+		time.Sleep(20 * time.Millisecond)
+		r.do(func() {
+			r.di.copiedFlashDur = 800 * time.Millisecond
+			r.di.copyDone()
+		})
+		time.Sleep(60 * time.Millisecond) // past the stale 40ms deadline, far from the 800ms one
 		var copied bool
 		r.do(func() { copied = r.di.copiedSig.Peek() })
 		if !copied {
@@ -880,6 +923,306 @@ func TestDynamicIslandCopyGenAndDismissTransientImmediate(t *testing.T) {
 		r.do(func() { retracting = r.di.retracting })
 		if v || !regionNil || retracting {
 			t.Fatalf("visible=%v regionNil=%v retracting=%v, want hidden/true/false", v, regionNil, retracting)
+		}
+	})
+}
+
+// A screenshot freeze must never capture the island, running or finished.
+func TestDynamicIslandCaptureSuppressesRunningPill(t *testing.T) {
+	visible := func(r *islandRig) bool { v, _, _ := r.host.snapshot(); return v }
+	t.Run("panel hides during capture", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.do(func() { r.di.setPanelVisible(true) })
+		r.do(func() {
+			r.di.onRunStart(islandRunInfo{Gen: 1, Kind: islandRunText, WingTag: "译中", Title: "翻译"})
+		})
+		r.do(func() {
+			r.di.setCaptureActive(true)
+			r.di.setPanelVisible(false) // startCaptureWithKey -> a.hide()
+		})
+		_, regionNil, _ := r.host.snapshot()
+		var phase islandPhase
+		r.do(func() { phase = r.di.phase })
+		if visible(r) || !regionNil || phase != islandRunning {
+			t.Fatalf("visible=%v regionNil=%v phase=%v, want hidden/true/running", visible(r), regionNil, phase)
+		}
+		r.do(func() { r.di.setCaptureActive(false) })
+		if !visible(r) {
+			t.Fatal("running island must come back once the capture ends")
+		}
+	})
+	t.Run("running pill already on screen", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		if !visible(r) {
+			t.Fatal("running pill should be on screen")
+		}
+		r.do(func() { r.di.setCaptureActive(true) })
+		if _, regionNil, _ := r.host.snapshot(); visible(r) || !regionNil {
+			t.Fatalf("pill must vanish synchronously: visible=%v regionNil=%v", visible(r), regionNil)
+		}
+		r.do(func() { r.di.setCaptureActive(false) })
+		if !visible(r) {
+			t.Fatal("pill must return after the capture")
+		}
+	})
+	t.Run("done card", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.showDone(1)
+		r.do(func() { r.di.setCaptureActive(true) })
+		_, regionNil, _ := r.host.snapshot()
+		var phase islandPhase
+		r.do(func() { phase = r.di.phase })
+		if visible(r) || !regionNil || phase != islandHidden {
+			t.Fatalf("visible=%v regionNil=%v phase=%v, want hidden/true/hidden", visible(r), regionNil, phase)
+		}
+		r.do(func() { r.di.setCaptureActive(false) })
+		if visible(r) {
+			t.Fatal("a dismissed card must stay hidden")
+		}
+	})
+}
+
+// P2-2: a Done card finishing while a capture hides the island must not burn
+// down its countdown off screen.
+func TestDynamicIslandDoneDuringCaptureDefersCountdown(t *testing.T) {
+	t.Run("card shows with a fresh countdown after the capture", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		r.do(func() {
+			r.di.setCaptureActive(true)
+			r.di.onRunDone(1, "译文", time.Second)
+		})
+		var phase islandPhase
+		var started bool
+		var timerArmed bool
+		r.do(func() {
+			phase = r.di.phase
+			started = !r.di.countdownStart.IsZero()
+			timerArmed = r.di.countdownTimer != nil
+		})
+		if v, _, _ := r.host.snapshot(); v || phase != islandDone || started || timerArmed {
+			t.Fatalf("visible=%v phase=%v countdownStarted=%v timerArmed=%v, want hidden/done/false/false", v, phase, started, timerArmed)
+		}
+		r.do(func() { r.di.setCaptureActive(false) })
+		var remain time.Duration
+		r.do(func() {
+			phase = r.di.phase
+			started = !r.di.countdownStart.IsZero()
+			remain = r.di.countdownRemain
+		})
+		if v, _, _ := r.host.snapshot(); !v || phase != islandDone || !started || remain != islandDoneDuration {
+			t.Fatalf("visible=%v phase=%v countdownStarted=%v remain=%v, want visible/done/true/%v", v, phase, started, remain, islandDoneDuration)
+		}
+	})
+	t.Run("card is dropped when the panel opened first", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		r.do(func() {
+			r.di.setCaptureActive(true)
+			r.di.onRunDone(1, "译文", time.Second)
+			r.di.setPanelVisible(true)
+			r.di.setCaptureActive(false)
+		})
+		var phase islandPhase
+		r.do(func() { phase = r.di.phase })
+		time.Sleep(60 * time.Millisecond)
+		if v, _, _ := r.host.snapshot(); v || phase != islandHidden {
+			t.Fatalf("visible=%v phase=%v, want hidden/hidden", v, phase)
+		}
+	})
+	t.Run("overlapping capture and late hover-in preserve deferred card and countdown", func(t *testing.T) {
+		r := newIslandRig(t)
+		r.startRun(1)
+		r.do(func() {
+			r.di.setCaptureActive(true)
+			r.di.onRunDone(1, "译文", time.Second)
+			r.di.setCaptureActive(true) // idempotent across overlapping captures
+			r.di.setHovered(true)       // late hover-in while suppressed must be ignored
+		})
+		var phase islandPhase
+		var hovered bool
+		r.do(func() {
+			phase = r.di.phase
+			hovered = r.di.hovered
+		})
+		if phase != islandDone || hovered {
+			t.Fatalf("phase=%v hovered=%v, want done/false", phase, hovered)
+		}
+		r.do(func() { r.di.setCaptureActive(false) })
+		var started bool
+		r.do(func() {
+			phase = r.di.phase
+			started = !r.di.countdownStart.IsZero()
+		})
+		if v, _, _ := r.host.snapshot(); !v || phase != islandDone || !started {
+			t.Fatalf("visible=%v phase=%v started=%v, want visible/done/true", v, phase, started)
+		}
+	})
+}
+
+// captureIslandRig wires a real dynamicIsland (on a fake window) into the
+// harness app exactly like main.go does: hide/show drive setPanelVisible.
+type captureIslandRig struct {
+	h    *harness
+	di   *dynamicIsland
+	host *fakeIslandWindow
+}
+
+func newCaptureIslandRig(t *testing.T) *captureIslandRig {
+	t.Helper()
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	di.geom = notchGeometry{HasNotch: true, NotchX: 661, NotchWidth: 190, NotchHeight: 38, MenuBarHeight: 38}
+	host := &fakeIslandWindow{}
+	di.host = host
+	di.uiDispatchFn = func(fn func()) { h.a.panel.post(fn) }
+	di.retractSettleDelay = func(islandMorphAnim) time.Duration { return 20 * time.Millisecond }
+	di.cursorPointFn = func() mygo.Point { return mygo.Point{X: -1 << 20, Y: -1 << 20} }
+	di.queryTopWinsFn = func() []topWindowInfo { return nil }
+	h.a.island = di
+	hide, show := h.a.hide, h.a.show
+	h.a.hide = func() { hide(); di.setPanelVisible(false) }
+	h.a.show = func() { show(); di.setPanelVisible(true) }
+	t.Cleanup(di.close)
+	return &captureIslandRig{h: h, di: di, host: host}
+}
+
+func (c *captureIslandRig) startBackgroundRun() {
+	c.di.onRunStart(islandRunInfo{Gen: 1, Kind: islandRunText, WingTag: "译中", Title: "翻译"})
+}
+
+func (c *captureIslandRig) waitCaptureOver() {
+	c.h.t.Helper()
+	c.h.settle(func() bool { return !c.di.captureActive })
+}
+
+// startCaptureWithKey and the island: every way a capture can end must hand
+// the island back, and a superseded capture must touch nothing.
+func TestStartCaptureWithIslandIntegration(t *testing.T) {
+	type outcome struct {
+		img []byte
+		err error
+	}
+	blockUntil := func(release <-chan outcome) func(context.Context) ([]byte, error) {
+		return func(ctx context.Context) ([]byte, error) {
+			select {
+			case o := <-release:
+				return o.img, o.err
+			case <-ctx.Done():
+				return nil, errors.New("signal: killed")
+			}
+		}
+	}
+
+	t.Run("cancel with the panel closed hides then restores the running pill", func(t *testing.T) {
+		c := newCaptureIslandRig(t)
+		c.startBackgroundRun()
+		release := make(chan outcome, 1)
+		c.h.desk.capFn = blockUntil(release)
+		c.h.a.startCapture()
+		if v, _, _ := c.host.snapshot(); v || !c.di.captureActive || c.di.phase != islandRunning {
+			t.Fatalf("pill must be hidden during the capture: visible=%v active=%v phase=%v", v, c.di.captureActive, c.di.phase)
+		}
+		release <- outcome{err: errCaptureCanceled}
+		c.waitCaptureOver()
+		if v, _, _ := c.host.snapshot(); !v {
+			t.Fatal("running pill must return after a cancelled capture")
+		}
+		if c.h.shown != 0 {
+			t.Fatalf("panel was shown %d times for a cancelled background capture", c.h.shown)
+		}
+	})
+
+	t.Run("cancel with the panel open brings the panel back", func(t *testing.T) {
+		c := newCaptureIslandRig(t)
+		c.h.visible = true
+		c.di.panelVisible = true
+		c.startBackgroundRun()
+		release := make(chan outcome, 1)
+		c.h.desk.capFn = blockUntil(release)
+		c.h.a.startCapture()
+		release <- outcome{err: errCaptureCanceled}
+		c.waitCaptureOver()
+		if c.h.shown != 1 || !c.h.visible {
+			t.Fatalf("shown=%d visible=%v, want the panel back", c.h.shown, c.h.visible)
+		}
+		if v, _, _ := c.host.snapshot(); v {
+			t.Fatal("island must stay hidden while the panel is open")
+		}
+	})
+
+	t.Run("capture error and empty image show the panel", func(t *testing.T) {
+		for name, o := range map[string]outcome{
+			"error": {err: errors.New("boom")},
+			"empty": {},
+		} {
+			t.Run(name, func(t *testing.T) {
+				c := newCaptureIslandRig(t)
+				c.startBackgroundRun()
+				release := make(chan outcome, 1)
+				c.h.desk.capFn = blockUntil(release)
+				c.h.a.startCapture()
+				release <- o
+				c.waitCaptureOver()
+				if c.h.shown != 1 || c.h.a.panel.err.Peek() == "" {
+					t.Fatalf("shown=%d err=%q, want panel + error", c.h.shown, c.h.a.panel.err.Peek())
+				}
+			})
+		}
+	})
+
+	t.Run("success runs the OCR flow", func(t *testing.T) {
+		c := newCaptureIslandRig(t)
+		c.h.desk.ocr = "Local-first tools"
+		release := make(chan outcome, 1)
+		c.h.desk.capFn = blockUntil(release)
+		c.h.a.startCapture()
+		release <- outcome{img: []byte("png")}
+		c.waitCaptureOver()
+		c.h.settle(func() bool { return c.h.a.panel.input.Peek() != "" && !c.h.a.panel.busy.Peek() })
+		if c.h.shown == 0 {
+			t.Fatal("panel must show the capture result")
+		}
+	})
+
+	t.Run("overlapping captures: the superseded one touches nothing", func(t *testing.T) {
+		c := newCaptureIslandRig(t)
+		c.h.desk.ocr = "Local-first tools"
+		c.h.visible = true // capture 1 starts from the open panel and sleeps 140ms
+		var calls atomic.Int64
+		release := make(chan outcome, 1)
+		inner := blockUntil(release)
+		c.h.desk.capFn = func(ctx context.Context) ([]byte, error) {
+			calls.Add(1)
+			return inner(ctx)
+		}
+		c.h.a.startCapture() // capture 1
+		hudHiddenBefore := c.h.hudHidden
+		c.h.a.startCapture() // capture 2 supersedes it before the 140ms are over
+		deadline := time.Now().Add(400 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			c.h.tt.Frame()
+			sleepBrief()
+		}
+		if n := calls.Load(); n != 1 {
+			t.Fatalf("captureRegion called %d times, want only capture 2's call", n)
+		}
+		c.h.mu.Lock()
+		hudHidden := c.h.hudHidden
+		c.h.mu.Unlock()
+		if c.h.shown != 0 || c.h.a.panel.err.Peek() != "" || hudHidden != hudHiddenBefore {
+			t.Fatalf("superseded capture touched the UI: shown=%d err=%q hudHidden=%d->%d", c.h.shown, c.h.a.panel.err.Peek(), hudHiddenBefore, hudHidden)
+		}
+		if !c.di.captureActive {
+			t.Fatal("capture 2 is still running; the island must stay hidden")
+		}
+		release <- outcome{img: []byte("png")}
+		c.waitCaptureOver()
+		c.h.settle(func() bool { return c.h.a.panel.input.Peek() != "" && !c.h.a.panel.busy.Peek() })
+		if c.h.a.panel.err.Peek() != "" {
+			t.Fatalf("capture 2 failed: %q", c.h.a.panel.err.Peek())
 		}
 	})
 }

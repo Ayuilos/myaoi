@@ -86,6 +86,7 @@ type app struct {
 	quitting           bool
 	stopMouse            func()
 	captureCancel        context.CancelFunc
+	captureGen           uint64
 	summonMu             sync.Mutex
 	summonGen            uint64
 	summonActive         bool
@@ -785,11 +786,29 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.captureCancel = cancel
+	a.captureGen++
+	capGen := a.captureGen
+	// Keep the Dynamic Island off screen for the whole capture so neither a
+	// finished card nor a running pill is baked into the frozen screenshot.
+	if a.island != nil {
+		a.island.setCaptureActive(true)
+	}
+	endCapture := func() {
+		if a.captureGen == capGen && a.island != nil {
+			a.island.setCaptureActive(false)
+		}
+	}
+	// captureCurrent reports, on the UI thread, whether this capture is still
+	// the live one: a newer capture, quitting or a destroyed panel window turn
+	// every late callback of this one into a no-op.
+	captureCurrent := func() bool {
+		if a.captureGen != capGen || a.quitting {
+			return false
+		}
+		return a.panelWin == nil || !a.panelWin.IsDestroyed()
+	}
 	wasVisible := a.visible()
 	a.hide()
-	if a.island != nil {
-		a.island.dismissTransient()
-	}
 
 	useEphemeral := slotID == ephemeralSlotID
 	resolveSlot := func() (core.PanelSlot, string, bool) {
@@ -822,39 +841,61 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 		if a.showCaptureHUD != nil {
 			a.showCaptureHUD(resolvedFlow.ID, hudFlows)
 		}
+	} else if a.hideCaptureHUD != nil {
+		a.hideCaptureHUD()
 	}
 
 	go func() {
-		if wasVisible {
-			// Let the panel finish hiding before freezing or capturing the screen.
-			time.Sleep(140 * time.Millisecond)
-		}
 		var (
 			img          []byte
 			chosenFlowID = resolvedFlow.ID
 			err          error
 		)
-		if useFreezeOverlay && a.captureOverlay != nil {
-			img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, hudFlows)
-			if errors.Is(err, errFreezeCaptureUnavailable) && ctx.Err() == nil {
-				if a.showCaptureHUD != nil {
-					a.onPanel(func() { a.showCaptureHUD(resolvedFlow.ID, hudFlows) })
+		if wasVisible {
+			// Let the panel finish hiding before freezing or capturing the
+			// screen; a newer capture or quit wakes this up at once.
+			timer := time.NewTimer(140 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				err = errCaptureCanceled
+			case <-timer.C:
+			}
+		}
+		if err == nil && ctx.Err() != nil {
+			err = errCaptureCanceled
+		}
+		if err == nil {
+			if useFreezeOverlay && a.captureOverlay != nil {
+				img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, hudFlows)
+				if errors.Is(err, errFreezeCaptureUnavailable) && ctx.Err() == nil {
+					if a.showCaptureHUD != nil {
+						a.onPanel(func() {
+							if !captureCurrent() {
+								return
+							}
+							a.showCaptureHUD(resolvedFlow.ID, hudFlows)
+						})
+					}
+					chosenFlowID = resolvedFlow.ID
+					img, err = a.desk.captureRegion(ctx)
 				}
-				chosenFlowID = resolvedFlow.ID
+			} else {
 				img, err = a.desk.captureRegion(ctx)
 			}
-		} else {
-			img, err = a.desk.captureRegion(ctx)
 		}
 		if chosenFlowID == "" {
 			chosenFlowID = resolvedFlow.ID
 		}
 		if err != nil {
 			a.onPanel(func() {
+				if !captureCurrent() {
+					return
+				}
 				if a.hideCaptureHUD != nil {
 					a.hideCaptureHUD()
 				}
-				if err != errCaptureCanceled {
+				if !errors.Is(err, errCaptureCanceled) && ctx.Err() == nil {
 					_, targetID, ephemeral := resolveSlot()
 					if ephemeral {
 						a.panel.enterEphemeral(chosenFlowID, shortcutKeys)
@@ -866,11 +907,15 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 				} else if wasVisible {
 					a.show()
 				}
+				endCapture()
 			})
 			return
 		}
 		if len(img) == 0 {
 			a.onPanel(func() {
+				if !captureCurrent() {
+					return
+				}
 				if a.hideCaptureHUD != nil {
 					a.hideCaptureHUD()
 				}
@@ -882,10 +927,14 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 				}
 				a.panel.err.Set(localizeCoreError(core.ErrEmptyOCR))
 				a.show()
+				endCapture()
 			})
 			return
 		}
 		a.onPanel(func() {
+			if !captureCurrent() {
+				return
+			}
 			if a.hideCaptureHUD != nil {
 				a.hideCaptureHUD()
 			}
@@ -905,6 +954,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 			}
 			a.panel.saveActiveSession()
 			a.show()
+			endCapture()
 			a.runCaptureFlowForSlot(targetID, chosenFlowID, img)
 		})
 	}()
@@ -1240,7 +1290,13 @@ func main() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.quitting = true
 		a.cancelLocaleJob()
+		if a.captureCancel != nil {
+			a.captureCancel()
+			a.captureCancel = nil
+		}
+		a.captureGen++
 		if a.captureHUD != nil {
 			a.captureHUD.hide()
 		}

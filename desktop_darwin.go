@@ -345,6 +345,9 @@ func (macDesktop) captureRegion(ctx context.Context) ([]byte, error) {
 	// -i lets the user drag an area (Space for a window, Esc to cancel),
 	// -x keeps quiet, -o leaves out the shadow of a window.
 	if err := exec.CommandContext(ctx, "/usr/sbin/screencapture", "-i", "-x", "-o", "-t", "png", path).Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, errCaptureCanceled
+		}
 		return nil, err
 	}
 	data, err := os.ReadFile(path)

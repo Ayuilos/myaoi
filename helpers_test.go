@@ -129,6 +129,7 @@ type fakeDesktop struct {
 	pasted  []string
 	capture []byte
 	capErr  error
+	capFn   func(context.Context) ([]byte, error)
 	ocr       string
 	ocrErr    error
 	untrusted bool
@@ -215,7 +216,10 @@ func (d *fakeDesktop) trusted() bool {
 	defer d.mu.Unlock()
 	return !d.untrusted
 }
-func (d *fakeDesktop) captureRegion(context.Context) ([]byte, error) {
+func (d *fakeDesktop) captureRegion(ctx context.Context) ([]byte, error) {
+	if d.capFn != nil {
+		return d.capFn(ctx)
+	}
 	return d.capture, d.capErr
 }
 func (d *fakeDesktop) recognizeText(context.Context, []byte) (string, error) {

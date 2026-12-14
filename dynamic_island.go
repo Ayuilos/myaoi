@@ -450,6 +450,7 @@ type dynamicIsland struct {
 	conflict      notchConflict
 	layout        islandLayout
 	windowVisible bool
+	captureActive bool
 	epoch         time.Time
 
 	// Spring morph state (see transitionTo / retract).
@@ -514,8 +515,15 @@ func newDynamicIsland(a *app) *dynamicIsland {
 		nowFn:           time.Now,
 		queryGeometryFn: displayNotchGeometry,
 		queryTopWinsFn:  listTopWindows,
-		cursorPointFn:   mygo.Screen.CursorScreenPoint,
-		epoch:           now,
+		cursorPointFn: func() mygo.Point {
+			// Without a native panel window the toolkit loop may not run; asking it
+			// for the pointer would block forever.
+			if a == nil || a.panelWin == nil {
+				return mygo.Point{X: -1 << 20, Y: -1 << 20}
+			}
+			return mygo.Screen.CursorScreenPoint()
+		},
+		epoch: now,
 
 		showingSig:        ui.NewSignal(false),
 		phaseSig:          ui.NewSignal(islandHidden),
@@ -567,7 +575,11 @@ func (di *dynamicIsland) onUI(fn func()) {
 		return
 	}
 	if dispatch := di.uiDispatchFn; dispatch != nil {
-		dispatch(fn)
+		dispatch(func() {
+			if !di.closed.Load() {
+				fn()
+			}
+		})
 		return
 	}
 	if w := di.winAtomic.Load(); w != nil && !w.IsDestroyed() {
@@ -596,7 +608,7 @@ func (di *dynamicIsland) onUI(fn func()) {
 }
 
 func (di *dynamicIsland) shouldBeVisible() bool {
-	if !di.supported || di.mode == core.DynamicIslandModeOff {
+	if di.closed.Load() || !di.supported || di.mode == core.DynamicIslandModeOff || di.captureActive {
 		return false
 	}
 	switch di.phase {
@@ -668,7 +680,42 @@ func (di *dynamicIsland) dismissTransient() {
 	}
 }
 
+// setCaptureActive suppresses the island while a screenshot capture is
+// freezing or selecting on screen, hiding transient cards and a running pill
+// immediately so nothing is baked into the screenshot.
+func (di *dynamicIsland) setCaptureActive(active bool) {
+	if di.closed.Load() {
+		return
+	}
+	if active {
+		if di.captureActive {
+			return
+		}
+		di.captureActive = true
+		di.dismissTransient()
+		di.stopConflictPoll()
+		di.stopHoverLeaveTimer()
+		di.hovered = false
+		di.hideWindowImmediate()
+		return
+	}
+	if !di.captureActive {
+		return
+	}
+	di.captureActive = false
+	if (di.phase == islandDone || di.phase == islandError) && !di.hovered && di.countdownStart.IsZero() {
+		di.resumeCountdown()
+		if di.phase == islandHidden {
+			return // the countdown had already run out
+		}
+	}
+	di.reconcile()
+}
+
 func (di *dynamicIsland) onRunStart(info islandRunInfo) {
+	if di.closed.Load() {
+		return
+	}
 	di.stopTimers()
 	di.runGen = info.Gen
 	di.phase = islandRunning
@@ -753,6 +800,9 @@ func (di *dynamicIsland) onRunStopped(gen int) {
 }
 
 func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Duration) {
+	if di.closed.Load() {
+		return
+	}
 	if gen != di.runGen {
 		return
 	}
@@ -778,6 +828,9 @@ func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Durat
 }
 
 func (di *dynamicIsland) onRunError(gen int, errText string, elapsed time.Duration) {
+	if di.closed.Load() {
+		return
+	}
 	if gen != di.runGen {
 		return
 	}
@@ -812,7 +865,7 @@ func (di *dynamicIsland) setHovered(in bool) {
 	di.stopHoverLeaveTimer()
 	gen := di.hoverGen
 	if in {
-		if di.hovered {
+		if di.hovered || !di.shouldBeVisible() {
 			return
 		}
 		di.hovered = true
@@ -874,12 +927,18 @@ func (di *dynamicIsland) startCountdown(dur time.Duration, isError bool) {
 	di.stopCountdownTimers()
 	di.countdownTotal = dur
 	di.countdownRemain = dur
-	di.countdownStart = di.now()
-	di.pausedSig.Set(di.hovered)
-	di.updateCountdownSignals(isError)
-	if !di.hovered {
-		di.armCountdownTimers(dur, isError)
+	if di.hovered || di.captureActive {
+		// Not on screen (or held by the pointer): the countdown starts when
+		// the card is actually visible and free to retract.
+		di.countdownStart = time.Time{}
+		di.pausedSig.Set(di.hovered)
+		di.updateCountdownSignals(isError)
+		return
 	}
+	di.countdownStart = di.now()
+	di.pausedSig.Set(false)
+	di.updateCountdownSignals(isError)
+	di.armCountdownTimers(dur, isError)
 }
 
 func (di *dynamicIsland) pauseCountdown() {
@@ -1084,6 +1143,10 @@ func (di *dynamicIsland) close() {
 	di.cancelSettle()
 	di.stopConflictPoll()
 	di.retracting = false
+	di.phase = islandHidden
+	di.hovered = false
+	di.captureActive = false
+	di.phaseSig.Set(islandHidden)
 	di.showingSig.Set(false)
 	if di.host != nil && !di.host.IsDestroyed() {
 		di.setInputRect(nil)
@@ -1100,7 +1163,7 @@ func (di *dynamicIsland) ensureWindow(bounds mygo.Rectangle) {
 	if di.host != nil && !di.host.IsDestroyed() {
 		return
 	}
-	if di.a == nil || di.a.panelWin == nil || !di.supported {
+	if di.closed.Load() || di.a == nil || di.a.panelWin == nil || di.a.panelWin.IsDestroyed() || !di.supported {
 		return
 	}
 	win := mygo.NewWindow(mygo.WindowOptions{
@@ -1304,6 +1367,9 @@ func (di *dynamicIsland) hideWindowImmediate() {
 }
 
 func (di *dynamicIsland) reconcile() {
+	if di.closed.Load() {
+		return
+	}
 	if !di.shouldBeVisible() {
 		di.stopConflictPoll()
 		di.hideWindow()
