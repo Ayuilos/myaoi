@@ -3,6 +3,17 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.2.11] - 2026-12-14
+
+### Added
+- **Dynamic Island (macOS & Windows)**: Translations, rewrites, screenshot OCR and pipelines keep running in the background when the panel hides, and a native Dynamic Island now shows their live progress. On macOS it fuses into the camera notch (pure-black capsule with a silk-light progress rail under the notch and notch-straddling wings when expanded) and automatically yields 8pt below third-party notch utilities (Alcove, Boring Notch, NotchNook, DynamicLake, MediaMate, Atoll…) without extra permissions; non-notched displays use a standalone capsule. On Windows it is a floating, non-activating top-center capsule below any top taskbar. Hover expands live preview and step/branch progress with Open/Stop actions; completion auto-expands for 4s (errors 5s) with hover-pause countdown and 1-click Copy. Configure it in Settings › Appearance & Language › Dynamic Island (`Auto-Yield` / `Floating` / `Notch Only` / `Off` on macOS, plus an optional "Also show while panel is open").
+
+### Improved & Fixed
+- **Flicker-free expand/collapse**: The island keeps one fixed window envelope per display state and uses native input regions for click pass-through, so expanding and collapsing never resizes the window.
+- **Island lifecycle hardening**: Fixed a retract race that could leave the island window stuck on screen, made timer callbacks safe against shutdown, re-checked hover leave near the pill edge, surfaced failed and skipped steps and parallel branches in the island, and hid the island instantly before a screenshot freeze.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.12` to `v1.0.0-beta.13`.
+- **Docs**: Added the Dynamic Island to the Kaki feature Bento poster, README and `llms.txt`.
+
 ## [0.2.10] - 2026-12-13
 
 ### Improved & Fixed
