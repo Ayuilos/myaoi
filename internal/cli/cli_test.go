@@ -151,9 +151,39 @@ func TestCLIEndToEndCommands(t *testing.T) {
 		t.Fatalf("flow delete (%d): out=%q err=%q", code, out, errOut)
 	}
 
-	// Unreachable socket returns friendly error with exit code 1.
+	// flow run --file <draft.json> dry-run from stdin without saving
+	draftFile := filepath.Join(t.TempDir(), "draft.json")
+	draftJSON := `{"id":"custom.inline_trim","name":"试跑去空白","description":"inline","input":"text","enabled":true,"stages":[{"id":"s1","steps":[{"id":"t","name":"去空白","block":"transform","config":{"op":"trim"}}]}]}`
+	if err := os.WriteFile(draftFile, []byte(draftJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = run("  inline hello  ", "cli", "flow", "run", "--socket", sock, "--file", draftFile, "--json")
+	if code != 0 {
+		t.Fatalf("flow run --file (%d): out=%q err=%q", code, out, errOut)
+	}
+	var inlineRes ipc.FlowResultJSON
+	if err := json.Unmarshal([]byte(out), &inlineRes); err != nil || inlineRes.FinalText != "inline hello" {
+		t.Fatalf("inline flow run json=%q err=%v", out, err)
+	}
+	// Dry-run must not persist into flow list.
+	code, out, errOut = run("", "cli", "flow", "list", "--socket", sock)
+	if code != 0 || strings.Contains(out, "custom.inline_trim") {
+		t.Fatalf("inline dry-run should not save flow: out=%q err=%q", out, errOut)
+	}
+	// Inline flow with elevated command block must be rejected.
+	badFile := filepath.Join(t.TempDir(), "bad.json")
+	badJSON := `{"id":"custom.bad_cmd","name":"bad","input":"text","enabled":true,"stages":[{"id":"s1","steps":[{"id":"c","block":"command","config":{"program":"id"}}]}]}`
+	if err := os.WriteFile(badFile, []byte(badJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut = run("hi", "cli", "flow", "run", "--socket", sock, "--file", badFile)
+	if code != 1 || errOut == "" {
+		t.Fatalf("expected elevated inline flow to fail with exit 1, got code=%d err=%q", code, errOut)
+	}
+
+	// Unreachable socket returns friendly error with exit code 1 and Settings › Advanced hint.
 	code, _, errOut = run("", "cli", "status", "--socket", "/tmp/myaoi-missing-cli.sock")
-	if code != 1 || !strings.Contains(errOut, "无法连接到运行中的喵译") {
+	if code != 1 || !strings.Contains(errOut, "无法连接到运行中的喵译") || !strings.Contains(errOut, "设置 › 高级 › 外部 CLI / Agent 集成") {
 		t.Errorf("offline error (%d): %q", code, errOut)
 	}
 }

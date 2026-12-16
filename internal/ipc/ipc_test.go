@@ -230,10 +230,84 @@ func TestIPCConcurrencyThrottle(t *testing.T) {
 		t.Errorf("peak concurrent LLM calls = %d, want <= %d", peak, defaultMaxConcurrentLLM)
 	}
 
-	// Unreachable socket yields ErrNotRunning.
+	// Unreachable socket yields ErrNotRunning with updated Settings › Advanced hint.
 	dead := NewClient("/tmp/myaoi-nonexistent-test-999.sock")
-	if _, err := dead.Status(context.Background()); !errors.Is(err, ErrNotRunning) {
-		t.Errorf("dead socket err = %v, want ErrNotRunning", err)
+	if _, err := dead.Status(context.Background()); !errors.Is(err, ErrNotRunning) || !strings.Contains(err.Error(), "设置 › 高级 › 外部 CLI / Agent 集成") {
+		t.Errorf("dead socket err = %v, want ErrNotRunning mentioning 设置 › 高级 › 外部 CLI / Agent 集成", err)
+	}
+}
+
+func TestIPCOCRAndDraftFlowRecordExternalHistory(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "myaoi-ipc-hist-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{
+		{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Model: "test-model"},
+	}
+	cfg.TextProvider = "openai"
+	cfg.OCRProvider = "openai"
+	cfg.TemplateProvider = "openai"
+	cfg.OCREngine = core.OCRAI
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = []string{"openai"}
+
+	secrets := &memSecretStore{m: map[string][]byte{
+		"provider.openai": []byte("sk-super-secret-value-9999"),
+	}}
+	k, err := core.NewWithConfig(cfg, core.Options{
+		DataDir: dir,
+		Secrets: secrets,
+		Stream: func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+			if strings.Contains(r.System, "Available safe blocks:") {
+				onDelta(`{"id":"custom.ext_draft","name":"外部草稿","description":"desc","input":"text","enabled":true,"stages":[{"id":"s1","steps":[{"id":"t","name":"去空白","block":"transform","config":{"op":"trim"}}]}]}`)
+				return nil
+			}
+			onDelta("ai-ocr-text")
+			return nil
+		},
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "sys-ocr-text", nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(dir, "myaoi.sock")
+	srv := NewServer(k, sock)
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	cli := NewClient(sock)
+
+	// 1. AI OCR via IPC must record HistoryKindExternal + OriginExternal.
+	if text, err := cli.RecognizeImage(context.Background(), []byte("png")); err != nil || text != "ai-ocr-text" {
+		t.Fatalf("AI RecognizeImage = (%q, %v)", text, err)
+	}
+	// 2. System OCR via IPC (authorized OCRProvider path) must also record HistoryKindExternal.
+	if err := k.SetOCREngine(core.OCRSystem); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := cli.RecognizeImage(context.Background(), []byte("png")); err != nil || text != "sys-ocr-text" {
+		t.Fatalf("System RecognizeImage = (%q, %v)", text, err)
+	}
+	// 3. DraftFlow via IPC must record HistoryKindExternal + OriginExternal.
+	if draft, err := cli.DraftFlow(context.Background(), "去空白", nil); err != nil || draft.ID != "custom.ext_draft" {
+		t.Fatalf("DraftFlow = (%+v, %v)", draft, err)
+	}
+
+	entries := k.ListHistory(core.HistoryQuery{})
+	if len(entries) != 3 {
+		t.Fatalf("history len = %d, want 3: %+v", len(entries), entries)
+	}
+	for _, e := range entries {
+		if e.Kind != core.HistoryKindExternal || e.Source.Origin != core.OriginExternal {
+			t.Errorf("history entry %q (%s): Kind=%q Origin=%q, want external/external", e.Title, e.ID, e.Kind, e.Source.Origin)
+		}
 	}
 }
 

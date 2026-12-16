@@ -130,9 +130,30 @@ func ParseFlowDraft(reply string) (Flow, error) {
 // DraftFlow asks the template-writing provider to create or revise a flow.
 // current is included as JSON for incremental multi-turn editing.
 func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, error) {
+	return c.DraftFlowWithSource(ctx, ask, current, SourceContext{AppName: "设置", Origin: "system"})
+}
+
+// DraftFlowWithSource asks the template-writing provider to create or revise a
+// flow while recording the caller's SourceContext (tagging OriginExternal
+// requests as HistoryKindExternal).
+func (c *Core) DraftFlowWithSource(ctx context.Context, ask string, current *Flow, source SourceContext) (Flow, error) {
 	ask = strings.TrimSpace(ask)
 	if ask == "" {
 		return Flow{}, errors.New("先描述一下流水线要做什么")
+	}
+	if source.Origin == "" {
+		source.Origin = "system"
+	}
+	if strings.TrimSpace(source.AppName) == "" {
+		if source.Origin == OriginExternal {
+			source.AppName = "CLI / MCP"
+		} else {
+			source.AppName = "设置"
+		}
+	}
+	kind := HistoryKindSystem
+	if source.Origin == OriginExternal {
+		kind = HistoryKindExternal
 	}
 	cfg := c.store.Snapshot().Config
 	user := ask
@@ -151,12 +172,12 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 	sysPrompt := FlowComposerPrompt(c.registry.Blocks())
 	result, err := c.engine.runWithProvider(ctx, p, "", sysPrompt, user, nil, "流水线草稿", nil)
 	if err != nil {
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
+		c.recordDirectCall(cfg, kind, "AI 生成流水线草稿", "", "", source, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
 		return Flow{}, err
 	}
 	draft, err := ParseFlowDraft(result.Text)
 	if err != nil {
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
+		c.recordDirectCall(cfg, kind, "AI 生成流水线草稿", "", "", source, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), err)
 		return Flow{}, err
 	}
 	if strings.HasPrefix(draft.ID, "builtin.") {
@@ -168,9 +189,9 @@ func (c *Core) DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, 
 	}
 	if err := ValidateFlow(c.registry, draft, false); err != nil {
 		verr := fmt.Errorf("AI 草稿未通过静态校验：%w", err)
-		c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", "", "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), verr)
+		c.recordDirectCall(cfg, kind, "AI 生成流水线草稿", "", "", source, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), verr)
 		return Flow{}, verr
 	}
-	c.recordDirectCall(cfg, HistoryKindSystem, "AI 生成流水线草稿", draft.ID, "", SourceContext{AppName: "设置", Origin: "system"}, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), nil)
+	c.recordDirectCall(cfg, kind, "AI 生成流水线草稿", draft.ID, "", source, p, "draft", "流水线草稿", ask, sysPrompt, result.Text, nil, false, time.Since(start), nil)
 	return draft, nil
 }

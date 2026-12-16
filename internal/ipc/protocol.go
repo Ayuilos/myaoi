@@ -55,7 +55,8 @@ type RewriteReq struct {
 }
 
 type OCRReq struct {
-	ImageBase64 string `json:"imageBase64"`
+	ImageBase64 string             `json:"imageBase64"`
+	Source      core.SourceContext `json:"source,omitempty"`
 }
 
 type OCRResp struct {
@@ -72,8 +73,9 @@ type RunFlowReq struct {
 }
 
 type DraftFlowReq struct {
-	Ask     string     `json:"ask"`
-	Current *core.Flow `json:"current,omitempty"`
+	Ask     string             `json:"ask"`
+	Current *core.Flow         `json:"current,omitempty"`
+	Source  core.SourceContext `json:"source,omitempty"`
 }
 
 type ErrorResponse struct {

@@ -87,7 +87,7 @@ func printHelp(w io.Writer) {
   myaoi cli rewrite [--style index | --instruction text] [--provider id] [--json] [text|-]
   myaoi cli ocr [--json] <image.png>
   myaoi cli flow list [--json]
-  myaoi cli flow run <flow-id> [--to lang] [--image png] [--stream] [--json] [text|-]
+  myaoi cli flow run (<flow-id> | --file <flow.json|->) [--to lang] [--image png] [--stream] [--json] [text|-]
   myaoi cli flow draft [--from id|file.json] [--save] [--json] <自然语言描述>
   myaoi cli flow validate [file.json|-]
   myaoi cli flow save [file.json|-]
@@ -365,16 +365,12 @@ func cmdFlowRun(ctx context.Context, args []string, stdin io.Reader, stdout, std
 	fs, sock, asJSON := newFlagSet("flow run", stderr)
 	to := fs.String("to", "", "目标语言")
 	imagePath := fs.String("image", "", "输入图片路径（PNG）")
+	flowFile := fs.String("file", "", "直接试跑未保存的流水线 JSON 文件（或 - 从标准输入读取）")
 	stream := fs.Bool("stream", false, "流式输出事件")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
 	pos := fs.Args()
-	if len(pos) < 1 {
-		return errors.New("请指定流水线 ID：myaoi cli flow run <flow-id> [text|-]")
-	}
-	flowID := pos[0]
-	text := ""
 	var imgB64 string
 	if *imagePath != "" {
 		png, err := os.ReadFile(*imagePath)
@@ -383,22 +379,68 @@ func cmdFlowRun(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		}
 		imgB64 = base64.StdEncoding.EncodeToString(png)
 	}
-	if len(pos) > 1 {
-		t, err := readTextArgOrStdin(pos[1:], stdin)
+
+	var (
+		flowID     string
+		inlineFlow *core.Flow
+		text       string
+	)
+	if file := strings.TrimSpace(*flowFile); file != "" {
+		var (
+			data []byte
+			err  error
+		)
+		if file == "-" {
+			if len(pos) > 0 && pos[0] == "-" {
+				return errors.New("不能同时从标准输入读取 --file 流水线 JSON 和待处理文本")
+			}
+			data, err = io.ReadAll(stdin)
+		} else {
+			data, err = os.ReadFile(file)
+		}
 		if err != nil {
 			return err
 		}
-		text = t
-	} else if *imagePath == "" {
-		t, err := readTextArgOrStdin(nil, stdin)
-		if err != nil {
-			return err
+		var parsed core.Flow
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			return fmt.Errorf("无效的流水线 JSON：%w", err)
 		}
-		text = t
+		inlineFlow = &parsed
+		if len(pos) > 0 {
+			t, err := readTextArgOrStdin(pos, stdin)
+			if err != nil {
+				return err
+			}
+			text = t
+		} else if *imagePath == "" && file != "-" {
+			t, err := readTextArgOrStdin(nil, stdin)
+			if err != nil {
+				return err
+			}
+			text = t
+		}
+	} else {
+		if len(pos) < 1 {
+			return errors.New("请指定流水线 ID 或 --file：myaoi cli flow run (<flow-id> | --file <flow.json>) [text|-]")
+		}
+		flowID = pos[0]
+		if len(pos) > 1 {
+			t, err := readTextArgOrStdin(pos[1:], stdin)
+			if err != nil {
+				return err
+			}
+			text = t
+		} else if *imagePath == "" {
+			t, err := readTextArgOrStdin(nil, stdin)
+			if err != nil {
+				return err
+			}
+			text = t
+		}
 	}
 
 	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
-	req := ipc.RunFlowReq{FlowID: flowID, Text: text, ImageBase64: imgB64, TargetLang: *to}
+	req := ipc.RunFlowReq{FlowID: flowID, Inline: inlineFlow, Text: text, ImageBase64: imgB64, TargetLang: *to}
 	if *stream {
 		res, err := client.RunFlow(ctx, req, func(ev ipc.FlowEventJSON) {
 			if *asJSON {

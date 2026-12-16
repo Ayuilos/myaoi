@@ -370,7 +370,11 @@ func (s *Server) handleDraftFlow(w http.ResponseWriter, r *http.Request) {
 	}
 	defer release()
 
-	draft, err := s.ws.DraftFlow(r.Context(), req.Ask, req.Current)
+	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
+	draft, err := s.ws.DraftFlowWithSource(r.Context(), req.Ask, req.Current, req.Source)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -486,6 +490,10 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("请提供有效的 base64 图像数据"))
 		return
 	}
+	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
 	cfg := s.ws.Snapshot().Config
 	if cfg.OCREngine == core.OCRAI {
 		if err := checkProviderAllowed(cfg, "", cfg.OCRProvider); err != nil {
@@ -498,7 +506,7 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer release()
-		text, err := s.ws.RecognizeImage(r.Context(), png)
+		text, err := s.ws.RecognizeImageWithSource(r.Context(), png, req.Source)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
@@ -514,7 +522,7 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer release()
-		text, err := s.ws.RecognizeImage(r.Context(), png)
+		text, err := s.ws.RecognizeImageWithSource(r.Context(), png, req.Source)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
@@ -530,7 +538,7 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 		Inline: &sysOCR,
 		Input: core.FlowInput{
 			Image:  png,
-			Source: core.SourceContext{Origin: core.OriginExternal, AppName: "CLI / MCP"},
+			Source: req.Source,
 		},
 	}, nil)
 	if err != nil {

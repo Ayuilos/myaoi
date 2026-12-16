@@ -326,13 +326,27 @@ func (s *Server) handlePromptsGet(ctx context.Context, params json.RawMessage) (
 		return nil, fmt.Errorf("prompt not found: %s", p.Name)
 	}
 	f := flows[idx]
+	if f.Input == core.MediaImage {
+		return nil, fmt.Errorf("prompt %s requires image input; use myaoi_run_flow instead", p.Name)
+	}
 	text := p.Arguments["text"]
-	target := p.Arguments["target_lang"]
+	target := strings.TrimSpace(p.Arguments["target_lang"])
+	st, stErr := s.client.Status(ctx)
 	if target == "" {
-		if st, err := s.client.Status(ctx); err == nil && st.TargetLang != "" {
+		if stErr == nil && st.TargetLang != "" {
 			target = st.TargetLang
 		} else {
 			target = core.TargetLanguages[0]
+		}
+	} else {
+		valid := false
+		if stErr == nil && len(st.TargetLanguages) > 0 {
+			valid = slices.Contains(st.TargetLanguages, target)
+		} else {
+			valid = core.ValidTargetLang(target)
+		}
+		if !valid {
+			return nil, core.ErrInvalidTargetLang
 		}
 	}
 	rendered := renderFlowForHostPrompt(f, text, target)
@@ -348,30 +362,195 @@ func (s *Server) handlePromptsGet(ctx context.Context, params json.RawMessage) (
 	}, nil
 }
 
-func renderFlowForHostPrompt(f core.Flow, text, target string) string {
-	// Single-step prompt flow renders directly for host LLM execution (zero double-hop).
-	if len(f.Stages) == 1 && len(f.Stages[0].Steps) == 1 && f.Stages[0].Steps[0].Block == "prompt" {
-		cfg := f.Stages[0].Steps[0].Config
-		sys, _ := cfg["system"].(string)
-		pr, _ := cfg["prompt"].(string)
-		replace := func(s string) string {
-			s = strings.ReplaceAll(s, "{{target_lang}}", target)
-			s = strings.ReplaceAll(s, "{{prev}}", text)
-			s = strings.ReplaceAll(s, "{{text}}", text)
-			s = strings.ReplaceAll(s, "{{input}}", text)
-			return s
+func intFromConfig(cfg map[string]any, key string) (int, bool) {
+	v, ok := cfg[key]
+	if !ok {
+		return 0, false
+	}
+	switch x := v.(type) {
+	case int:
+		return x, true
+	case int64:
+		return int(x), true
+	case float64:
+		if float64(int(x)) == x {
+			return int(x), true
+		}
+	}
+	return 0, false
+}
+
+func stringFromConfig(cfg map[string]any, key string) string {
+	s, _ := cfg[key].(string)
+	return s
+}
+
+func formatConditionSummary(c *core.Condition) string {
+	if c == nil {
+		return ""
+	}
+	var parts []string
+	if c.InputKind != "" {
+		parts = append(parts, "inputKind="+string(c.InputKind))
+	}
+	if c.AppID != "" {
+		parts = append(parts, "appID="+c.AppID)
+	}
+	if c.AppName != "" {
+		parts = append(parts, "appName="+c.AppName)
+	}
+	if c.MinLen > 0 {
+		parts = append(parts, fmt.Sprintf("minLen>=%d", c.MinLen))
+	}
+	if c.MaxLen > 0 {
+		parts = append(parts, fmt.Sprintf("maxLen<=%d", c.MaxLen))
+	}
+	if c.Matches != "" {
+		parts = append(parts, fmt.Sprintf("matches=%q", c.Matches))
+	}
+	if c.NotMatches != "" {
+		parts = append(parts, fmt.Sprintf("notMatches=%q", c.NotMatches))
+	}
+	if c.NonEmpty {
+		parts = append(parts, "nonEmpty=true")
+	}
+	return strings.Join(parts, ", ")
+}
+
+func renderStepInstruction(step core.FlowStep, target string) string {
+	const sourceLangText = "the language of the text"
+	replaceMeta := func(s string) string {
+		s = strings.ReplaceAll(s, "{{target_lang}}", target)
+		s = strings.ReplaceAll(s, "{{source_lang}}", sourceLangText)
+		return s
+	}
+	switch step.Block {
+	case "prompt":
+		sys := strings.TrimSpace(replaceMeta(stringFromConfig(step.Config, "system")))
+		pr := strings.TrimSpace(replaceMeta(stringFromConfig(step.Config, "prompt")))
+		if sys != "" && pr != "" {
+			return "System: " + sys + "\nPrompt: " + pr
 		}
 		if sys != "" {
-			return replace(sys) + "\n\n" + replace(pr)
+			return "System: " + sys
 		}
-		return replace(pr)
+		return pr
+	case "translate":
+		stepTarget := strings.TrimSpace(stringFromConfig(step.Config, "target_lang"))
+		if stepTarget == "" {
+			stepTarget = target
+		}
+		out := core.TranslatePrompt(stepTarget)
+		if glossary := strings.TrimSpace(replaceMeta(stringFromConfig(step.Config, "glossary"))); glossary != "" {
+			out += "\nUse these glossary entries consistently where they apply:\n" + glossary
+		}
+		return out
+	case "rewrite":
+		inst := strings.TrimSpace(replaceMeta(stringFromConfig(step.Config, "instruction")))
+		if n, ok := intFromConfig(step.Config, "style_index"); ok && n >= 0 && n < len(core.RewriteStyles) {
+			inst = core.RewriteStyles[n].Instruction
+		}
+		if inst == "" {
+			inst = "Improve its clarity and structure."
+		}
+		return core.RewritePrompt(inst)
+	case "transform":
+		op := stringFromConfig(step.Config, "op")
+		switch op {
+		case "trim":
+			return "Deterministic transform (trim): trim leading and trailing whitespace."
+		case "unwrap_lines":
+			return "Deterministic transform (unwrap_lines): unwrap hard line breaks within paragraphs while preserving blank lines, headings, lists, and fenced code blocks."
+		case "regex_replace":
+			return fmt.Sprintf("Deterministic transform (regex_replace): replace pattern %q with %q.", stringFromConfig(step.Config, "pattern"), stringFromConfig(step.Config, "replacement"))
+		case "regex_extract":
+			return fmt.Sprintf("Deterministic transform (regex_extract): extract matches of pattern %q.", stringFromConfig(step.Config, "pattern"))
+		case "join":
+			return "Deterministic transform (join): combine prior outputs using template:\n" + replaceMeta(stringFromConfig(step.Config, "template"))
+		case "glossary_lookup":
+			return "Deterministic transform (glossary_lookup): match relevant terms from glossary:\n" + stringFromConfig(step.Config, "glossary")
+		default:
+			return "Deterministic transform (" + op + ")."
+		}
+	case "ocr":
+		eng := stringFromConfig(step.Config, "engine")
+		if eng == "" {
+			eng = "auto"
+		}
+		pr := strings.TrimSpace(replaceMeta(stringFromConfig(step.Config, "prompt")))
+		if pr != "" {
+			return fmt.Sprintf("OCR (engine=%s): %s", eng, pr)
+		}
+		return fmt.Sprintf("OCR (engine=%s): %s", eng, core.OCRPrompt)
+	default:
+		return ""
 	}
+}
+
+func renderFlowForHostPrompt(f core.Flow, text, target string) string {
+	// Single-step unconditional flows render directly for host LLM execution (zero double-hop).
+	if len(f.Stages) == 1 && len(f.Stages[0].Steps) == 1 && f.Stages[0].When == nil && f.Stages[0].Steps[0].When == nil {
+		step := f.Stages[0].Steps[0]
+		switch step.Block {
+		case "prompt":
+			sys := stringFromConfig(step.Config, "system")
+			pr := stringFromConfig(step.Config, "prompt")
+			hasInputPlaceholder := strings.Contains(pr, "{{text}}") || strings.Contains(pr, "{{prev}}") || strings.Contains(pr, "{{input}}") ||
+				strings.Contains(sys, "{{text}}") || strings.Contains(sys, "{{prev}}") || strings.Contains(sys, "{{input}}")
+			replace := func(s string) string {
+				s = strings.ReplaceAll(s, "{{target_lang}}", target)
+				s = strings.ReplaceAll(s, "{{source_lang}}", "the language of the text")
+				s = strings.ReplaceAll(s, "{{prev}}", text)
+				s = strings.ReplaceAll(s, "{{text}}", text)
+				s = strings.ReplaceAll(s, "{{input}}", text)
+				return s
+			}
+			var out string
+			if sys != "" {
+				out = replace(sys) + "\n\n" + replace(pr)
+			} else {
+				out = replace(pr)
+			}
+			if !hasInputPlaceholder && text != "" {
+				out += "\n\n" + text
+			}
+			return out
+		case "translate", "rewrite":
+			inst := renderStepInstruction(step, target)
+			if text != "" {
+				return inst + "\n\n" + text
+			}
+			return inst
+		}
+	}
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "Apply Myaoi pipeline %q (%s) targeting %s.\n", f.Name, f.Description, target)
+	fmt.Fprintln(&b, "Execute the stages in order. Variables: {{input}} is the original Input below; {{prev}} / {{text}} is the previous stage's output (or Input in Stage 1); {{steps.<id>}} refers to an earlier step's output.")
 	for si, st := range f.Stages {
-		fmt.Fprintf(&b, "Stage %d:\n", si+1)
+		header := fmt.Sprintf("\nStage %d", si+1)
+		if len(st.Steps) > 1 {
+			header += " (parallel branches — output a clearly labeled section for each branch)"
+		}
+		if cond := formatConditionSummary(st.When); cond != "" {
+			header += " [when: " + cond + "]"
+		}
+		fmt.Fprintln(&b, header+":")
 		for _, step := range st.Steps {
-			fmt.Fprintf(&b, "- %s (%s)\n", step.Name, step.Block)
+			title := step.Name
+			if title == "" {
+				title = step.ID
+			}
+			stepLine := fmt.Sprintf("- [%s] %s (%s)", step.ID, title, step.Block)
+			if cond := formatConditionSummary(step.When); cond != "" {
+				stepLine += " [when: " + cond + "]"
+			}
+			fmt.Fprintln(&b, stepLine)
+			if inst := strings.TrimSpace(renderStepInstruction(step, target)); inst != "" {
+				for _, line := range strings.Split(inst, "\n") {
+					fmt.Fprintf(&b, "  %s\n", line)
+				}
+			}
 		}
 	}
 	if text != "" {
@@ -411,16 +590,16 @@ func (s *Server) handleToolsList() map[string]any {
 			},
 			{
 				"name":        "myaoi_run_flow",
-				"description": "Execute a saved or built-in safe Myaoi Stage-Branch pipeline (serial/parallel) and return structured branch outputs.",
+				"description": "Execute a saved/built-in safe Myaoi Stage-Branch pipeline by flow_id, or dry-run an unsaved inline safe flow JSON object via flow, and return structured branch outputs.",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"flow_id":     map[string]any{"type": "string", "description": "ID of a safe built-in or custom flow"},
+						"flow_id":     map[string]any{"type": "string", "description": "ID of a saved built-in or custom safe flow (provide either flow_id or flow)"},
+						"flow":        map[string]any{"type": "object", "description": "Optional unsaved inline safe core.Flow JSON object for dry-run without saving (provide either flow_id or flow)"},
 						"text":        map[string]any{"type": "string", "description": "Input text"},
 						"image_path":  map[string]any{"type": "string", "description": "Optional path to a PNG image for image flows"},
 						"target_lang": map[string]any{"type": "string", "description": "Optional target language"},
 					},
-					"required": []string{"flow_id"},
 				},
 				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
 			},
@@ -519,13 +698,23 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 
 	case "myaoi_run_flow":
 		var a struct {
-			FlowID     string `json:"flow_id"`
-			Text       string `json:"text"`
-			ImagePath  string `json:"image_path"`
-			TargetLang string `json:"target_lang"`
+			FlowID     string     `json:"flow_id"`
+			Flow       *core.Flow `json:"flow"`
+			Text       string     `json:"text"`
+			ImagePath  string     `json:"image_path"`
+			TargetLang string     `json:"target_lang"`
 		}
 		if err := json.Unmarshal(p.Arguments, &a); err != nil {
 			return toolTextResult("invalid arguments", true), nil
+		}
+		flowID := strings.TrimSpace(a.FlowID)
+		hasID := flowID != ""
+		hasInline := a.Flow != nil
+		if !hasID && !hasInline {
+			return toolTextResult("either flow_id or flow is required", true), nil
+		}
+		if hasID && hasInline {
+			return toolTextResult("provide either flow_id or flow, not both", true), nil
 		}
 		var imgB64 string
 		if strings.TrimSpace(a.ImagePath) != "" {
@@ -551,7 +740,8 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 			}
 		}
 		res, err := s.client.RunFlow(ctx, ipc.RunFlowReq{
-			FlowID:      a.FlowID,
+			FlowID:      flowID,
+			Inline:      a.Flow,
 			Text:        a.Text,
 			ImageBase64: imgB64,
 			TargetLang:  a.TargetLang,

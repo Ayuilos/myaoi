@@ -232,7 +232,8 @@ myaoi cli rewrite --instruction "concise" "pls fix asap"
 myaoi cli ocr /path/to/image.png
 myaoi cli flow list --json
 cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
-myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize"
+myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize" > /tmp/draft.json
+cat paper.txt | myaoi cli flow run --file /tmp/draft.json --json   # dry-run unsaved flow JSON
 ```
 
 MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi.app/myaoi` from `install.sh` or `myaoi` from `.deb`/`.rpm`; on Windows use `%LOCALAPPDATA%\Programs\Myaoi\Myaoi.exe`):
@@ -246,7 +247,7 @@ MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi
   }
 }
 ```
-Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow`, `myaoi_compose_flow`, `myaoi_save_flow`).
+Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`).
 
 ## 10. Software Updates (Settings › About & Tray Menu)
 

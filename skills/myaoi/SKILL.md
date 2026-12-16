@@ -40,6 +40,9 @@ myaoi cli flow list --json
 cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
 myaoi cli flow run builtin.ocr_academic --image /path/to/paper.png --json
 
+# Dry-run an unsaved inline flow JSON file (or `-` from stdin) without saving
+cat paper.txt | myaoi cli flow run --file draft.json --json
+
 # Draft a new or refined safe flow with AI (add --save to persist immediately)
 myaoi cli flow draft --json "先去 PDF 硬换行，再同时给出学术译文和 3 条要点"
 myaoi cli flow draft --from builtin.ocr_academic --save "把要点改为英文输出"
@@ -68,4 +71,4 @@ Register `myaoi mcp` as a stdio MCP server (optional `--socket /path/to/myaoi.so
 Capabilities exposed over MCP:
 - **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows`
 - **Prompts**: all safe text flows & templates (rendered for direct host LLM execution with zero double-hop cost)
-- **Tools (5)**: `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow`
+- **Tools (5)**: `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow`

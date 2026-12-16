@@ -123,6 +123,7 @@ type Workspace interface {
 	RunTemplate(ctx context.Context, req TemplateRequest, onDelta func(string)) (RunResult, error)
 	DraftTemplate(ctx context.Context, ask string) (Template, error)
 	RecognizeImage(ctx context.Context, png []byte) (string, error)
+	RecognizeImageWithSource(ctx context.Context, png []byte, source SourceContext) (string, error)
 	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
 
 	Blocks() []BlockSpec
@@ -132,6 +133,7 @@ type Workspace interface {
 	SaveFlow(f Flow) (Flow, error)
 	DeleteFlow(id string) error
 	DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, error)
+	DraftFlowWithSource(ctx context.Context, ask string, current *Flow, source SourceContext) (Flow, error)
 
 	SaveTemplate(t Template) (Template, error)
 	DeleteTemplate(id string) error
@@ -481,6 +483,15 @@ func (c *Core) DraftTemplate(ctx context.Context, ask string) (Template, error) 
 // RecognizeImage reads text from a PNG offline first, falling back to the
 // configured vision model where the platform OCR is unavailable.
 func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
+	return c.RecognizeImageWithSource(ctx, png, SourceContext{Origin: OriginCapture})
+}
+
+// RecognizeImageWithSource reads text from a PNG while recording the caller's
+// SourceContext (tagging OriginExternal requests as HistoryKindExternal).
+func (c *Core) RecognizeImageWithSource(ctx context.Context, png []byte, source SourceContext) (string, error) {
+	if source.Origin == "" {
+		source.Origin = OriginCapture
+	}
 	cfg := c.store.Snapshot().Config
 	start := time.Now()
 	res, usedSystem, recordedPrompt, err := c.engine.recognizeWithSource(ctx, png)
@@ -490,7 +501,11 @@ func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
 	} else {
 		p, _ = cfg.SceneProvider("ocr")
 	}
-	c.recordDirectCall(cfg, HistoryKindOCR, "截图识别", "", "", SourceContext{Origin: OriginCapture}, p, "ocr", "视觉 OCR", res.Text, recordedPrompt, res.Text, png, res.SentImageToAI, time.Since(start), err)
+	kind := HistoryKindOCR
+	if source.Origin == OriginExternal {
+		kind = HistoryKindExternal
+	}
+	c.recordDirectCall(cfg, kind, "截图识别", "", "", source, p, "ocr", "视觉 OCR", res.Text, recordedPrompt, res.Text, png, res.SentImageToAI, time.Since(start), err)
 	return res.Text, err
 }
 

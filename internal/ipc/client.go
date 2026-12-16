@@ -44,7 +44,7 @@ func (c *Client) wrapConnErr(err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	return fmt.Errorf("%w（%s）。请先启动喵译，并在「设置 › 通用 › 外部集成」中开启「允许本机 CLI / Agent 调用」：%w", ErrNotRunning, c.sockPath, err)
+	return fmt.Errorf("%w（%s）。请先启动喵译，并在「设置 › 高级 › 外部 CLI / Agent 集成」中开启「允许本机 CLI / Agent 调用」：%w", ErrNotRunning, c.sockPath, err)
 }
 
 func (c *Client) doJSON(ctx context.Context, method, path string, reqBody, respBody any) error {
