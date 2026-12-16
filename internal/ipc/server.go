@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ const (
 // local Unix domain socket with per-provider authorization and concurrency throttling.
 type Server struct {
 	ws       core.Workspace
+	desktop  DesktopBridge
 	sockPath string
 	sem      chan struct{}
 
@@ -39,11 +41,23 @@ type Server struct {
 
 // NewServer creates a local UDS Workspace server bound to sockPath.
 func NewServer(ws core.Workspace, sockPath string) *Server {
+	return NewServerWithDesktop(ws, sockPath, nil)
+}
+
+// NewServerWithDesktop creates a local UDS Workspace server with an optional
+// DesktopBridge for opt-in panel/capture actions.
+func NewServerWithDesktop(ws core.Workspace, sockPath string, desktop DesktopBridge) *Server {
 	return &Server{
 		ws:       ws,
+		desktop:  desktop,
 		sockPath: sockPath,
 		sem:      make(chan struct{}, defaultMaxConcurrentLLM),
 	}
+}
+
+func (s *Server) extWS() (core.ExternalWorkspace, bool) {
+	ext, ok := s.ws.(core.ExternalWorkspace)
+	return ext, ok
 }
 
 // SocketPath returns the Unix socket path this server binds to.
@@ -93,6 +107,11 @@ func (s *Server) Start() error {
 	mux.HandleFunc("POST /v1/translate", s.handleTranslate)
 	mux.HandleFunc("POST /v1/rewrite", s.handleRewrite)
 	mux.HandleFunc("POST /v1/ocr", s.handleOCR)
+	mux.HandleFunc("GET /v1/history", s.handleHistory)
+	mux.HandleFunc("GET /v1/layout", s.handleGetLayout)
+	mux.HandleFunc("POST /v1/layout", s.handleUpdateLayout)
+	mux.HandleFunc("POST /v1/desktop/open", s.handleDesktopOpen)
+	mux.HandleFunc("POST /v1/desktop/capture", s.handleDesktopCapture)
 
 	srv := &http.Server{
 		Handler:           mux,
@@ -209,14 +228,15 @@ func cloneFlowForExternal(f core.Flow) core.Flow {
 	return out
 }
 
-func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, error) {
+func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, bool, error) {
 	out := cloneFlowForExternal(f)
 	usesLLM := false
+	pinnedSystemOCR := false
 	for si := range out.Stages {
 		for ti := range out.Stages[si].Steps {
 			step := &out.Stages[si].Steps[ti]
 			switch step.Block {
-			case "transform":
+			case "transform", "http", "command":
 				continue
 			case "ocr":
 				eng, _ := step.Config["engine"].(string)
@@ -225,7 +245,7 @@ func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, error) 
 				}
 				if eng == "ai" || ((eng == "" || eng == "auto") && cfg.OCREngine == core.OCRAI) {
 					if err := checkProviderAllowed(cfg, step.Provider, cfg.OCRProvider); err != nil {
-						return core.Flow{}, false, err
+						return core.Flow{}, false, false, err
 					}
 					usesLLM = true
 				} else {
@@ -236,19 +256,20 @@ func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, error) 
 							step.Config = map[string]any{}
 						}
 						step.Config["engine"] = "system"
+						pinnedSystemOCR = true
 					} else {
 						usesLLM = true
 					}
 				}
 			default:
 				if err := checkProviderAllowed(cfg, step.Provider, cfg.TextProvider); err != nil {
-					return core.Flow{}, false, err
+					return core.Flow{}, false, false, err
 				}
 				usesLLM = true
 			}
 		}
 	}
-	return out, usesLLM, nil
+	return out, usesLLM, pinnedSystemOCR, nil
 }
 
 func (s *Server) safeBlocks() []core.BlockSpec {
@@ -262,9 +283,10 @@ func (s *Server) safeBlocks() []core.BlockSpec {
 }
 
 func (s *Server) safeFlows(snap core.Snapshot) []core.Flow {
+	ext, hasExt := s.extWS()
 	var out []core.Flow
 	for _, f := range snap.Flows {
-		if s.ws.ValidateFlow(f) == nil {
+		if s.ws.ValidateFlow(f) == nil || (hasExt && ext.CanExternalTriggerFlow(f)) {
 			out = append(out, f)
 		}
 	}
@@ -298,6 +320,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		OCRModel:           ocrModel,
 		OCRFlowID:          snap.Config.OCRFlowID,
 		ExternalAPIEnabled: snap.Config.ExternalAPIEnabled,
+		Permissions:        snap.Config.ExternalPermissions(),
+		DesktopAvailable:   s.desktop != nil,
 		Providers:          provs,
 		FlowCount:          len(s.safeFlows(snap)),
 		BlockCount:         len(s.safeBlocks()),
@@ -331,6 +355,13 @@ func (s *Server) handleDeleteFlow(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		writeErr(w, http.StatusBadRequest, errors.New("缺少流水线 ID"))
 		return
+	}
+	snap := s.ws.Snapshot()
+	if idx := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == id }); idx >= 0 {
+		if s.ws.ValidateFlow(snap.Flows[idx]) != nil {
+			writeErr(w, http.StatusForbidden, errors.New("高阶流水线仅允许在原生设置中删除"))
+			return
+		}
 	}
 	if err := s.ws.DeleteFlow(id); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -570,8 +601,14 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 
 	snap := s.ws.Snapshot()
 	var targetFlow core.Flow
+	elevatedSaved := false
 	if req.Inline != nil {
 		targetFlow = *req.Inline
+		// Inline flows are ALWAYS strictly TrustSafe; elevated blocks are never allowed inline.
+		if err := s.ws.ValidateFlow(targetFlow); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
 	} else {
 		i := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == req.FlowID })
 		if i < 0 {
@@ -579,13 +616,16 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		targetFlow = snap.Flows[i]
+		if err := s.ws.ValidateFlow(targetFlow); err != nil {
+			ext, ok := s.extWS()
+			if !ok || !ext.CanExternalTriggerFlow(targetFlow) {
+				writeErr(w, http.StatusForbidden, core.ErrExternalElevatedDisabled)
+				return
+			}
+			elevatedSaved = true
+		}
 	}
-	// Strictly validate at Workspace trust boundary before provider check.
-	if err := s.ws.ValidateFlow(targetFlow); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	execFlow, usesLLM, err := prepareExternalFlow(snap.Config, targetFlow)
+	execFlow, usesLLM, pinnedSystemOCR, err := prepareExternalFlow(snap.Config, targetFlow)
 	if err != nil {
 		writeErr(w, http.StatusForbidden, err)
 		return
@@ -603,14 +643,21 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Source.AppName) == "" {
 		req.Source.AppName = "CLI / MCP"
 	}
-	freq := core.FlowRequest{
-		Inline: &execFlow,
-		Input: core.FlowInput{
-			Text:       req.Text,
-			Image:      img,
-			TargetLang: req.TargetLang,
-			Source:     req.Source,
-		},
+	flowInput := core.FlowInput{
+		Text:       req.Text,
+		Image:      img,
+		TargetLang: req.TargetLang,
+		Source:     req.Source,
+	}
+	runExec := func(onEvent func(core.FlowEvent)) (core.FlowResult, error) {
+		if elevatedSaved {
+			ext, _ := s.extWS()
+			return ext.ExternalRunSavedFlow(r.Context(), req.FlowID, flowInput, pinnedSystemOCR, onEvent)
+		}
+		return s.ws.RunFlow(r.Context(), core.FlowRequest{
+			Inline: &execFlow,
+			Input:  flowInput,
+		}, onEvent)
 	}
 
 	if r.URL.Query().Get("stream") == "1" {
@@ -627,7 +674,7 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 				flusher.Flush()
 			}
 		}
-		res, err := s.ws.RunFlow(r.Context(), freq, func(ev core.FlowEvent) {
+		res, err := runExec(func(ev core.FlowEvent) {
 			ej := toFlowEventJSON(ev)
 			send(StreamEvent{Type: "event", Event: &ej})
 		})
@@ -640,10 +687,306 @@ func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := s.ws.RunFlow(r.Context(), freq, nil)
+	res, err := runExec(nil)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, toFlowResultJSON(res))
+}
+
+func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusForbidden, core.ErrExternalHistoryDisabled)
+		return
+	}
+	q := core.HistoryQuery{
+		Text:    strings.TrimSpace(r.URL.Query().Get("q")),
+		Filter:  strings.TrimSpace(r.URL.Query().Get("filter")),
+		AppName: strings.TrimSpace(r.URL.Query().Get("appName")),
+		AppID:   strings.TrimSpace(r.URL.Query().Get("appID")),
+	}
+	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
+		if n, err := strconv.Atoi(rawLimit); err == nil && n > 0 {
+			q.Limit = n
+		}
+	}
+	mode := s.ws.Snapshot().Config.ExternalPermissions().HistoryMode
+	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "markdown") {
+		md, err := ext.ExternalExportHistoryMarkdown(q)
+		if err != nil {
+			code := http.StatusBadRequest
+			if errors.Is(err, core.ErrExternalHistoryDisabled) {
+				code = http.StatusForbidden
+			}
+			writeErr(w, code, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, HistoryListResp{Mode: mode, Markdown: md})
+		return
+	}
+	entries, err := ext.ExternalQueryHistory(q)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, core.ErrExternalHistoryDisabled) {
+			code = http.StatusForbidden
+		}
+		writeErr(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, HistoryListResp{Mode: mode, Entries: entries})
+}
+
+func (s *Server) handleGetLayout(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusNotImplemented, errors.New("当前内核不支持工作台布局查询"))
+		return
+	}
+	writeJSON(w, http.StatusOK, ext.ExternalGetLayout())
+}
+
+func (s *Server) handleUpdateLayout(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusForbidden, core.ErrExternalLayoutDisabled)
+		return
+	}
+	var req core.ExternalLayoutUpdate
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	layout, err := ext.ExternalUpdateLayout(req)
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, core.ErrExternalLayoutDisabled) || errors.Is(err, core.ErrExternalElevatedDisabled) {
+			code = http.StatusForbidden
+		}
+		writeErr(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, layout)
+}
+
+func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {
+	var req DesktopOpenReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap := s.ws.Snapshot()
+	if !snap.Config.ExternalAllowDesktop {
+		writeErr(w, http.StatusForbidden, core.ErrExternalDesktopDisabled)
+		return
+	}
+	if s.desktop == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("当前运行模式不支持桌面交互"))
+		return
+	}
+	req.TargetLang = strings.TrimSpace(req.TargetLang)
+	if req.TargetLang != "" && !snap.Config.ValidTargetLang(req.TargetLang) {
+		writeErr(w, http.StatusBadRequest, core.ErrInvalidTargetLang)
+		return
+	}
+	req.FlowID = strings.TrimSpace(req.FlowID)
+	req.SlotID = strings.TrimSpace(req.SlotID)
+	if req.FlowID != "" {
+		idx := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == req.FlowID })
+		if idx < 0 {
+			writeErr(w, http.StatusNotFound, core.ErrFlowNotFound)
+			return
+		}
+		targetFlow := snap.Flows[idx]
+		if s.ws.ValidateFlow(targetFlow) != nil {
+			ext, ok := s.extWS()
+			if !ok || !ext.CanExternalTriggerFlow(targetFlow) {
+				writeErr(w, http.StatusForbidden, core.ErrExternalElevatedDisabled)
+				return
+			}
+		}
+		if req.Run {
+			if _, _, _, err := prepareExternalFlow(snap.Config, targetFlow); err != nil {
+				writeErr(w, http.StatusForbidden, err)
+				return
+			}
+		}
+	} else if req.Run && strings.TrimSpace(req.Text) != "" {
+		if err := checkProviderAllowed(snap.Config, "", snap.Config.TextProvider); err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+	}
+	resp, err := s.desktop.OpenPanel(r.Context(), req)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleDesktopCapture(w http.ResponseWriter, r *http.Request) {
+	var req DesktopCaptureReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap := s.ws.Snapshot()
+	if !snap.Config.ExternalAllowDesktop {
+		writeErr(w, http.StatusForbidden, core.ErrExternalDesktopDisabled)
+		return
+	}
+	if s.desktop == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("当前运行模式不支持桌面交互"))
+		return
+	}
+	req.TargetLang = strings.TrimSpace(req.TargetLang)
+	if req.TargetLang != "" && !snap.Config.ValidTargetLang(req.TargetLang) {
+		writeErr(w, http.StatusBadRequest, core.ErrInvalidTargetLang)
+		return
+	}
+	req.FlowID = strings.TrimSpace(req.FlowID)
+	if req.FlowID != "" {
+		idx := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == req.FlowID })
+		if idx < 0 {
+			writeErr(w, http.StatusNotFound, core.ErrFlowNotFound)
+			return
+		}
+		f := snap.Flows[idx]
+		if f.Input != core.MediaImage && f.Input != core.MediaAny {
+			writeErr(w, http.StatusBadRequest, errors.New("截图识别流水线必须接受图像输入"))
+			return
+		}
+		if s.ws.ValidateFlow(f) != nil {
+			ext, ok := s.extWS()
+			if !ok || !ext.CanExternalTriggerFlow(f) {
+				writeErr(w, http.StatusForbidden, core.ErrExternalElevatedDisabled)
+				return
+			}
+		}
+	}
+
+	png, chosenFlowID, canceled, err := s.desktop.CaptureRegion(r.Context(), req.FlowID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if canceled || len(png) == 0 {
+		writeJSON(w, http.StatusOK, DesktopCaptureResp{Canceled: true})
+		return
+	}
+
+	src := core.SourceContext{Origin: core.OriginExternal, AppName: "CLI / MCP"}
+	if req.RunFlow || req.FlowID != "" {
+		execFlowID := strings.TrimSpace(chosenFlowID)
+		if execFlowID == "" {
+			execFlowID = req.FlowID
+		}
+		if execFlowID == "" {
+			execFlowID = snap.Config.OCRFlowID
+		}
+		snap = s.ws.Snapshot()
+		idx := slices.IndexFunc(snap.Flows, func(f core.Flow) bool { return f.ID == execFlowID })
+		if idx < 0 {
+			writeErr(w, http.StatusNotFound, core.ErrFlowNotFound)
+			return
+		}
+		targetFlow := snap.Flows[idx]
+		elevatedSaved := false
+		if s.ws.ValidateFlow(targetFlow) != nil {
+			ext, ok := s.extWS()
+			if !ok || !ext.CanExternalTriggerFlow(targetFlow) {
+				writeErr(w, http.StatusForbidden, core.ErrExternalElevatedDisabled)
+				return
+			}
+			elevatedSaved = true
+		}
+		execFlow, usesLLM, pinnedSystemOCR, err := prepareExternalFlow(snap.Config, targetFlow)
+		if err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+		if usesLLM {
+			release, err := s.acquire(r.Context())
+			if err != nil {
+				writeErr(w, http.StatusServiceUnavailable, err)
+				return
+			}
+			defer release()
+		}
+		fInput := core.FlowInput{Image: png, TargetLang: req.TargetLang, Source: src}
+		var res core.FlowResult
+		if elevatedSaved {
+			ext, _ := s.extWS()
+			res, err = ext.ExternalRunSavedFlow(r.Context(), execFlowID, fInput, pinnedSystemOCR, nil)
+		} else {
+			res, err = s.ws.RunFlow(r.Context(), core.FlowRequest{Inline: &execFlow, Input: fInput}, nil)
+		}
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		rj := toFlowResultJSON(res)
+		if req.ShowPanel && strings.TrimSpace(res.FinalText) != "" {
+			_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: res.FinalText, Run: false})
+		}
+		writeJSON(w, http.StatusOK, DesktopCaptureResp{FlowID: execFlowID, FlowResult: &rj})
+		return
+	}
+
+	// OCR-only capture: honor the same allowlist / offline-system-OCR rules as handleOCR.
+	cfg := s.ws.Snapshot().Config
+	var text string
+	if cfg.OCREngine == core.OCRAI {
+		if err := checkProviderAllowed(cfg, "", cfg.OCRProvider); err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+		text, err = s.ws.RecognizeImageWithSource(r.Context(), png, src)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	} else if allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider); allowErr == nil {
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+		text, err = s.ws.RecognizeImageWithSource(r.Context(), png, src)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	} else {
+		sysOCR := core.Flow{
+			ID: "ipc.ocr_system", Name: "系统文字识别", Input: core.MediaImage, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Config: map[string]any{"engine": "system"}}}}},
+		}
+		res, err := s.ws.RunFlow(r.Context(), core.FlowRequest{
+			Inline: &sysOCR,
+			Input:  core.FlowInput{Image: png, Source: src},
+		}, nil)
+		if err != nil {
+			if errors.Is(err, errors.ErrUnsupported) {
+				writeErr(w, http.StatusForbidden, allowErr)
+				return
+			}
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		text = res.FinalText
+	}
+	if req.ShowPanel && strings.TrimSpace(text) != "" {
+		_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: text, Run: false})
+	}
+	writeJSON(w, http.StatusOK, DesktopCaptureResp{OCRText: text})
 }

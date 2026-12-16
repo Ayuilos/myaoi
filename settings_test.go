@@ -746,6 +746,12 @@ func TestViewsTrackSignals(t *testing.T) {
 		h.a.settings.tab.Set(i)
 		tt.Frame()
 	}
+	h.a.settings.tab.Set(tabAdvanced)
+	h.a.settings.extEnabled.Set(true)
+	tt.Frame()
+	h.a.settings.extEnabled.Set(false)
+	tt.Frame()
+	h.a.settings.tab.Set(tabTemplates)
 	h.a.settings.editTemplate(h.a, "builtin.ocr_academic")
 	tt.Frame()
 	h.a.settings.startAICompose(h.a)

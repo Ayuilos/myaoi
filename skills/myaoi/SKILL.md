@@ -9,9 +9,9 @@ Use this skill when Myaoi is running on the user's machine and the user has enab
 
 ## Security Boundaries
 - Connects exclusively to `$MYAOI_SOCK` or the user data dir's `myaoi.sock` (`0600` owner-only).
-- Exposes **only `core.Workspace`** (safe blocks: `ocr`, `translate`, `rewrite`, `prompt`, `transform`, `when`).
-- Never exposes API keys, session tokens, panel history, or admin-only elevated (`http`/`command`) blocks.
-- Respects per-provider authorization (`ExternalProviders`) and concurrency throttling (max 4 concurrent LLM calls). Offline `transform` and local macOS Vision `ocr` work even with zero external LLM providers authorized.
+- Exposes **only `core.Workspace`** by default (safe blocks: `ocr`, `translate`, `rewrite`, `prompt`, `transform`, `when`).
+- Never exposes API keys, session tokens, raw history screenshots, or external creation/editing of elevated (`http`/`command`) blocks.
+- Respects per-provider authorization (`ExternalProviders`), concurrency throttling (max 4 concurrent LLM calls), and 4 granular opt-in extended capabilities in **Settings › Advanced › External CLI / Agent Integration** (`historyMode`: `off`/`starred`/`all`, `allowLayout`, `allowElevatedTrigger` + per-flow GUI opt-in, `allowDesktop`). Offline `transform` and local macOS Vision `ocr` work even with zero external LLM providers authorized.
 
 ## Quick Commands
 
@@ -51,6 +51,18 @@ myaoi cli flow draft --from builtin.ocr_academic --save "把要点改为英文�
 myaoi cli flow validate myflow.json
 myaoi cli flow save myflow.json
 myaoi cli flow delete custom.my_flow
+
+# Opt-in: search redacted history & export Markdown notes
+myaoi cli history --filter starred --markdown
+myaoi cli history --query "transformer" --app "Preview" --json
+
+# Opt-in: inspect or orchestrate panel tabs (1–9), OCR flow, shortcut bindings & target languages
+myaoi cli layout show --json
+myaoi cli layout set --pin-flow builtin.parallel_summary --input clipboard --target-lang "简体中文"
+
+# Opt-in: open/populate the main panel or launch interactive region screenshot capture
+myaoi cli desktop open --flow builtin.translate "draft text for review"
+myaoi cli desktop capture --run-flow --show-panel --json
 ```
 
 ## MCP Stdio Adapter (for Claude Desktop / MCP Hosts)
@@ -68,7 +80,7 @@ Register `myaoi mcp` as a stdio MCP server (optional `--socket /path/to/myaoi.so
 }
 ```
 
-Capabilities exposed over MCP:
-- **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows`
+Capabilities exposed over MCP (extended items appear dynamically only when enabled in Settings › Advanced):
+- **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows` (+ opt-in `myaoi://history`, `myaoi://layout`)
 - **Prompts**: all safe text flows & templates (rendered for direct host LLM execution with zero double-hop cost)
-- **Tools (5)**: `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow`
+- **Tools**: 5 base tools — `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow` (+ opt-in `myaoi_search_history`, `myaoi_update_layout`, `myaoi_desktop_action`)

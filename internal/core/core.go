@@ -22,9 +22,13 @@ var (
 	ErrEmptyOCR             = errors.New("没有在截图里找到文字")
 	ErrHTTPBlockDisabled    = errors.New("外部 HTTP 模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
 	ErrCommandBlockDisabled = errors.New("本机命令模块未开启，请在「设置 › 高级 › Danger Zone」中手动启用")
-	ErrFlowNotFound         = errors.New("流水线不存在")
-	ErrProviderNotFound     = errors.New("服务商不存在")
-	ErrKeepOneProvider      = errors.New("至少保留一个服务商")
+	ErrFlowNotFound             = errors.New("流水线不存在")
+	ErrProviderNotFound         = errors.New("服务商不存在")
+	ErrKeepOneProvider          = errors.New("至少保留一个服务商")
+	ErrExternalHistoryDisabled  = errors.New("外部历史读取未开启，请在「设置 › 高级 › 外部 CLI / Agent 集成」中开启")
+	ErrExternalLayoutDisabled   = errors.New("外部工作台布局与语言编排未开启，请在「设置 › 高级 › 外部 CLI / Agent 集成」中开启")
+	ErrExternalElevatedDisabled = errors.New("外部触发高阶流水线未授权，请在「设置 › 高级」及该流水线编辑页中同时开启")
+	ErrExternalDesktopDisabled  = errors.New("外部桌面交互联动未开启，请在「设置 › 高级 › 外部 CLI / Agent 集成」中开启")
 )
 
 // SaveAPIKeyError wraps an underlying secret-store error when persisting an API key.
@@ -141,6 +145,45 @@ type Workspace interface {
 	SetAppearance(theme, fontSize int) error
 }
 
+// ExternalLayout describes the workspace layout and language settings exposed
+// to local CLI/MCP when layout inspection or orchestration is used.
+type ExternalLayout struct {
+	TargetLang            string      `json:"targetLang"`
+	TargetLanguages       []string    `json:"targetLanguages"`
+	CustomTargetLanguages []string    `json:"customTargetLanguages,omitempty"`
+	OCRFlowID             string      `json:"ocrFlowID"`
+	PanelShortcutFlowID   string      `json:"panelShortcutFlowID,omitempty"`
+	OCRShortcutFlowID     string      `json:"ocrShortcutFlowID,omitempty"`
+	PanelSlots            []PanelSlot `json:"panelSlots"`
+}
+
+// ExternalLayoutUpdate applies partial updates to workspace layout and target
+// language preferences when ExternalAllowLayout is enabled.
+type ExternalLayoutUpdate struct {
+	TargetLang            *string      `json:"targetLang,omitempty"`
+	CustomTargetLanguages *[]string    `json:"customTargetLanguages,omitempty"`
+	OCRFlowID             *string      `json:"ocrFlowID,omitempty"`
+	PanelShortcutFlowID   *string      `json:"panelShortcutFlowID,omitempty"`
+	OCRShortcutFlowID     *string      `json:"ocrShortcutFlowID,omitempty"`
+	PanelSlots            *[]PanelSlot `json:"panelSlots,omitempty"`
+}
+
+// ExternalWorkspace extends Workspace with config-gated opt-in capabilities
+// used by local IPC adapters. Every extended method enforces the user's
+// explicit GUI opt-in flags inside core and never exposes Admin trust-root
+// mutations (providers, vault secrets, blocklist, privacy mask, or permission
+// switches themselves).
+type ExternalWorkspace interface {
+	Workspace
+
+	ExternalQueryHistory(q HistoryQuery) ([]HistoryEntry, error)
+	ExternalExportHistoryMarkdown(q HistoryQuery) (string, error)
+	ExternalGetLayout() ExternalLayout
+	ExternalUpdateLayout(req ExternalLayoutUpdate) (ExternalLayout, error)
+	CanExternalTriggerFlow(f Flow) bool
+	ExternalRunSavedFlow(ctx context.Context, flowID string, input FlowInput, pinSystemOCR bool, onEvent func(FlowEvent)) (FlowResult, error)
+}
+
 // Admin is the trust-root management surface. Only the native GUI shell may
 // hold it; external adapters must never be handed this interface.
 type Admin interface {
@@ -178,6 +221,7 @@ type Admin interface {
 	SaveFlowAdmin(f Flow) (Flow, error)
 	RunFlowAdmin(ctx context.Context, req FlowRequest, onEvent func(FlowEvent)) (FlowResult, error)
 	SetExternalAPI(enabled bool, allowedProviders []string) error
+	SetExternalPermissions(perms ExternalPermissions) error
 	SetCustomTargetLanguages(langs []string) error
 	GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onProgress func(LocaleGenProgress)) (LocaleGenResult, error)
 	SetBetaUpdates(on bool) error
@@ -211,7 +255,10 @@ type Core struct {
 	discoveryClient  *http.Client
 }
 
-var _ Admin = (*Core)(nil)
+var (
+	_ Admin             = (*Core)(nil)
+	_ ExternalWorkspace = (*Core)(nil)
+)
 
 // New opens a core with opts. When opts.DataDir is non-empty it reads
 // config.json there; production startup should normally use OpenDataDir,
@@ -614,6 +661,9 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 			}
 		}
 		f.Builtin = false
+		if !allowElevated {
+			f.AllowExternalTrigger = false
+		}
 		if err := validateFlowWithTargets(c.registry, f, allowElevated, cfg.ValidTargetLang); err != nil {
 			return false, err
 		}
@@ -624,6 +674,9 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 			}
 			if needsSys && !cfg.AllowSystemBlocks {
 				return false, ErrCommandBlockDisabled
+			}
+			if !needsExt && !needsSys {
+				f.AllowExternalTrigger = false
 			}
 		}
 		if i := slices.IndexFunc(cfg.Flows, func(x Flow) bool { return x.ID == f.ID }); i >= 0 {
@@ -1364,6 +1417,352 @@ func (c *Core) SetExternalAPI(enabled bool, allowedProviders []string) error {
 		cfg.ExternalProviders = clean
 		return true, nil
 	})
+}
+
+// SetExternalPermissions updates the opt-in extended capabilities exposed over
+// the local CLI / MCP Unix socket. Admin-only; external callers can never
+// modify these flags.
+func (c *Core) SetExternalPermissions(perms ExternalPermissions) error {
+	if !ValidExternalHistoryMode(perms.HistoryMode) {
+		return errors.New("外部历史读取模式无效")
+	}
+	storedMode := NormalizeExternalHistoryMode(perms.HistoryMode)
+	if storedMode == ExternalHistoryOff {
+		storedMode = ""
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.ExternalHistoryMode == storedMode &&
+			cfg.ExternalAllowLayout == perms.AllowLayout &&
+			cfg.ExternalAllowElevatedTrigger == perms.AllowElevatedTrigger &&
+			cfg.ExternalAllowDesktop == perms.AllowDesktop {
+			return false, nil
+		}
+		cfg.ExternalHistoryMode = storedMode
+		cfg.ExternalAllowLayout = perms.AllowLayout
+		cfg.ExternalAllowElevatedTrigger = perms.AllowElevatedTrigger
+		cfg.ExternalAllowDesktop = perms.AllowDesktop
+		return true, nil
+	})
+}
+
+func (c *Core) validateFlowAdminWithConfig(cfg Config, f Flow) error {
+	if err := validateFlowWithTargets(c.registry, f, true, cfg.ValidTargetLang); err != nil {
+		return err
+	}
+	needsExt, needsSys := FlowTrustNeeds(c.registry, f)
+	if needsExt && !cfg.AllowExternalBlocks {
+		return ErrHTTPBlockDisabled
+	}
+	if needsSys && !cfg.AllowSystemBlocks {
+		return ErrCommandBlockDisabled
+	}
+	return nil
+}
+
+// CanExternalTriggerFlow reports whether f is either TrustSafe or a saved
+// elevated flow explicitly authorized for external ID-based triggering.
+func (c *Core) CanExternalTriggerFlow(f Flow) bool {
+	cfg := c.store.Snapshot().Config
+	if validateFlowWithTargets(c.registry, f, false, cfg.ValidTargetLang) == nil {
+		return true
+	}
+	return !f.Builtin && f.AllowExternalTrigger && cfg.ExternalAllowElevatedTrigger && c.validateFlowAdminWithConfig(cfg, f) == nil
+}
+
+// ExternalRunSavedFlow executes a saved or built-in flow by ID for an external
+// CLI / MCP caller. Elevated flows require all 4 opt-in gates and are always
+// loaded directly from Store (never from caller-supplied inline JSON).
+func (c *Core) ExternalRunSavedFlow(ctx context.Context, flowID string, input FlowInput, pinSystemOCR bool, onEvent func(FlowEvent)) (FlowResult, error) {
+	flowID = strings.TrimSpace(flowID)
+	cfg := c.store.Snapshot().Config
+	flows := AllFlows(cfg.Flows, cfg.Templates)
+	idx := slices.IndexFunc(flows, func(x Flow) bool { return x.ID == flowID })
+	if idx < 0 {
+		return FlowResult{}, ErrFlowNotFound
+	}
+	f := copyFlow(flows[idx])
+	allowElevated := false
+	if validateFlowWithTargets(c.registry, f, false, cfg.ValidTargetLang) != nil {
+		if f.Builtin || !f.AllowExternalTrigger || !cfg.ExternalAllowElevatedTrigger || c.validateFlowAdminWithConfig(cfg, f) != nil {
+			return FlowResult{}, ErrExternalElevatedDisabled
+		}
+		allowElevated = true
+	}
+	if pinSystemOCR {
+		for si := range f.Stages {
+			for ti := range f.Stages[si].Steps {
+				step := &f.Stages[si].Steps[ti]
+				if step.Block != "ocr" {
+					continue
+				}
+				eng, _ := step.Config["engine"].(string)
+				if eng == "" || eng == "auto" {
+					if step.Config == nil {
+						step.Config = map[string]any{}
+					}
+					step.Config["engine"] = "system"
+				}
+			}
+		}
+	}
+	input.Source.Origin = OriginExternal
+	if strings.TrimSpace(input.Source.AppName) == "" {
+		input.Source.AppName = "CLI / MCP"
+	}
+	return c.flowEngine.run(ctx, f, input, allowElevated, onEvent)
+}
+
+// ExternalQueryHistory returns redacted text-only history entries according to
+// the user's ExternalHistoryMode ("off" -> error, "starred" -> starred only,
+// "all" -> all redacted entries). Raw screenshot paths are always stripped.
+func (c *Core) ExternalQueryHistory(q HistoryQuery) ([]HistoryEntry, error) {
+	mode := c.store.Snapshot().Config.ExternalPermissions().HistoryMode
+	if mode == ExternalHistoryOff {
+		return nil, ErrExternalHistoryDisabled
+	}
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 500 {
+		limit = 500
+	}
+	rawQ := q
+	rawQ.Limit = 0
+	all := c.ListHistory(rawQ)
+	out := make([]HistoryEntry, 0, min(len(all), limit))
+	for _, e := range all {
+		if mode == ExternalHistoryStarred && !e.Starred {
+			continue
+		}
+		e.ImageFile = ""
+		out = append(out, e)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+// ExternalExportHistoryMarkdown exports authorized external history entries to Markdown.
+func (c *Core) ExternalExportHistoryMarkdown(q HistoryQuery) (string, error) {
+	entries, err := c.ExternalQueryHistory(q)
+	if err != nil {
+		return "", err
+	}
+	return c.ExportHistoryMarkdown(entries), nil
+}
+
+// ExternalGetLayout returns the current workspace layout and language settings.
+func (c *Core) ExternalGetLayout() ExternalLayout {
+	cfg := c.store.Snapshot().Config
+	flows := AllFlows(cfg.Flows, cfg.Templates)
+	return ExternalLayout{
+		TargetLang:            cfg.TargetLang,
+		TargetLanguages:       cfg.AllTargetLanguages(),
+		CustomTargetLanguages: append([]string(nil), cfg.CustomTargetLanguages...),
+		OCRFlowID:             cfg.OCRFlowID,
+		PanelShortcutFlowID:   cfg.PanelShortcutFlowID,
+		OCRShortcutFlowID:     cfg.OCRShortcutFlowID,
+		PanelSlots:            sanitizePanelSlots(cfg.PanelSlots, cfg.OCRFlowID, flows),
+	}
+}
+
+// ExternalUpdateLayout applies partial updates to panel tabs, OCR flow,
+// shortcut target flow bindings, and target languages when ExternalAllowLayout
+// is enabled.
+func (c *Core) ExternalUpdateLayout(req ExternalLayoutUpdate) (ExternalLayout, error) {
+	if !c.store.Snapshot().Config.ExternalAllowLayout {
+		return ExternalLayout{}, ErrExternalLayoutDisabled
+	}
+	err := c.store.mutate(func(cfg *Config) (bool, error) {
+		if !cfg.ExternalAllowLayout {
+			return false, ErrExternalLayoutDisabled
+		}
+		all := AllFlows(cfg.Flows, cfg.Templates)
+		existingBound := map[string]bool{}
+		if cfg.OCRFlowID != "" {
+			existingBound[cfg.OCRFlowID] = true
+		}
+		if cfg.PanelShortcutFlowID != "" {
+			existingBound[cfg.PanelShortcutFlowID] = true
+		}
+		if cfg.OCRShortcutFlowID != "" {
+			existingBound[cfg.OCRShortcutFlowID] = true
+		}
+		for _, sl := range cfg.PanelSlots {
+			if sl.Kind == SlotKindFlow && sl.FlowID != "" {
+				existingBound[sl.FlowID] = true
+			}
+		}
+
+		checkFlowBinding := func(flowID string) (Flow, error) {
+			f, ok := flowByIDSlice(all, flowID)
+			if !ok {
+				return Flow{}, ErrFlowNotFound
+			}
+			if validateFlowWithTargets(c.registry, f, false, cfg.ValidTargetLang) == nil {
+				return f, nil
+			}
+			if existingBound[flowID] {
+				return f, nil
+			}
+			if !f.Builtin && f.AllowExternalTrigger && cfg.ExternalAllowElevatedTrigger && c.validateFlowAdminWithConfig(*cfg, f) == nil {
+				return f, nil
+			}
+			return Flow{}, ErrExternalElevatedDisabled
+		}
+
+		changed := false
+
+		if req.CustomTargetLanguages != nil {
+			seen := make(map[string]bool, len(TargetLanguages)+len(*req.CustomTargetLanguages))
+			for _, x := range TargetLanguages {
+				seen[strings.ToLower(x)] = true
+			}
+			clean := make([]string, 0, len(*req.CustomTargetLanguages))
+			for _, raw := range *req.CustomTargetLanguages {
+				lang, err := ValidateCustomTargetLang(raw)
+				if err != nil {
+					return false, err
+				}
+				key := strings.ToLower(lang)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				clean = append(clean, lang)
+			}
+			if !slices.Equal(cfg.CustomTargetLanguages, clean) {
+				cfg.CustomTargetLanguages = clean
+				changed = true
+			}
+			if req.TargetLang == nil && !cfg.ValidTargetLang(cfg.TargetLang) {
+				cfg.TargetLang = TargetLanguages[0]
+				changed = true
+			}
+		}
+
+		if req.TargetLang != nil {
+			lang := strings.TrimSpace(*req.TargetLang)
+			if !cfg.ValidTargetLang(lang) {
+				return false, errInvalidTargetLang
+			}
+			if cfg.TargetLang != lang {
+				cfg.TargetLang = lang
+				changed = true
+			}
+		}
+
+		if req.PanelSlots != nil {
+			clean := copyPanelSlots(*req.PanelSlots)
+			seen := map[string]bool{}
+			next := 1
+			for i := range clean {
+				clean[i].ID = strings.TrimSpace(clean[i].ID)
+				if clean[i].ID == "" || seen[clean[i].ID] {
+					for {
+						cand := "slot.custom_" + strconv.Itoa(next)
+						next++
+						if !seen[cand] {
+							clean[i].ID = cand
+							break
+						}
+					}
+				}
+				seen[clean[i].ID] = true
+				clean[i].Name = strings.TrimSpace(clean[i].Name)
+				clean[i].FlowID = strings.TrimSpace(clean[i].FlowID)
+				clean[i].InputSource.FromSlotID = strings.TrimSpace(clean[i].InputSource.FromSlotID)
+				if clean[i].Kind == SlotKindLibrary {
+					clean[i].FlowID = ""
+					clean[i].AllowOCRSwap = false
+				} else if clean[i].Kind == SlotKindFlow {
+					if _, err := checkFlowBinding(clean[i].FlowID); err != nil {
+						return false, err
+					}
+				}
+				if clean[i].InputSource.Kind != InputSlotOutput && clean[i].InputSource.Kind != InputSlotInput {
+					clean[i].InputSource.FromSlotID = ""
+				}
+			}
+			if err := ValidatePanelSlots(clean, all); err != nil {
+				return false, err
+			}
+			if !slices.Equal(cfg.PanelSlots, clean) {
+				cfg.PanelSlots = clean
+				changed = true
+			}
+			if req.OCRFlowID == nil {
+				for _, sl := range clean {
+					if sl.Kind == SlotKindFlow && sl.InputSource.Kind == InputScreenshot && sl.AllowOCRSwap {
+						if f, ok := flowByIDSlice(all, sl.FlowID); ok && (f.Input == MediaImage || f.Input == MediaAny) {
+							if cfg.OCRFlowID != sl.FlowID {
+								cfg.OCRFlowID = sl.FlowID
+								changed = true
+							}
+						}
+						break
+					}
+				}
+			}
+		}
+
+		if req.OCRFlowID != nil {
+			id := strings.TrimSpace(*req.OCRFlowID)
+			f, err := checkFlowBinding(id)
+			if err != nil {
+				return false, err
+			}
+			if f.Input != MediaImage && f.Input != MediaAny {
+				return false, errors.New("截图识别流水线必须接受图像输入")
+			}
+			if cfg.OCRFlowID != id {
+				cfg.OCRFlowID = id
+				changed = true
+			}
+			for idx := range cfg.PanelSlots {
+				if cfg.PanelSlots[idx].Kind == SlotKindFlow && cfg.PanelSlots[idx].InputSource.Kind == InputScreenshot && cfg.PanelSlots[idx].AllowOCRSwap {
+					if cfg.PanelSlots[idx].FlowID != id {
+						cfg.PanelSlots[idx].FlowID = id
+						changed = true
+					}
+					break
+				}
+			}
+		}
+
+		if req.PanelShortcutFlowID != nil {
+			id := strings.TrimSpace(*req.PanelShortcutFlowID)
+			if id != "" {
+				if _, err := checkFlowBinding(id); err != nil {
+					return false, err
+				}
+			}
+			if cfg.PanelShortcutFlowID != id {
+				cfg.PanelShortcutFlowID = id
+				changed = true
+			}
+		}
+
+		if req.OCRShortcutFlowID != nil {
+			id := strings.TrimSpace(*req.OCRShortcutFlowID)
+			if id != "" {
+				if _, err := checkFlowBinding(id); err != nil {
+					return false, err
+				}
+			}
+			if cfg.OCRShortcutFlowID != id {
+				cfg.OCRShortcutFlowID = id
+				changed = true
+			}
+		}
+
+		return changed, nil
+	})
+	if err != nil {
+		return ExternalLayout{}, err
+	}
+	return c.ExternalGetLayout(), nil
 }
 
 func (c *Core) SetBetaUpdates(on bool) error {

@@ -193,7 +193,7 @@ func (s *Server) dispatchRequest(parent context.Context, req rpcRequest) {
 	case "ping":
 		res = map[string]any{}
 	case "resources/list":
-		res = s.handleResourcesList()
+		res = s.handleResourcesList(ctx)
 	case "resources/read":
 		res, err = s.handleResourcesRead(ctx, req.Params)
 	case "prompts/list":
@@ -201,7 +201,7 @@ func (s *Server) dispatchRequest(parent context.Context, req rpcRequest) {
 	case "prompts/get":
 		res, err = s.handlePromptsGet(ctx, req.Params)
 	case "tools/list":
-		res = s.handleToolsList()
+		res = s.handleToolsList(ctx)
 	case "tools/call":
 		res, err = s.handleToolsCall(ctx, req.Params)
 	default:
@@ -242,14 +242,38 @@ func (s *Server) handleInitialize(params json.RawMessage) map[string]any {
 	}
 }
 
-func (s *Server) handleResourcesList() map[string]any {
-	return map[string]any{
-		"resources": []map[string]any{
-			{"uri": "myaoi://status", "name": "Myaoi Status", "description": "Redacted workspace status and provider authorization state", "mimeType": "application/json"},
-			{"uri": "myaoi://blocks", "name": "Safe Pipeline Blocks", "description": "Available TrustSafe modular flow blocks", "mimeType": "application/json"},
-			{"uri": "myaoi://flows", "name": "Safe Flows & Templates", "description": "Built-in and custom safe flows and legacy templates", "mimeType": "application/json"},
-		},
+func (s *Server) activePerms(ctx context.Context) (core.ExternalPermissions, bool) {
+	st, err := s.client.Status(ctx)
+	if err != nil {
+		return core.ExternalPermissions{HistoryMode: core.ExternalHistoryOff}, false
 	}
+	return st.Permissions, st.DesktopAvailable
+}
+
+func (s *Server) handleResourcesList(ctx context.Context) map[string]any {
+	resources := []map[string]any{
+		{"uri": "myaoi://status", "name": "Myaoi Status", "description": "Redacted workspace status and provider authorization state", "mimeType": "application/json"},
+		{"uri": "myaoi://blocks", "name": "Safe Pipeline Blocks", "description": "Available TrustSafe modular flow blocks", "mimeType": "application/json"},
+		{"uri": "myaoi://flows", "name": "Safe Flows & Templates", "description": "Built-in and custom safe flows (plus any human-authorized externally triggerable flows)", "mimeType": "application/json"},
+	}
+	perms, _ := s.activePerms(ctx)
+	if perms.HistoryMode != "" && perms.HistoryMode != core.ExternalHistoryOff {
+		resources = append(resources, map[string]any{
+			"uri":         "myaoi://history",
+			"name":        "Authorized Redacted History",
+			"description": "Recent authorized redacted Myaoi text history entries (starred-only or all text per user setting)",
+			"mimeType":    "application/json",
+		})
+	}
+	if perms.AllowLayout {
+		resources = append(resources, map[string]any{
+			"uri":         "myaoi://layout",
+			"name":        "Workspace Layout & Languages",
+			"description": "Current Myaoi panel top-bar tabs (1-9), default OCR flow, shortcut flow targets, and target languages",
+			"mimeType":    "application/json",
+		})
+	}
+	return map[string]any{"resources": resources}
 }
 
 func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage) (map[string]any, error) {
@@ -268,6 +292,10 @@ func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage
 		payload, err = s.client.Blocks(ctx)
 	case "myaoi://flows":
 		payload, err = s.client.Flows(ctx)
+	case "myaoi://history":
+		payload, err = s.client.History(ctx, core.HistoryQuery{Limit: 20}, false)
+	case "myaoi://layout":
+		payload, err = s.client.GetLayout(ctx)
 	default:
 		return nil, fmt.Errorf("unknown resource URI: %s", p.URI)
 	}
@@ -559,77 +587,139 @@ func renderFlowForHostPrompt(f core.Flow, text, target string) string {
 	return b.String()
 }
 
-func (s *Server) handleToolsList() map[string]any {
-	return map[string]any{
-		"tools": []map[string]any{
-			{
-				"name":        "myaoi_translate",
-				"description": "Translate text to a whitelisted target language using Myaoi's configured provider.",
-				"inputSchema": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"text":        map[string]any{"type": "string", "description": "Source text to translate"},
-						"target_lang": map[string]any{"type": "string", "description": "Target language (optional; defaults to Myaoi setting)"},
-						"provider_id": map[string]any{"type": "string", "description": "Optional authorized provider ID"},
-					},
-					"required": []string{"text"},
+func (s *Server) handleToolsList(ctx context.Context) map[string]any {
+	tools := []map[string]any{
+		{
+			"name":        "myaoi_translate",
+			"description": "Translate text to a whitelisted target language using Myaoi's configured provider.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"text":        map[string]any{"type": "string", "description": "Source text to translate"},
+					"target_lang": map[string]any{"type": "string", "description": "Target language (optional; defaults to Myaoi setting)"},
+					"provider_id": map[string]any{"type": "string", "description": "Optional authorized provider ID"},
 				},
-				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+				"required": []string{"text"},
 			},
-			{
-				"name":        "myaoi_ocr",
-				"description": "Recognize text from a local PNG file or base64 PNG image (prefers local system OCR offline).",
-				"inputSchema": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"image_path":   map[string]any{"type": "string", "description": "Path to a local PNG image file"},
-						"image_base64": map[string]any{"type": "string", "description": "Base64-encoded PNG image bytes"},
-					},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+		},
+		{
+			"name":        "myaoi_ocr",
+			"description": "Recognize text from a local PNG file or base64 PNG image (prefers local system OCR offline).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"image_path":   map[string]any{"type": "string", "description": "Path to a local PNG image file"},
+					"image_base64": map[string]any{"type": "string", "description": "Base64-encoded PNG image bytes"},
 				},
-				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
 			},
-			{
-				"name":        "myaoi_run_flow",
-				"description": "Execute a saved/built-in safe Myaoi Stage-Branch pipeline by flow_id, or dry-run an unsaved inline safe flow JSON object via flow, and return structured branch outputs.",
-				"inputSchema": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"flow_id":     map[string]any{"type": "string", "description": "ID of a saved built-in or custom safe flow (provide either flow_id or flow)"},
-						"flow":        map[string]any{"type": "object", "description": "Optional unsaved inline safe core.Flow JSON object for dry-run without saving (provide either flow_id or flow)"},
-						"text":        map[string]any{"type": "string", "description": "Input text"},
-						"image_path":  map[string]any{"type": "string", "description": "Optional path to a PNG image for image flows"},
-						"target_lang": map[string]any{"type": "string", "description": "Optional target language"},
-					},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		},
+		{
+			"name":        "myaoi_run_flow",
+			"description": "Execute a saved/built-in safe Myaoi Stage-Branch pipeline (or human-authorized elevated flow) by flow_id, or dry-run an unsaved inline safe flow JSON object via flow, and return structured branch outputs.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"flow_id":     map[string]any{"type": "string", "description": "ID of a saved built-in/custom safe flow or human-authorized elevated flow (provide either flow_id or flow)"},
+					"flow":        map[string]any{"type": "object", "description": "Optional unsaved inline safe core.Flow JSON object for dry-run without saving (provide either flow_id or flow)"},
+					"text":        map[string]any{"type": "string", "description": "Input text"},
+					"image_path":  map[string]any{"type": "string", "description": "Optional path to a PNG image for image flows"},
+					"target_lang": map[string]any{"type": "string", "description": "Optional target language"},
 				},
-				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
 			},
-			{
-				"name":        "myaoi_compose_flow",
-				"description": "Draft a new or incrementally revised safe Myaoi Stage-Branch pipeline JSON from natural language without saving it.",
-				"inputSchema": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"request": map[string]any{"type": "string", "description": "Natural-language description of the pipeline to create or modify"},
-						"current": map[string]any{"type": "object", "description": "Optional existing flow JSON to refine"},
-					},
-					"required": []string{"request"},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+		},
+		{
+			"name":        "myaoi_compose_flow",
+			"description": "Draft a new or incrementally revised safe Myaoi Stage-Branch pipeline JSON from natural language without saving it.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"request": map[string]any{"type": "string", "description": "Natural-language description of the pipeline to create or modify"},
+					"current": map[string]any{"type": "object", "description": "Optional existing flow JSON to refine"},
 				},
-				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+				"required": []string{"request"},
 			},
-			{
-				"name":        "myaoi_save_flow",
-				"description": "Validate and save a custom safe Myaoi flow (built-in IDs and elevated http/command blocks are rejected).",
-				"inputSchema": map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"flow": map[string]any{"type": "object", "description": "Complete safe core.Flow JSON object"},
-					},
-					"required": []string{"flow"},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+		},
+		{
+			"name":        "myaoi_save_flow",
+			"description": "Validate and save a custom safe Myaoi flow (built-in IDs and elevated http/command blocks are rejected).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"flow": map[string]any{"type": "object", "description": "Complete safe core.Flow JSON object"},
 				},
-				"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+				"required": []string{"flow"},
 			},
+			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
 		},
 	}
+
+	perms, desktopAvail := s.activePerms(ctx)
+	if perms.HistoryMode != "" && perms.HistoryMode != core.ExternalHistoryOff {
+		tools = append(tools, map[string]any{
+			"name":        "myaoi_search_history",
+			"description": "Read-only search and Markdown export over authorized redacted Myaoi text history (starred-only or all text per user setting; never exposes raw screenshots).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"query":    map[string]any{"type": "string", "description": "Optional keyword query"},
+					"filter":   map[string]any{"type": "string", "description": "Optional filter: all | starred | translate_rewrite | ocr | flow | system_external"},
+					"app_name": map[string]any{"type": "string", "description": "Optional source app name filter"},
+					"app_id":   map[string]any{"type": "string", "description": "Optional source app bundle ID filter"},
+					"limit":    map[string]any{"type": "integer", "description": "Max entries to return (default 20, max 500)"},
+					"format":   map[string]any{"type": "string", "enum": []string{"json", "markdown"}, "description": "Output format: json (default) or markdown"},
+				},
+			},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		})
+	}
+	if perms.AllowLayout {
+		tools = append(tools, map[string]any{
+			"name":        "myaoi_update_layout",
+			"description": "Update Myaoi panel top-bar tabs (1-9), default OCR flow, shortcut target flow bindings, or target languages (opt-in workspace layout orchestration).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"target_lang":             map[string]any{"type": "string", "description": "New default target language (must be whitelisted)"},
+					"custom_target_languages": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Replace custom target language list"},
+					"ocr_flow_id":             map[string]any{"type": "string", "description": "Default screenshot OCR image flow ID"},
+					"panel_shortcut_flow_id":  map[string]any{"type": "string", "description": "Flow ID bound to panel shortcut (empty string resets to default)"},
+					"ocr_shortcut_flow_id":    map[string]any{"type": "string", "description": "Flow ID bound to screenshot shortcut (empty string resets to default)"},
+					"panel_slots":             map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "Full replacement list of 1-9 core.PanelSlot objects"},
+					"pin_flow_id":             map[string]any{"type": "string", "description": "Convenience: pin this flow ID to the top bar"},
+					"pin_slot_name":           map[string]any{"type": "string", "description": "Optional display name for pin_flow_id"},
+					"pin_input_source":        map[string]any{"type": "string", "description": "Optional input source for pin_flow_id (shared|isolated|selection|clipboard|screenshot)"},
+					"unpin_slot_id":           map[string]any{"type": "string", "description": "Convenience: remove this slot ID from the top bar"},
+				},
+			},
+			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		})
+	}
+	if perms.AllowDesktop && desktopAvail {
+		tools = append(tools, map[string]any{
+			"name":        "myaoi_desktop_action",
+			"description": "Interact with the running Myaoi desktop UI: open/populate the main panel for human review or launch interactive region screenshot capture (never auto-pastes into other apps).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"action":      map[string]any{"type": "string", "enum": []string{"open_panel", "capture_screen"}, "description": "Desktop action to perform"},
+					"text":        map[string]any{"type": "string", "description": "For open_panel: text to load into the panel"},
+					"flow_id":     map[string]any{"type": "string", "description": "Optional flow ID to activate or run"},
+					"slot_id":     map[string]any{"type": "string", "description": "For open_panel: optional panel slot ID to activate"},
+					"target_lang": map[string]any{"type": "string", "description": "Optional target language"},
+					"run":         map[string]any{"type": "boolean", "description": "For open_panel: immediately execute after populating text"},
+					"run_flow":    map[string]any{"type": "boolean", "description": "For capture_screen: run the default/chosen image flow instead of OCR-only"},
+					"show_panel":  map[string]any{"type": "boolean", "description": "For capture_screen: also show the result in the main panel"},
+				},
+				"required": []string{"action"},
+			},
+			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+		})
+	}
+	return map[string]any{"tools": tools}
 }
 
 func toolTextResult(text string, isErr bool) map[string]any {
@@ -783,6 +873,148 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 		}
 		data, _ := json.MarshalIndent(saved, "", "  ")
 		return toolTextResult(string(data), false), nil
+
+	case "myaoi_search_history":
+		var a struct {
+			Query   string `json:"query"`
+			Filter  string `json:"filter"`
+			AppName string `json:"app_name"`
+			AppID   string `json:"app_id"`
+			Limit   int    `json:"limit"`
+			Format  string `json:"format"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil {
+			return toolTextResult("invalid arguments", true), nil
+		}
+		if a.Limit <= 0 {
+			a.Limit = 20
+		}
+		asMD := strings.EqualFold(strings.TrimSpace(a.Format), "markdown")
+		resp, err := s.client.History(ctx, core.HistoryQuery{
+			Text:    a.Query,
+			Filter:  a.Filter,
+			AppName: a.AppName,
+			AppID:   a.AppID,
+			Limit:   a.Limit,
+		}, asMD)
+		if err != nil {
+			return toolTextResult(err.Error(), true), nil
+		}
+		if asMD {
+			return toolTextResult(resp.Markdown, false), nil
+		}
+		data, _ := json.MarshalIndent(resp, "", "  ")
+		return toolTextResult(string(data), false), nil
+
+	case "myaoi_update_layout":
+		var a struct {
+			TargetLang            *string           `json:"target_lang"`
+			CustomTargetLanguages *[]string         `json:"custom_target_languages"`
+			OCRFlowID             *string           `json:"ocr_flow_id"`
+			PanelShortcutFlowID   *string           `json:"panel_shortcut_flow_id"`
+			OCRShortcutFlowID     *string           `json:"ocr_shortcut_flow_id"`
+			PanelSlots            *[]core.PanelSlot `json:"panel_slots"`
+			PinFlowID             string            `json:"pin_flow_id"`
+			PinSlotName           string            `json:"pin_slot_name"`
+			PinInputSource        string            `json:"pin_input_source"`
+			UnpinSlotID           string            `json:"unpin_slot_id"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil {
+			return toolTextResult("invalid arguments", true), nil
+		}
+		req := core.ExternalLayoutUpdate{
+			TargetLang:            a.TargetLang,
+			CustomTargetLanguages: a.CustomTargetLanguages,
+			OCRFlowID:             a.OCRFlowID,
+			PanelShortcutFlowID:   a.PanelShortcutFlowID,
+			OCRShortcutFlowID:     a.OCRShortcutFlowID,
+			PanelSlots:            a.PanelSlots,
+		}
+		if req.PanelSlots == nil && (strings.TrimSpace(a.PinFlowID) != "" || strings.TrimSpace(a.UnpinSlotID) != "") {
+			cur, err := s.client.GetLayout(ctx)
+			if err != nil {
+				return toolTextResult(err.Error(), true), nil
+			}
+			slots := append([]core.PanelSlot(nil), cur.PanelSlots...)
+			if uid := strings.TrimSpace(a.UnpinSlotID); uid != "" {
+				slots = slices.DeleteFunc(slots, func(sl core.PanelSlot) bool { return sl.ID == uid })
+			}
+			if pid := strings.TrimSpace(a.PinFlowID); pid != "" {
+				inKind := core.InputSourceKind(strings.TrimSpace(a.PinInputSource))
+				if inKind == "" {
+					inKind = core.InputShared
+				}
+				if idx := slices.IndexFunc(slots, func(sl core.PanelSlot) bool { return sl.Kind == core.SlotKindFlow && sl.FlowID == pid }); idx >= 0 {
+					if strings.TrimSpace(a.PinSlotName) != "" {
+						slots[idx].Name = strings.TrimSpace(a.PinSlotName)
+					}
+					if strings.TrimSpace(a.PinInputSource) != "" {
+						slots[idx].InputSource = core.SlotInputSource{Kind: inKind}
+					}
+				} else {
+					slots = append(slots, core.PanelSlot{
+						Name:        strings.TrimSpace(a.PinSlotName),
+						Kind:        core.SlotKindFlow,
+						FlowID:      pid,
+						InputSource: core.SlotInputSource{Kind: inKind},
+					})
+				}
+			}
+			req.PanelSlots = &slots
+		}
+		updated, err := s.client.UpdateLayout(ctx, req)
+		if err != nil {
+			return toolTextResult(err.Error(), true), nil
+		}
+		data, _ := json.MarshalIndent(updated, "", "  ")
+		return toolTextResult(string(data), false), nil
+
+	case "myaoi_desktop_action":
+		var a struct {
+			Action     string `json:"action"`
+			Text       string `json:"text"`
+			FlowID     string `json:"flow_id"`
+			SlotID     string `json:"slot_id"`
+			TargetLang string `json:"target_lang"`
+			Run        bool   `json:"run"`
+			RunFlow    bool   `json:"run_flow"`
+			ShowPanel  bool   `json:"show_panel"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil {
+			return toolTextResult("invalid arguments", true), nil
+		}
+		switch strings.TrimSpace(a.Action) {
+		case "open_panel":
+			resp, err := s.client.DesktopOpen(ctx, ipc.DesktopOpenReq{
+				Text:       a.Text,
+				FlowID:     a.FlowID,
+				SlotID:     a.SlotID,
+				TargetLang: a.TargetLang,
+				Run:        a.Run,
+			})
+			if err != nil {
+				return toolTextResult(err.Error(), true), nil
+			}
+			data, _ := json.MarshalIndent(resp, "", "  ")
+			return toolTextResult(string(data), false), nil
+		case "capture_screen":
+			resp, err := s.client.DesktopCapture(ctx, ipc.DesktopCaptureReq{
+				FlowID:     a.FlowID,
+				RunFlow:    a.RunFlow,
+				ShowPanel:  a.ShowPanel,
+				TargetLang: a.TargetLang,
+			})
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return nil, err
+				}
+				return toolTextResult(err.Error(), true), nil
+			}
+			data, _ := json.MarshalIndent(resp, "", "  ")
+			return toolTextResult(string(data), false), nil
+		default:
+			return toolTextResult("action must be open_panel or capture_screen", true), nil
+		}
 
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", p.Name)

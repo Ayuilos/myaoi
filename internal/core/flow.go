@@ -65,14 +65,15 @@ type FlowStage struct {
 // Flow is a stage-branch pipeline. Builtin is trust metadata and is never
 // accepted from JSON.
 type Flow struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	Description string       `json:"description"`
-	Input       MediaKind    `json:"input"`
-	Stages      []FlowStage  `json:"stages"`
-	Trigger     *FlowTrigger `json:"trigger,omitempty"`
-	Enabled     bool         `json:"enabled"`
-	Builtin     bool         `json:"-"`
+	ID                   string       `json:"id"`
+	Name                 string       `json:"name"`
+	Description          string       `json:"description"`
+	Input                MediaKind    `json:"input"`
+	Stages               []FlowStage  `json:"stages"`
+	Trigger              *FlowTrigger `json:"trigger,omitempty"`
+	Enabled              bool         `json:"enabled"`
+	AllowExternalTrigger bool         `json:"allowExternalTrigger,omitempty"`
+	Builtin              bool         `json:"-"`
 }
 
 // FlowInput is the runtime input of one flow execution.

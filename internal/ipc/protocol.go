@@ -1,6 +1,7 @@
 package ipc
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -33,10 +34,53 @@ type StatusResponse struct {
 	OCRProvider        string            `json:"ocrProvider,omitempty"`
 	OCRModel           string            `json:"ocrModel,omitempty"`
 	OCRFlowID          string            `json:"ocrFlowID"`
-	ExternalAPIEnabled bool              `json:"externalAPIEnabled"`
-	Providers          []ProviderSummary `json:"providers"`
-	FlowCount          int               `json:"flowCount"`
-	BlockCount         int               `json:"blockCount"`
+	ExternalAPIEnabled bool                     `json:"externalAPIEnabled"`
+	Permissions        core.ExternalPermissions `json:"permissions"`
+	DesktopAvailable   bool                     `json:"desktopAvailable,omitempty"`
+	Providers          []ProviderSummary        `json:"providers"`
+	FlowCount          int                      `json:"flowCount"`
+	BlockCount         int                      `json:"blockCount"`
+}
+
+type HistoryListResp struct {
+	Mode     string              `json:"mode"`
+	Entries  []core.HistoryEntry `json:"entries,omitempty"`
+	Markdown string              `json:"markdown,omitempty"`
+}
+
+type DesktopOpenReq struct {
+	Text       string `json:"text,omitempty"`
+	FlowID     string `json:"flowID,omitempty"`
+	SlotID     string `json:"slotID,omitempty"`
+	TargetLang string `json:"targetLang,omitempty"`
+	Run        bool   `json:"run,omitempty"`
+}
+
+type DesktopOpenResp struct {
+	Opened       bool   `json:"opened"`
+	ActiveSlotID string `json:"activeSlotID,omitempty"`
+	FlowID       string `json:"flowID,omitempty"`
+}
+
+type DesktopCaptureReq struct {
+	FlowID     string `json:"flowID,omitempty"`
+	RunFlow    bool   `json:"runFlow,omitempty"`
+	ShowPanel  bool   `json:"showPanel,omitempty"`
+	TargetLang string `json:"targetLang,omitempty"`
+}
+
+type DesktopCaptureResp struct {
+	Canceled   bool            `json:"canceled,omitempty"`
+	FlowID     string          `json:"flowID,omitempty"`
+	OCRText    string          `json:"ocrText,omitempty"`
+	FlowResult *FlowResultJSON `json:"flowResult,omitempty"`
+}
+
+// DesktopBridge connects local IPC desktop actions to the native GUI shell
+// without introducing any mygo dependency into internal/ipc.
+type DesktopBridge interface {
+	OpenPanel(ctx context.Context, req DesktopOpenReq) (DesktopOpenResp, error)
+	CaptureRegion(ctx context.Context, preferredFlowID string) (png []byte, chosenFlowID string, canceled bool, err error)
 }
 
 type TranslateReq struct {

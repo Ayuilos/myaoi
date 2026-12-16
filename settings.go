@@ -251,12 +251,18 @@ type settingsState struct {
 	allowSystem      *ui.Signal[bool]
 	extEnabled       *ui.Signal[bool]
 	extProviders     *ui.Signal[[]string]
+	extHistMode      *ui.Signal[int]
+	extAllowLayout   *ui.Signal[bool]
+	extAllowElevated *ui.Signal[bool]
+	extAllowDesktop  *ui.Signal[bool]
+	syncingExtPerms  bool
 	fInput           *ui.Signal[int]
 	fStages          *ui.Signal[[]*stageDraft]
 	fNextKey         int
 	fTriggerOpen     *ui.Signal[bool]
 	fTriggerAppIDs   *ui.Signal[string]
 	fTriggerAppNames *ui.Signal[string]
+	fAllowExtTrigger *ui.Signal[bool]
 	draftID          string
 	draftGen         int
 	trySteps         *ui.Signal[[]stepView]
@@ -430,11 +436,16 @@ func newSettingsState(a *app) *settingsState {
 		allowSystem:      ui.NewSignal(cfg.AllowSystemBlocks),
 		extEnabled:       ui.NewSignal(cfg.ExternalAPIEnabled),
 		extProviders:     ui.NewSignalFunc(append([]string(nil), cfg.ExternalProviders...), slices.Equal),
+		extHistMode:      ui.NewSignal(extHistModeToIndex(cfg.ExternalPermissions().HistoryMode)),
+		extAllowLayout:   ui.NewSignal(cfg.ExternalAllowLayout),
+		extAllowElevated: ui.NewSignal(cfg.ExternalAllowElevatedTrigger),
+		extAllowDesktop:  ui.NewSignal(cfg.ExternalAllowDesktop),
 		fInput:           ui.NewSignal(0),
 		fStages:          ui.NewSignalFunc[[]*stageDraft](nil, nil),
 		fTriggerOpen:     ui.NewSignal(false),
 		fTriggerAppIDs:   ui.NewSignal(""),
 		fTriggerAppNames: ui.NewSignal(""),
+		fAllowExtTrigger: ui.NewSignal(false),
 		trySteps:         ui.NewSignalFunc[[]stepView](nil, nil),
 	}
 	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
@@ -1469,6 +1480,29 @@ func (a *app) advancedTab(st *settingsState) {
 					})).OnClick(func() { a.toggleExternalProvider(pid) })
 				})
 			})
+			ui.Divider()
+			ui.Text(locales.AdvancedExternalPermsTitle).Style(s.FontWeight(s.Bold))
+			ui.Text(locales.AdvancedExternalPermsNote).Style(caption)
+			settingRowView(locales.AdvancedExternalHistLabel, locales.AdvancedExternalHistNote, func() {
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					ui.Segmented(
+						st.extHistMode,
+						locales.AdvancedExternalHistOff(),
+						locales.AdvancedExternalHistStarred(),
+						locales.AdvancedExternalHistAll(),
+					).Label(locales.AdvancedExternalHistLabel)
+				})
+			})
+			settingRowView(locales.AdvancedExternalLayoutLabel, locales.AdvancedExternalLayoutNote, func() {
+				ui.Switch(st.extAllowLayout, "").Label(locales.AdvancedExternalLayoutLabel)
+			})
+			settingRowView(locales.AdvancedExternalElevatedLabel, locales.AdvancedExternalElevatedNote, func() {
+				ui.Switch(st.extAllowElevated, "").Label(locales.AdvancedExternalElevatedLabel)
+			})
+			settingRowView(locales.AdvancedExternalDesktopLabel, locales.AdvancedExternalDesktopNote, func() {
+				ui.Switch(st.extAllowDesktop, "").Label(locales.AdvancedExternalDesktopLabel)
+			})
 		})
 	})
 	ui.Watch(st.extEnabled.Get, func(v, _ bool) {
@@ -1486,6 +1520,10 @@ func (a *app) advancedTab(st *settingsState) {
 		}
 		_ = a.kernel.SetExternalAPI(v, allowed)
 	})
+	ui.Watch(st.extHistMode.Get, func(_, _ int) { a.saveExternalPermissions(st) })
+	ui.Watch(st.extAllowLayout.Get, func(_, _ bool) { a.saveExternalPermissions(st) })
+	ui.Watch(st.extAllowElevated.Get, func(_, _ bool) { a.saveExternalPermissions(st) })
+	ui.Watch(st.extAllowDesktop.Get, func(_, _ bool) { a.saveExternalPermissions(st) })
 
 	// Tier 3: Danger Zone (high risk, GitHub-style light-red container)
 	ui.Row().Style(sectionHeadRow).Children(func() {
@@ -1801,6 +1839,44 @@ func (a *app) toggleExternalProvider(id string) {
 		allowed = append(allowed, id)
 	}
 	_ = a.kernel.SetExternalAPI(cfg.ExternalAPIEnabled, allowed)
+}
+
+func extHistModeToIndex(m string) int {
+	switch core.NormalizeExternalHistoryMode(m) {
+	case core.ExternalHistoryStarred:
+		return 1
+	case core.ExternalHistoryAll:
+		return 2
+	default:
+		return 0
+	}
+}
+
+func indexToExtHistMode(idx int) string {
+	switch idx {
+	case 1:
+		return core.ExternalHistoryStarred
+	case 2:
+		return core.ExternalHistoryAll
+	default:
+		return core.ExternalHistoryOff
+	}
+}
+
+func (a *app) saveExternalPermissions(st *settingsState) {
+	if st.syncingExtPerms {
+		return
+	}
+	want := core.ExternalPermissions{
+		HistoryMode:          indexToExtHistMode(st.extHistMode.Peek()),
+		AllowLayout:          st.extAllowLayout.Peek(),
+		AllowElevatedTrigger: st.extAllowElevated.Peek(),
+		AllowDesktop:         st.extAllowDesktop.Peek(),
+	}
+	if want == a.config().ExternalPermissions() {
+		return
+	}
+	_ = a.kernel.SetExternalPermissions(want)
 }
 
 func (a *app) appearanceTab(st *settingsState) {
@@ -3014,6 +3090,15 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	}
 	if st.extProviders != nil {
 		st.extProviders.Set(append([]string(nil), cfg.ExternalProviders...))
+	}
+	if st.extHistMode != nil {
+		st.syncingExtPerms = true
+		ep := cfg.ExternalPermissions()
+		st.extHistMode.Set(extHistModeToIndex(ep.HistoryMode))
+		st.extAllowLayout.Set(ep.AllowLayout)
+		st.extAllowElevated.Set(ep.AllowElevatedTrigger)
+		st.extAllowDesktop.Set(ep.AllowDesktop)
+		st.syncingExtPerms = false
 	}
 
 	if id := st.editing.Peek(); id != "" && !st.editingNew.Peek() {

@@ -187,3 +187,89 @@ func TestCLIEndToEndCommands(t *testing.T) {
 		t.Errorf("offline error (%d): %q", code, errOut)
 	}
 }
+
+type fakeCLIDesktop struct{}
+
+func (fakeCLIDesktop) OpenPanel(_ context.Context, req ipc.DesktopOpenReq) (ipc.DesktopOpenResp, error) {
+	return ipc.DesktopOpenResp{Opened: true, ActiveSlotID: "slot.translate", FlowID: req.FlowID}, nil
+}
+
+func (fakeCLIDesktop) CaptureRegion(_ context.Context, preferredFlowID string) ([]byte, string, bool, error) {
+	return []byte("png"), preferredFlowID, false, nil
+}
+
+func TestCLIHistoryLayoutAndDesktopCommands(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "myaoi-cli-optin-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Model: "test-model"}}
+	cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = "openai", "openai", "openai"
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = []string{"openai"}
+
+	k, err := core.NewWithConfig(cfg, core.Options{
+		DataDir: dir,
+		Secrets: &memSecrets{m: map[string][]byte{"provider.openai": []byte("sk-cli")}},
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "cli desktop ocr", nil
+		},
+		Stream: func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+			onDelta("译:" + strings.TrimSpace(r.User))
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.Translate(context.Background(), core.TranslateRequest{Text: "cli history item", TargetLang: "简体中文"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetExternalPermissions(core.ExternalPermissions{
+		HistoryMode: core.ExternalHistoryAll,
+		AllowLayout: true,
+		AllowDesktop: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sock := filepath.Join(dir, "myaoi.sock")
+	srv := ipc.NewServerWithDesktop(k, sock, fakeCLIDesktop{})
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+
+	run := func(stdin string, args ...string) (int, string, string) {
+		var out, errBuf bytes.Buffer
+		code := Run(context.Background(), args, strings.NewReader(stdin), &out, &errBuf, "0.1.0")
+		return code, out.String(), errBuf.String()
+	}
+
+	// history --markdown
+	code, out, errOut := run("", "cli", "history", "--socket", sock, "--markdown")
+	if code != 0 || !strings.Contains(out, "cli history item") {
+		t.Fatalf("cli history (%d): out=%q err=%q", code, out, errOut)
+	}
+	// layout set --pin-flow --target-lang + layout show
+	code, out, errOut = run("", "cli", "layout", "set", "--socket", sock, "--pin-flow", "builtin.parallel_summary", "--target-lang", "English", "--json")
+	if code != 0 || !strings.Contains(out, `"English"`) || !strings.Contains(out, `"builtin.parallel_summary"`) {
+		t.Fatalf("cli layout set (%d): out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = run("", "cli", "layout", "show", "--socket", sock)
+	if code != 0 || !strings.Contains(out, "English") {
+		t.Fatalf("cli layout show (%d): out=%q err=%q", code, out, errOut)
+	}
+	// desktop open (no stdin hang!) & desktop capture
+	code, out, errOut = run("", "cli", "desktop", "open", "--socket", sock, "--flow", "builtin.translate", "preview text")
+	if code != 0 || !strings.Contains(out, "已唤起喵译主面板") {
+		t.Fatalf("cli desktop open (%d): out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = run("", "cli", "desktop", "capture", "--socket", sock)
+	if code != 0 || strings.TrimSpace(out) != "cli desktop ocr" {
+		t.Fatalf("cli desktop capture (%d): out=%q err=%q", code, out, errOut)
+	}
+}

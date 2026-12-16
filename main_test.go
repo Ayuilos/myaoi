@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	core "github.com/ayuilos/myaoi/internal/core"
+	"github.com/ayuilos/myaoi/internal/ipc"
 	"github.com/ayuilos/myaoi/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
@@ -2494,5 +2495,73 @@ func TestSettingsOCREngineBannerAndAutoSwitch(t *testing.T) {
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("static effects: %q", e)
+	}
+}
+
+func TestAppDesktopBridgeOpenPanelAndCaptureRegion(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	h.desk.capture = []byte("fake-png-bytes")
+
+	runWithFrames := func(fn func()) {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			fn()
+		}()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			select {
+			case <-done:
+				return
+			default:
+				h.tt.Frame()
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+		t.Fatal("timed out waiting for desktop bridge call")
+	}
+
+	var (
+		resp ipc.DesktopOpenResp
+		err  error
+	)
+	runWithFrames(func() {
+		resp, err = h.a.OpenPanel(context.Background(), ipc.DesktopOpenReq{
+			Text:       "hello from cli",
+			FlowID:     "builtin.translate",
+			TargetLang: "English",
+		})
+	})
+	if err != nil || !resp.Opened || resp.FlowID != "builtin.translate" {
+		t.Fatalf("OpenPanel = (%+v, %v)", resp, err)
+	}
+	if got := h.a.panel.input.Peek(); got != "hello from cli" {
+		t.Fatalf("panel input = %q, want hello from cli", got)
+	}
+	if got := h.a.panel.target.Peek(); got != "English" {
+		t.Fatalf("panel target = %q, want English", got)
+	}
+	if h.shown == 0 {
+		t.Fatal("OpenPanel did not call show()")
+	}
+
+	var (
+		png      []byte
+		flowID   string
+		canceled bool
+	)
+	runWithFrames(func() {
+		png, flowID, canceled, err = h.a.CaptureRegion(context.Background(), "builtin.ocr_academic")
+	})
+	if err != nil || canceled || string(png) != "fake-png-bytes" || flowID != "builtin.ocr_academic" {
+		t.Fatalf("CaptureRegion = (%q, %q, canceled=%v, err=%v)", png, flowID, canceled, err)
+	}
+
+	h.desk.capErr = errCaptureCanceled
+	runWithFrames(func() {
+		_, _, canceled, err = h.a.CaptureRegion(context.Background(), "")
+	})
+	if err != nil || !canceled {
+		t.Fatalf("CaptureRegion cancel = (canceled=%v, err=%v)", canceled, err)
 	}
 }

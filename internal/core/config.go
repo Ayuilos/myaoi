@@ -298,8 +298,12 @@ type Config struct {
 	PanelSlots                  []PanelSlot `json:"panelSlots,omitempty"`
 	AllowExternalBlocks         bool        `json:"allowExternalBlocks,omitempty"`
 	AllowSystemBlocks           bool        `json:"allowSystemBlocks,omitempty"`
-	ExternalAPIEnabled          bool        `json:"externalAPIEnabled,omitempty"`
-	ExternalProviders           []string    `json:"externalProviders,omitempty"`
+	ExternalAPIEnabled           bool        `json:"externalAPIEnabled,omitempty"`
+	ExternalProviders            []string    `json:"externalProviders,omitempty"`
+	ExternalHistoryMode          string      `json:"externalHistoryMode,omitempty"`
+	ExternalAllowLayout          bool        `json:"externalAllowLayout,omitempty"`
+	ExternalAllowElevatedTrigger bool        `json:"externalAllowElevatedTrigger,omitempty"`
+	ExternalAllowDesktop         bool        `json:"externalAllowDesktop,omitempty"`
 	HistoryPaused               bool        `json:"historyPaused,omitempty"`
 	HistorySaveScreenshots      bool        `json:"historySaveScreenshots,omitempty"`
 	HistoryRetentionDays        int         `json:"historyRetentionDays,omitempty"`
@@ -323,7 +327,52 @@ const (
 	DefaultOCRShortcut          = "Alt+Shift+M"
 	DefaultHistoryRetentionDays = 90
 	DefaultHistoryMaxEntries    = 2000
+
+	ExternalHistoryOff     = "off"
+	ExternalHistoryStarred = "starred"
+	ExternalHistoryAll     = "all"
 )
+
+// ExternalPermissions holds the opt-in extended capabilities exposed over the
+// local CLI / MCP Unix socket. All fields default to off/false.
+type ExternalPermissions struct {
+	HistoryMode          string `json:"historyMode"`          // "off" | "starred" | "all"
+	AllowLayout          bool   `json:"allowLayout"`          // panel tabs, OCR flow, shortcut flow targets, target languages
+	AllowElevatedTrigger bool   `json:"allowElevatedTrigger"` // master gate for triggering human-authorized elevated flows by ID
+	AllowDesktop         bool   `json:"allowDesktop"`         // summon/populate main panel & interactive screenshot capture
+}
+
+// ValidExternalHistoryMode reports whether m is a supported external history read mode.
+func ValidExternalHistoryMode(m string) bool {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case "", ExternalHistoryOff, ExternalHistoryStarred, ExternalHistoryAll:
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeExternalHistoryMode canonicalizes an external history mode to off/starred/all.
+func NormalizeExternalHistoryMode(m string) string {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case ExternalHistoryStarred:
+		return ExternalHistoryStarred
+	case ExternalHistoryAll:
+		return ExternalHistoryAll
+	default:
+		return ExternalHistoryOff
+	}
+}
+
+// ExternalPermissions returns the normalized opt-in external permissions of c.
+func (c Config) ExternalPermissions() ExternalPermissions {
+	return ExternalPermissions{
+		HistoryMode:          NormalizeExternalHistoryMode(c.ExternalHistoryMode),
+		AllowLayout:          c.ExternalAllowLayout,
+		AllowElevatedTrigger: c.ExternalAllowElevatedTrigger,
+		AllowDesktop:         c.ExternalAllowDesktop,
+	}
+}
 
 // HistorySettings bundles the user-configurable history recording and retention options.
 type HistorySettings struct {
@@ -601,6 +650,11 @@ func (c *Config) sanitize() {
 			clean = append(clean, id)
 		}
 		c.ExternalProviders = clean
+	}
+	if mode := NormalizeExternalHistoryMode(c.ExternalHistoryMode); mode == ExternalHistoryOff {
+		c.ExternalHistoryMode = ""
+	} else {
+		c.ExternalHistoryMode = mode
 	}
 }
 

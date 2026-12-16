@@ -429,7 +429,7 @@ func (a *app) syncIPCServer() {
 		_ = a.ipcServer.Close()
 		a.ipcServer = nil
 	}
-	srv := ipc.NewServer(a.workspace(), sockPath)
+	srv := ipc.NewServerWithDesktop(a.workspace(), sockPath, a)
 	if err := srv.Start(); err != nil {
 		log.Printf("ipc socket %s: %v", sockPath, err)
 		return
@@ -445,6 +445,227 @@ func (a *app) stopIPCServer() {
 	if srv != nil {
 		_ = srv.Close()
 	}
+}
+
+// OpenPanel implements ipc.DesktopBridge, populating and showing the main panel
+// on the UI thread for human review without ever synthesizing paste into other apps.
+func (a *app) OpenPanel(ctx context.Context, req ipc.DesktopOpenReq) (ipc.DesktopOpenResp, error) {
+	if a.quitting {
+		return ipc.DesktopOpenResp{}, errors.New("喵译正在退出")
+	}
+	type result struct {
+		resp ipc.DesktopOpenResp
+		err  error
+	}
+	done := make(chan result, 1)
+	a.onPanel(func() {
+		if a.quitting || (a.panelWin != nil && a.panelWin.IsDestroyed()) {
+			done <- result{err: errors.New("主面板当前不可用")}
+			return
+		}
+		a.cancelSummon()
+		if req.TargetLang != "" {
+			a.panel.target.Set(req.TargetLang)
+		}
+		if req.SlotID != "" {
+			sl, _, ok := a.panel.slotByIDPeek(req.SlotID)
+			if !ok {
+				done <- result{err: fmt.Errorf("面板功能区 %q 不存在", req.SlotID)}
+				return
+			}
+			a.panel.clearEphemeral()
+			a.panel.activateSlotState(sl.ID, false)
+		} else if req.FlowID != "" {
+			if pinned, hasPinned := a.panel.findPinnedSlotForFlow(req.FlowID); hasPinned {
+				a.panel.clearEphemeral()
+				a.panel.activateSlotState(pinned.ID, false)
+				if pinned.AllowOCRSwap && flowIsImage(a.panel.flows.Peek(), req.FlowID) {
+					a.panel.ocrFlowID.Set(req.FlowID)
+					if name := flowNameByID(a.panel.flows.Peek(), req.FlowID); name != "" {
+						a.panel.ocrFlowName.Set(name)
+					}
+				}
+			} else {
+				a.panel.enterEphemeral(req.FlowID, "CLI")
+			}
+		}
+		if req.Text != "" {
+			a.panel.source = core.SourceContext{AppName: "CLI / MCP", Origin: core.OriginExternal}
+			a.panel.input.Set(req.Text)
+			a.panel.fromSelection.Set(false)
+			a.panel.err.Set("")
+			a.panel.sourceOpen.Set(true)
+			a.panel.sourceAppName.Set("CLI / MCP")
+			a.panel.suggestedFlows.Set(nil)
+			a.panel.saveActiveSession()
+		}
+		a.show()
+		activeSlotID := a.panel.activeSlotID.Peek()
+		if a.panel.ephemeralFlowID.Peek() != "" {
+			activeSlotID = ephemeralSlotID
+		}
+		af, _ := a.panel.activeFlowPeek()
+		if req.Run && strings.TrimSpace(a.panel.input.Peek()) != "" {
+			a.run()
+		}
+		done <- result{resp: ipc.DesktopOpenResp{
+			Opened:       true,
+			ActiveSlotID: activeSlotID,
+			FlowID:       af.ID,
+		}}
+	})
+	select {
+	case r := <-done:
+		return r.resp, r.err
+	case <-ctx.Done():
+		return ipc.DesktopOpenResp{}, ctx.Err()
+	}
+}
+
+// CaptureRegion implements ipc.DesktopBridge, launching interactive screen
+// region capture and returning the captured PNG bytes to the IPC caller.
+func (a *app) CaptureRegion(ctx context.Context, preferredFlowID string) ([]byte, string, bool, error) {
+	if a.quitting {
+		return nil, "", false, errors.New("喵译正在退出")
+	}
+	type prep struct {
+		capCtx           context.Context
+		capCancel        context.CancelFunc
+		capGen           uint64
+		wasVisible       bool
+		resolvedFlowID   string
+		hudFlows         []core.Flow
+		dc               displayCapturer
+		useFreezeOverlay bool
+		err              error
+	}
+	prepCh := make(chan prep, 1)
+	a.onPanel(func() {
+		if a.quitting || (a.panelWin != nil && a.panelWin.IsDestroyed()) {
+			prepCh <- prep{err: errors.New("主面板当前不可用")}
+			return
+		}
+		if a.captureCancel != nil {
+			a.captureCancel()
+		}
+		capCtx, capCancel := context.WithCancel(ctx)
+		a.captureCancel = capCancel
+		a.captureGen++
+		capGen := a.captureGen
+		if a.island != nil {
+			a.island.setCaptureActive(true)
+		}
+		wasVisible := a.visible()
+		a.hide()
+
+		var initialSlot core.PanelSlot
+		if sl, _, ok := a.panel.findScreenshotSlot(); ok {
+			initialSlot = sl
+		}
+		resolvedFlow := a.resolveCaptureFlow(initialSlot, preferredFlowID)
+		hudFlows := a.imageFlowsForHUD(resolvedFlow)
+		dc, useFreezeOverlay := a.desk.(displayCapturer)
+		if useFreezeOverlay {
+			if checker, ok := a.desk.(screenCaptureAccessChecker); ok && !checker.hasScreenCaptureAccess() {
+				useFreezeOverlay = false
+			}
+		}
+		if !useFreezeOverlay || a.captureOverlay == nil {
+			if a.showCaptureHUD != nil {
+				a.showCaptureHUD(resolvedFlow.ID, hudFlows)
+			}
+		} else if a.hideCaptureHUD != nil {
+			a.hideCaptureHUD()
+		}
+		prepCh <- prep{
+			capCtx:           capCtx,
+			capCancel:        capCancel,
+			capGen:           capGen,
+			wasVisible:       wasVisible,
+			resolvedFlowID:   resolvedFlow.ID,
+			hudFlows:         hudFlows,
+			dc:               dc,
+			useFreezeOverlay: useFreezeOverlay,
+		}
+	})
+
+	var p prep
+	select {
+	case p = <-prepCh:
+	case <-ctx.Done():
+		return nil, "", true, ctx.Err()
+	}
+	if p.err != nil {
+		return nil, "", false, p.err
+	}
+	defer p.capCancel()
+
+	var (
+		img          []byte
+		chosenFlowID = p.resolvedFlowID
+		err          error
+	)
+	if p.wasVisible {
+		timer := time.NewTimer(140 * time.Millisecond)
+		select {
+		case <-p.capCtx.Done():
+			timer.Stop()
+			err = errCaptureCanceled
+		case <-timer.C:
+		}
+	}
+	if err == nil && p.capCtx.Err() != nil {
+		err = errCaptureCanceled
+	}
+	if err == nil {
+		if p.useFreezeOverlay && a.captureOverlay != nil {
+			img, chosenFlowID, err = a.captureOverlay.run(p.capCtx, p.dc, p.resolvedFlowID, p.hudFlows)
+			if errors.Is(err, errFreezeCaptureUnavailable) && p.capCtx.Err() == nil {
+				if a.showCaptureHUD != nil {
+					a.onPanel(func() {
+						if a.captureGen == p.capGen && !a.quitting {
+							a.showCaptureHUD(p.resolvedFlowID, p.hudFlows)
+						}
+					})
+				}
+				chosenFlowID = p.resolvedFlowID
+				img, err = a.desk.captureRegion(p.capCtx)
+			}
+		} else {
+			img, err = a.desk.captureRegion(p.capCtx)
+		}
+	}
+	if chosenFlowID == "" {
+		chosenFlowID = p.resolvedFlowID
+	}
+
+	canceled := errors.Is(err, errCaptureCanceled) || (err != nil && errors.Is(p.capCtx.Err(), context.Canceled) && ctx.Err() == nil)
+	cleanDone := make(chan struct{}, 1)
+	a.onPanel(func() {
+		if a.captureGen == p.capGen {
+			if a.hideCaptureHUD != nil {
+				a.hideCaptureHUD()
+			}
+			if a.island != nil {
+				a.island.setCaptureActive(false)
+			}
+			if canceled && p.wasVisible && !a.quitting {
+				a.show()
+			}
+		}
+		cleanDone <- struct{}{}
+	})
+	select {
+	case <-cleanDone:
+	case <-time.After(2 * time.Second):
+	}
+	if canceled {
+		return nil, chosenFlowID, true, nil
+	}
+	if err != nil {
+		return nil, chosenFlowID, false, err
+	}
+	return img, chosenFlowID, false, nil
 }
 
 // applySettingsSnapshot brings the settings window in line with the latest

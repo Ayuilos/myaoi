@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	core "github.com/ayuilos/myaoi/internal/core"
@@ -182,6 +183,59 @@ func (c *Client) RunFlow(ctx context.Context, req RunFlowReq, onEvent func(FlowE
 		}
 		return nil
 	})
+	return out, err
+}
+
+func (c *Client) History(ctx context.Context, q core.HistoryQuery, markdown bool) (HistoryListResp, error) {
+	vals := url.Values{}
+	if q.Text != "" {
+		vals.Set("q", q.Text)
+	}
+	if q.Filter != "" {
+		vals.Set("filter", q.Filter)
+	}
+	if q.AppName != "" {
+		vals.Set("appName", q.AppName)
+	}
+	if q.AppID != "" {
+		vals.Set("appID", q.AppID)
+	}
+	if q.Limit > 0 {
+		vals.Set("limit", strconv.Itoa(q.Limit))
+	}
+	if markdown {
+		vals.Set("format", "markdown")
+	}
+	path := "/v1/history"
+	if enc := vals.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	var out HistoryListResp
+	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
+	return out, err
+}
+
+func (c *Client) GetLayout(ctx context.Context) (core.ExternalLayout, error) {
+	var out core.ExternalLayout
+	err := c.doJSON(ctx, http.MethodGet, "/v1/layout", nil, &out)
+	return out, err
+}
+
+func (c *Client) UpdateLayout(ctx context.Context, req core.ExternalLayoutUpdate) (core.ExternalLayout, error) {
+	var out core.ExternalLayout
+	err := c.doJSON(ctx, http.MethodPost, "/v1/layout", req, &out)
+	return out, err
+}
+
+func (c *Client) DesktopOpen(ctx context.Context, req DesktopOpenReq) (DesktopOpenResp, error) {
+	var out DesktopOpenResp
+	err := c.doJSON(ctx, http.MethodPost, "/v1/desktop/open", req, &out)
+	return out, err
+}
+
+func (c *Client) DesktopCapture(ctx context.Context, req DesktopCaptureReq) (DesktopCaptureResp, error) {
+	var out DesktopCaptureResp
+	err := c.doJSON(ctx, http.MethodPost, "/v1/desktop/capture", req, &out)
 	return out, err
 }
 

@@ -3248,13 +3248,13 @@ func (msgs Messages) AdvancedExternalBadge() string {
 	return Catalog.Format(msgs.locale, "advancedExternalBadge", nil)
 }
 
-// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys, history or elevated…"
+// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys; extended capabiliti…"
 // in the language the app shows.
 func AdvancedExternalNote() string {
 	return i18n.Say(func(l string) string { return In(l).AdvancedExternalNote() })
 }
 
-// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys, history or elevated…"
+// AdvancedExternalNote says "Exposes the safe workspace over a user-only Unix socket (myaoi.sock · 0600). Never exposes keys; extended capabiliti…"
 // in the language of msgs.
 func (msgs Messages) AdvancedExternalNote() string {
 	return Catalog.Format(msgs.locale, "advancedExternalNote", nil)
@@ -3366,6 +3366,162 @@ func AdvancedExternalAuthLabel(name string) string {
 // in the language of msgs.
 func (msgs Messages) AdvancedExternalAuthLabel(name string) string {
 	return Catalog.Format(msgs.locale, "advancedExternalAuthLabel", map[string]any{"name": name})
+}
+
+// AdvancedExternalPermsTitle says "Extended Capabilities (Opt-in)"
+// in the language the app shows.
+func AdvancedExternalPermsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalPermsTitle() })
+}
+
+// AdvancedExternalPermsTitle says "Extended Capabilities (Opt-in)"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalPermsTitle() string {
+	return Catalog.Format(msgs.locale, "advancedExternalPermsTitle", nil)
+}
+
+// AdvancedExternalPermsNote says "Additional capabilities exposed to local CLI and MCP only when explicitly enabled below; disabled items are omitted f…"
+// in the language the app shows.
+func AdvancedExternalPermsNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalPermsNote() })
+}
+
+// AdvancedExternalPermsNote says "Additional capabilities exposed to local CLI and MCP only when explicitly enabled below; disabled items are omitted f…"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalPermsNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalPermsNote", nil)
+}
+
+// AdvancedExternalHistLabel says "History & Notes Read Access"
+// in the language the app shows.
+func AdvancedExternalHistLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalHistLabel() })
+}
+
+// AdvancedExternalHistLabel says "History & Notes Read Access"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalHistLabel() string {
+	return Catalog.Format(msgs.locale, "advancedExternalHistLabel", nil)
+}
+
+// AdvancedExternalHistNote says "Read-only text search and Markdown export; never exposes raw screenshots or clear/delete actions"
+// in the language the app shows.
+func AdvancedExternalHistNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalHistNote() })
+}
+
+// AdvancedExternalHistNote says "Read-only text search and Markdown export; never exposes raw screenshots or clear/delete actions"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalHistNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalHistNote", nil)
+}
+
+// AdvancedExternalHistOff says "Off"
+// in the language the app shows.
+func AdvancedExternalHistOff() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalHistOff() })
+}
+
+// AdvancedExternalHistOff says "Off"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalHistOff() string {
+	return Catalog.Format(msgs.locale, "advancedExternalHistOff", nil)
+}
+
+// AdvancedExternalHistStarred says "Starred ★"
+// in the language the app shows.
+func AdvancedExternalHistStarred() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalHistStarred() })
+}
+
+// AdvancedExternalHistStarred says "Starred ★"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalHistStarred() string {
+	return Catalog.Format(msgs.locale, "advancedExternalHistStarred", nil)
+}
+
+// AdvancedExternalHistAll says "All Text"
+// in the language the app shows.
+func AdvancedExternalHistAll() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalHistAll() })
+}
+
+// AdvancedExternalHistAll says "All Text"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalHistAll() string {
+	return Catalog.Format(msgs.locale, "advancedExternalHistAll", nil)
+}
+
+// AdvancedExternalLayoutLabel says "Allow Workspace Layout & Language Tuning"
+// in the language the app shows.
+func AdvancedExternalLayoutLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalLayoutLabel() })
+}
+
+// AdvancedExternalLayoutLabel says "Allow Workspace Layout & Language Tuning"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalLayoutLabel() string {
+	return Catalog.Format(msgs.locale, "advancedExternalLayoutLabel", nil)
+}
+
+// AdvancedExternalLayoutNote says "Let CLI / Agent pin pipelines to top-bar tabs (1–9), switch default OCR / shortcut target flows, and manage target …"
+// in the language the app shows.
+func AdvancedExternalLayoutNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalLayoutNote() })
+}
+
+// AdvancedExternalLayoutNote says "Let CLI / Agent pin pipelines to top-bar tabs (1–9), switch default OCR / shortcut target flows, and manage target …"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalLayoutNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalLayoutNote", nil)
+}
+
+// AdvancedExternalElevatedLabel says "Allow Triggering Authorized Elevated Pipelines"
+// in the language the app shows.
+func AdvancedExternalElevatedLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalElevatedLabel() })
+}
+
+// AdvancedExternalElevatedLabel says "Allow Triggering Authorized Elevated Pipelines"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalElevatedLabel() string {
+	return Catalog.Format(msgs.locale, "advancedExternalElevatedLabel", nil)
+}
+
+// AdvancedExternalElevatedNote says "Only triggers saved pipelines where external trigger is also enabled in that pipeline's editor; external callers can …"
+// in the language the app shows.
+func AdvancedExternalElevatedNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalElevatedNote() })
+}
+
+// AdvancedExternalElevatedNote says "Only triggers saved pipelines where external trigger is also enabled in that pipeline's editor; external callers can …"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalElevatedNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalElevatedNote", nil)
+}
+
+// AdvancedExternalDesktopLabel says "Allow Desktop Panel & Capture Actions"
+// in the language the app shows.
+func AdvancedExternalDesktopLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalDesktopLabel() })
+}
+
+// AdvancedExternalDesktopLabel says "Allow Desktop Panel & Capture Actions"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalDesktopLabel() string {
+	return Catalog.Format(msgs.locale, "advancedExternalDesktopLabel", nil)
+}
+
+// AdvancedExternalDesktopNote says "Let scripts or Agents open the main panel with draft text for review or launch interactive region screenshot capture …"
+// in the language the app shows.
+func AdvancedExternalDesktopNote() string {
+	return i18n.Say(func(l string) string { return In(l).AdvancedExternalDesktopNote() })
+}
+
+// AdvancedExternalDesktopNote says "Let scripts or Agents open the main panel with draft text for review or launch interactive region screenshot capture …"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalDesktopNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalDesktopNote", nil)
 }
 
 // AdvancedDangerTitle says "Danger Zone"
@@ -5754,6 +5910,42 @@ func FlowsTriggerAppNamesAccessible() string {
 // in the language of msgs.
 func (msgs Messages) FlowsTriggerAppNamesAccessible() string {
 	return Catalog.Format(msgs.locale, "flowsTriggerAppNamesAccessible", nil)
+}
+
+// FlowsExtTriggerLabel says "Allow Local CLI / Agent Trigger by ID"
+// in the language the app shows.
+func FlowsExtTriggerLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExtTriggerLabel() })
+}
+
+// FlowsExtTriggerLabel says "Allow Local CLI / Agent Trigger by ID"
+// in the language of msgs.
+func (msgs Messages) FlowsExtTriggerLabel() string {
+	return Catalog.Format(msgs.locale, "flowsExtTriggerLabel", nil)
+}
+
+// FlowsExtTriggerNote says "External callers can only pass input text to run this saved pipeline ID and cannot edit its URL or command (requires …"
+// in the language the app shows.
+func FlowsExtTriggerNote() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExtTriggerNote() })
+}
+
+// FlowsExtTriggerNote says "External callers can only pass input text to run this saved pipeline ID and cannot edit its URL or command (requires …"
+// in the language of msgs.
+func (msgs Messages) FlowsExtTriggerNote() string {
+	return Catalog.Format(msgs.locale, "flowsExtTriggerNote", nil)
+}
+
+// FlowsExtTriggerBadge says "CLI Trigger"
+// in the language the app shows.
+func FlowsExtTriggerBadge() string {
+	return i18n.Say(func(l string) string { return In(l).FlowsExtTriggerBadge() })
+}
+
+// FlowsExtTriggerBadge says "CLI Trigger"
+// in the language of msgs.
+func (msgs Messages) FlowsExtTriggerBadge() string {
+	return Catalog.Format(msgs.locale, "flowsExtTriggerBadge", nil)
 }
 
 // FlowsDryRunTitle says "Step-by-Step Dry Run"

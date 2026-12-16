@@ -223,10 +223,16 @@ There are **two installation paths** on Linux:
 
 ## 9. Local CLI & MCP Server (Settings › Advanced)
 
-Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
+Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface by default (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
+
+Four optional **Extended Capabilities (Opt-in, all OFF by default)** can also be toggled in **Settings › Advanced › External CLI / Agent Integration**:
+- **History & Notes Read Access** (`Off` / `Starred Only ★` / `All Text`): read-only redacted text search & Markdown export (never exposes raw screenshots or clear/delete).
+- **Workspace Layout & Language Tuning**: orchestrate top-bar panel tabs (1–9), default OCR flow, shortcut target flow bindings, and custom/default target languages.
+- **Trigger Authorized Elevated Pipelines by ID**: master gate + per-flow opt-in inside the GUI Flow Editor lets external callers trigger human-saved `http`/`command` flows by `flow_id` (external callers can never create, edit, delete, or inline-run elevated blocks).
+- **Desktop Panel & Capture Actions**: open/populate the main panel for human review or launch interactive region screenshot capture (never auto-pastes into other apps).
 
 ```bash
-myaoi cli status --json   # includes targetLang, ocrEngine, ocrProvider, ocrModel, ocrFlowID, providers
+myaoi cli status --json   # includes targetLang, ocrEngine, ocrProvider, ocrModel, ocrFlowID, permissions, providers
 cat notes.md | myaoi cli translate --to "简体中文"
 myaoi cli rewrite --instruction "concise" "pls fix asap"
 myaoi cli ocr /path/to/image.png
@@ -234,6 +240,11 @@ myaoi cli flow list --json
 cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
 myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize" > /tmp/draft.json
 cat paper.txt | myaoi cli flow run --file /tmp/draft.json --json   # dry-run unsaved flow JSON
+myaoi cli history --filter starred --markdown                      # opt-in history read/export
+myaoi cli layout show --json                                       # inspect panel tabs & target languages
+myaoi cli layout set --pin-flow builtin.parallel_summary --target-lang "English"  # opt-in layout update
+myaoi cli desktop open --flow builtin.translate "draft text"       # opt-in desktop panel summon
+myaoi cli desktop capture --run-flow --json                        # opt-in interactive screenshot capture
 ```
 
 MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi.app/myaoi` from `install.sh` or `myaoi` from `.deb`/`.rpm`; on Windows use `%LOCALAPPDATA%\Programs\Myaoi\Myaoi.exe`):
@@ -247,7 +258,7 @@ MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi
   }
 }
 ```
-Exposes resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`).
+Exposes 3 base resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 base tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`). When the user enables opt-in extended capabilities, MCP dynamically exposes `myaoi://history`, `myaoi://layout`, `myaoi_search_history`, `myaoi_update_layout`, and `myaoi_desktop_action`.
 
 ## 10. Software Updates (Settings › About & Tray Menu)
 

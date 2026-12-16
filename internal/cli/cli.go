@@ -21,7 +21,7 @@ import (
 // GUI shell launches normally.
 func IsSubcommand(arg string) bool {
 	switch arg {
-	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "flow", "flows", "version", "help", "-h", "--help":
+	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "flow", "flows", "history", "layout", "desktop", "version", "help", "-h", "--help":
 		return true
 	default:
 		return false
@@ -62,6 +62,12 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		err = cmdFlowList(ctx, rest, stdout, stderr)
 	case "flow":
 		err = cmdFlow(ctx, rest, stdin, stdout, stderr)
+	case "history":
+		err = cmdHistory(ctx, rest, stdout, stderr)
+	case "layout":
+		err = cmdLayout(ctx, rest, stdin, stdout, stderr)
+	case "desktop":
+		err = cmdDesktop(ctx, rest, stdin, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "未知子命令：%s\n\n", cmd)
 		printHelp(stderr)
@@ -92,6 +98,11 @@ func printHelp(w io.Writer) {
   myaoi cli flow validate [file.json|-]
   myaoi cli flow save [file.json|-]
   myaoi cli flow delete <flow-id>
+  myaoi cli history [list] [--query text] [--filter kind] [--app name] [--app-id id] [--limit 20] [--markdown] [--json]
+  myaoi cli layout show [--json]
+  myaoi cli layout set [--target-lang lang] [--add-lang lang] [--remove-lang lang] [--ocr-flow id] [--panel-shortcut-flow id|default] [--ocr-shortcut-flow id|default] [--pin-flow id [--slot-name name] [--input kind]] [--unpin-slot slot-id] [--slots-file file.json|-] [--json]
+  myaoi cli desktop open [--flow id] [--slot id] [--to lang] [--run] [--json] [text|-]
+  myaoi cli desktop capture [--flow id] [--run-flow] [--show-panel] [--to lang] [--json]
   myaoi mcp [--socket path]
 `)
 }
@@ -603,5 +614,307 @@ func cmdFlowDelete(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return writeJSONOut(stdout, map[string]any{"deleted": id})
 	}
 	fmt.Fprintf(stdout, "已删除流水线：%s\n", id)
+	return nil
+}
+
+func cmdHistory(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) > 0 && (args[0] == "list" || args[0] == "ls") {
+		args = args[1:]
+	}
+	fs, sock, asJSON := newFlagSet("history", stderr)
+	query := fs.String("query", "", "关键词搜索")
+	filter := fs.String("filter", "", "类型筛选：all | starred | translate_rewrite | ocr | flow | system_external")
+	appName := fs.String("app", "", "按来源应用名称筛选")
+	appID := fs.String("app-id", "", "按来源应用 Bundle ID 筛选")
+	limit := fs.Int("limit", 20, "返回条数上限")
+	markdown := fs.Bool("markdown", false, "以 Markdown 笔记格式导出")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	resp, err := client.History(ctx, core.HistoryQuery{
+		Text:    *query,
+		Filter:  *filter,
+		AppName: *appName,
+		AppID:   *appID,
+		Limit:   *limit,
+	}, *markdown)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, resp)
+	}
+	if *markdown {
+		fmt.Fprint(stdout, resp.Markdown)
+		return nil
+	}
+	if len(resp.Entries) == 0 {
+		fmt.Fprintln(stdout, "没有匹配的历史记录")
+		return nil
+	}
+	for _, e := range resp.Entries {
+		star := " "
+		if e.Starred {
+			star = "★"
+		}
+		preview := strings.ReplaceAll(strings.TrimSpace(e.OutputText), "\n", " ")
+		if preview == "" {
+			preview = strings.ReplaceAll(strings.TrimSpace(e.InputText), "\n", " ")
+		}
+		if r := []rune(preview); len(r) > 60 {
+			preview = string(r[:60]) + "…"
+		}
+		fmt.Fprintf(stdout, "[%s] %s  %-10s  %s  %s\n", star, e.CreatedAt.Local().Format("2006-01-02 15:04"), e.Kind, e.Title, preview)
+	}
+	return nil
+}
+
+func cmdLayout(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("请指定子操作：show | set")
+	}
+	switch args[0] {
+	case "show", "get":
+		return cmdLayoutShow(ctx, args[1:], stdout, stderr)
+	case "set", "update":
+		return cmdLayoutSet(ctx, args[1:], stdin, stdout, stderr)
+	default:
+		return fmt.Errorf("未知 layout 子操作：%s", args[0])
+	}
+}
+
+func cmdLayoutShow(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("layout show", stderr)
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	layout, err := client.GetLayout(ctx)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, layout)
+	}
+	fmt.Fprintf(stdout, "默认目标语言: %s\n默认截图流: %s\n面板快捷键目标流: %s\n截图快捷键目标流: %s\n",
+		layout.TargetLang, layout.OCRFlowID, layout.PanelShortcutFlowID, layout.OCRShortcutFlowID)
+	if len(layout.CustomTargetLanguages) > 0 {
+		fmt.Fprintf(stdout, "自定义目标语言: %s\n", strings.Join(layout.CustomTargetLanguages, ", "))
+	}
+	fmt.Fprintf(stdout, "主面板功能区 (%d):\n", len(layout.PanelSlots))
+	for i, sl := range layout.PanelSlots {
+		fmt.Fprintf(stdout, "  %d. %-18s kind=%-7s flow=%-24s input=%s\n", i+1, sl.ID, sl.Kind, sl.FlowID, sl.InputSource.Kind)
+	}
+	return nil
+}
+
+func cmdLayoutSet(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("layout set", stderr)
+	targetLang := fs.String("target-lang", "", "设置默认目标语言")
+	addLang := fs.String("add-lang", "", "新增自定义目标语言")
+	removeLang := fs.String("remove-lang", "", "移除自定义目标语言")
+	ocrFlow := fs.String("ocr-flow", "", "设置默认截图识别流水线 ID")
+	panelShortcutFlow := fs.String("panel-shortcut-flow", "", "设置面板快捷键绑定流 ID（填 default 恢复默认）")
+	ocrShortcutFlow := fs.String("ocr-shortcut-flow", "", "设置截图快捷键绑定流 ID（填 default 恢复默认）")
+	pinFlow := fs.String("pin-flow", "", "将指定流水线固定到主面板顶栏标签页")
+	slotName := fs.String("slot-name", "", "配合 --pin-flow 使用的自定义标签名")
+	inputKind := fs.String("input", "", "配合 --pin-flow 使用的输入源（shared|isolated|selection|clipboard|screenshot）")
+	unpinSlot := fs.String("unpin-slot", "", "从主面板顶栏移除指定槽位 ID")
+	slotsFile := fs.String("slots-file", "", "从 JSON 文件（或 -）全量替换主面板功能区")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	var req core.ExternalLayoutUpdate
+	changed := false
+
+	needCurrent := strings.TrimSpace(*addLang) != "" || strings.TrimSpace(*removeLang) != "" || strings.TrimSpace(*pinFlow) != "" || strings.TrimSpace(*unpinSlot) != ""
+	var cur core.ExternalLayout
+	if needCurrent {
+		var err error
+		cur, err = client.GetLayout(ctx)
+		if err != nil {
+			return err
+		}
+	}
+
+	if strings.TrimSpace(*addLang) != "" || strings.TrimSpace(*removeLang) != "" {
+		langs := append([]string(nil), cur.CustomTargetLanguages...)
+		if al := strings.TrimSpace(*addLang); al != "" {
+			langs = append(langs, al)
+		}
+		if rl := strings.TrimSpace(*removeLang); rl != "" {
+			langs = slices.DeleteFunc(langs, func(x string) bool { return strings.EqualFold(x, rl) })
+		}
+		req.CustomTargetLanguages = &langs
+		changed = true
+	}
+	if tl := strings.TrimSpace(*targetLang); tl != "" {
+		req.TargetLang = &tl
+		changed = true
+	}
+	if of := strings.TrimSpace(*ocrFlow); of != "" {
+		req.OCRFlowID = &of
+		changed = true
+	}
+	if pf := strings.TrimSpace(*panelShortcutFlow); pf != "" {
+		if pf == "default" {
+			pf = ""
+		}
+		req.PanelShortcutFlowID = &pf
+		changed = true
+	}
+	if sf := strings.TrimSpace(*ocrShortcutFlow); sf != "" {
+		if sf == "default" {
+			sf = ""
+		}
+		req.OCRShortcutFlowID = &sf
+		changed = true
+	}
+	if sf := strings.TrimSpace(*slotsFile); sf != "" {
+		var (
+			data []byte
+			err  error
+		)
+		if sf == "-" {
+			data, err = io.ReadAll(stdin)
+		} else {
+			data, err = os.ReadFile(sf)
+		}
+		if err != nil {
+			return err
+		}
+		var slots []core.PanelSlot
+		if err := json.Unmarshal(data, &slots); err != nil {
+			return fmt.Errorf("无效的功能区 JSON：%w", err)
+		}
+		req.PanelSlots = &slots
+		changed = true
+	} else if strings.TrimSpace(*pinFlow) != "" || strings.TrimSpace(*unpinSlot) != "" {
+		slots := append([]core.PanelSlot(nil), cur.PanelSlots...)
+		if uid := strings.TrimSpace(*unpinSlot); uid != "" {
+			slots = slices.DeleteFunc(slots, func(sl core.PanelSlot) bool { return sl.ID == uid })
+		}
+		if pid := strings.TrimSpace(*pinFlow); pid != "" {
+			inKind := core.InputSourceKind(strings.TrimSpace(*inputKind))
+			if inKind == "" {
+				inKind = core.InputShared
+			}
+			if idx := slices.IndexFunc(slots, func(sl core.PanelSlot) bool { return sl.Kind == core.SlotKindFlow && sl.FlowID == pid }); idx >= 0 {
+				if strings.TrimSpace(*slotName) != "" {
+					slots[idx].Name = strings.TrimSpace(*slotName)
+				}
+				if strings.TrimSpace(*inputKind) != "" {
+					slots[idx].InputSource = core.SlotInputSource{Kind: inKind}
+				}
+			} else {
+				slots = append(slots, core.PanelSlot{
+					Name:        strings.TrimSpace(*slotName),
+					Kind:        core.SlotKindFlow,
+					FlowID:      pid,
+					InputSource: core.SlotInputSource{Kind: inKind},
+				})
+			}
+		}
+		req.PanelSlots = &slots
+		changed = true
+	}
+	if !changed {
+		return errors.New("请至少指定一个要修改的布局或语言参数")
+	}
+
+	updated, err := client.UpdateLayout(ctx, req)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, updated)
+	}
+	fmt.Fprintf(stdout, "已更新工作台布局（目标语言=%s，功能区=%d，默认截图流=%s）\n", updated.TargetLang, len(updated.PanelSlots), updated.OCRFlowID)
+	return nil
+}
+
+func cmdDesktop(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("请指定子操作：open | capture")
+	}
+	switch args[0] {
+	case "open":
+		return cmdDesktopOpen(ctx, args[1:], stdin, stdout, stderr)
+	case "capture":
+		return cmdDesktopCapture(ctx, args[1:], stdout, stderr)
+	default:
+		return fmt.Errorf("未知 desktop 子操作：%s", args[0])
+	}
+}
+
+func cmdDesktopOpen(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("desktop open", stderr)
+	flowID := fs.String("flow", "", "打开后激活指定流水线 ID")
+	slotID := fs.String("slot", "", "打开后激活指定面板功能区 ID")
+	to := fs.String("to", "", "设置本次目标语言")
+	run := fs.Bool("run", false, "填入文本后立即在面板内执行")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	var text string
+	pos := fs.Args()
+	if len(pos) > 0 {
+		t, err := readTextArgOrStdin(pos, stdin)
+		if err != nil {
+			return err
+		}
+		text = t
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	resp, err := client.DesktopOpen(ctx, ipc.DesktopOpenReq{
+		Text:       text,
+		FlowID:     *flowID,
+		SlotID:     *slotID,
+		TargetLang: *to,
+		Run:        *run,
+	})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, resp)
+	}
+	fmt.Fprintf(stdout, "已唤起喵译主面板（slot=%s flow=%s）\n", resp.ActiveSlotID, resp.FlowID)
+	return nil
+}
+
+func cmdDesktopCapture(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("desktop capture", stderr)
+	flowID := fs.String("flow", "", "截图后运行的图像流水线 ID")
+	runFlow := fs.Bool("run-flow", false, "截图后执行默认截图流水线（而非仅 OCR 识别）")
+	showPanel := fs.Bool("show-panel", false, "完成后同时在主面板展示结果")
+	to := fs.String("to", "", "目标语言")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	resp, err := client.DesktopCapture(ctx, ipc.DesktopCaptureReq{
+		FlowID:     *flowID,
+		RunFlow:    *runFlow,
+		ShowPanel:  *showPanel,
+		TargetLang: *to,
+	})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, resp)
+	}
+	if resp.Canceled {
+		fmt.Fprintln(stdout, "已取消截图")
+		return nil
+	}
+	if resp.FlowResult != nil {
+		fmt.Fprintln(stdout, resp.FlowResult.FinalText)
+		return nil
+	}
+	fmt.Fprintln(stdout, resp.OCRText)
 	return nil
 }

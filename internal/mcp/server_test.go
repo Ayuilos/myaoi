@@ -245,3 +245,121 @@ func TestMCPMultiStepPromptsAndInlineFlowDryRun(t *testing.T) {
 		t.Fatalf("providing both flow_id and flow must return isError:true: %s", raw7)
 	}
 }
+
+type fakeMCPDesktop struct{}
+
+func (fakeMCPDesktop) OpenPanel(_ context.Context, req ipc.DesktopOpenReq) (ipc.DesktopOpenResp, error) {
+	return ipc.DesktopOpenResp{Opened: true, ActiveSlotID: "slot.translate", FlowID: req.FlowID}, nil
+}
+
+func (fakeMCPDesktop) CaptureRegion(_ context.Context, preferredFlowID string) ([]byte, string, bool, error) {
+	return []byte("png"), preferredFlowID, false, nil
+}
+
+func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "myaoi-mcp-optin-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Model: "test-model"}}
+	cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = "openai", "openai", "openai"
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = []string{"openai"}
+
+	k, err := core.NewWithConfig(cfg, core.Options{
+		DataDir: dir,
+		Secrets: &memSecrets{m: map[string][]byte{"provider.openai": []byte("sk-mcp-optin")}},
+		SystemOCR: func(context.Context, []byte) (string, error) {
+			return "mcp captured text", nil
+		},
+		Stream: func(_ context.Context, r core.ChatRequest, onDelta func(string)) error {
+			onDelta("mcp:" + strings.TrimSpace(r.User))
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.Translate(context.Background(), core.TranslateRequest{Text: "mcp starred note", TargetLang: "简体中文"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	entries := k.ListHistory(core.HistoryQuery{})
+	if len(entries) == 1 {
+		_ = k.SetHistoryStarred(entries[0].ID, true)
+	}
+
+	sock := filepath.Join(dir, "myaoi.sock")
+	ipcSrv := ipc.NewServerWithDesktop(k, sock, fakeMCPDesktop{})
+	if err := ipcSrv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ipcSrv.Close() })
+	srv := NewServer(ipc.NewClient(sock), "0.1.0")
+
+	call := func(reqs ...string) map[string]map[string]any {
+		var out bytes.Buffer
+		if err := srv.Serve(context.Background(), strings.NewReader(strings.Join(reqs, "\n")+"\n"), &out); err != nil {
+			t.Fatal(err)
+		}
+		byID := map[string]map[string]any{}
+		sc := bufio.NewScanner(&out)
+		for sc.Scan() {
+			var msg map[string]any
+			if err := json.Unmarshal(sc.Bytes(), &msg); err != nil {
+				t.Fatal(err)
+			}
+			if id, ok := msg["id"]; ok {
+				b, _ := json.Marshal(id)
+				byID[string(b)] = msg
+			}
+		}
+		return byID
+	}
+
+	// Default (all opt-ins off): strictly 3 resources and 5 tools.
+	off := call(
+		`{"jsonrpc":"2.0","id":1,"method":"resources/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+	)
+	if len(off["1"]["result"].(map[string]any)["resources"].([]any)) != 3 {
+		t.Fatalf("default resources count != 3: %+v", off["1"])
+	}
+	if len(off["2"]["result"].(map[string]any)["tools"].([]any)) != 5 {
+		t.Fatalf("default tools count != 5: %+v", off["2"])
+	}
+
+	// Enable all opt-in capabilities -> 5 resources and 8 tools dynamically exposed.
+	if err := k.SetExternalPermissions(core.ExternalPermissions{
+		HistoryMode:          core.ExternalHistoryStarred,
+		AllowLayout:          true,
+		AllowElevatedTrigger: true,
+		AllowDesktop:         true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	on := call(
+		`{"jsonrpc":"2.0","id":1,"method":"resources/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"myaoi_search_history","arguments":{"format":"markdown"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"myaoi_update_layout","arguments":{"target_lang":"English","pin_flow_id":"builtin.parallel_summary"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"myaoi_desktop_action","arguments":{"action":"capture_screen"}}}`,
+	)
+	if len(on["1"]["result"].(map[string]any)["resources"].([]any)) != 5 {
+		t.Fatalf("opt-in resources count != 5: %+v", on["1"])
+	}
+	if len(on["2"]["result"].(map[string]any)["tools"].([]any)) != 8 {
+		t.Fatalf("opt-in tools count != 8: %+v", on["2"])
+	}
+	if raw3, _ := json.Marshal(on["3"]); !strings.Contains(string(raw3), "mcp starred note") {
+		t.Fatalf("myaoi_search_history failed: %s", raw3)
+	}
+	if raw4, _ := json.Marshal(on["4"]); !strings.Contains(string(raw4), "English") || !strings.Contains(string(raw4), "builtin.parallel_summary") {
+		t.Fatalf("myaoi_update_layout failed: %s", raw4)
+	}
+	if raw5, _ := json.Marshal(on["5"]); !strings.Contains(string(raw5), "mcp captured text") {
+		t.Fatalf("myaoi_desktop_action capture failed: %s", raw5)
+	}
+}

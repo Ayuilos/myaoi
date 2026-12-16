@@ -307,6 +307,9 @@ func (st *settingsState) loadFlowIntoDraft(a *app, f core.Flow) {
 	st.tName.Set(f.Name)
 	st.tDesc.Set(f.Description)
 	st.fInput.Set(flowInputToIndex(f.Input))
+	if st.fAllowExtTrigger != nil {
+		st.fAllowExtTrigger.Set(f.AllowExternalTrigger && flowHasElevated(f))
+	}
 	if f.Trigger != nil && (len(f.Trigger.AppIDs) > 0 || len(f.Trigger.AppNames) > 0) {
 		st.fTriggerOpen.Set(true)
 		st.fTriggerAppIDs.Set(strings.Join(f.Trigger.AppIDs, ", "))
@@ -419,6 +422,9 @@ func (a *app) templateList(st *settingsState) {
 						ui.Show(func() bool { return st.ocrFlowID.Get() == f.ID }, func() {
 							ui.Text(locales.FlowsDefaultOCRBadge).Style(badgeAccent)
 						})
+						if f.AllowExternalTrigger && flowHasElevated(f) {
+							ui.Text(locales.FlowsExtTriggerBadge).Style(badgeWarning)
+						}
 					})
 					if f.Description != "" {
 						ui.Text(func() string { return localizeFlow(f).Description }).Style(caption, s.SingleLine(true))
@@ -744,6 +750,15 @@ func (a *app) templateEditor(st *settingsState) {
 	ui.Show(func() bool { return !st.tBuiltin.Get() }, func() {
 		ui.Row().Style(s.Direction(s.Horizontal), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
 			ui.Button(locales.FlowsAddNextStage).Style(smallButton).OnClick(func() { a.addStage(st) })
+		})
+	})
+
+	// Per-flow external trigger opt-in (only shown for custom flows with elevated http/command steps)
+	ui.Show(func() bool { return !st.tBuiltin.Get() && draftHasElevatedReactive(st) }, func() {
+		ui.Column().Style(cautionGroup).Children(func() {
+			settingRowView(locales.FlowsExtTriggerLabel, locales.FlowsExtTriggerNote, func() {
+				ui.Switch(st.fAllowExtTrigger, "").Label(locales.FlowsExtTriggerLabel)
+			})
 		})
 	})
 
@@ -1362,7 +1377,24 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 		}
 		f.Stages[si] = core.FlowStage{ID: strings.TrimSpace(sg.id.Peek()), Steps: outSteps}
 	}
+	if !f.Builtin && flowHasElevated(f) && st.fAllowExtTrigger != nil {
+		f.AllowExternalTrigger = st.fAllowExtTrigger.Peek()
+	} else {
+		f.AllowExternalTrigger = false
+	}
 	return f, nil
+}
+
+func draftHasElevatedReactive(st *settingsState) bool {
+	for _, sg := range st.fStages.Get() {
+		for _, sd := range sg.steps.Get() {
+			k := blockKindFromOption(sd.block.Get())
+			if k == "http" || k == "command" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (a *app) saveFlow(st *settingsState) {
@@ -1430,6 +1462,9 @@ func (a *app) copyTemplate(st *settingsState) {
 	st.aiStatus.Set("")
 	st.aiStatusErr.Set(false)
 	st.tName.Set(locales.FlowsCopySuffix(name))
+	if st.fAllowExtTrigger != nil {
+		st.fAllowExtTrigger.Set(false)
+	}
 	st.tStatus.Set(locales.FlowsCopyNotice())
 }
 
