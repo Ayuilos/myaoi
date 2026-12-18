@@ -26,6 +26,7 @@ const (
 	islandRunning
 	islandDone
 	islandError
+	islandSpeaking
 )
 
 type islandRunKind int
@@ -442,6 +443,7 @@ type dynamicIsland struct {
 	kind          islandRunKind
 	hovered       bool
 	runGen        int
+	speakGen      uint64
 	runTitle      string
 	finalText     string
 	startedAt     time.Time
@@ -612,7 +614,7 @@ func (di *dynamicIsland) shouldBeVisible() bool {
 		return false
 	}
 	switch di.phase {
-	case islandRunning:
+	case islandRunning, islandSpeaking:
 		return !di.panelVisible || di.alwaysShow
 	case islandDone, islandError:
 		return !di.panelVisible
@@ -625,7 +627,7 @@ func (di *dynamicIsland) shouldBeExpanded() bool {
 	switch di.phase {
 	case islandDone, islandError:
 		return true
-	case islandRunning:
+	case islandRunning, islandSpeaking:
 		return di.hovered
 	default:
 		return false
@@ -744,6 +746,54 @@ func (di *dynamicIsland) onRunStart(info islandRunInfo) {
 	di.countdownPaintSig.Set(islandCountdownPaint{})
 
 	di.scheduleElapsedTick()
+	di.reconcile()
+}
+
+func (di *dynamicIsland) startSpeaking(gen uint64, title, voiceLabel, text string) {
+	if di.closed.Load() {
+		return
+	}
+	// An active LLM generation or visible Done/Error result card takes priority
+	// over background speech status so auto-speak never wipes out the 4s card.
+	if di.phase == islandRunning || di.phase == islandDone || di.phase == islandError {
+		return
+	}
+	di.stopTimers()
+	di.speakGen = gen
+	di.phase = islandSpeaking
+	di.hovered = false
+	di.startedAt = di.now()
+	di.phaseSig.Set(islandSpeaking)
+	di.wingTagSig.Set(locales.IslandSpeakingTag())
+	di.floatingTitleSig.Set(locales.IslandSpeakingTag())
+	if strings.TrimSpace(title) == "" {
+		title = locales.IslandSpeakingTitle()
+	}
+	di.titleSig.Set(title)
+	di.runLabelSig.Set(strings.TrimSpace(voiceLabel))
+	di.snippetSig.Set(islandCollapseSnippet(text, 180))
+	di.elapsedSig.Set("0.0s")
+	di.countdownHintSig.Set("")
+	di.countdownPaintSig.Set(islandCountdownPaint{})
+	di.scheduleElapsedTick()
+	di.reconcile()
+}
+
+func (di *dynamicIsland) finishSpeaking(gen uint64) {
+	if di.closed.Load() || di.phase != islandSpeaking || (gen != 0 && di.speakGen != gen) {
+		return
+	}
+	di.stopSpeaking()
+}
+
+func (di *dynamicIsland) stopSpeaking() {
+	if di.closed.Load() || di.phase != islandSpeaking {
+		return
+	}
+	di.stopTimers()
+	di.phase = islandHidden
+	di.hovered = false
+	di.phaseSig.Set(islandHidden)
 	di.reconcile()
 }
 
@@ -1027,12 +1077,14 @@ func (di *dynamicIsland) scheduleElapsedTick() {
 	if !di.hasTimerRuntime() {
 		return
 	}
-	gen := di.runGen
+	phase := di.phase
+	runGen := di.runGen
+	speakGen := di.speakGen
 	var tick func()
 	tick = func() {
 		di.elapsedTimer = time.AfterFunc(150*time.Millisecond, func() {
 			di.onUI(func() {
-				if di.runGen != gen || di.phase != islandRunning {
+				if di.phase != phase || (phase == islandRunning && di.runGen != runGen) || (phase == islandSpeaking && di.speakGen != speakGen) {
 					return
 				}
 				di.elapsedSig.Set(fmt.Sprintf("%.1fs", di.now().Sub(di.startedAt).Seconds()))
@@ -1707,8 +1759,8 @@ func (di *dynamicIsland) view() {
 			paintIslandNotchEars(pt, pillRect.X, pillRect.Y, pillRect.W, cur.EarR, black)
 		}
 
-		// Bottom 2px single-peak silk-light rail while running.
-		if paintShowing && paintPhase == islandRunning {
+		// Bottom 2px single-peak silk-light rail while running or speaking.
+		if paintShowing && (paintPhase == islandRunning || paintPhase == islandSpeaking) {
 			inset := float32(18)
 			if pillRect.W > inset*2+12 {
 				railRect := ui.Rect{
@@ -1792,6 +1844,20 @@ func (di *dynamicIsland) view() {
 			}, func() {
 				di.expandedErrorView()
 			})
+
+			// 5. Compact Speaking View (TTS background continuity)
+			ui.Show(func() bool {
+				return di.showingSig.Get() && di.phaseSig.Get() == islandSpeaking && !di.layoutSig.Get().Expanded
+			}, func() {
+				di.compactSpeakingView()
+			})
+
+			// 6. Expanded Speaking View (Hover)
+			ui.Show(func() bool {
+				return di.showingSig.Get() && di.phaseSig.Get() == islandSpeaking && di.layoutSig.Get().Expanded
+			}, func() {
+				di.expandedSpeakingView()
+			})
 		})
 	})
 
@@ -1848,6 +1914,96 @@ func (di *dynamicIsland) notchHeaderBar(left, right func()) {
 			return s.Of(s.Width(float32(w)), s.Height(1), s.NoShrink(true))
 		}))
 		ui.Row().Style(s.Grow(1), s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(6), s.Overflow(s.Clip)).Children(right)
+	})
+}
+
+func (di *dynamicIsland) compactSpeakingView() {
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Dynamic(func() s.Attr {
+			return s.Padding(0, 12, float32(di.layoutSig.Get().ChinH), 12)
+		}),
+		s.Align(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.Cursor(s.CursorPointer),
+	).OnClick(di.openPanel).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			islandMascotAuraView(di.epoch, 16)
+			ui.Show(func() bool { return !di.layoutSig.Get().Floating }, func() {
+				islandLiveDotView(di.epoch)
+			})
+			ui.Show(func() bool { return di.layoutSig.Get().Floating }, func() {
+				ui.Text(di.floatingTitleSig).Style(
+					s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(islandInk),
+					s.SingleLine(true), s.MaxWidth(96), s.Ellipsis("…"),
+				)
+			})
+		})
+		ui.Show(func() bool { return !di.layoutSig.Get().Floating }, func() {
+			ui.Box().Style(s.Dynamic(func() s.Attr {
+				w := di.layoutSig.Get().NotchW
+				if w <= 0 {
+					w = 180
+				}
+				return s.Of(s.Width(float32(w)), s.Height(1), s.NoShrink(true))
+			}))
+		})
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			islandSilkWaveView(di.epoch)
+			ui.Button("").Label(locales.IslandStopSpeak).Style(
+				s.Width(20), s.Height(20), s.Padding(0), s.Radius(999), s.MinHeight(0),
+				s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+				s.Background(islandCoralSoft), s.BorderColor(s.Transparent), s.TextColor(islandCoralText),
+				s.Cursor(s.CursorPointer),
+			).Children(func() {
+				ui.Icon(iconStopSquare).Style(s.Width(9), s.Height(9))
+			}).OnClick(func() {
+				if di.a != nil {
+					di.a.stopTTS()
+				}
+			})
+		})
+	})
+}
+
+func (di *dynamicIsland) expandedSpeakingView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Show(di.inNotchMode, func() {
+			di.notchHeaderBar(func() {
+				islandMascotAuraView(di.epoch, 16)
+				ui.Text(di.wingTagSig).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandTagGold), s.NoWrap(true))
+			}, func() {
+				islandSilkWaveView(di.epoch)
+				ui.Text(di.elapsedSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Justify(s.SpaceBetween), s.Gap(6), di.bodyPadding()).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(7), s.Grow(1), s.Width(0)).Children(func() {
+					ui.Show(di.inFloatingMode, func() { islandMascotAuraView(di.epoch, 15) })
+					ui.Text(di.titleSig).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk), s.SingleLine(true), s.Ellipsis("…"))
+					ui.Show(func() bool { return di.runLabelSig.Get() != "" }, func() {
+						ui.Text(di.runLabelSig).Style(s.FontSize(10.5), s.TextColor(islandTagGold), s.SingleLine(true), s.Ellipsis("…"))
+					})
+				})
+				ui.Show(di.inFloatingMode, func() {
+					ui.Text(di.elapsedSig).Style(s.FontSize(11), s.TextColor(islandInkMuted), s.NoWrap(true), s.NoShrink(true))
+				})
+			})
+			ui.Text(di.snippetSig).Style(
+				s.FontSize(12), s.LineHeight(1.45), s.TextColor(islandInk.Alpha(0.88)),
+				s.MaxLines(2), s.Ellipsis("…"),
+			)
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.End), s.Gap(8)).Children(func() {
+				ui.Button(locales.IslandStopSpeak).Style(islandDangerBtn).OnClick(func() {
+					if di.a != nil {
+						di.a.stopTTS()
+					}
+				})
+				ui.Button(locales.IslandOpenPanel).Style(islandGhostBtn).OnClick(di.openPanel)
+			})
+		})
 	})
 }
 

@@ -60,6 +60,8 @@ type stepDraft struct {
 	cmdProgram  *ui.Signal[string]
 	cmdArgs     *ui.Signal[string]
 	cmdTimeout  *ui.Signal[string]
+	speakEngine *ui.Signal[string]
+	speakVoice  *ui.Signal[string]
 	promptEl    *ui.TextAreaElement
 	whenOpen    *ui.Signal[bool]
 	whenAppID   *ui.Signal[string]
@@ -117,6 +119,8 @@ func blockOptionLabel(kind string) string {
 		return locales.BlockOptHTTP()
 	case "command":
 		return locales.BlockOptCommand()
+	case "speak":
+		return locales.BuiltinBlockSpeakTitle() + " (speak)"
 	default:
 		return kind
 	}
@@ -269,6 +273,10 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 			cmdTimeout = strconv.Itoa(n)
 		}
 	}
+	speakEng := configString(step.Config, "engine")
+	if speakEng == "" {
+		speakEng = "auto"
+	}
 	return &stepDraft{
 		key:         st.nextDraftKey("sd"),
 		id:          ui.NewSignal(id),
@@ -295,6 +303,8 @@ func (st *settingsState) newStepDraft(a *app, step core.FlowStep, sharedPrompt *
 		cmdProgram:  ui.NewSignal(configString(step.Config, "program")),
 		cmdArgs:     ui.NewSignal(strings.Join(configStringSlice(step.Config, "args"), "\n")),
 		cmdTimeout:  ui.NewSignal(cmdTimeout),
+		speakEngine: ui.NewSignal(speakEng),
+		speakVoice:  ui.NewSignal(configString(step.Config, "voice")),
 		whenOpen:    ui.NewSignal(whenOpen),
 		whenAppID:   ui.NewSignal(whenAppID),
 		whenMinLen:  ui.NewSignal(whenMin),
@@ -956,6 +966,9 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 		})
 		ui.Show(func() bool {
 			k := blockKindFromOption(sd.block.Get())
+			if k == "speak" {
+				return sd.speakEngine.Get() == "ai"
+			}
 			return k != "transform" && k != "http" && k != "command"
 		}, func() {
 			settingRowView(locales.FlowsStepProvider, "", func() {
@@ -1058,6 +1071,14 @@ func (a *app) stepCardView(st *settingsState, sg *stageDraft, sd *stepDraft, blo
 			})
 			labeled(locales.FlowsTimeoutLabel, func() {
 				ui.TextInput(sd.cmdTimeout).Placeholder("15").Label(locales.FlowsCmdTimeoutAccessible).ReadOnly(st.tBuiltin).Style(s.Width(100), s.FontSize(12))
+			})
+		})
+		ui.Show(func() bool { return blockKindFromOption(sd.block.Get()) == "speak" }, func() {
+			settingRowView(locales.ProvidersSceneTTS, "", func() {
+				ui.Select(sd.speakEngine, ocrEngineOptions).Label(locales.ProvidersSceneTTS).Disabled(st.tBuiltin).Style(s.FontSize(12))
+			})
+			labeled(locales.TtsVoiceLabel, func() {
+				ui.TextInput(sd.speakVoice).Placeholder(locales.TtsSystemVoiceAuto).Label(locales.TtsVoiceLabel).ReadOnly(st.tBuiltin).Style(fieldStyle)
 			})
 		})
 
@@ -1341,6 +1362,13 @@ func (a *app) formFlow(st *settingsState) (core.Flow, error) {
 						return core.Flow{}, fmt.Errorf("%s", locales.FlowsErrCmdTimeout(sd.name.Peek()))
 					}
 					stepCfg["timeout_sec"] = n
+				}
+			case "speak":
+				if eng := strings.TrimSpace(sd.speakEngine.Peek()); eng != "" && eng != "auto" {
+					stepCfg["engine"] = eng
+				}
+				if v := strings.TrimSpace(sd.speakVoice.Peek()); v != "" {
+					stepCfg["voice"] = v
 				}
 			}
 			var when *core.Condition

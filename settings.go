@@ -234,6 +234,9 @@ type settingsState struct {
 	testingProvider                        *ui.Signal[bool]
 	pendingSwitchID                        *ui.Signal[string]
 	wbAccount                              *ui.Signal[string]
+	cgCallbackFallback                     *ui.Signal[bool]
+	cgCallbackURL                          *ui.Signal[string]
+	cgCallbackCh                           chan string
 	loggingIn                              *ui.Signal[bool]
 	fetchingModels                         *ui.Signal[bool]
 	orConnecting                           *ui.Signal[bool]
@@ -243,9 +246,21 @@ type settingsState struct {
 	testCancel                             context.CancelFunc
 	fetchGen                               int
 	testGen                                int
+	loginGen                               int
 	sceneText, sceneOCR, sceneTpl          *ui.Signal[string]
 	sceneTextModel, sceneOCRModel          *ui.Signal[string]
 	sceneTplModel                          *ui.Signal[string]
+	ttsEngine                              *ui.Signal[int]
+	sceneTTS                               *ui.Signal[string]
+	sceneTTSModel                          *ui.Signal[string]
+	ttsSystemVoice                         *ui.Signal[string]
+	ttsAIVoice                             *ui.Signal[string]
+	ttsRateIdx                             *ui.Signal[int]
+	ttsAutoIdx                             *ui.Signal[int]
+	ttsModels                              *ui.Signal[map[string][]core.TTSModelInfo]
+	ttsFetching                            *ui.Signal[string]
+	systemVoices                           []systemVoiceInfo
+	syncingTTS                             bool
 	ocrProtocol                            *ui.Signal[string]
 	ocrPullCopied                          *ui.Signal[bool]
 	ocrPullCopyGen                         int
@@ -465,13 +480,21 @@ func newSettingsState(a *app) *settingsState {
 		confirmDelete:   ui.NewSignal(false),
 		testingProvider: ui.NewSignal(false),
 		pendingSwitchID: ui.NewSignal(""),
-		wbAccount:       ui.NewSignal(""),
-		loggingIn:       ui.NewSignal(false),
+		wbAccount:          ui.NewSignal(""),
+		cgCallbackFallback: ui.NewSignal(false),
+		cgCallbackURL:      ui.NewSignal(""),
+		loggingIn:          ui.NewSignal(false),
 		fetchingModels:  ui.NewSignal(false),
 		orConnecting:    ui.NewSignal(false),
 		sceneTextModel:  ui.NewSignal(cfg.TextModel),
 		sceneOCRModel:   ui.NewSignal(cfg.OCRModel),
 		sceneTplModel:   ui.NewSignal(cfg.TemplateModel),
+		ttsEngine:       ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.EffectiveTTSSettings().Engine == core.TTSAI]),
+		sceneTTSModel:   ui.NewSignal(cfg.EffectiveTTSSettings().Model),
+		ttsRateIdx:      ui.NewSignal(ttsRateToIndex(cfg.EffectiveTTSSettings().Rate)),
+		ttsAutoIdx:      ui.NewSignal(ttsAutoToIndex(cfg.EffectiveTTSSettings().AutoSpeak)),
+		ttsModels:       ui.NewSignalFunc(map[string][]core.TTSModelInfo{}, nil),
+		ttsFetching:     ui.NewSignal(""),
 		ocrProtocol:     ui.NewSignal(string(core.NormalizeOCRProtocol(cfg.OCRProtocol))),
 		ocrPullCopied:   ui.NewSignal(false),
 		sceneFetching:   ui.NewSignal(""),
@@ -508,6 +531,24 @@ func newSettingsState(a *app) *settingsState {
 	}
 	name := func(id string) string { p, _ := cfg.Provider(id); return p.Name }
 	st.sceneText, st.sceneOCR, st.sceneTpl = ui.NewSignal(name(cfg.TextProvider)), ui.NewSignal(name(cfg.OCRProvider)), ui.NewSignal(name(cfg.TemplateProvider))
+	ttsCfg := cfg.EffectiveTTSSettings()
+	ttsProvName := name(ttsCfg.Provider)
+	if ttsProvName == "" {
+		ttsProvName = name(cfg.TextProvider)
+	}
+	st.sceneTTS = ui.NewSignal(ttsProvName)
+	if a.tts != nil {
+		st.systemVoices = a.tts.listSystemVoices()
+	}
+	sysVoiceInit := locales.TtsSystemVoiceAuto()
+	aiVoiceInit := ""
+	if ttsCfg.Engine == core.TTSAI {
+		aiVoiceInit = ttsCfg.Voice
+	} else {
+		sysVoiceInit = systemVoiceLabelForID(st.systemVoices, ttsCfg.Voice)
+	}
+	st.ttsSystemVoice = ui.NewSignal(sysVoiceInit)
+	st.ttsAIVoice = ui.NewSignal(aiVoiceInit)
 	if len(cfg.PanelSlots) > 0 {
 		st.selectSlot(cfg.PanelSlots[0].ID)
 	}
@@ -1519,13 +1560,16 @@ func (a *app) advancedTab(st *settingsState) {
 					ui.Column().Style(rowLabel).Children(func() {
 						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
 							ui.Text(ps.Provider.Name)
-							if ps.Provider.Kind == kindWorkbuddy {
-								ui.Text(locales.AdvancedExternalWBBadge).Style(badgeWarning)
+							if core.IsSubscriptionSessionKind(ps.Provider.Kind) {
+								ui.Text(locales.AdvancedExternalSubBadge).Style(badgeWarning)
 							}
 						})
 						ui.Text(func() string {
 							if ps.Provider.Kind == kindWorkbuddy {
 								return locales.AdvancedExternalWBNote()
+							}
+							if ps.Provider.Kind == kindChatGPT {
+								return locales.AdvancedExternalChatGPTNote()
 							}
 							if ps.Provider.Model == "" {
 								return locales.AdvancedExternalNoModel()
@@ -1579,7 +1623,7 @@ func (a *app) advancedTab(st *settingsState) {
 		allowed := append([]string(nil), cfg.ExternalProviders...)
 		if v && len(allowed) == 0 {
 			for _, p := range cfg.Providers {
-				if p.Kind != kindWorkbuddy {
+				if !core.IsSubscriptionSessionKind(p.Kind) {
 					allowed = append(allowed, p.ID)
 				}
 			}
@@ -2831,6 +2875,25 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		st.ocrProtocol.Set(string(core.NormalizeOCRProtocol(cfg.OCRProtocol)))
 	}
 	st.syncingScenes = false
+	if st.ttsEngine != nil {
+		st.syncingTTS = true
+		ttsCfg := cfg.EffectiveTTSSettings()
+		st.ttsEngine.Set(map[bool]int{true: 1, false: 0}[ttsCfg.Engine == core.TTSAI])
+		ttsProvName := name(ttsCfg.Provider)
+		if ttsProvName == "" {
+			ttsProvName = name(cfg.TextProvider)
+		}
+		st.sceneTTS.Set(ttsProvName)
+		st.sceneTTSModel.Set(ttsCfg.Model)
+		if ttsCfg.Engine == core.TTSAI {
+			st.ttsAIVoice.Set(ttsCfg.Voice)
+		} else {
+			st.ttsSystemVoice.Set(systemVoiceLabelForID(st.systemVoices, ttsCfg.Voice))
+		}
+		st.ttsRateIdx.Set(ttsRateToIndex(ttsCfg.Rate))
+		st.ttsAutoIdx.Set(ttsAutoToIndex(ttsCfg.AutoSpeak))
+		st.syncingTTS = false
+	}
 	if st.custom != nil {
 		st.custom.Set(append([]template(nil), cfg.Templates...))
 	}
@@ -3685,6 +3748,8 @@ func (a *app) providersTab(st *settingsState) {
 		})
 		ui.Divider()
 		sceneRow(locales.ProvidersSceneTemplate, nil, "template", st.sceneTpl, st.sceneTplModel)
+		ui.Divider()
+		a.ttsSceneSection(st, names)
 		ui.Show(func() bool { return st.sceneStatus.Get() != "" }, func() {
 			ui.Text(st.sceneStatus).Style(caption, s.TextColor(func() s.Color {
 				if st.sceneStatusErr.Get() {
@@ -3830,6 +3895,10 @@ func (a *app) providersTab(st *settingsState) {
 							ps, ok := st.providerStatus(pid)
 							return ok && st.sceneTpl.Get() == ps.Provider.Name
 						}, func() { ui.Text(locales.ProvidersTagCompose).Style(badgeAccent) })
+						ui.Show(func() bool {
+							ps, ok := st.providerStatus(pid)
+							return ok && st.ttsEngine != nil && st.ttsEngine.Get() == 1 && st.sceneTTS.Get() == ps.Provider.Name
+						}, func() { ui.Text(locales.ProvidersTagTTS).Style(badgeAccent) })
 					})
 					ui.Text(func() string {
 						if ps, ok := st.providerStatus(pid); ok {
@@ -3925,6 +3994,417 @@ func (a *app) saveSceneAssignments(st *settingsState) {
 	}
 }
 
+var (
+	ttsRateValues = []float64{0.75, 1.0, 1.25, 1.5}
+	ttsAutoValues = []string{core.TTSAutoOff, core.TTSAutoSource, core.TTSAutoResult}
+)
+
+func ttsRateToIndex(rate float64) int {
+	best, bestDiff := 1, 10.0
+	for i, r := range ttsRateValues {
+		d := r - rate
+		if d < 0 {
+			d = -d
+		}
+		if d < bestDiff {
+			best, bestDiff = i, d
+		}
+	}
+	return best
+}
+
+func ttsAutoToIndex(mode string) int {
+	switch core.NormalizeTTSAutoSpeak(mode) {
+	case core.TTSAutoSource:
+		return 1
+	case core.TTSAutoResult:
+		return 2
+	default:
+		return 0
+	}
+}
+
+func systemVoiceLabel(v systemVoiceInfo) string {
+	name := strings.TrimSpace(v.Name)
+	if name == "" {
+		name = strings.TrimSpace(v.ID)
+	}
+	if lang := strings.TrimSpace(v.Language); lang != "" {
+		return name + " (" + lang + ")"
+	}
+	return name
+}
+
+func systemVoiceLabelForID(voices []systemVoiceInfo, id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return locales.TtsSystemVoiceAuto()
+	}
+	for _, v := range voices {
+		if v.ID == id || v.Name == id {
+			return systemVoiceLabel(v)
+		}
+	}
+	return locales.TtsSystemVoiceAuto()
+}
+
+func systemVoiceIDFromLabel(voices []systemVoiceInfo, label string) string {
+	label = strings.TrimSpace(label)
+	if label == "" || label == locales.TtsSystemVoiceAuto() {
+		return ""
+	}
+	for _, v := range voices {
+		if systemVoiceLabel(v) == label {
+			return v.ID
+		}
+	}
+	return ""
+}
+
+func (a *app) ttsSceneSection(st *settingsState, names func() []string) {
+	c := ui.Current()
+	isPreviewing := func() bool {
+		return a.panel != nil && a.panel.speakingTarget != nil && a.panel.speakingTarget.Get() == "settings-preview"
+	}
+	sysVoiceOptions := func() []string {
+		out := make([]string, 0, len(st.systemVoices)+1)
+		out = append(out, locales.TtsSystemVoiceAuto())
+		for _, v := range st.systemVoices {
+			out = append(out, systemVoiceLabel(v))
+		}
+		return out
+	}
+	ttsModelSuggestions := func() []string {
+		ps, ok := st.providerByName(st.sceneTTS.Get())
+		if !ok {
+			return core.RecommendedTTSModels(core.KindOpenAI)
+		}
+		recs := core.RecommendedTTSModels(ps.Provider.Kind)
+		fetched := st.ttsModels.Get()[ps.Provider.ID]
+		if len(fetched) == 0 {
+			return recs
+		}
+		seen := make(map[string]bool, len(fetched)+len(recs))
+		out := make([]string, 0, len(fetched)+len(recs))
+		for _, m := range fetched {
+			if m.ID != "" && !seen[m.ID] {
+				seen[m.ID] = true
+				out = append(out, m.ID)
+			}
+		}
+		for _, id := range recs {
+			if id != "" && !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	ttsVoiceSuggestions := func() []string {
+		ps, ok := st.providerByName(st.sceneTTS.Get())
+		if !ok {
+			return core.RecommendedTTSVoices(core.KindOpenAI)
+		}
+		curModel := strings.TrimSpace(st.sceneTTSModel.Get())
+		if curModel == "" {
+			if recs := core.RecommendedTTSModels(ps.Provider.Kind); len(recs) > 0 {
+				curModel = recs[0]
+			}
+		}
+		for _, m := range st.ttsModels.Get()[ps.Provider.ID] {
+			if strings.EqualFold(m.ID, curModel) {
+				if m.VoiceExcluded {
+					return nil
+				}
+				return m.Voices
+			}
+		}
+		return core.RecommendedTTSVoicesForModel(ps.Provider.Kind, curModel)
+	}
+	saveTTS := func() {
+		a.saveTTSSettings(st)
+	}
+	buildTTSMenu := func(m *ui.Menu) {
+		m.Style(s.MaxHeight(260))
+		ps, ok := st.providerByNamePeek(st.sceneTTS.Peek())
+		if !ok {
+			m.Item(locales.ProvidersNoAvailableProvider()).Disabled(true)
+			return
+		}
+		cur := strings.TrimSpace(st.sceneTTSModel.Peek())
+		recs := core.RecommendedTTSModels(ps.Provider.Kind)
+		defItem := m.Item(locales.ProvidersFollowProviderDefault()).Checked(cur == "").OnClick(func() {
+			st.sceneTTSModel.Set("")
+			st.ttsAIVoice.Set("")
+			saveTTS()
+		})
+		if len(recs) > 0 {
+			defItem.Trailing(recs[0])
+		}
+		fetched := st.ttsModels.Peek()[ps.Provider.ID]
+		clearIncompatibleVoice := func(modelID string, voices []string, excluded bool) {
+			curVoice := strings.TrimSpace(st.ttsAIVoice.Peek())
+			if curVoice == "" {
+				return
+			}
+			if excluded {
+				st.ttsAIVoice.Set("")
+				return
+			}
+			if len(voices) > 0 {
+				if !slices.Contains(voices, curVoice) {
+					st.ttsAIVoice.Set("")
+				}
+				return
+			}
+			fallback := core.RecommendedTTSVoicesForModel(ps.Provider.Kind, modelID)
+			if len(fallback) == 0 || !slices.Contains(fallback, curVoice) {
+				st.ttsAIVoice.Set("")
+			}
+		}
+		if len(fetched) > 0 {
+			m.Separator()
+			for _, item := range fetched {
+				item := item
+				it := m.Item(item.ID).Checked(cur == item.ID).OnClick(func() {
+					st.sceneTTSModel.Set(item.ID)
+					clearIncompatibleVoice(item.ID, item.Voices, item.VoiceExcluded)
+					saveTTS()
+				})
+				if item.Free || strings.HasSuffix(strings.ToLower(item.ID), ":free") {
+					it.Trailing(locales.ProvidersTagFree())
+				}
+			}
+		} else if len(recs) > 0 {
+			m.Separator()
+			for _, id := range recs {
+				id := id
+				it := m.Item(id).Checked(cur == id).OnClick(func() {
+					st.sceneTTSModel.Set(id)
+					clearIncompatibleVoice(id, nil, false)
+					saveTTS()
+				})
+				if strings.HasSuffix(strings.ToLower(id), ":free") {
+					it.Trailing(locales.ProvidersTagFree())
+				}
+			}
+		}
+		m.Separator()
+		fetching := st.ttsFetching.Peek() == ps.Provider.ID
+		fetchLabel := locales.ProvidersFetchModelsMenu()
+		if fetching {
+			fetchLabel = locales.ProvidersFetchingModels()
+		}
+		m.Item(fetchLabel).Disabled(fetching).OnClick(func() {
+			a.fetchTTSModels(st, ps.Provider.ID)
+		})
+	}
+
+	ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Text(locales.ProvidersSceneTTS).Style(s.Grow(1))
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.ttsEngine, locales.TtsEngineSystem(), locales.TtsEngineAI()).Label(locales.ProvidersSceneTTS)
+			})
+			ui.Button("").Label(func() string {
+				if isPreviewing() {
+					return locales.TtsPreviewStopBtn()
+				}
+				return locales.TtsPreviewBtn()
+			}).Style(smallButton, s.Gap(4), s.NoShrink(true)).Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if isPreviewing() {
+						return iconStopSquare
+					}
+					return iconVolume
+				}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					if isPreviewing() {
+						return locales.TtsPreviewStopBtn()
+					}
+					return locales.TtsPreviewBtn()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			}).OnClick(func() {
+				a.togglePreviewSettingsTTS(st)
+			})
+		})
+
+		ui.Show(func() bool { return st.ttsEngine.Get() == 0 }, func() {
+			ui.Select(st.ttsSystemVoice, sysVoiceOptions).Label(locales.TtsVoiceLabel).Style(s.Width(s.Fill))
+		}, func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Select(st.sceneTTS, names).Label(locales.ProvidersSceneTTS).Style(s.Width(148))
+				ui.Autocomplete(st.sceneTTSModel, ttsModelSuggestions).Placeholder(func() string {
+					if ps, ok := st.providerByName(st.sceneTTS.Get()); ok {
+						if recs := core.RecommendedTTSModels(ps.Provider.Kind); len(recs) > 0 {
+							return recs[0]
+						}
+					}
+					return "gpt-4o-mini-tts"
+				}).OnSubmit(saveTTS).OnFocus(func(in bool) {
+					if !in {
+						saveTTS()
+					}
+				}).Label(locales.ProvidersSceneTTS).Style(s.Grow(1))
+				ui.Dynamic(func() {
+					_ = c.Locale()
+					ui.PopoverMenuButton(locales.ProvidersPickBtn(), buildTTSMenu, ui.PopoverMenuButtonOptions{
+						Placement: ui.Placement{Align: s.End},
+					}).Label(func() string { return locales.ProvidersPickSceneModelLabel(locales.ProvidersSceneTTS()) }).Style(smallButton)
+				})
+				ui.Autocomplete(st.ttsAIVoice, ttsVoiceSuggestions).Placeholder(locales.TtsVoiceLabel).OnSubmit(saveTTS).OnFocus(func(in bool) {
+					if !in {
+						saveTTS()
+					}
+				}).Label(locales.TtsVoiceLabel).Style(s.Width(116))
+			})
+			ui.Show(func() bool {
+				ps, ok := st.providerByName(st.sceneTTS.Get())
+				return ok && !core.ProviderSupportsAITTS(ps.Provider)
+			}, func() {
+				ui.Text(locales.TtsProviderUnsupportedWarn).Style(caption, s.TextColor(s.Palette.Warning))
+			})
+		})
+
+		settingRowView(locales.TtsRateLabel, "", func() {
+			ui.Segmented(st.ttsRateIdx, "0.75×", "1.0×", "1.25×", "1.5×").Label(locales.TtsRateLabel)
+		})
+		settingRowView(locales.TtsAutoSpeakLabel, "", func() {
+			ui.Dynamic(func() {
+				_ = c.Locale()
+				ui.Segmented(st.ttsAutoIdx, locales.TtsAutoOff(), locales.TtsAutoSource(), locales.TtsAutoResult()).Label(locales.TtsAutoSpeakLabel)
+			})
+		})
+	})
+
+	ui.Watch(st.ttsEngine.Get, func(v, prev int) {
+		if st.syncingTTS || st.syncingScenes || v == prev {
+			return
+		}
+		a.saveTTSSettings(st)
+	})
+	ui.Watch(st.ttsSystemVoice.Get, func(v, prev string) {
+		if st.syncingTTS || st.syncingScenes || v == "" || v == prev {
+			return
+		}
+		a.saveTTSSettings(st)
+	})
+	ui.Watch(st.sceneTTS.Get, func(name, prev string) {
+		if st.syncingTTS || st.syncingScenes || name == "" || prev == "" || name == prev {
+			return
+		}
+		st.sceneTTSModel.Set("")
+		st.ttsAIVoice.Set("")
+		a.saveTTSSettings(st)
+	})
+	ui.Watch(st.ttsRateIdx.Get, func(v, prev int) {
+		if st.syncingTTS || st.syncingScenes || v == prev {
+			return
+		}
+		a.saveTTSSettings(st)
+	})
+	ui.Watch(st.ttsAutoIdx.Get, func(v, prev int) {
+		if st.syncingTTS || st.syncingScenes || v == prev {
+			return
+		}
+		a.saveTTSSettings(st)
+	})
+}
+
+func (a *app) saveTTSSettings(st *settingsState) {
+	if st == nil || st.syncingTTS || st.syncingScenes {
+		return
+	}
+	snap := a.kernel.Snapshot()
+	cfg := snap.Config
+	eng := core.TTSSystem
+	if st.ttsEngine.Peek() == 1 {
+		eng = core.TTSAI
+	}
+	provID := cfg.TTSProvider
+	if ps, ok := st.providerByNamePeek(st.sceneTTS.Peek()); ok {
+		provID = ps.Provider.ID
+	}
+	voice := ""
+	if eng == core.TTSAI {
+		voice = strings.TrimSpace(st.ttsAIVoice.Peek())
+	} else {
+		voice = systemVoiceIDFromLabel(st.systemVoices, st.ttsSystemVoice.Peek())
+	}
+	rateIdx := min(max(st.ttsRateIdx.Peek(), 0), len(ttsRateValues)-1)
+	autoIdx := min(max(st.ttsAutoIdx.Peek(), 0), len(ttsAutoValues)-1)
+	if err := a.kernel.SetTTSSettings(core.TTSSettings{
+		Engine:    eng,
+		Provider:  provID,
+		Model:     strings.TrimSpace(st.sceneTTSModel.Peek()),
+		Voice:     voice,
+		Rate:      ttsRateValues[rateIdx],
+		AutoSpeak: ttsAutoValues[autoIdx],
+	}); err != nil {
+		st.sceneStatusErr.Set(true)
+		st.sceneStatus.Set(localizeCoreError(err))
+		return
+	}
+	if st.sceneStatusErr.Peek() {
+		st.sceneStatusErr.Set(false)
+		st.sceneStatus.Set("")
+	}
+}
+
+func (a *app) togglePreviewSettingsTTS(st *settingsState) {
+	if a.tts == nil {
+		return
+	}
+	if a.tts.activeTarget() == "settings-preview" {
+		a.stopTTS()
+		return
+	}
+	a.saveTTSSettings(st)
+	if err := a.tts.start(context.Background(), speakOptions{
+		Target: "settings-preview",
+		Text:   locales.TtsPreviewSample(),
+	}); err != nil {
+		st.sceneStatusErr.Set(true)
+		st.sceneStatus.Set(localizeCoreError(err))
+	}
+}
+
+func (a *app) fetchTTSModels(st *settingsState, providerID string) {
+	if providerID == "" || st.ttsFetching.Peek() != "" {
+		return
+	}
+	st.ttsFetching.Set(providerID)
+	st.sceneStatusErr.Set(false)
+	st.sceneStatus.Set(locales.ProvidersFetchingModels())
+	post := st.post
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		list, err := a.kernel.ListTTSModels(ctx, providerID)
+		if post == nil {
+			return
+		}
+		post(func() {
+			st.ttsFetching.Set("")
+			if err != nil {
+				st.sceneStatusErr.Set(true)
+				st.sceneStatus.Set(locales.ProvidersFetchFailed(localizeCoreError(err)))
+				return
+			}
+			prev := st.ttsModels.Peek()
+			next := make(map[string][]core.TTSModelInfo, len(prev)+1)
+			for k, v := range prev {
+				next[k] = v
+			}
+			next[providerID] = list
+			st.ttsModels.Set(next)
+			st.sceneStatusErr.Set(false)
+			st.sceneStatus.Set(locales.ProvidersSceneFetched(len(list)))
+		})
+	}()
+}
+
 func (a *app) fetchSceneModels(st *settingsState, providerID string) {
 	if providerID == "" || st.sceneFetching.Peek() != "" {
 		return
@@ -3959,6 +4439,15 @@ func defaultBaseURLForKind(kind string) string {
 }
 
 func (st *settingsState) resetProviderWork() {
+	st.loginGen++
+	if st.loginCancel != nil {
+		st.loginCancel()
+		st.loginCancel = nil
+	}
+	st.loggingIn.Set(false)
+	st.cgCallbackFallback.Set(false)
+	st.cgCallbackURL.Set("")
+	st.cgCallbackCh = nil
 	st.fetchGen++
 	if st.fetchCancel != nil {
 		st.fetchCancel()
@@ -4003,6 +4492,8 @@ func (st *settingsState) editProvider(a *app, id string) {
 	st.confirmDelete.Set(false)
 	st.pendingSwitchID.Set("")
 	st.wbAccount.Set(ps.AccountName)
+	st.cgCallbackFallback.Set(false)
+	st.cgCallbackURL.Set("")
 	st.loggingIn.Set(false)
 	st.testingProvider.Set(false)
 	st.resetCatalogPicker()
@@ -4282,6 +4773,140 @@ func (a *app) settingsORSignIn(st *settingsState) {
 	}()
 }
 
+// cgSignInEditor is the ChatGPT subscription OAuth sign-in section of the provider editor.
+func (a *app) cgSignInEditor(st *settingsState) {
+	ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+		ui.Row().Style(settingRow).Children(func() {
+			ui.Column().Style(rowLabel).Children(func() {
+				ui.Text(locales.ProvidersChatGPTAccount).Style(s.FontWeight(s.Bold))
+				ui.Text(func() string {
+					if st.wbAccount.Get() != "" {
+						return locales.ProvidersSignedInAs(st.wbAccount.Get())
+					}
+					return locales.ProvidersChatGPTNote()
+				}).Style(caption)
+			})
+			ui.Show(func() bool { return st.wbAccount.Get() != "" }, func() {
+				ui.Button(locales.ProvidersSignOut).Style(smallButton).OnClick(func() {
+					_ = a.kernel.SignOutChatGPT(st.editing.Peek())
+					st.wbAccount.Set("")
+				})
+			}, func() {
+				ui.Show(st.loggingIn, func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.ProvidersWaitBrowserLogin).Style(statusText)
+						ui.Show(func() bool { return !st.cgCallbackFallback.Get() }, func() {
+							ui.Button(locales.ProvidersCallbackPasteToggle).Style(linkButton).OnClick(func() {
+								st.cgCallbackFallback.Set(true)
+							})
+						})
+						ui.Button(locales.ProvidersCancelLogin).Style(smallButton).OnClick(func() {
+							if st.loginCancel != nil {
+								st.loginCancel()
+							}
+						})
+					})
+				}, func() {
+					ui.PrimaryButton(locales.ProvidersSignInChatGPT).Style(smallButton).OnClick(func() { a.settingsChatGPTSignIn(st) })
+				})
+			})
+		})
+		ui.Show(func() bool { return st.loggingIn.Get() && st.cgCallbackFallback.Get() }, func() {
+			ui.Column().Style(s.Gap(6), s.Width(s.Fill), s.Padding(8, 10), s.Radius(8),
+				s.Background(s.Palette.Warning.Alpha(0.08)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1)).Children(func() {
+				ui.Text(locales.ProvidersCallbackFallbackHint).Style(caption, s.TextColor(s.Palette.Warning))
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+					ui.TextInput(st.cgCallbackURL).Placeholder(locales.ProvidersCallbackPlaceholder).Label(locales.ProvidersCallbackPasteToggle).Style(s.Grow(1))
+					ui.PrimaryButton(locales.ProvidersCallbackSubmit).Style(smallButton).OnClick(func() {
+						raw := strings.TrimSpace(st.cgCallbackURL.Peek())
+						if raw != "" && st.cgCallbackCh != nil {
+							select {
+							case st.cgCallbackCh <- raw:
+							default:
+							}
+						}
+					})
+				})
+			})
+		})
+	})
+}
+
+func (a *app) settingsChatGPTSignIn(st *settingsState) {
+	if st.loggingIn.Peek() {
+		return
+	}
+	st.loggingIn.Set(true)
+	st.cgCallbackFallback.Set(false)
+	st.cgCallbackURL.Set("")
+	st.pStatus.Set("")
+	st.pStatusErr.Set(false)
+	st.loginGen++
+	gen := st.loginGen
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	st.loginCancel = cancel
+	cbCh := make(chan string, 1)
+	st.cgCallbackCh = cbCh
+	post := st.post
+	isNew := st.editingNew.Peek()
+	p, _, formErr := a.formProvider(st)
+	if formErr == nil && strings.TrimSpace(p.BaseURL) == "" {
+		p.BaseURL = core.ChatGPTBackendAPI
+	}
+	go func() {
+		defer cancel()
+		var account string
+		var err error
+		if formErr == nil {
+			account, err = a.kernel.SignInChatGPT(ctx, p, core.ChatGPTSignInOptions{
+				OpenURL: func(u string) { post(func() { st.openURL(u) }) },
+				OnPortBusy: func() {
+					post(func() {
+						if st.loginGen == gen {
+							st.cgCallbackFallback.Set(true)
+						}
+					})
+				},
+				ManualCallback: cbCh,
+			})
+		} else {
+			err = formErr
+		}
+		post(func() {
+			if st.loginGen != gen {
+				return
+			}
+			st.loginCancel = nil
+			st.loggingIn.Set(false)
+			st.cgCallbackFallback.Set(false)
+			st.cgCallbackURL.Set("")
+			st.cgCallbackCh = nil
+			if err != nil {
+				if ctx.Err() == nil {
+					st.pStatusErr.Set(true)
+					st.pStatus.Set(locales.ProvidersSignInFailed(localizeCoreError(err)))
+				}
+				return
+			}
+			if isNew {
+				if saved, saveErr := a.kernel.SaveProvider(p, ""); saveErr == nil {
+					p = saved
+					st.editingNew.Set(false)
+					st.editing.Set(saved.ID)
+					st.origKind.Set(localizedKindName(saved.Kind))
+					st.origName.Set(saved.Name)
+					st.origBase.Set(saved.BaseURL)
+					st.origMod.Set(saved.Model)
+				}
+			}
+			st.wbAccount.Set(account)
+			st.pStatusErr.Set(false)
+			st.pStatus.Set(locales.ProvidersSignInOK())
+			a.fetchProviderModelsWith(st, p, "", true)
+		})
+	}()
+}
+
 // wbSignInEditor is the WorkBuddy sign-in of the provider editor.
 func (a *app) wbSignInEditor(st *settingsState) {
 	ui.Row().Style(settingRow).Children(func() {
@@ -4407,9 +5032,12 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		labeled(locales.ProvidersName, func() {
 			ui.TextInput(st.pName).Placeholder(locales.ProvidersName).Label(locales.ProvidersName).Style(fieldStyle)
 		})
-		labeled(locales.ProvidersBaseURL, func() {
-			ui.TextInput(st.pBase).Placeholder("https://api.openai.com/v1").Label(locales.ProvidersBaseURL).Style(fieldStyle)
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) != kindChatGPT }, func() {
+			labeled(locales.ProvidersBaseURL, func() {
+				ui.TextInput(st.pBase).Placeholder("https://api.openai.com/v1").Label(locales.ProvidersBaseURL).Style(fieldStyle)
+			})
 		})
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindChatGPT }, func() { a.cgSignInEditor(st) })
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindWorkbuddy }, func() { a.wbSignInEditor(st) })
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindOpenRouter }, func() { a.orConnectEditor(st) })
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindMagpie }, func() {
@@ -4421,27 +5049,29 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) == kindLMStudio }, func() {
 			ui.Text(locales.OnboardBlurbLMStudio).Style(caption)
 		})
-		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
-			ui.Text(func() string {
-				if !st.editingNew.Get() {
-					if ps, ok := st.providerStatus(st.editing.Get()); ok && ps.MaskedKey != "" {
-						return locales.ProvidersKeySavedLabel(ps.MaskedKey)
+		ui.Show(func() bool { return kindOfLocalized(st.pKind.Get()) != kindChatGPT }, func() {
+			ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
+				ui.Text(func() string {
+					if !st.editingNew.Get() {
+						if ps, ok := st.providerStatus(st.editing.Get()); ok && ps.MaskedKey != "" {
+							return locales.ProvidersKeySavedLabel(ps.MaskedKey)
+						}
 					}
-				}
-				return "API Key"
-			}).Style(caption)
-			ui.TextInput(st.pKey).Password(true).Placeholder(func() string {
-				if kindOfLocalized(st.pKind.Get()) == kindWorkbuddy {
-					return locales.ProvidersKeyWBPlaceholder()
-				}
-				if core.IsKeylessKind(kindOfLocalized(st.pKind.Get())) {
-					return locales.ProvidersKeyOptionalPlaceholder()
-				}
-				if st.pHasKey.Get() {
-					return locales.ProvidersKeySavedPlaceholder()
-				}
-				return "API Key"
-			}).Label("API Key").Style(fieldStyle)
+					return "API Key"
+				}).Style(caption)
+				ui.TextInput(st.pKey).Password(true).Placeholder(func() string {
+					if kindOfLocalized(st.pKind.Get()) == kindWorkbuddy {
+						return locales.ProvidersKeyWBPlaceholder()
+					}
+					if core.IsKeylessKind(kindOfLocalized(st.pKind.Get())) {
+						return locales.ProvidersKeyOptionalPlaceholder()
+					}
+					if st.pHasKey.Get() {
+						return locales.ProvidersKeySavedPlaceholder()
+					}
+					return "API Key"
+				}).Label("API Key").Style(fieldStyle)
+			})
 		})
 		ui.Dynamic(func() {
 			_ = c.Locale()
@@ -4527,7 +5157,9 @@ func (a *app) providerEditorBody(st *settingsState, pDirty *ui.Memo[bool]) {
 		prevKind := kindOfLocalized(prev)
 		nextKind := kindOfLocalized(k)
 		hadCatalog := st.pCatalogID.Peek() != ""
-		if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == defaultBaseURLForKind(prevKind) || hadCatalog {
+		if nextKind == kindChatGPT {
+			st.pBase.Set(core.ChatGPTBackendAPI)
+		} else if b := strings.TrimSpace(st.pBase.Peek()); b == "" || b == defaultBaseURLForKind(prevKind) || hadCatalog {
 			st.pBase.Set(defaultBaseURLForKind(nextKind))
 		}
 		if nextKind != kindCustom {
@@ -4549,6 +5181,9 @@ func (a *app) formProvider(st *settingsState) (provider, string, error) {
 		Name:      strings.TrimSpace(st.pName.Peek()),
 		BaseURL:   strings.TrimSpace(st.pBase.Peek()),
 		Model:     strings.TrimSpace(st.pModel.Peek()),
+	}
+	if p.Kind == kindChatGPT {
+		p.BaseURL = core.ChatGPTBackendAPI
 	}
 	if p.Name == "" {
 		p.Name = localizedKindName(p.Kind)

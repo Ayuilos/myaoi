@@ -34,6 +34,7 @@ const (
 	kindWorkbuddy  = core.KindWorkbuddy
 	kindDeepseek   = core.KindDeepseek
 	kindQwen       = core.KindQwen
+	kindChatGPT    = core.KindChatGPT
 	kindOpenRouter = core.KindOpenRouter
 	kindOpenAI     = core.KindOpenAI
 	kindAnthropic  = core.KindAnthropic
@@ -145,6 +146,8 @@ func blockShortTitle(kind string) string {
 		return locales.BlockShortHTTP()
 	case "command":
 		return locales.BlockShortCommand()
+	case "speak":
+		return locales.BuiltinBlockSpeakTitle()
 	default:
 		return kind
 	}

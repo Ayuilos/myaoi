@@ -137,6 +137,19 @@ func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
 	if step.Block == "transform" || step.Block == "http" || step.Block == "command" {
 		return Provider{}, false
 	}
+	if step.Block == "speak" {
+		eng := strings.ToLower(strings.TrimSpace(stringParam(step.Config, "engine")))
+		if eng == TTSSystem || ((eng == "" || eng == "auto") && cfg.EffectiveTTSSettings().Engine == TTSSystem) {
+			return Provider{}, false
+		}
+		if step.Provider != "" {
+			return cfg.ProviderExact(step.Provider)
+		}
+		if cfg.TTSProvider != "" {
+			return cfg.Provider(cfg.TTSProvider)
+		}
+		return cfg.SceneProvider("text")
+	}
 	if step.Provider != "" {
 		return cfg.ProviderExact(step.Provider)
 	}
@@ -161,6 +174,7 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		RewriteStyle:       input.RewriteStyle,
 		RewriteInstruction: input.RewriteInstruction,
 		DefaultOCREngine:   defaultOCREngine,
+		ProviderID:         step.Provider,
 		Source:             input.Source,
 		StepOutputs:        copyStepOutputs(outputs),
 		Params:             copyStepConfig(step.Config),
@@ -193,6 +207,7 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 			return res, err
 		},
 		SystemOCR:  fe.engine.systemOCR,
+		Speak:      fe.engine.speak,
 		HTTPClient: fe.engine.client,
 	}
 }

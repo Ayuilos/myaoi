@@ -256,6 +256,14 @@ func (fakeMCPDesktop) CaptureRegion(_ context.Context, preferredFlowID string) (
 	return []byte("png"), preferredFlowID, false, nil
 }
 
+func (fakeMCPDesktop) Speak(_ context.Context, req ipc.TTSReq) (ipc.TTSResp, error) {
+	return ipc.TTSResp{Spoken: true, Engine: req.Engine}, nil
+}
+
+func (fakeMCPDesktop) StopSpeech(context.Context) error {
+	return nil
+}
+
 func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "myaoi-mcp-optin-*")
 	if err != nil {
@@ -346,12 +354,14 @@ func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"myaoi_search_history","arguments":{"format":"markdown"}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"myaoi_update_layout","arguments":{"target_lang":"English","pin_flow_id":"builtin.parallel_summary"}}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"myaoi_desktop_action","arguments":{"action":"capture_screen"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"myaoi_speak","arguments":{"text":"mcp speak hello"}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"myaoi_speak","arguments":{"stop":true}}}`,
 	)
 	if len(on["1"]["result"].(map[string]any)["resources"].([]any)) != 6 {
 		t.Fatalf("opt-in resources count != 6: %+v", on["1"])
 	}
-	if len(on["2"]["result"].(map[string]any)["tools"].([]any)) != 9 {
-		t.Fatalf("opt-in tools count != 9: %+v", on["2"])
+	if len(on["2"]["result"].(map[string]any)["tools"].([]any)) != 10 {
+		t.Fatalf("opt-in tools count != 10: %+v", on["2"])
 	}
 	if raw3, _ := json.Marshal(on["3"]); !strings.Contains(string(raw3), "mcp starred note") {
 		t.Fatalf("myaoi_search_history failed: %s", raw3)
@@ -361,5 +371,11 @@ func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
 	}
 	if raw5, _ := json.Marshal(on["5"]); !strings.Contains(string(raw5), "mcp captured text") {
 		t.Fatalf("myaoi_desktop_action capture failed: %s", raw5)
+	}
+	if raw6, _ := json.Marshal(on["6"]); !strings.Contains(string(raw6), "spoken") {
+		t.Fatalf("myaoi_speak failed: %s", raw6)
+	}
+	if raw7, _ := json.Marshal(on["7"]); !strings.Contains(string(raw7), "stopped") {
+		t.Fatalf("myaoi_speak stop failed: %s", raw7)
 	}
 }

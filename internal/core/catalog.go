@@ -91,6 +91,7 @@ var canonicalProviderBaseURLs = map[string]string{
 var fallbackFastModels = map[string][]string{
 	KindDeepseek:   {"deepseek-flash"},
 	KindQwen:       {"qwen3.8-flash"},
+	KindChatGPT:    {"gpt-5.3-codex", "gpt-5.4", "gpt-5.2"},
 	KindOpenAI:     {"gpt-6-luna"},
 	KindAnthropic:  {"claude-haiku-5-5"},
 	KindGemini:     {"gemini-3.8-flash"},

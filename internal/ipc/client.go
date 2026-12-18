@@ -257,6 +257,12 @@ func (c *Client) DesktopCapture(ctx context.Context, req DesktopCaptureReq) (Des
 	return out, err
 }
 
+func (c *Client) TTS(ctx context.Context, req TTSReq) (TTSResp, error) {
+	var out TTSResp
+	err := c.doJSON(ctx, http.MethodPost, "/v1/tts", req, &out)
+	return out, err
+}
+
 func (c *Client) doStream(ctx context.Context, path string, reqBody any, handle func(StreamEvent) error) error {
 	data, err := json.Marshal(reqBody)
 	if err != nil {

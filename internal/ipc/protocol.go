@@ -83,6 +83,37 @@ type DesktopBridge interface {
 	CaptureRegion(ctx context.Context, preferredFlowID string) (png []byte, chosenFlowID string, canceled bool, err error)
 }
 
+// SpeechBridge is an optional interface implemented alongside DesktopBridge to
+// support audible local TTS playback and stop commands over IPC.
+type SpeechBridge interface {
+	Speak(ctx context.Context, req TTSReq) (TTSResp, error)
+	StopSpeech(ctx context.Context) error
+}
+
+type TTSReq struct {
+	Text       string             `json:"text,omitempty"`
+	Stop       bool               `json:"stop,omitempty"`
+	Synthesize bool               `json:"synthesize,omitempty"`
+	Engine     string             `json:"engine,omitempty"`
+	ProviderID string             `json:"providerID,omitempty"`
+	Model      string             `json:"model,omitempty"`
+	Voice      string             `json:"voice,omitempty"`
+	Rate       float64            `json:"rate,omitempty"`
+	Format     string             `json:"format,omitempty"`
+	Source     core.SourceContext `json:"source,omitempty"`
+}
+
+type TTSResp struct {
+	Spoken      bool   `json:"spoken,omitempty"`
+	Stopped     bool   `json:"stopped,omitempty"`
+	Engine      string `json:"engine,omitempty"`
+	ProviderID  string `json:"providerID,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Voice       string `json:"voice,omitempty"`
+	Format      string `json:"format,omitempty"`
+	AudioBase64 string `json:"audioBase64,omitempty"`
+}
+
 type TranslateReq struct {
 	Text       string             `json:"text"`
 	TargetLang string             `json:"targetLang,omitempty"`

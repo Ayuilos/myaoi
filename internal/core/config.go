@@ -18,6 +18,7 @@ const (
 	KindWorkbuddy  = "workbuddy"
 	KindDeepseek   = "deepseek"
 	KindQwen       = "qwen"
+	KindChatGPT    = "chatgpt"
 	KindOpenRouter = "openrouter"
 	KindOpenAI     = "openai"
 	KindAnthropic  = "anthropic"
@@ -35,6 +36,13 @@ const (
 // IsLocalKind reports whether a kind is a local AI runtime on this machine.
 func IsLocalKind(kind string) bool {
 	return kind == KindOllama || kind == KindLMStudio || kind == KindMagpie
+}
+
+// IsSubscriptionSessionKind reports whether a kind authenticates via a personal
+// subscription OAuth/browser session (and should not be auto-enabled for
+// external CLI/MCP callers).
+func IsSubscriptionSessionKind(kind string) bool {
+	return kind == KindWorkbuddy || kind == KindChatGPT
 }
 
 // IsKeylessKind reports whether a kind may be used without an API key.
@@ -149,6 +157,7 @@ var ProviderKinds = []ProviderKind{
 	{KindWorkbuddy, "WorkBuddy", WorkBuddyAPI, GroupCN},
 	{KindDeepseek, "DeepSeek", "https://api.deepseek.com/v1", GroupCN},
 	{KindQwen, "通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", GroupCN},
+	{KindChatGPT, "ChatGPT", ChatGPTBackendAPI, GroupGlobal},
 	{KindOpenRouter, "OpenRouter", "https://openrouter.ai/api/v1", GroupGlobal},
 	{KindOpenAI, "OpenAI", "https://api.openai.com/v1", GroupGlobal},
 	{KindAnthropic, "Anthropic", "https://api.anthropic.com/v1", GroupGlobal},
@@ -190,10 +199,11 @@ func KindBaseURL(kind string) string {
 	return ""
 }
 
-// KindUsesKey reports whether a kind signs in with an API key. WorkBuddy
-// may use an account sign-in instead, and a custom endpoint may be open.
+// KindUsesKey reports whether a kind signs in with an API key. Subscription
+// kinds (WorkBuddy, ChatGPT) sign in with an account session, and a custom
+// endpoint may be open.
 func KindUsesKey(kind string) bool {
-	return kind != KindWorkbuddy && !IsKeylessKind(kind)
+	return !IsSubscriptionSessionKind(kind) && !IsKeylessKind(kind)
 }
 
 // Provider is a configured AI service. Its API key is kept in the secret
@@ -288,6 +298,12 @@ type Config struct {
 	Blocklist                   []string    `json:"blocklist"`
 	OCREngine                   string      `json:"ocrEngine"`
 	OCRProtocol                 string      `json:"ocrProtocol,omitempty"`
+	TTSEngine                   string      `json:"ttsEngine,omitempty"`
+	TTSProvider                 string      `json:"ttsProvider,omitempty"`
+	TTSModel                    string      `json:"ttsModel,omitempty"`
+	TTSVoice                    string      `json:"ttsVoice,omitempty"`
+	TTSRate                     float64     `json:"ttsRate,omitempty"`
+	TTSAutoSpeak                string      `json:"ttsAutoSpeak,omitempty"`
 	Theme                       int           `json:"theme"`
 	FontSize                    int           `json:"fontSize"`
 	ThemePreset                 string        `json:"themePreset,omitempty"`
@@ -301,6 +317,9 @@ type Config struct {
 	UIDensity                   string        `json:"uiDensity,omitempty"`
 	FontFamily                  string        `json:"fontFamily,omitempty"`
 	PanelWidthMode              string        `json:"panelWidthMode,omitempty"`
+	PanelCustomPos              bool          `json:"panelCustomPos,omitempty"`
+	PanelPosX                   int           `json:"panelPosX,omitempty"`
+	PanelPosY                   int           `json:"panelPosY,omitempty"`
 	MotionStyle                 string        `json:"motionStyle,omitempty"`
 	TrayIconStyle               string        `json:"trayIconStyle,omitempty"`
 	DynamicIslandMode           string        `json:"dynamicIslandMode,omitempty"`
@@ -450,6 +469,9 @@ func DefaultConfig() Config {
 		Blocklist:            []string{},
 		OCREngine:            OCRSystem,
 		OCRProtocol:          string(OCRProtocolAuto),
+		TTSEngine:            TTSSystem,
+		TTSRate:              DefaultTTSRate,
+		TTSAutoSpeak:         TTSAutoOff,
 		Theme:                2,
 		FontSize:             1,
 		ThemePreset:          ThemePresetKaki,
@@ -500,6 +522,11 @@ func (c Config) SceneProvider(scene string) (Provider, bool) {
 		provID, model = c.OCRProvider, c.OCRModel
 	case "template":
 		provID, model = c.TemplateProvider, c.TemplateModel
+	case "tts":
+		provID, model = c.TTSProvider, c.TTSModel
+		if provID == "" {
+			provID = c.TextProvider
+		}
 	default:
 		provID, model = c.TextProvider, c.TextModel
 	}

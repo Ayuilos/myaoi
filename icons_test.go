@@ -22,7 +22,7 @@ func TestIconsParseClean(t *testing.T) {
 }
 
 func TestProviderIconsCoverage(t *testing.T) {
-	for _, k := range []string{kindOpenAI, kindAnthropic, kindGemini, kindDeepseek, kindQwen, kindOpenRouter, kindWorkbuddy, kindMagpie, kindOllama, kindLMStudio} {
+	for _, k := range []string{kindChatGPT, kindOpenAI, kindAnthropic, kindGemini, kindDeepseek, kindQwen, kindOpenRouter, kindWorkbuddy, kindMagpie, kindOllama, kindLMStudio} {
 		if ic := providerIcon(k, ""); ic == nil || ic == brandIconGeneric {
 			t.Errorf("kind %q has no brand icon", k)
 		}

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -49,6 +50,7 @@ type Options struct {
 	Secrets    SecretStore
 	HTTPClient *http.Client
 	SystemOCR  SystemOCRFunc
+	Speak      SpeakFunc
 	AuthLog    io.Writer
 
 	// Test seams; non-nil replaces the default network implementation.
@@ -128,7 +130,9 @@ type Workspace interface {
 	DraftTemplate(ctx context.Context, ask string) (Template, error)
 	RecognizeImage(ctx context.Context, png []byte) (string, error)
 	RecognizeImageWithSource(ctx context.Context, png []byte, source SourceContext) (string, error)
+	SynthesizeSpeech(ctx context.Context, req SynthesizeRequest) (SynthesizeResult, error)
 	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
+	ListTTSModels(ctx context.Context, providerID string) ([]TTSModelInfo, error)
 
 	Blocks() []BlockSpec
 	SuggestedFlows(source SourceContext, input MediaKind) []Flow
@@ -215,6 +219,8 @@ type Admin interface {
 
 	SignInWorkBuddy(ctx context.Context, p Provider, openURL func(string)) (accountName string, err error)
 	SignOutWorkBuddy(providerID string) error
+	SignInChatGPT(ctx context.Context, p Provider, opts ChatGPTSignInOptions) (accountName string, err error)
+	SignOutChatGPT(providerID string) error
 	ConnectOpenRouter(ctx context.Context, saveToProviderID string, openURL func(string)) (apiKey string, err error)
 
 	SetBlocklist(apps []string) error
@@ -225,7 +231,9 @@ type Admin interface {
 	SetOCREngine(engine string) error
 	SetOCRProtocol(protocol string) error
 	SetOCRFlow(flowID string) error
+	SetTTSSettings(settings TTSSettings) error
 	SetPanelSlots(slots []PanelSlot) error
+	SetPanelPosition(custom bool, x, y int) error
 	SetElevatedBlocks(allowExternal, allowSystem bool) error
 	ValidateFlowAdmin(f Flow) error
 	SaveFlowAdmin(f Flow) (Flow, error)
@@ -263,6 +271,8 @@ type Core struct {
 	catalog          *modelCatalog
 	disableDiscovery bool
 	discoveryClient  *http.Client
+	ttsModelsMu      sync.RWMutex
+	ttsModelsCache   map[string][]TTSModelInfo
 }
 
 var (
@@ -317,15 +327,28 @@ func (c *Core) activeSecretValues() []string {
 	if c == nil || c.store == nil || c.store.secrets == nil {
 		return nil
 	}
+	var out []string
 	if v, ok := c.store.secrets.(*Vault); ok {
-		return v.CachedSecretValues()
+		out = append(out, v.CachedSecretValues()...)
+	} else {
+		cfg := c.store.Snapshot().Config
+		out = make([]string, 0, len(cfg.Providers))
+		for _, p := range cfg.Providers {
+			if raw, err := c.store.secrets.Get(p.SecretKey()); err == nil {
+				if s := strings.TrimSpace(string(raw)); len(s) >= 8 {
+					out = append(out, s)
+				}
+			}
+		}
 	}
-	cfg := c.store.Snapshot().Config
-	out := make([]string, 0, len(cfg.Providers))
-	for _, p := range cfg.Providers {
-		if raw, err := c.store.secrets.Get(p.SecretKey()); err == nil {
-			if s := strings.TrimSpace(string(raw)); len(s) >= 8 {
-				out = append(out, s)
+	for _, p := range c.store.Snapshot().Config.Providers {
+		if p.Kind == KindChatGPT {
+			if sess := c.store.loadCGSession(p); sess != nil {
+				for _, tok := range []string{sess.AccessToken, sess.RefreshToken, sess.IDToken} {
+					if s := strings.TrimSpace(tok); len(s) >= 8 {
+						out = append(out, s)
+					}
+				}
 			}
 		}
 	}
@@ -1099,6 +1122,9 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 		if p.Kind == KindWorkbuddy {
 			return Provider{}, errors.New("请先登录 WorkBuddy 或填写 API Key")
 		}
+		if p.Kind == KindChatGPT {
+			return Provider{}, ErrChatGPTNotSignedIn
+		}
 		return Provider{}, ErrNoAPIKey
 	}
 	original := p
@@ -1110,9 +1136,8 @@ func (c *Core) SaveOnboardingProvider(p Provider, newAPIKey string) (Provider, e
 		if err != nil {
 			return false, err
 		}
-		if original.Kind == KindWorkbuddy && original.ID != p.ID {
+		if IsSubscriptionSessionKind(original.Kind) && original.ID != p.ID {
 			from := original
-			from.Kind = KindWorkbuddy
 			if err := c.store.moveSession(from, p); err != nil {
 				return false, err
 			}
@@ -1161,6 +1186,9 @@ func (c *Core) DeleteProvider(id string) error {
 		}
 		if cfg.TemplateProvider == id {
 			cfg.TemplateProvider, cfg.TemplateModel = first, ""
+		}
+		if cfg.TTSProvider == id {
+			cfg.TTSProvider, cfg.TTSModel = "", ""
 		}
 		for i := range cfg.Templates {
 			if cfg.Templates[i].Provider == id {
@@ -1278,6 +1306,20 @@ func (c *Core) SignOutWorkBuddy(providerID string) error {
 	return c.store.touch()
 }
 
+// SignInChatGPT runs the independent ChatGPT OAuth 2.0 PKCE sign-in and stores
+// the sealed session in Myaoi's vault against p.
+func (c *Core) SignInChatGPT(ctx context.Context, p Provider, opts ChatGPTSignInOptions) (string, error) {
+	if p.Kind != KindChatGPT {
+		return "", errors.New("只有 ChatGPT 服务商可以登录")
+	}
+	return c.engine.signInChatGPT(ctx, p, opts)
+}
+
+// SignOutChatGPT drops a ChatGPT provider's OAuth session.
+func (c *Core) SignOutChatGPT(providerID string) error {
+	return c.SignOutWorkBuddy(providerID)
+}
+
 // ConnectOpenRouter runs the PKCE flow. When saveToProviderID is non-empty
 // the resulting key is stored immediately; otherwise it is only returned to
 // the trusted native onboarding view.
@@ -1340,6 +1382,58 @@ func (c *Core) SetShortcuts(panel, ocr string) error {
 			return false, nil
 		}
 		cfg.PanelShortcut, cfg.OCRShortcut = panel, ocr
+		return true, nil
+	})
+}
+
+// SetTTSSettings updates the speech readout engine, provider/model/voice,
+// speech rate, and short-text auto-speak behavior.
+func (c *Core) SetTTSSettings(s TTSSettings) error {
+	eng := NormalizeTTSEngine(s.Engine)
+	provID := strings.TrimSpace(s.Provider)
+	model := strings.TrimSpace(s.Model)
+	voice := strings.TrimSpace(s.Voice)
+	rate := NormalizeTTSRate(s.Rate)
+	autoSpeak := NormalizeTTSAutoSpeak(s.AutoSpeak)
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if provID != "" {
+			if _, ok := cfg.ProviderExact(provID); !ok {
+				return false, ErrProviderNotFound
+			}
+		}
+		if cfg.TTSEngine == eng && cfg.TTSProvider == provID && cfg.TTSModel == model &&
+			cfg.TTSVoice == voice && cfg.TTSRate == rate && cfg.TTSAutoSpeak == autoSpeak {
+			return false, nil
+		}
+		cfg.TTSEngine = eng
+		cfg.TTSProvider = provID
+		cfg.TTSModel = model
+		cfg.TTSVoice = voice
+		cfg.TTSRate = rate
+		cfg.TTSAutoSpeak = autoSpeak
+		return true, nil
+	})
+}
+
+// SetPanelPosition persists the user's dragged panel top-left coordinate across
+// restarts, or clears it back to default Spotlight centering when custom is false.
+func (c *Core) SetPanelPosition(custom bool, x, y int) error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if !custom {
+			if !cfg.PanelCustomPos && cfg.PanelPosX == 0 && cfg.PanelPosY == 0 {
+				return false, nil
+			}
+			cfg.PanelCustomPos = false
+			cfg.PanelPosX = 0
+			cfg.PanelPosY = 0
+			return true, nil
+		}
+		if cfg.PanelCustomPos && cfg.PanelPosX == x && cfg.PanelPosY == y {
+			return false, nil
+		}
+		cfg.PanelCustomPos = true
+		cfg.PanelPosX = x
+		cfg.PanelPosY = y
 		return true, nil
 	})
 }

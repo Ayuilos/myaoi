@@ -81,7 +81,7 @@ func providerIcon(kind, catalogID string) *ui.SVG {
 		return brandIconLMStudio
 	case kindWorkbuddy:
 		return brandIconWorkbuddy
-	case kindOpenAI:
+	case kindChatGPT, kindOpenAI:
 		return brandIconOpenai
 	case kindAnthropic:
 		return brandIconAnthropic

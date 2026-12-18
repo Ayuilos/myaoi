@@ -85,6 +85,9 @@ func httpError(resp *http.Response) error {
 // StreamChat posts r to the chat completions endpoint of r.BaseURL and calls
 // onDelta with each piece of the reply as it arrives.
 func StreamChat(ctx context.Context, client *http.Client, r ChatRequest, onDelta func(string)) error {
+	if r.Kind == KindChatGPT {
+		return streamChatGPTResponses(ctx, client, r, onDelta)
+	}
 	var messages []map[string]any
 	if r.System != "" {
 		messages = append(messages, map[string]any{"role": "system", "content": r.System})

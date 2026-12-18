@@ -115,6 +115,7 @@ func (s *Server) Start() error {
 	mux.HandleFunc("POST /v1/theme/draft", s.handleDraftTheme)
 	mux.HandleFunc("POST /v1/desktop/open", s.handleDesktopOpen)
 	mux.HandleFunc("POST /v1/desktop/capture", s.handleDesktopCapture)
+	mux.HandleFunc("POST /v1/tts", s.handleTTS)
 
 	srv := &http.Server{
 		Handler:           mux,
@@ -240,6 +241,23 @@ func prepareExternalFlow(cfg core.Config, f core.Flow) (core.Flow, bool, bool, e
 			step := &out.Stages[si].Steps[ti]
 			switch step.Block {
 			case "transform", "http", "command":
+				continue
+			case "speak":
+				if !cfg.ExternalAllowDesktop {
+					return core.Flow{}, false, false, core.ErrExternalDesktopDisabled
+				}
+				eng, _ := step.Config["engine"].(string)
+				eng = strings.ToLower(strings.TrimSpace(eng))
+				if eng == core.TTSAI || ((eng == "" || eng == "auto") && cfg.EffectiveTTSSettings().Engine == core.TTSAI) {
+					fb := cfg.TTSProvider
+					if fb == "" {
+						fb = cfg.TextProvider
+					}
+					if err := checkProviderAllowed(cfg, step.Provider, fb); err != nil {
+						return core.Flow{}, false, false, err
+					}
+					usesLLM = true
+				}
 				continue
 			case "ocr":
 				eng, _ := step.Config["engine"].(string)
@@ -1154,4 +1172,119 @@ func (s *Server) handleDesktopCapture(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: text, Run: false})
 	}
 	writeJSON(w, http.StatusOK, DesktopCaptureResp{OCRText: text})
+}
+
+func (s *Server) handleTTS(w http.ResponseWriter, r *http.Request) {
+	var req TTSReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap := s.ws.Snapshot()
+	cfg := snap.Config
+	ttsCfg := cfg.EffectiveTTSSettings()
+
+	if req.Stop {
+		if !cfg.ExternalAllowDesktop {
+			writeErr(w, http.StatusForbidden, core.ErrExternalDesktopDisabled)
+			return
+		}
+		sb, ok := s.desktop.(SpeechBridge)
+		if !ok || sb == nil {
+			writeErr(w, http.StatusNotImplemented, errors.New("当前运行模式不支持本机语音播放"))
+			return
+		}
+		if err := sb.StopSpeech(r.Context()); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, TTSResp{Stopped: true})
+		return
+	}
+
+	if strings.TrimSpace(req.Text) == "" {
+		writeErr(w, http.StatusBadRequest, core.ErrEmptyTTSText)
+		return
+	}
+
+	rawEng := strings.ToLower(strings.TrimSpace(req.Engine))
+	if req.Synthesize {
+		if rawEng == core.TTSSystem {
+			writeErr(w, http.StatusBadRequest, errors.New("离线系统语音不支持直接导出音频文件，请使用 --engine ai"))
+			return
+		}
+		fb := cfg.TTSProvider
+		if fb == "" {
+			fb = cfg.TextProvider
+		}
+		if err := checkProviderAllowed(cfg, strings.TrimSpace(req.ProviderID), fb); err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+		res, err := s.ws.SynthesizeSpeech(r.Context(), core.SynthesizeRequest{
+			Text:       req.Text,
+			ProviderID: strings.TrimSpace(req.ProviderID),
+			Model:      strings.TrimSpace(req.Model),
+			Voice:      strings.TrimSpace(req.Voice),
+			Rate:       req.Rate,
+			Format:     strings.TrimSpace(req.Format),
+		})
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, TTSResp{
+			Engine:      core.TTSAI,
+			ProviderID:  res.ProviderID,
+			Model:       res.Model,
+			Voice:       res.Voice,
+			Format:      res.Format,
+			AudioBase64: base64.StdEncoding.EncodeToString(res.Audio),
+		})
+		return
+	}
+
+	if !cfg.ExternalAllowDesktop {
+		writeErr(w, http.StatusForbidden, core.ErrExternalDesktopDisabled)
+		return
+	}
+	sb, ok := s.desktop.(SpeechBridge)
+	if !ok || sb == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("当前运行模式不支持本机语音播放"))
+		return
+	}
+	eng := rawEng
+	if eng == "" {
+		eng = ttsCfg.Engine
+	}
+	eng = core.NormalizeTTSEngine(eng)
+	if eng == core.TTSAI {
+		fb := cfg.TTSProvider
+		if fb == "" {
+			fb = cfg.TextProvider
+		}
+		if err := checkProviderAllowed(cfg, strings.TrimSpace(req.ProviderID), fb); err != nil {
+			writeErr(w, http.StatusForbidden, err)
+			return
+		}
+		release, err := s.acquire(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer release()
+	}
+	req.Engine = eng
+	resp, err := sb.Speak(r.Context(), req)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }

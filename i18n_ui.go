@@ -49,6 +49,15 @@ func kindOfLocalized(name string) string {
 }
 
 func localizedProviderBadge(ps core.ProviderStatus) string {
+	if ps.Provider.Kind == kindChatGPT {
+		if ps.AuthState == "session" {
+			if ps.AccountName != "" {
+				return locales.ProvidersSignedInAs(ps.AccountName)
+			}
+			return locales.ProvidersSignedIn()
+		}
+		return locales.ProvidersBadgeNotSignedIn()
+	}
 	if ps.Provider.Kind == kindWorkbuddy {
 		if ps.AuthState == "session" {
 			if ps.AccountName != "" {
@@ -294,6 +303,8 @@ func localizeCoreError(err error) string {
 		return locales.ErrThemeDraftMissingAccent()
 	case errors.Is(err, errNoCaptureTool):
 		return locales.ErrLinuxNoCaptureTool()
+	case errors.Is(err, core.ErrProviderNoTTS):
+		return locales.TtsProviderUnsupportedWarn()
 	default:
 		return err.Error()
 	}

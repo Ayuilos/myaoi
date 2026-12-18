@@ -9,7 +9,7 @@ Use this skill when Myaoi is running on the user's machine and the user has enab
 
 ## Security Boundaries
 - Connects exclusively to `$MYAOI_SOCK` or the user data dir's `myaoi.sock` (`0600` owner-only).
-- Exposes **only `core.Workspace`** by default (safe blocks: `ocr`, `translate`, `rewrite`, `prompt`, `transform`, `when`).
+- Exposes **only `core.Workspace`** by default (safe blocks: `ocr`, `translate`, `rewrite`, `prompt`, `transform`, `speak`, `when`).
 - Never exposes API keys, session tokens, raw history screenshots, or external creation/editing of elevated (`http`/`command`) blocks.
 - Respects per-provider authorization (`ExternalProviders`), concurrency throttling (max 4 concurrent LLM calls), and 4 granular opt-in extended capabilities in **Settings › Advanced › External CLI / Agent Integration** (`historyMode`: `off`/`starred`/`all`, `allowLayout`, `allowElevatedTrigger` + per-flow GUI opt-in, `allowDesktop`). Offline `transform` and local macOS Vision `ocr` work even with zero external LLM providers authorized.
 
@@ -32,6 +32,11 @@ echo "pls fix asap" | myaoi cli rewrite --instruction "更礼貌简洁"
 
 # Offline macOS Vision OCR (falls back to authorized AI vision if configured)
 myaoi cli ocr /path/to/screenshot.png
+
+# Speech readout (opt-in desktop playback, stop, or AI TTS audio file export)
+myaoi cli tts "你好，喵译"
+myaoi cli tts --stop
+myaoi cli tts --engine ai --voice nova --out /tmp/speech.mp3 "Hello world"
 
 # List safe flows (built-in + custom + legacy templates)
 myaoi cli flow list --json
@@ -91,4 +96,4 @@ Register `myaoi mcp` as a stdio MCP server (optional `--socket /path/to/myaoi.so
 Capabilities exposed over MCP (extended items appear dynamically only when enabled in Settings › Advanced):
 - **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows` (+ opt-in `myaoi://history`, `myaoi://layout`, `myaoi://theme`)
 - **Prompts**: all safe text flows & templates (rendered for direct host LLM execution with zero double-hop cost)
-- **Tools**: 5 base tools — `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow` (+ opt-in `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, `myaoi_desktop_action`)
+- **Tools**: 5 base tools — `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow` (+ opt-in `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, `myaoi_desktop_action`, `myaoi_speak`)

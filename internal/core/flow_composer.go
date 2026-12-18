@@ -36,7 +36,7 @@ Rules:
 - Every step id must be unique and contain only letters, digits, underscores and hyphens.
 - prompt.prompt and transform(op="join").template may use {{input}}, {{prev}}, {{text}}, {{target_lang}}, {{source_lang}}, {{source_app}}, {{source_app_id}} and {{steps.<stepID>}}. A steps reference may point only to a step of a strictly earlier stage.
 - Use the deterministic local transform block instead of asking an LLM for mechanical text processing.
-- 能用 1 个 prompt 步骤解决的任务，绝不强拆成两个同模型串行 LLM 步骤浪费延迟；仅在涉及跨模态（ocr）、本机确定性处理（transform）、异构模型接力、或多路并行对比/一文多用时才拆多步骤或并联分支。
+- 能用 1 个 prompt 步骤解决的任务，绝不强拆成两个同模型串行 LLM 步骤浪费延迟；仅在涉及跨模态（ocr）、本机确定性处理（transform）、语音朗读（speak）、异构模型接力、或多路并行对比/一文多用时才拆多步骤或并联分支。
 - Do not use elevated or unavailable blocks. Use only the safe blocks below.
 - Never use an id starting with "builtin." (always use "custom.<snake_case>", even when revising a built-in flow).
 

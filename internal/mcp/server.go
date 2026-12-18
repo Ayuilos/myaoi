@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -526,6 +527,8 @@ func renderStepInstruction(step core.FlowStep, target string) string {
 			return fmt.Sprintf("OCR (engine=%s): %s", eng, pr)
 		}
 		return fmt.Sprintf("OCR (engine=%s): %s", eng, core.OCRPrompt)
+	case "speak":
+		return "Speak text aloud via Myaoi TTS (pass-through: returns input text unchanged)."
 	default:
 		return ""
 	}
@@ -757,6 +760,23 @@ func (s *Server) handleToolsList(ctx context.Context) map[string]any {
 					"show_panel":  map[string]any{"type": "boolean", "description": "For capture_screen: also show the result in the main panel"},
 				},
 				"required": []string{"action"},
+			},
+			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
+		}, map[string]any{
+			"name":        "myaoi_speak",
+			"description": "Speak text aloud via Myaoi TTS (offline system voice or authorized AI speech model), stop active speech, or export synthesized AI speech audio to a local file.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"text":        map[string]any{"type": "string", "description": "Text to speak aloud or synthesize"},
+					"stop":        map[string]any{"type": "boolean", "description": "Stop active speech playback"},
+					"engine":      map[string]any{"type": "string", "enum": []string{"system", "ai"}, "description": "Optional TTS engine override (defaults to Myaoi setting)"},
+					"provider_id": map[string]any{"type": "string", "description": "Optional authorized AI TTS provider ID"},
+					"model":       map[string]any{"type": "string", "description": "Optional AI TTS model override"},
+					"voice":       map[string]any{"type": "string", "description": "Optional voice name or ID"},
+					"rate":        map[string]any{"type": "number", "description": "Optional playback speed (0.5 to 2.0)"},
+					"output_path": map[string]any{"type": "string", "description": "Optional local file path to export synthesized AI audio (mp3/wav) instead of playing aloud"},
+				},
 			},
 			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
 		})
@@ -1142,6 +1162,69 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 		default:
 			return toolTextResult("action must be open_panel or capture_screen", true), nil
 		}
+
+	case "myaoi_speak":
+		var a struct {
+			Text       string  `json:"text"`
+			Stop       bool    `json:"stop"`
+			Engine     string  `json:"engine"`
+			ProviderID string  `json:"provider_id"`
+			Model      string  `json:"model"`
+			Voice      string  `json:"voice"`
+			Rate       float64 `json:"rate"`
+			OutputPath string  `json:"output_path"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil {
+			return toolTextResult("invalid arguments", true), nil
+		}
+		outPath := strings.TrimSpace(a.OutputPath)
+		req := ipc.TTSReq{
+			Text:       a.Text,
+			Stop:       a.Stop,
+			Synthesize: outPath != "" && !a.Stop,
+			Engine:     a.Engine,
+			ProviderID: a.ProviderID,
+			Model:      a.Model,
+			Voice:      a.Voice,
+			Rate:       a.Rate,
+		}
+		if outPath != "" {
+			ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(outPath), "."))
+			switch ext {
+			case "mp3", "wav":
+				req.Format = ext
+			}
+		}
+		resp, err := s.client.TTS(ctx, req)
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return nil, err
+			}
+			return toolTextResult(err.Error(), true), nil
+		}
+		if outPath != "" && !a.Stop {
+			raw, err := base64.StdEncoding.DecodeString(resp.AudioBase64)
+			if err != nil {
+				return toolTextResult(fmt.Sprintf("decode audio failed: %v", err), true), nil
+			}
+			if err := os.WriteFile(outPath, raw, 0o644); err != nil {
+				return toolTextResult(err.Error(), true), nil
+			}
+			resp.AudioBase64 = ""
+			payload := map[string]any{
+				"output_path": outPath,
+				"bytes":       len(raw),
+				"engine":      resp.Engine,
+				"provider_id": resp.ProviderID,
+				"model":       resp.Model,
+				"voice":       resp.Voice,
+				"format":      resp.Format,
+			}
+			data, _ := json.MarshalIndent(payload, "", "  ")
+			return toolTextResult(string(data), false), nil
+		}
+		data, _ := json.MarshalIndent(resp, "", "  ")
+		return toolTextResult(string(data), false), nil
 
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", p.Name)

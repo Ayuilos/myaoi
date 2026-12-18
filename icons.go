@@ -177,6 +177,14 @@ var (
 			`<circle cx="8.5" cy="9.5" r="1.5"/>` +
 			`<polyline points="21 15 16 10 5 20"/>`,
 	)
+	iconVolume = svgIcon(
+		`<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>` +
+			`<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>` +
+			`<path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`,
+	)
+	iconStopSquare = svgIcon(
+		`<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>`,
+	)
 	iconBrandMark = ui.MustParseSVG([]byte(
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">` +
 			`<path fill="none" stroke="currentColor" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>` +
@@ -216,6 +224,8 @@ var allIcons = map[string]*ui.SVG{
 	"eyeOff":      iconEyeOff,
 	"chart":       iconChart,
 	"image":       iconImage,
+	"volume":      iconVolume,
+	"stopSquare":  iconStopSquare,
 	"brandMark":   iconBrandMark,
 }
 

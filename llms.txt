@@ -124,7 +124,7 @@ There are **two installation paths** on Linux:
 
 ## 3. Panel Behavior, Screenshot Overlay & Keyboard Shortcuts
 
-- **Spotlight compact mode**: Opens as a slim 3-row floating bar (`~148px` tall) anchored in the upper center of the active display. Expands smoothly downward to `500px` when results stream in, when opening inline Quick History, or when switching to the Pipeline Library, and shrinks back when cleared.
+- **Spotlight compact mode, free dragging & Pin (`⌘P`)**: Opens as a slim 3-row floating bar (`~148px` tall) anchored in the upper center of the active display. Expands smoothly downward to `500px` when results stream in, when opening inline Quick History, or when switching to the Pipeline Library, and shrinks back when cleared. Drag any blank chrome region of the panel (top bar empty space, brand mark, footer blank space, outer margins) to reposition freely — coordinates persist across app restarts and automatically clamp inside display work areas across monitor changes. **Double-click the blank top bar** to smoothly glide back to the default upper-center Spotlight position. Click the top-right **Pin (`⌘P` / `Ctrl+P`)** button to keep the panel floating above other apps when clicking away (idle `Esc` unpins before hiding).
 - **Multi-line & paragraph preservation**: Selection translation preserves multi-line and paragraph breaks across browsers, Electron apps, and PDFs (automatically upgrading Accessibility selections via `Cmd+C` when clipboard fallback is enabled); macOS Vision OCR reconstructs paragraph layout from bounding boxes.
 - **Live modifier hints**: Hold `⌘` (or `Ctrl` on Windows/Linux) or `⌥` (`Alt`) anywhere in the panel or settings window to reveal live shortcut keycap badges on buttons, tabs, and the footer.
 
@@ -145,13 +145,16 @@ There are **two installation paths** on Linux:
 - `⌘C`: Copy selected input text if highlighted, otherwise copy the active result.
 - `⌘⇧C`: Copy source text.
 - `⌘↵`: Replace the original selected text in the source app with the result (clipboard is restored afterward).
+- `⌘P`: Toggle **Pin (`钉住`)** mode (keeps the panel floating above other windows on blur; idle `Esc` unpins before hiding).
+- `⌘S`: Speak / stop speaking the active result (or active branch in parallel flows).
+- `⌘⇧S`: Speak / stop speaking the source text.
 - `⌘R`: Regenerate result.
 - `⌘Y`: Toggle inline **Quick History** view inside the panel (search, filter, arrow-key navigate, `↵` to copy, `⌘↵` to load back into the panel).
 - `⌘⇧Y`: Open the standalone **History & Logs Workbench** window.
 - `←` / `→` or `⌥←` / `⌥→`: Switch active branch in parallel pipeline results.
 - `⌥1`–`⌥9`: Quick-run the nth pipeline directly.
 - `⌘,`: Open Settings.
-- `Esc`: Stop streaming, close Quick History, collapse back, or hide panel.
+- `Esc`: Stop active streaming or active speech playback (1st press), close Quick History, unpin, or hide panel (unpinned blur hide does not interrupt active speech — Dynamic Island takes over live background speech controls).
 - `⌘Q`: Quit Myaoi.
 
 ### Pipeline Library Tab Shortcuts
@@ -168,12 +171,16 @@ There are **two installation paths** on Linux:
 
 ## 4. Providers, Discovery & Per-Scene Models (Settings › Providers & Models)
 
-- **Built-in & catalog providers**: **WorkBuddy** (browser OAuth or API Key), **OpenRouter** (browser OAuth or API Key, aggregator with fast models across major labs including free models), **DeepSeek**, **Qwen (DashScope)**, **OpenAI**, **Anthropic**, **Gemini**, **Ollama**, **LM Studio**, **Magpie** (local runtimes, auto-detected on localhost), **300+ additional providers via the `models.dev` catalog** ("More providers", in the guide and in Settings › Providers & Models whenever OpenAI-compatible is chosen), and **Custom OpenAI-compatible** endpoints.
+- **Built-in & catalog providers**: **ChatGPT Subscription (`chatgpt`)** (independent browser OAuth 2.0 PKCE login for Plus / Pro / Team subscriptions with port-`1455` manual callback URL paste fallback, isolated session sealed in Myaoi's `vault.enc` — never sharing `~/.codex/auth.json` — no BaseURL or API Key required, and unchecked by default in External CLI/Agent integration), **WorkBuddy** (browser OAuth or API Key), **OpenRouter** (browser OAuth or API Key, aggregator with fast models across major labs including free models), **DeepSeek**, **Qwen (DashScope)**, **OpenAI**, **Anthropic**, **Gemini**, **Ollama**, **LM Studio**, **Magpie** (local runtimes, auto-detected on localhost), **300+ additional providers via the `models.dev` catalog** ("More providers", in the guide and in Settings › Providers & Models whenever OpenAI-compatible is chosen), and **Custom OpenAI-compatible** endpoints.
 - **Fast-model recommendations & region-aware onboarding**: Single-vendor providers recommend their fast translation-ready model by default; aggregators recommend fast models across labs. First-run onboarding hides Mainland China presets automatically when the system locale is not Simplified Chinese (`zh-Hans`), and informs non-Chinese users they can localize the entire UI with AI right after setup.
 - **Per-scene routing**: Assign different providers or specific models independently for:
   1. Text Translate & Rewrite
   2. Screenshot AI OCR — supports both **dedicated lightweight OCR models** (`GLM-OCR`, `DeepSeek-OCR`, `Qwen3.5-OCR` / `qwen-vl-ocr`, `PaddleOCR-VL`, `Mistral OCR`, `olmOCR`, `dots.ocr`, `LightOnOCR`, local via Ollama/LM Studio or cloud via DeepSeek/Qwen DashScope/SiliconFlow/Mistral/Zhipu) and general multimodal vision models. Includes an **OCR Protocol** selector (`auto`, `chat` `/chat/completions` with non-SSE JSON fallback and deterministic `temperature: 0` decoding for dedicated OCR models, `mistral` `/v1/ocr`, `zhipu_layout` `/layout_parsing`, and `deepseek` `/v1/tools/ocr` multipart), model-tailored prompts & fullwidth/ASCII grounding-tag cleanup, automatic `OCR` badge prioritization in the picker, a **local-first one-click Ollama / LM Studio OCR setup banner** (plus quiet install hints when no local OCR model is pulled yet), and an **inline Recognition Engine status banner** whenever System OCR is active (with a 1-click switch to AI Vision; assigning a dedicated OCR model or manual OCR protocol also switches Recognition Engine to AI Vision automatically).
   3. AI Pipeline & Template Composer
+  4. **Speech Readout (TTS)** — two official engine tiers (no unofficial third-party endpoints):
+     - **System Offline (`system`, default out-of-the-box)**: macOS `AVSpeechSynthesizer` (auto-matching installed system/Siri voices by detected BCP-47 language), Windows hidden PowerShell `System.Speech`, Linux `spd-say` / `espeak-ng`.
+     - **Official AI Speech Models (`ai`)**: OpenRouter `/api/v1/audio/speech` (Fish Audio `fish-audio/s3-pro`, ElevenLabs, Qwen, StepFun, Gemini TTS, etc.), OpenAI `/v1/audio/speech` compatible (`gpt-4o-mini-tts`, `tts-1`, local Kokoro/Speaches/Magpie), and Qwen DashScope official TTS (`qwen3-tts-flash`, `qwen-tts`).
+     - Includes voice selection, playback rate (`0.75×` / `1.0×` / `1.25×` / `1.5×`), inline preview button, and **short-text auto-speak** (`Off` / `Source` / `Result`). Active speech continues seamlessly in the background via Dynamic Island (`islandSpeaking`) when the panel hides.
 
 ## 5. Customizable Panel Functional Tabs (Settings › Panel Tabs)
 
@@ -197,7 +204,7 @@ There are **two installation paths** on Linux:
 
 - Pipelines consist of ordered **Stages** (serial), where each stage contains 1 or more **Steps** (parallel branches).
 - **Parallel result display**: 2 branches default to side-by-side split view with a 1-click toggle to tabs; 3+ branches use tabs automatically.
-- **Built-in safe blocks**: `ocr`, `translate`, `rewrite`, `prompt`, `transform` (zero-latency local text ops: unwrap PDF line breaks, trim, regex replace, join, glossary), and `when` condition gates.
+- **Built-in safe blocks**: `ocr`, `translate`, `rewrite`, `prompt`, `transform` (zero-latency local text ops: unwrap PDF line breaks, trim, regex replace, join, glossary), `speak` (pass-through speech readout block: plays text aloud via System Offline or AI TTS and passes input text unchanged downstream), and `when` condition gates.
 - **AI Composer**: Click **Compose Pipeline with AI** to describe a workflow in natural language; built-in pipelines are read-only (duplicate first to customize). Includes foreground-app trigger rules (by Bundle ID or app name) and inline step-by-step dry-run.
 - **Danger Zone (Settings › Advanced)**: Opt-in `http` (external webhook) and `command` (local executable, stdin→stdout, no shell) blocks are OFF by default, strictly restricted to human-authored native UI use, and never callable by external CLI/MCP or AI drafting.
 
@@ -228,7 +235,7 @@ There are **two installation paths** on Linux:
 
 ## 9. Local CLI & MCP Server (Settings › Advanced)
 
-Enable **External CLI / Agent Integration** and authorize specific providers (WorkBuddy is unchecked by default to avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface by default (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
+Enable **External CLI / Agent Integration** and authorize specific providers (personal subscription providers — WorkBuddy and ChatGPT — are unchecked by default to protect quotas and avoid risk-control triggers). Myaoi listens on an owner-only Unix Domain Socket (`myaoi.sock`, mode `0600`) exposing only the safe `Workspace` surface by default (max 4 concurrent LLM calls; zero access to secrets, history, or elevated `http`/`command` blocks).
 
 Four optional **Extended Capabilities (Opt-in, all OFF by default)** can also be toggled in **Settings › Advanced › External CLI / Agent Integration**:
 - **History & Notes Read Access** (`Off` / `Starred Only ★` / `All Text`): read-only redacted text search & Markdown export (never exposes raw screenshots or clear/delete).
@@ -241,6 +248,9 @@ myaoi cli status --json   # includes targetLang, ocrEngine, ocrProvider, ocrMode
 cat notes.md | myaoi cli translate --to "简体中文"
 myaoi cli rewrite --instruction "concise" "pls fix asap"
 myaoi cli ocr /path/to/image.png
+myaoi cli tts "你好，喵译"                                          # opt-in desktop audible speech playback
+myaoi cli tts --stop                                               # opt-in stop active speech playback
+myaoi cli tts --engine ai --out /tmp/reply.mp3 "Hello world"       # export AI TTS audio to file (requires authorized TTS provider)
 myaoi cli flow list --json
 cat paper.txt | myaoi cli flow run builtin.parallel_summary --json
 myaoi cli flow draft --json "unwrap PDF line breaks then translate and summarize" > /tmp/draft.json
@@ -269,7 +279,7 @@ MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi
   }
 }
 ```
-Exposes 3 base resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 base tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`). When the user enables opt-in extended capabilities, MCP dynamically exposes `myaoi://history`, `myaoi://layout`, `myaoi://theme`, `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, and `myaoi_desktop_action`.
+Exposes 3 base resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 base tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`). When the user enables opt-in extended capabilities, MCP dynamically exposes `myaoi://history`, `myaoi://layout`, `myaoi://theme`, `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, `myaoi_desktop_action`, and `myaoi_speak`.
 
 ## 10. Software Updates (Settings › About & Tray Menu)
 

@@ -46,6 +46,7 @@ type BlockInput struct {
 	RewriteStyle       *int
 	RewriteInstruction string
 	DefaultOCREngine   string
+	ProviderID         string
 	Source             SourceContext
 	StepOutputs        map[string]string
 	Params             map[string]any
@@ -54,6 +55,7 @@ type BlockInput struct {
 	RunLLM             func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
 	RunOCR             func(ctx context.Context, customPrompt string, image []byte, onDelta func(string)) (RunResult, error)
 	SystemOCR          func(ctx context.Context, image []byte) (string, error)
+	Speak              SpeakFunc
 	HTTPClient         *http.Client
 }
 
@@ -334,6 +336,7 @@ var builtinParamValidators = map[string]func(map[string]any) error{
 	"rewrite":   validateRewriteParams,
 	"prompt":    validatePromptParams,
 	"transform": validateTransformParams,
+	"speak":     validateSpeakParams,
 	"http":      validateHTTPParams,
 	"command":   validateCommandParams,
 }
@@ -392,6 +395,15 @@ func DefaultBlockRegistry() *BlockRegistry {
 			{Name: "glossary", Type: "string", Description: "术语表文本"},
 		},
 	}, handleTransformBlock)
+	must(BlockSpec{
+		Kind: "speak", Title: "语音朗读", Description: "朗读当前步骤文本（使用系统离线语音或 AI 语音），并将文本原样向下游透传。",
+		Input: MediaText, Output: MediaText, Trust: TrustSafe,
+		Params: []ParamSpec{
+			{Name: "engine", Type: "string", Enum: []string{"system", "ai"}, Description: "语音引擎；空则跟随设置"},
+			{Name: "voice", Type: "string", Description: "指定音色；空则跟随设置或自动匹配"},
+			{Name: "rate", Type: "string", Description: "语速倍率（0.5–2.0）；空则跟随设置"},
+		},
+	}, handleSpeakBlock)
 	must(BlockSpec{
 		Kind: "http", Title: "外部 HTTP", Description: "调用外部 Webhook 或本地 HTTP API（需管理员手动开启）。",
 		Input: MediaText, Output: MediaText, Trust: TrustExternal,

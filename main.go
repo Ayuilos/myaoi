@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,6 +84,7 @@ type app struct {
 	captureHUD       *captureHUD
 	captureOverlay   *captureOverlay
 	island           *dynamicIsland
+	tts              *ttsController
 	lastPanelDisplay mygo.Display
 	tray             *mygo.Tray
 
@@ -132,7 +134,21 @@ type app struct {
 	lastPanelHeight int
 	lastTrayIconKey string
 	setPanelHeight  func(int)
-	checkUpdates    func()
+
+	// Panel drag-position persistence and programmatic-move suppression.
+	suppressPanelMove int
+	lastProgPosX      int
+	lastProgPosY      int
+	hasProgPos        bool
+	liveCustomPos     bool
+	livePosX             int
+	livePosY             int
+	posSaveTimer         *time.Timer
+	posAnimTimer         *time.Timer
+	posAnimGen           uint64
+	posAnimCooldownUntil time.Time
+	lastPanelShowAt      time.Time
+	checkUpdates         func()
 	autoChecks      func() bool
 	setAutoChecks   func(bool)
 	autoDownloads   func() bool
@@ -150,9 +166,15 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 		pendingLocaleRestart: make(map[string]bool),
 	}
 	snap := kernel.Snapshot()
+	a.liveCustomPos = snap.Config.PanelCustomPos
+	a.livePosX = snap.Config.PanelPosX
+	a.livePosY = snap.Config.PanelPosY
 	a.panel = newPanel(snap.Config)
+	a.tts = newTTSController(a, nil)
 	a.panel.sync(a, snap)
 	a.hide = func() {
+		a.lastPanelShowAt = time.Time{}
+		a.stopPanelPosAnim()
 		a.cancelSummon()
 		a.panelWin.Hide()
 		if a.island != nil {
@@ -164,7 +186,7 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 	// A panel left behind another app shows again rather than hides.
 	a.visible = func() bool { return a.panelWin.IsVisible() && a.panelWin.IsFocused() }
 	a.openSettings = func(tab int, template string) {
-		a.panelBeforeSettings = a.visible()
+		a.panelBeforeSettings = a.panelShown()
 		a.hide()
 		a.showSettingsWith(tab, template)
 	}
@@ -413,6 +435,7 @@ func (a *app) syncPanelWindowChrome(cfg core.Config) {
 		a.panelWin.SetOpacity(core.NormalizeWindowOpacity(cfg.WindowOpacity))
 		wantW := panelWidthForMode(cfg.PanelWidthMode)
 		if wantW != a.lastPanelWidth {
+			a.stopPanelPosAnim()
 			oldW := a.lastPanelWidth
 			if oldW <= 0 {
 				oldW = panelWidth
@@ -422,11 +445,15 @@ func (a *app) syncPanelWindowChrome(cfg core.Config) {
 			if h <= 0 {
 				h = panelHeightCompact
 			}
-			a.panelWin.SetSize(wantW, h)
-			if a.panelWin.IsVisible() {
-				b := a.panelWin.Bounds()
-				a.panelWin.SetPosition(b.X+(oldW-wantW)/2, b.Y)
-			}
+			a.withSuppressedPanelMove(func() {
+				a.panelWin.SetSize(wantW, h)
+				if a.panelWin.IsVisible() {
+					b := a.panelWin.Bounds()
+					nx := b.X + (oldW-wantW)/2
+					a.lastProgPosX, a.lastProgPosY, a.hasProgPos = nx, b.Y, true
+					a.panelWin.SetPosition(nx, b.Y)
+				}
+			})
 		}
 	}
 	if a.captureHUD != nil && a.captureHUD.hudWin != nil && !a.captureHUD.hudWin.IsDestroyed() {
@@ -448,6 +475,9 @@ func (a *app) syncPanelWindowChrome(cfg core.Config) {
 // applyPanelSnapshot brings the panel and shell chrome in line with the
 // latest core state. It must run on the panel's UI thread.
 func (a *app) applyPanelSnapshot(snap core.Snapshot) {
+	if !snap.Config.PanelCustomPos && a.posSaveTimer == nil {
+		a.liveCustomPos = false
+	}
 	if a.panel != nil {
 		a.panel.sync(a, snap)
 	}
@@ -609,7 +639,7 @@ func (a *app) CaptureRegion(ctx context.Context, preferredFlowID string) ([]byte
 		if a.island != nil {
 			a.island.setCaptureActive(true)
 		}
-		wasVisible := a.visible()
+		wasVisible := a.panelShown()
 		a.hide()
 
 		var initialSlot core.PanelSlot
@@ -743,21 +773,379 @@ func (a *app) applyPanelHeight(h int) {
 		a.setPanelHeight(h)
 	}
 	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
-		a.panelWin.SetSize(w, h)
+		a.withSuppressedPanelMove(func() {
+			a.panelWin.SetSize(w, h)
+		})
 	}
 }
 
-// positionPanel centers the panel on the display with the pointer, anchored near
-// the upper quarter using the expanded height so compact ↔ expanded never jumps.
+func (a *app) withSuppressedPanelMove(fn func()) {
+	a.suppressPanelMove++
+	defer func() { a.suppressPanelMove-- }()
+	fn()
+}
+
+func rectContainsPoint(r mygo.Rectangle, x, y int) bool {
+	return r.Width > 0 && r.Height > 0 && x >= r.X && x < r.X+r.Width && y >= r.Y && y < r.Y+r.Height
+}
+
+func clampInt(v, lo, hi int) int {
+	if hi < lo {
+		return lo
+	}
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+// resolvePanelPosition returns the panel's target top-left coordinate and
+// display. When custom position is saved, it restores that coordinate on its
+// display (clamped inside WorkArea so unplugged monitors or height changes
+// never strand the panel off-screen); otherwise it centers near the upper
+// quarter of the display containing the cursor.
+func resolvePanelPosition(custom bool, posX, posY, w, h int, cursorDisp mygo.Display, displays []mygo.Display) (x, y int, disp mygo.Display) {
+	if !custom {
+		y = cursorDisp.WorkArea.Y + max(56, (cursorDisp.WorkArea.Height-panelHeight)/4)
+		return cursorDisp.WorkArea.X + (cursorDisp.WorkArea.Width-w)/2, y, cursorDisp
+	}
+	disp = cursorDisp
+	cx, cy := posX+w/2, posY+24
+	found := false
+	for _, d := range displays {
+		if rectContainsPoint(d.WorkArea, cx, cy) || rectContainsPoint(d.Bounds, cx, cy) {
+			disp = d
+			found = true
+			break
+		}
+	}
+	if !found && len(displays) > 0 {
+		bestDist := int64(1 << 62)
+		for _, d := range displays {
+			dcx := d.WorkArea.X + d.WorkArea.Width/2
+			dcy := d.WorkArea.Y + d.WorkArea.Height/2
+			dx := int64(cx - dcx)
+			dy := int64(cy - dcy)
+			if dist := dx*dx + dy*dy; dist < bestDist {
+				bestDist = dist
+				disp = d
+			}
+		}
+	}
+	wa := disp.WorkArea
+	if wa.Width <= 0 || wa.Height <= 0 {
+		wa = disp.Bounds
+	}
+	effH := max(h, panelHeightCompact)
+	if wa.Height > 0 && effH > wa.Height {
+		effH = wa.Height
+	}
+	x = clampInt(posX, wa.X, wa.X+wa.Width-w)
+	y = clampInt(posY, wa.Y, wa.Y+wa.Height-effH)
+	return x, y, disp
+}
+
+// positionPanel restores the user's saved dragged position (clamped to visible
+// work area) or centers the panel near the upper quarter of the pointer's
+// display when no custom position is saved.
 func (a *app) positionPanel() {
-	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	a.lastPanelDisplay = d
-	w, _ := a.panelWin.Size()
+	a.stopPanelPosAnim()
+	cursorDisp := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	displays := mygo.Screen.Displays()
+	w, h := a.panelWin.Size()
 	if w <= 0 {
 		w = panelWidthForMode(a.config().PanelWidthMode)
 	}
-	y := d.WorkArea.Y + max(56, (d.WorkArea.Height-panelHeight)/4)
-	a.panelWin.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, y)
+	if h <= 0 {
+		h = panelHeightCompact
+	}
+	x, y, disp := resolvePanelPosition(a.liveCustomPos, a.livePosX, a.livePosY, w, h, cursorDisp, displays)
+	a.lastPanelDisplay = disp
+	a.withSuppressedPanelMove(func() {
+		a.lastProgPosX, a.lastProgPosY, a.hasProgPos = x, y, true
+		a.panelWin.SetPosition(x, y)
+	})
+}
+
+func (a *app) handlePanelMoved() {
+	if a.quitting || a.panelWin == nil || a.panelWin.IsDestroyed() || !a.panelWin.IsVisible() || a.suppressPanelMove > 0 || a.posAnimTimer != nil {
+		return
+	}
+	if !a.posAnimCooldownUntil.IsZero() && time.Now().Before(a.posAnimCooldownUntil) {
+		return
+	}
+	x, y := a.panelWin.Position()
+	if a.hasProgPos {
+		dx, dy := x-a.lastProgPosX, y-a.lastProgPosY
+		if dx < 0 {
+			dx = -dx
+		}
+		if dy < 0 {
+			dy = -dy
+		}
+		if dx < 2 && dy < 2 {
+			return
+		}
+	}
+	a.liveCustomPos = true
+	a.livePosX = x
+	a.livePosY = y
+	a.hasProgPos = false
+	a.lastPanelDisplay = mygo.Screen.DisplayNearestPoint(mygo.Point{X: x, Y: y})
+	if a.posSaveTimer != nil {
+		a.posSaveTimer.Stop()
+	}
+	saveX, saveY := x, y
+	a.posSaveTimer = time.AfterFunc(250*time.Millisecond, func() {
+		a.onPanel(func() {
+			a.posSaveTimer = nil
+			if !a.quitting && a.liveCustomPos && a.livePosX == saveX && a.livePosY == saveY {
+				_ = a.kernel.SetPanelPosition(true, saveX, saveY)
+			}
+		})
+	})
+}
+
+func (a *app) panelShown() bool {
+	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
+		return a.panelWin.IsVisible()
+	}
+	return a.visible()
+}
+
+func easePanelReset(t float64) float64 {
+	if t <= 0 {
+		return 0
+	}
+	if t >= 1 {
+		return 1
+	}
+	return 1 - math.Pow(1-t, 4.5)
+}
+
+func panelResetAnimDuration(motionStyle string, dx, dy int) time.Duration {
+	dist := math.Hypot(float64(dx), float64(dy))
+	if dist < 2 {
+		return 0
+	}
+	switch core.NormalizeMotionStyle(motionStyle) {
+	case core.MotionStyleOff:
+		return 0
+	case core.MotionStyleMinimal:
+		return 150 * time.Millisecond
+	default:
+		ms := 190.0 + min(dist*0.14, 90.0)
+		return time.Duration(math.Round(ms)) * time.Millisecond
+	}
+}
+
+func (a *app) stopPanelPosAnim() {
+	a.posAnimGen++
+	if a.posAnimTimer != nil {
+		a.posAnimTimer.Stop()
+		a.posAnimTimer = nil
+	}
+}
+
+func (a *app) animatePanelTo(startX, startY, targetX, targetY int, dur time.Duration) {
+	a.stopPanelPosAnim()
+	gen := a.posAnimGen
+	started := time.Now()
+	const frameInterval = 8 * time.Millisecond
+
+	var step func()
+	step = func() {
+		if a.quitting || a.posAnimGen != gen || a.panelWin == nil || a.panelWin.IsDestroyed() || !a.panelWin.IsVisible() {
+			if a.posAnimGen == gen {
+				a.posAnimTimer = nil
+			}
+			return
+		}
+		elapsed := time.Since(started)
+		if elapsed >= dur {
+			a.posAnimTimer = nil
+			a.posAnimCooldownUntil = time.Now().Add(40 * time.Millisecond)
+			a.withSuppressedPanelMove(func() {
+				a.lastProgPosX, a.lastProgPosY, a.hasProgPos = targetX, targetY, true
+				a.panelWin.SetPosition(targetX, targetY)
+			})
+			return
+		}
+		p := easePanelReset(float64(elapsed) / float64(dur))
+		nx := startX + int(math.Round(float64(targetX-startX)*p))
+		ny := startY + int(math.Round(float64(targetY-startY)*p))
+		a.withSuppressedPanelMove(func() {
+			a.lastProgPosX, a.lastProgPosY, a.hasProgPos = nx, ny, true
+			a.panelWin.SetPosition(nx, ny)
+		})
+		a.posAnimTimer = time.AfterFunc(frameInterval, func() {
+			a.onPanel(step)
+		})
+	}
+	a.posAnimTimer = time.AfterFunc(frameInterval, func() {
+		a.onPanel(step)
+	})
+}
+
+func (a *app) resetPanelPosition() {
+	a.stopPanelPosAnim()
+	if a.posSaveTimer != nil {
+		a.posSaveTimer.Stop()
+		a.posSaveTimer = nil
+	}
+	a.liveCustomPos = false
+	a.livePosX = 0
+	a.livePosY = 0
+	_ = a.kernel.SetPanelPosition(false, 0, 0)
+	if a.panelWin == nil || a.panelWin.IsDestroyed() {
+		return
+	}
+	if !a.panelWin.IsVisible() {
+		a.positionPanel()
+		return
+	}
+	cursorDisp := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	displays := mygo.Screen.Displays()
+	w, h := a.panelWin.Size()
+	if w <= 0 {
+		w = panelWidthForMode(a.config().PanelWidthMode)
+	}
+	if h <= 0 {
+		h = panelHeightCompact
+	}
+	targetX, targetY, disp := resolvePanelPosition(false, 0, 0, w, h, cursorDisp, displays)
+	a.lastPanelDisplay = disp
+	startX, startY := a.panelWin.Position()
+	dur := panelResetAnimDuration(a.config().MotionStyle, targetX-startX, targetY-startY)
+	if dur <= 0 {
+		a.withSuppressedPanelMove(func() {
+			a.lastProgPosX, a.lastProgPosY, a.hasProgPos = targetX, targetY, true
+			a.panelWin.SetPosition(targetX, targetY)
+		})
+		return
+	}
+	a.animatePanelTo(startX, startY, targetX, targetY, dur)
+}
+
+func (a *app) setPanelPinned(v bool) {
+	if a.panel != nil && a.panel.pinned != nil {
+		a.panel.pinned.Set(v)
+	}
+	// panelWin is created with Panel: true, which in MyGo must always keep
+	// AlwaysOnTop = true (NSFloatingWindowLevel on macOS, WS_EX_TOPMOST on
+	// Windows) so a non-activating LSUIElement panel floats above the active
+	// app's windows. Calling SetAlwaysOnTop(false) drops panelWin to
+	// NSNormalWindowLevel and causes subsequent summons to flash and vanish
+	// behind the frontmost app. Pinning only controls whether OnBlur hides it.
+	if v && a.panelWin != nil && !a.panelWin.IsDestroyed() {
+		a.panelWin.SetAlwaysOnTop(true)
+	}
+}
+
+func (a *app) togglePanelPin() {
+	if a.panel == nil || a.panel.pinned == nil {
+		return
+	}
+	a.setPanelPinned(!a.panel.pinned.Peek())
+}
+
+func (a *app) isSpeaking() bool {
+	return a.tts != nil && a.tts.isSpeaking()
+}
+
+func (a *app) stopTTS() {
+	if a.tts != nil {
+		a.tts.stop()
+	}
+}
+
+func (a *app) speakText(target, text string) {
+	if a.tts == nil || strings.TrimSpace(text) == "" {
+		return
+	}
+	_ = a.tts.start(context.Background(), speakOptions{
+		Target: target,
+		Text:   text,
+	})
+}
+
+func (a *app) toggleSpeakTarget(target, text string) {
+	if a.tts == nil {
+		return
+	}
+	if a.tts.activeTarget() == target {
+		a.tts.stop()
+		return
+	}
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	_ = a.tts.start(context.Background(), speakOptions{
+		Target: target,
+		Text:   text,
+	})
+}
+
+func (a *app) toggleSpeakResult() {
+	if a.panel == nil || a.panel.listShownPeek() {
+		return
+	}
+	o := a.panel.outputs.Peek()[a.panel.keyPeek()]
+	if len(o.branches) > 1 {
+		idx := min(max(a.panel.activeBranch.Peek(), 0), len(o.branches)-1)
+		b := o.branches[idx]
+		a.toggleSpeakTarget("branch:"+b.id, b.text)
+		return
+	}
+	a.toggleSpeakTarget("result", a.panel.result.Peek())
+}
+
+func (a *app) toggleSpeakSource() {
+	if a.panel == nil || a.panel.listShownPeek() {
+		return
+	}
+	a.toggleSpeakTarget("source", a.panel.input.Peek())
+}
+
+// Speak implements ipc.SpeechBridge for local CLI / MCP audible playback.
+func (a *app) Speak(ctx context.Context, req ipc.TTSReq) (ipc.TTSResp, error) {
+	if a.quitting || a.tts == nil {
+		return ipc.TTSResp{}, errors.New("语音播放器当前不可用")
+	}
+	cfg := a.config()
+	ttsCfg := cfg.EffectiveTTSSettings()
+	eng := strings.TrimSpace(req.Engine)
+	if eng == "" {
+		eng = ttsCfg.Engine
+	}
+	eng = core.NormalizeTTSEngine(eng)
+	if err := a.tts.start(context.Background(), speakOptions{
+		Target:     "external",
+		Text:       req.Text,
+		Engine:     eng,
+		ProviderID: req.ProviderID,
+		Model:      req.Model,
+		Voice:      req.Voice,
+		Rate:       req.Rate,
+	}); err != nil {
+		return ipc.TTSResp{}, err
+	}
+	return ipc.TTSResp{
+		Spoken:     true,
+		Engine:     eng,
+		ProviderID: req.ProviderID,
+		Model:      req.Model,
+		Voice:      req.Voice,
+	}, nil
+}
+
+// StopSpeech implements ipc.SpeechBridge.
+func (a *app) StopSpeech(ctx context.Context) error {
+	a.stopTTS()
+	return nil
 }
 
 // showPanelInactive brings the panel on screen immediately without taking
@@ -767,6 +1155,7 @@ func (a *app) showPanelInactive() {
 	if a.panelWin == nil || a.panelWin.IsDestroyed() {
 		return
 	}
+	a.lastPanelShowAt = time.Now()
 	a.positionPanel()
 	a.panelWin.ShowInactive()
 	if a.island != nil {
@@ -780,6 +1169,7 @@ func (a *app) showPanel() {
 	if a.panelWin == nil || a.panelWin.IsDestroyed() {
 		return
 	}
+	a.lastPanelShowAt = time.Now()
 	if !a.panelWin.IsVisible() {
 		a.positionPanel()
 		a.panelWin.Show()
@@ -791,6 +1181,19 @@ func (a *app) showPanel() {
 	if a.island != nil {
 		a.island.setPanelVisible(true)
 	}
+}
+
+func (a *app) shouldIgnorePanelBlur(now time.Time) (ignore bool, refocus bool) {
+	if a.panel != nil && a.panel.pinned != nil && a.panel.pinned.Peek() {
+		return true, false
+	}
+	if a.summoning() {
+		return true, false
+	}
+	if !a.lastPanelShowAt.IsZero() && now.Sub(a.lastPanelShowAt) < 150*time.Millisecond {
+		return true, true
+	}
+	return false, false
 }
 
 func (a *app) beginSummon() (uint64, context.Context) {
@@ -1084,7 +1487,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 		}
 		return a.panelWin == nil || !a.panelWin.IsDestroyed()
 	}
-	wasVisible := a.visible()
+	wasVisible := a.panelShown()
 	a.hide()
 
 	useEphemeral := slotID == ephemeralSlotID
@@ -1302,7 +1705,22 @@ func (a *app) ready() {
 			a.hide()
 		}
 	})
-	a.panelWin.OnBlur(a.hide)
+	a.panelWin.OnBlur(func() {
+		ignore, refocus := a.shouldIgnorePanelBlur(time.Now())
+		if ignore {
+			if refocus {
+				a.onPanel(func() {
+					if !a.quitting && a.panelWin != nil && !a.panelWin.IsDestroyed() && a.panelWin.IsVisible() && !a.panelWin.IsFocused() {
+						a.panelWin.Focus()
+						activatePanelWindow(a.panelWin)
+					}
+				})
+			}
+			return
+		}
+		a.hide()
+	})
+	a.panelWin.OnMove(a.handlePanelMoved)
 	a.setUpAppMenu()
 	a.registerKeys()
 	a.trigger = newTrigger(a)
@@ -1440,8 +1858,8 @@ func (a *app) trayMenu() *mygo.Menu {
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Label: locales.TrayReady(name), Disabled: true},
 		mygo.Separator(),
-		{Label: panelLabel, Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { panelAction() }},
-		{Label: ocrLabel, Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { ocrAction() }},
+		{Label: panelLabel, Accelerator: a.panelKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.onPanel(panelAction) }},
+		{Label: ocrLabel, Accelerator: a.ocrKeys, Click: func(*mygo.MenuItem, *mygo.Window) { a.onPanel(ocrAction) }},
 		{Label: locales.TraySelectionTrigger(), Type: mygo.MenuItemCheckbox, Checked: a.config().SelectionTrigger,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 				_ = a.kernel.SetSelectionBehavior(it.Checked, a.config().ClipboardFallback)
@@ -1547,7 +1965,30 @@ func main() {
 	}
 	mygo.App.SetName("Myaoi")
 	desk := newDesktop()
-	opts := core.Options{SystemOCR: desk.recognizeText}
+	var liveApp atomic.Pointer[app]
+	opts := core.Options{
+		SystemOCR: desk.recognizeText,
+		Speak: func(ctx context.Context, req core.SpeakBlockRequest) error {
+			if ctx != nil && ctx.Err() != nil {
+				return ctx.Err()
+			}
+			a := liveApp.Load()
+			if a == nil || a.tts == nil {
+				return nil
+			}
+			if req.Source.Origin == core.OriginExternal && !a.config().ExternalAllowDesktop {
+				return core.ErrExternalDesktopDisabled
+			}
+			return a.tts.start(context.Background(), speakOptions{
+				Target:     "flow",
+				Text:       req.Text,
+				Engine:     req.Engine,
+				ProviderID: req.ProviderID,
+				Voice:      req.Voice,
+				Rate:       req.Rate,
+			})
+		},
+	}
 	var kernel core.Admin
 	dataDir := ""
 	if dir, err := mygo.App.Path(mygo.PathUserData); err != nil {
@@ -1583,6 +2024,7 @@ func main() {
 		kernel = k
 	}
 	a := newApp(kernel, desk, systemClipboard{})
+	liveApp.Store(a)
 	a.dataDir = dataDir
 	mygo.Use(updater.New(updater.Options{Icon: mascotPNG}))
 	a.checkUpdates = updater.CheckForUpdates
@@ -1601,6 +2043,15 @@ func main() {
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		a.quitting = true
+		a.stopPanelPosAnim()
+		if a.posSaveTimer != nil {
+			a.posSaveTimer.Stop()
+			a.posSaveTimer = nil
+			if a.liveCustomPos {
+				_ = a.kernel.SetPanelPosition(true, a.livePosX, a.livePosY)
+			}
+		}
+		a.stopTTS()
 		a.cancelLocaleJob()
 		if a.captureCancel != nil {
 			a.captureCancel()

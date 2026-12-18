@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,7 +82,7 @@ func TestIsSubcommandIgnoresMacPSN(t *testing.T) {
 	if IsSubcommand("-psn_0_12345") {
 		t.Error("must not intercept macOS -psn launch arg")
 	}
-	for _, s := range []string{"cli", "mcp", "status", "translate", "flow"} {
+	for _, s := range []string{"cli", "mcp", "status", "translate", "tts", "flow"} {
 		if !IsSubcommand(s) {
 			t.Errorf("%q should be recognized", s)
 		}
@@ -198,6 +200,14 @@ func (fakeCLIDesktop) CaptureRegion(_ context.Context, preferredFlowID string) (
 	return []byte("png"), preferredFlowID, false, nil
 }
 
+func (fakeCLIDesktop) Speak(_ context.Context, req ipc.TTSReq) (ipc.TTSResp, error) {
+	return ipc.TTSResp{Spoken: true, Engine: req.Engine}, nil
+}
+
+func (fakeCLIDesktop) StopSpeech(context.Context) error {
+	return nil
+}
+
 func TestCLIHistoryLayoutAndDesktopCommands(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "myaoi-cli-optin-*")
 	if err != nil {
@@ -271,5 +281,63 @@ func TestCLIHistoryLayoutAndDesktopCommands(t *testing.T) {
 	code, out, errOut = run("", "cli", "desktop", "capture", "--socket", sock)
 	if code != 0 || strings.TrimSpace(out) != "cli desktop ocr" {
 		t.Fatalf("cli desktop capture (%d): out=%q err=%q", code, out, errOut)
+	}
+	// tts speak & stop
+	code, out, errOut = run("", "cli", "tts", "--socket", sock, "hello speech")
+	if code != 0 || !strings.Contains(out, "开始朗读") {
+		t.Fatalf("cli tts speak (%d): out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = run("", "cli", "tts", "--socket", sock, "--stop")
+	if code != 0 || !strings.Contains(out, "已停止朗读") {
+		t.Fatalf("cli tts stop (%d): out=%q err=%q", code, out, errOut)
+	}
+}
+
+func TestCLITTSSynthesizeOutFile(t *testing.T) {
+	fakeMP3 := []byte("ID3-cli-out-mp3")
+	aiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/audio/speech") {
+			w.Header().Set("Content-Type", "audio/mpeg")
+			_, _ = w.Write(fakeMP3)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer aiSrv.Close()
+
+	dir, err := os.MkdirTemp("/tmp", "myaoi-cli-tts-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: aiSrv.URL + "/v1", Model: "gpt-4o-mini"}}
+	cfg.TextProvider, cfg.TTSProvider = "openai", "openai"
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = []string{"openai"}
+
+	k, err := core.NewWithConfig(cfg, core.Options{
+		Secrets: &memSecrets{m: map[string][]byte{"provider.openai": []byte("sk-cli-tts")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(dir, "myaoi.sock")
+	srv := ipc.NewServer(k, sock)
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+
+	outMP3 := filepath.Join(dir, "out.mp3")
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), []string{"cli", "tts", "--socket", sock, "--engine", "ai", "--out", outMP3, "--json", "hello export"}, strings.NewReader(""), &out, &errBuf, "0.1.0")
+	if code != 0 {
+		t.Fatalf("cli tts --out failed (%d): out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	raw, err := os.ReadFile(outMP3)
+	if err != nil || string(raw) != string(fakeMP3) {
+		t.Fatalf("exported mp3 mismatch: got=%q err=%v", raw, err)
 	}
 }

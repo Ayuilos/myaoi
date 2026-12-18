@@ -100,8 +100,11 @@ type onboarding struct {
 	status        *ui.Signal[string]
 	statusErr     *ui.Signal[bool]
 	models        *ui.Signal[[]modelOption]
-	account       *ui.Signal[string]
-	hasSavedKey   *ui.Signal[bool]
+	account            *ui.Signal[string]
+	cgCallbackFallback *ui.Signal[bool]
+	cgCallbackURL      *ui.Signal[string]
+	cgCallbackCh       chan string
+	hasSavedKey        *ui.Signal[bool]
 	savedKeyMask  *ui.Signal[string]
 	loggingIn     *ui.Signal[bool]
 	fetching      *ui.Signal[bool]
@@ -182,6 +185,13 @@ func (o *onboarding) cancelLogin() {
 		o.cancel = nil
 	}
 	o.loggingIn.Set(false)
+	if o.cgCallbackFallback != nil {
+		o.cgCallbackFallback.Set(false)
+	}
+	if o.cgCallbackURL != nil {
+		o.cgCallbackURL.Set("")
+	}
+	o.cgCallbackCh = nil
 }
 
 // resetProviderWork cancels every in-flight provider operation (sign-in, model
@@ -364,8 +374,10 @@ func newOnboarding(a *app) *onboarding {
 		status:       ui.NewSignal(""),
 		statusErr:    ui.NewSignal(false),
 		models:       ui.NewSignalFunc[[]modelOption](nil, func(x, y []modelOption) bool { return slices.Equal(x, y) }),
-		account:      ui.NewSignal(""),
-		hasSavedKey:  ui.NewSignal(false),
+		account:            ui.NewSignal(""),
+		cgCallbackFallback: ui.NewSignal(false),
+		cgCallbackURL:      ui.NewSignal(""),
+		hasSavedKey:        ui.NewSignal(false),
 		savedKeyMask: ui.NewSignal(""),
 		loggingIn:    ui.NewSignal(false),
 		fetching:     ui.NewSignal(false),
@@ -580,6 +592,8 @@ func providerTagline(kind string) string {
 		return locales.OnboardTagLMStudio()
 	case kindWorkbuddy:
 		return locales.OnboardTagWorkbuddy()
+	case kindChatGPT:
+		return locales.OnboardTagChatGPT()
 	case kindDeepseek:
 		return locales.OnboardTagDeepseek()
 	case kindQwen:
@@ -1702,6 +1716,48 @@ func (a *app) modelStep(o *onboarding) {
 }
 
 func (a *app) onboardingCredentialView(o *onboarding, kind func() string) {
+	ui.Show(func() bool { return kind() == kindChatGPT }, func() {
+		ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(obConnectRow).Children(func() {
+				ui.Show(func() bool { return o.account.Get() != "" }, func() {
+					ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Success), s.NoShrink(true))
+					ui.Text(func() string { return locales.ProvidersSignedInAs(o.account.Get()) }).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true))
+				}, func() {
+					ui.Show(o.loggingIn, func() {
+						ui.Text(locales.ProvidersWaitBrowserLogin).Style(statusText, s.Grow(1))
+						ui.Show(func() bool { return !o.cgCallbackFallback.Get() }, func() {
+							ui.Button(locales.ProvidersCallbackPasteToggle).Style(linkButton).OnClick(func() {
+								o.cgCallbackFallback.Set(true)
+							})
+						})
+						ui.Button(locales.ProvidersCancel).Style(smallButton).OnClick(o.cancelLogin)
+					}, func() {
+						ui.Text(locales.OnboardSignInFetchModels).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+						ui.PrimaryButton(locales.ProvidersSignInChatGPT).Style(smallButton).OnClick(func() { a.onboardingChatGPTSignIn(o) })
+					})
+				})
+			})
+			ui.Show(func() bool { return o.loggingIn.Get() && o.cgCallbackFallback.Get() }, func() {
+				ui.Column().Style(s.Gap(6), s.Width(s.Fill), s.Padding(8, 10), s.Radius(8),
+					s.Background(s.Palette.Warning.Alpha(0.08)), s.BorderColor(s.Palette.Warning.Alpha(0.32)), s.BorderWidth(1)).Children(func() {
+					ui.Text(locales.ProvidersCallbackFallbackHint).Style(caption, s.TextColor(s.Palette.Warning))
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+						ui.TextInput(o.cgCallbackURL).Placeholder(locales.ProvidersCallbackPlaceholder).Label(locales.ProvidersCallbackPasteToggle).Style(s.Grow(1))
+						ui.PrimaryButton(locales.ProvidersCallbackSubmit).Style(smallButton).OnClick(func() {
+							raw := strings.TrimSpace(o.cgCallbackURL.Peek())
+							if raw != "" && o.cgCallbackCh != nil {
+								select {
+								case o.cgCallbackCh <- raw:
+								default:
+								}
+							}
+						})
+					})
+				})
+			})
+		})
+	})
+
 	ui.Show(func() bool { return kind() == kindWorkbuddy }, func() {
 		ui.Row().Style(obConnectRow).Children(func() {
 			ui.Show(func() bool { return o.account.Get() != "" }, func() {
@@ -1741,7 +1797,7 @@ func (a *app) onboardingCredentialView(o *onboarding, kind func() string) {
 	})
 
 	ui.Show(func() bool {
-		if kind() == kindWorkbuddy || kind() == kindCustom || core.IsLocalKind(kind()) {
+		if kind() == kindWorkbuddy || kind() == kindChatGPT || kind() == kindCustom || core.IsLocalKind(kind()) {
 			return false
 		}
 		return kind() != kindOpenRouter || o.advancedOpen.Get()
@@ -1937,7 +1993,7 @@ func (a *app) onboardingModelCards(o *onboarding, kind func() string) {
 				calm(locales.ProvidersFetchingModels)
 				return
 			}
-			if kind() == kindWorkbuddy && o.account.Get() == "" && strings.TrimSpace(o.key.Get()) == "" && !o.hasSavedKey.Get() {
+			if (kind() == kindWorkbuddy || kind() == kindChatGPT) && o.account.Get() == "" && strings.TrimSpace(o.key.Get()) == "" && !o.hasSavedKey.Get() {
 				calm(locales.OnboardModelsAfterSignIn)
 				return
 			}
@@ -1949,7 +2005,7 @@ func (a *app) onboardingModelCards(o *onboarding, kind func() string) {
 					note = locales.OnboardEnterKeyFetchModels()
 				case core.IsLocalKind(kind()) || kind() == kindCustom:
 					note = locales.OnboardLocalFetchModels()
-				case kind() == kindWorkbuddy:
+				case kind() == kindWorkbuddy || kind() == kindChatGPT:
 					// Signed in, yet the list did not load: the key note would mislead.
 					note = ""
 				default:
@@ -2189,6 +2245,60 @@ func (a *app) onboardingORSignIn(o *onboarding) {
 	}()
 }
 
+func (a *app) onboardingChatGPTSignIn(o *onboarding) {
+	if o.loggingIn.Peek() {
+		return
+	}
+	o.loggingIn.Set(true)
+	o.cgCallbackFallback.Set(false)
+	o.cgCallbackURL.Set("")
+	o.status.Set("")
+	o.statusErr.Set(false)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	o.cancel = cancel
+	o.loginGen++
+	gen := o.loginGen
+	cbCh := make(chan string, 1)
+	o.cgCallbackCh = cbCh
+	post, openURL := o.post, o.openURL
+	provider := a.onboardingProvider(o)
+	go func() {
+		defer cancel()
+		account, err := a.kernel.SignInChatGPT(ctx, provider, core.ChatGPTSignInOptions{
+			OpenURL: func(u string) { post(func() { openURL(u) }) },
+			OnPortBusy: func() {
+				post(func() {
+					if gen == o.loginGen {
+						o.cgCallbackFallback.Set(true)
+					}
+				})
+			},
+			ManualCallback: cbCh,
+		})
+		post(func() {
+			if gen != o.loginGen {
+				return
+			}
+			o.loggingIn.Set(false)
+			o.cgCallbackFallback.Set(false)
+			o.cgCallbackURL.Set("")
+			o.cgCallbackCh = nil
+			if err != nil {
+				if ctx.Err() == nil {
+					o.statusErr.Set(true)
+					o.status.Set(locales.ProvidersSignInFailed(localizeCoreError(err)))
+				}
+				return
+			}
+			if account == "" {
+				account = "ChatGPT"
+			}
+			o.account.Set(account)
+			a.fetchOnboardingModels(o, provider, true, "")
+		})
+	}()
+}
+
 func (a *app) onboardingSignIn(o *onboarding) {
 	if o.loggingIn.Peek() {
 		return
@@ -2244,7 +2354,7 @@ func (a *app) onboardingProvider(o *onboarding) provider {
 	id := o.matchedID
 	if id == "" {
 		cfg := a.config()
-		if k.Kind == kindWorkbuddy {
+		if k.Kind == kindWorkbuddy || k.Kind == kindChatGPT {
 			id = k.Kind
 		} else if _, exists := cfg.ProviderExact(k.Kind); !exists {
 			id = k.Kind

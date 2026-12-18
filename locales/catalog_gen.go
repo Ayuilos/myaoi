@@ -13433,3 +13433,471 @@ func PanelFreeNoticeDismiss() string {
 func (msgs Messages) PanelFreeNoticeDismiss() string {
 	return Catalog.Format(msgs.locale, "panelFreeNoticeDismiss", nil)
 }
+
+// PanelPin says "Pin panel ({key})"
+// in the language the app shows.
+func PanelPin(key string) string {
+	return Catalog.Say("panelPin", map[string]any{"key": key})
+}
+
+// PanelPin says "Pin panel ({key})"
+// in the language of msgs.
+func (msgs Messages) PanelPin(key string) string {
+	return Catalog.Format(msgs.locale, "panelPin", map[string]any{"key": key})
+}
+
+// PanelUnpin says "Unpin panel ({key})"
+// in the language the app shows.
+func PanelUnpin(key string) string {
+	return Catalog.Say("panelUnpin", map[string]any{"key": key})
+}
+
+// PanelUnpin says "Unpin panel ({key})"
+// in the language of msgs.
+func (msgs Messages) PanelUnpin(key string) string {
+	return Catalog.Format(msgs.locale, "panelUnpin", map[string]any{"key": key})
+}
+
+// PanelPinnedBadge says "Pinned"
+// in the language the app shows.
+func PanelPinnedBadge() string {
+	return Catalog.Say("panelPinnedBadge", nil)
+}
+
+// PanelPinnedBadge says "Pinned"
+// in the language of msgs.
+func (msgs Messages) PanelPinnedBadge() string {
+	return Catalog.Format(msgs.locale, "panelPinnedBadge", nil)
+}
+
+// OnboardTagChatGPT says "One-click Plus / Pro / Team sign-in · No API key"
+// in the language the app shows.
+func OnboardTagChatGPT() string {
+	return Catalog.Say("onboardTagChatGPT", nil)
+}
+
+// OnboardTagChatGPT says "One-click Plus / Pro / Team sign-in · No API key"
+// in the language of msgs.
+func (msgs Messages) OnboardTagChatGPT() string {
+	return Catalog.Format(msgs.locale, "onboardTagChatGPT", nil)
+}
+
+// ProvidersChatGPTAccount says "ChatGPT Subscription"
+// in the language the app shows.
+func ProvidersChatGPTAccount() string {
+	return Catalog.Say("providersChatGPTAccount", nil)
+}
+
+// ProvidersChatGPTAccount says "ChatGPT Subscription"
+// in the language of msgs.
+func (msgs Messages) ProvidersChatGPTAccount() string {
+	return Catalog.Format(msgs.locale, "providersChatGPTAccount", nil)
+}
+
+// ProvidersChatGPTNote says "Sign in with your ChatGPT Plus / Pro / Team subscription — no BaseURL or API key needed"
+// in the language the app shows.
+func ProvidersChatGPTNote() string {
+	return Catalog.Say("providersChatGPTNote", nil)
+}
+
+// ProvidersChatGPTNote says "Sign in with your ChatGPT Plus / Pro / Team subscription — no BaseURL or API key needed"
+// in the language of msgs.
+func (msgs Messages) ProvidersChatGPTNote() string {
+	return Catalog.Format(msgs.locale, "providersChatGPTNote", nil)
+}
+
+// ProvidersSignInChatGPT says "Sign in with ChatGPT"
+// in the language the app shows.
+func ProvidersSignInChatGPT() string {
+	return Catalog.Say("providersSignInChatGPT", nil)
+}
+
+// ProvidersSignInChatGPT says "Sign in with ChatGPT"
+// in the language of msgs.
+func (msgs Messages) ProvidersSignInChatGPT() string {
+	return Catalog.Format(msgs.locale, "providersSignInChatGPT", nil)
+}
+
+// ProvidersCallbackFallbackHint says "Local callback port 1455 is busy — paste the browser callback URL after signing in:"
+// in the language the app shows.
+func ProvidersCallbackFallbackHint() string {
+	return Catalog.Say("providersCallbackFallbackHint", nil)
+}
+
+// ProvidersCallbackFallbackHint says "Local callback port 1455 is busy — paste the browser callback URL after signing in:"
+// in the language of msgs.
+func (msgs Messages) ProvidersCallbackFallbackHint() string {
+	return Catalog.Format(msgs.locale, "providersCallbackFallbackHint", nil)
+}
+
+// ProvidersCallbackPlaceholder says "http://localhost:1455/auth/callback?code=..."
+// in the language the app shows.
+func ProvidersCallbackPlaceholder() string {
+	return Catalog.Say("providersCallbackPlaceholder", nil)
+}
+
+// ProvidersCallbackPlaceholder says "http://localhost:1455/auth/callback?code=..."
+// in the language of msgs.
+func (msgs Messages) ProvidersCallbackPlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersCallbackPlaceholder", nil)
+}
+
+// ProvidersCallbackSubmit says "Complete Sign-In"
+// in the language the app shows.
+func ProvidersCallbackSubmit() string {
+	return Catalog.Say("providersCallbackSubmit", nil)
+}
+
+// ProvidersCallbackSubmit says "Complete Sign-In"
+// in the language of msgs.
+func (msgs Messages) ProvidersCallbackSubmit() string {
+	return Catalog.Format(msgs.locale, "providersCallbackSubmit", nil)
+}
+
+// ProvidersCallbackPasteToggle says "Paste callback URL"
+// in the language the app shows.
+func ProvidersCallbackPasteToggle() string {
+	return Catalog.Say("providersCallbackPasteToggle", nil)
+}
+
+// ProvidersCallbackPasteToggle says "Paste callback URL"
+// in the language of msgs.
+func (msgs Messages) ProvidersCallbackPasteToggle() string {
+	return Catalog.Format(msgs.locale, "providersCallbackPasteToggle", nil)
+}
+
+// AdvancedExternalSubBadge says "Personal Subscription · Off by Default"
+// in the language the app shows.
+func AdvancedExternalSubBadge() string {
+	return Catalog.Say("advancedExternalSubBadge", nil)
+}
+
+// AdvancedExternalSubBadge says "Personal Subscription · Off by Default"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalSubBadge() string {
+	return Catalog.Format(msgs.locale, "advancedExternalSubBadge", nil)
+}
+
+// AdvancedExternalChatGPTNote says "Personal ChatGPT subscription; disabled for external CLI/Agent calls by default"
+// in the language the app shows.
+func AdvancedExternalChatGPTNote() string {
+	return Catalog.Say("advancedExternalChatGPTNote", nil)
+}
+
+// AdvancedExternalChatGPTNote says "Personal ChatGPT subscription; disabled for external CLI/Agent calls by default"
+// in the language of msgs.
+func (msgs Messages) AdvancedExternalChatGPTNote() string {
+	return Catalog.Format(msgs.locale, "advancedExternalChatGPTNote", nil)
+}
+
+// PanelSpeakSource says "Speak source"
+// in the language the app shows.
+func PanelSpeakSource() string {
+	return Catalog.Say("panelSpeakSource", nil)
+}
+
+// PanelSpeakSource says "Speak source"
+// in the language of msgs.
+func (msgs Messages) PanelSpeakSource() string {
+	return Catalog.Format(msgs.locale, "panelSpeakSource", nil)
+}
+
+// PanelSpeakSourceKey says "Speak source ({key})"
+// in the language the app shows.
+func PanelSpeakSourceKey(key string) string {
+	return Catalog.Say("panelSpeakSourceKey", map[string]any{"key": key})
+}
+
+// PanelSpeakSourceKey says "Speak source ({key})"
+// in the language of msgs.
+func (msgs Messages) PanelSpeakSourceKey(key string) string {
+	return Catalog.Format(msgs.locale, "panelSpeakSourceKey", map[string]any{"key": key})
+}
+
+// PanelSpeakResult says "Speak"
+// in the language the app shows.
+func PanelSpeakResult() string {
+	return Catalog.Say("panelSpeakResult", nil)
+}
+
+// PanelSpeakResult says "Speak"
+// in the language of msgs.
+func (msgs Messages) PanelSpeakResult() string {
+	return Catalog.Format(msgs.locale, "panelSpeakResult", nil)
+}
+
+// PanelSpeakResultKey says "Speak ({key})"
+// in the language the app shows.
+func PanelSpeakResultKey(key string) string {
+	return Catalog.Say("panelSpeakResultKey", map[string]any{"key": key})
+}
+
+// PanelSpeakResultKey says "Speak ({key})"
+// in the language of msgs.
+func (msgs Messages) PanelSpeakResultKey(key string) string {
+	return Catalog.Format(msgs.locale, "panelSpeakResultKey", map[string]any{"key": key})
+}
+
+// PanelStopSpeak says "Stop speaking"
+// in the language the app shows.
+func PanelStopSpeak() string {
+	return Catalog.Say("panelStopSpeak", nil)
+}
+
+// PanelStopSpeak says "Stop speaking"
+// in the language of msgs.
+func (msgs Messages) PanelStopSpeak() string {
+	return Catalog.Format(msgs.locale, "panelStopSpeak", nil)
+}
+
+// PanelSpeaking says "Speaking"
+// in the language the app shows.
+func PanelSpeaking() string {
+	return Catalog.Say("panelSpeaking", nil)
+}
+
+// PanelSpeaking says "Speaking"
+// in the language of msgs.
+func (msgs Messages) PanelSpeaking() string {
+	return Catalog.Format(msgs.locale, "panelSpeaking", nil)
+}
+
+// IslandSpeakingTag says "Speaking"
+// in the language the app shows.
+func IslandSpeakingTag() string {
+	return Catalog.Say("islandSpeakingTag", nil)
+}
+
+// IslandSpeakingTag says "Speaking"
+// in the language of msgs.
+func (msgs Messages) IslandSpeakingTag() string {
+	return Catalog.Format(msgs.locale, "islandSpeakingTag", nil)
+}
+
+// IslandSpeakingTitle says "Speaking aloud"
+// in the language the app shows.
+func IslandSpeakingTitle() string {
+	return Catalog.Say("islandSpeakingTitle", nil)
+}
+
+// IslandSpeakingTitle says "Speaking aloud"
+// in the language of msgs.
+func (msgs Messages) IslandSpeakingTitle() string {
+	return Catalog.Format(msgs.locale, "islandSpeakingTitle", nil)
+}
+
+// IslandStopSpeak says "Stop"
+// in the language the app shows.
+func IslandStopSpeak() string {
+	return Catalog.Say("islandStopSpeak", nil)
+}
+
+// IslandStopSpeak says "Stop"
+// in the language of msgs.
+func (msgs Messages) IslandStopSpeak() string {
+	return Catalog.Format(msgs.locale, "islandStopSpeak", nil)
+}
+
+// IslandOpenPanel says "Open Panel"
+// in the language the app shows.
+func IslandOpenPanel() string {
+	return Catalog.Say("islandOpenPanel", nil)
+}
+
+// IslandOpenPanel says "Open Panel"
+// in the language of msgs.
+func (msgs Messages) IslandOpenPanel() string {
+	return Catalog.Format(msgs.locale, "islandOpenPanel", nil)
+}
+
+// ProvidersSceneTTS says "Speech Readout (TTS)"
+// in the language the app shows.
+func ProvidersSceneTTS() string {
+	return Catalog.Say("providersSceneTTS", nil)
+}
+
+// ProvidersSceneTTS says "Speech Readout (TTS)"
+// in the language of msgs.
+func (msgs Messages) ProvidersSceneTTS() string {
+	return Catalog.Format(msgs.locale, "providersSceneTTS", nil)
+}
+
+// ProvidersTagTTS says "TTS"
+// in the language the app shows.
+func ProvidersTagTTS() string {
+	return Catalog.Say("providersTagTTS", nil)
+}
+
+// ProvidersTagTTS says "TTS"
+// in the language of msgs.
+func (msgs Messages) ProvidersTagTTS() string {
+	return Catalog.Format(msgs.locale, "providersTagTTS", nil)
+}
+
+// TtsEngineSystem says "System Offline"
+// in the language the app shows.
+func TtsEngineSystem() string {
+	return Catalog.Say("ttsEngineSystem", nil)
+}
+
+// TtsEngineSystem says "System Offline"
+// in the language of msgs.
+func (msgs Messages) TtsEngineSystem() string {
+	return Catalog.Format(msgs.locale, "ttsEngineSystem", nil)
+}
+
+// TtsEngineAI says "AI Speech"
+// in the language the app shows.
+func TtsEngineAI() string {
+	return Catalog.Say("ttsEngineAI", nil)
+}
+
+// TtsEngineAI says "AI Speech"
+// in the language of msgs.
+func (msgs Messages) TtsEngineAI() string {
+	return Catalog.Format(msgs.locale, "ttsEngineAI", nil)
+}
+
+// TtsPreviewBtn says "Preview"
+// in the language the app shows.
+func TtsPreviewBtn() string {
+	return Catalog.Say("ttsPreviewBtn", nil)
+}
+
+// TtsPreviewBtn says "Preview"
+// in the language of msgs.
+func (msgs Messages) TtsPreviewBtn() string {
+	return Catalog.Format(msgs.locale, "ttsPreviewBtn", nil)
+}
+
+// TtsPreviewStopBtn says "Stop"
+// in the language the app shows.
+func TtsPreviewStopBtn() string {
+	return Catalog.Say("ttsPreviewStopBtn", nil)
+}
+
+// TtsPreviewStopBtn says "Stop"
+// in the language of msgs.
+func (msgs Messages) TtsPreviewStopBtn() string {
+	return Catalog.Format(msgs.locale, "ttsPreviewStopBtn", nil)
+}
+
+// TtsPreviewSample says "Hello from Myaoi, ready to translate and read aloud."
+// in the language the app shows.
+func TtsPreviewSample() string {
+	return Catalog.Say("ttsPreviewSample", nil)
+}
+
+// TtsPreviewSample says "Hello from Myaoi, ready to translate and read aloud."
+// in the language of msgs.
+func (msgs Messages) TtsPreviewSample() string {
+	return Catalog.Format(msgs.locale, "ttsPreviewSample", nil)
+}
+
+// TtsSystemVoiceAuto says "Auto-match system voice by language"
+// in the language the app shows.
+func TtsSystemVoiceAuto() string {
+	return Catalog.Say("ttsSystemVoiceAuto", nil)
+}
+
+// TtsSystemVoiceAuto says "Auto-match system voice by language"
+// in the language of msgs.
+func (msgs Messages) TtsSystemVoiceAuto() string {
+	return Catalog.Format(msgs.locale, "ttsSystemVoiceAuto", nil)
+}
+
+// TtsVoiceLabel says "Voice"
+// in the language the app shows.
+func TtsVoiceLabel() string {
+	return Catalog.Say("ttsVoiceLabel", nil)
+}
+
+// TtsVoiceLabel says "Voice"
+// in the language of msgs.
+func (msgs Messages) TtsVoiceLabel() string {
+	return Catalog.Format(msgs.locale, "ttsVoiceLabel", nil)
+}
+
+// TtsRateLabel says "Speech rate"
+// in the language the app shows.
+func TtsRateLabel() string {
+	return Catalog.Say("ttsRateLabel", nil)
+}
+
+// TtsRateLabel says "Speech rate"
+// in the language of msgs.
+func (msgs Messages) TtsRateLabel() string {
+	return Catalog.Format(msgs.locale, "ttsRateLabel", nil)
+}
+
+// TtsAutoSpeakLabel says "Auto-speak short lookups"
+// in the language the app shows.
+func TtsAutoSpeakLabel() string {
+	return Catalog.Say("ttsAutoSpeakLabel", nil)
+}
+
+// TtsAutoSpeakLabel says "Auto-speak short lookups"
+// in the language of msgs.
+func (msgs Messages) TtsAutoSpeakLabel() string {
+	return Catalog.Format(msgs.locale, "ttsAutoSpeakLabel", nil)
+}
+
+// TtsAutoOff says "Off"
+// in the language the app shows.
+func TtsAutoOff() string {
+	return Catalog.Say("ttsAutoOff", nil)
+}
+
+// TtsAutoOff says "Off"
+// in the language of msgs.
+func (msgs Messages) TtsAutoOff() string {
+	return Catalog.Format(msgs.locale, "ttsAutoOff", nil)
+}
+
+// TtsAutoSource says "Source"
+// in the language the app shows.
+func TtsAutoSource() string {
+	return Catalog.Say("ttsAutoSource", nil)
+}
+
+// TtsAutoSource says "Source"
+// in the language of msgs.
+func (msgs Messages) TtsAutoSource() string {
+	return Catalog.Format(msgs.locale, "ttsAutoSource", nil)
+}
+
+// TtsAutoResult says "Translation"
+// in the language the app shows.
+func TtsAutoResult() string {
+	return Catalog.Say("ttsAutoResult", nil)
+}
+
+// TtsAutoResult says "Translation"
+// in the language of msgs.
+func (msgs Messages) TtsAutoResult() string {
+	return Catalog.Format(msgs.locale, "ttsAutoResult", nil)
+}
+
+// TtsProviderUnsupportedWarn says "Selected provider does not expose AI TTS; choose OpenRouter, OpenAI, Qwen, an OpenAI-compatible TTS endpoint, or Syst…"
+// in the language the app shows.
+func TtsProviderUnsupportedWarn() string {
+	return Catalog.Say("ttsProviderUnsupportedWarn", nil)
+}
+
+// TtsProviderUnsupportedWarn says "Selected provider does not expose AI TTS; choose OpenRouter, OpenAI, Qwen, an OpenAI-compatible TTS endpoint, or Syst…"
+// in the language of msgs.
+func (msgs Messages) TtsProviderUnsupportedWarn() string {
+	return Catalog.Format(msgs.locale, "ttsProviderUnsupportedWarn", nil)
+}
+
+// BuiltinBlockSpeakTitle says "Speak Aloud"
+// in the language the app shows.
+func BuiltinBlockSpeakTitle() string {
+	return Catalog.Say("builtinBlockSpeakTitle", nil)
+}
+
+// BuiltinBlockSpeakTitle says "Speak Aloud"
+// in the language of msgs.
+func (msgs Messages) BuiltinBlockSpeakTitle() string {
+	return Catalog.Format(msgs.locale, "builtinBlockSpeakTitle", nil)
+}

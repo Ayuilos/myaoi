@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -21,7 +22,7 @@ import (
 // GUI shell launches normally.
 func IsSubcommand(arg string) bool {
 	switch arg {
-	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "flow", "flows", "history", "layout", "theme", "desktop", "version", "help", "-h", "--help":
+	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "tts", "flow", "flows", "history", "layout", "theme", "desktop", "version", "help", "-h", "--help":
 		return true
 	default:
 		return false
@@ -58,6 +59,8 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		err = cmdRewrite(ctx, rest, stdin, stdout, stderr)
 	case "ocr":
 		err = cmdOCR(ctx, rest, stdout, stderr)
+	case "tts":
+		err = cmdTTS(ctx, rest, stdin, stdout, stderr)
 	case "flows":
 		err = cmdFlowList(ctx, rest, stdout, stderr)
 	case "flow":
@@ -94,6 +97,7 @@ func printHelp(w io.Writer) {
   myaoi cli translate [--to lang] [--provider id] [--stream] [--json] [text|-]
   myaoi cli rewrite [--style index | --instruction text] [--provider id] [--json] [text|-]
   myaoi cli ocr [--json] <image.png>
+  myaoi cli tts [--engine system|ai] [--provider id] [--model id] [--voice name] [--rate 1.0] [--format mp3|wav] [--out file] [--stop] [--json] [text|-]
   myaoi cli flow list [--json]
   myaoi cli flow run (<flow-id> | --file <flow.json|->) [--to lang] [--image png] [--stream] [--json] [text|-]
   myaoi cli flow draft [--from id|file.json] [--save] [--json] <自然语言描述>
@@ -1217,5 +1221,88 @@ func cmdThemeDelete(ctx context.Context, args []string, stdout, stderr io.Writer
 		return writeJSONOut(stdout, st)
 	}
 	fmt.Fprintf(stdout, "已删除自定义主题：%s（当前生效：%s）\n", id, st.Preset)
+	return nil
+}
+
+func cmdTTS(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("tts", stderr)
+	engine := fs.String("engine", "", "语音引擎：system | ai")
+	providerID := fs.String("provider", "", "指定 AI 语音服务商 ID")
+	model := fs.String("model", "", "指定 AI 语音模型")
+	voice := fs.String("voice", "", "指定音色名称或 ID")
+	rate := fs.Float64("rate", 0, "朗读语速（0.5..2.0）")
+	format := fs.String("format", "", "导出音频格式（mp3|wav）")
+	outPath := fs.String("out", "", "将 AI 合成音频导出到本地文件而不是直接播放")
+	stop := fs.Bool("stop", false, "停止当前正在进行的语音朗读")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
+	if *stop {
+		resp, err := client.TTS(ctx, ipc.TTSReq{Stop: true})
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSONOut(stdout, resp)
+		}
+		fmt.Fprintln(stdout, "已停止朗读")
+		return nil
+	}
+	text, err := readTextArgOrStdin(fs.Args(), stdin)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(text) == "" {
+		return errors.New("缺少要朗读的文本（可直接作为参数传入或通过 stdin 管道输入）")
+	}
+	outFile := strings.TrimSpace(*outPath)
+	fmtName := strings.TrimSpace(*format)
+	if outFile != "" && fmtName == "" {
+		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(outFile), "."))
+		switch ext {
+		case "mp3", "wav":
+			fmtName = ext
+		}
+	}
+	resp, err := client.TTS(ctx, ipc.TTSReq{
+		Text:       text,
+		Synthesize: outFile != "",
+		Engine:     strings.TrimSpace(*engine),
+		ProviderID: strings.TrimSpace(*providerID),
+		Model:      strings.TrimSpace(*model),
+		Voice:      strings.TrimSpace(*voice),
+		Rate:       *rate,
+		Format:     fmtName,
+	})
+	if err != nil {
+		return err
+	}
+	if outFile != "" {
+		raw, err := base64.StdEncoding.DecodeString(resp.AudioBase64)
+		if err != nil {
+			return fmt.Errorf("解码合成音频失败：%w", err)
+		}
+		if err := os.WriteFile(outFile, raw, 0o644); err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSONOut(stdout, map[string]any{
+				"outputPath": outFile,
+				"bytes":      len(raw),
+				"engine":     resp.Engine,
+				"providerID": resp.ProviderID,
+				"model":      resp.Model,
+				"voice":      resp.Voice,
+				"format":     resp.Format,
+			})
+		}
+		fmt.Fprintf(stdout, "已导出音频：%s（%d 字节，%s/%s）\n", outFile, len(raw), resp.Model, resp.Format)
+		return nil
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, resp)
+	}
+	fmt.Fprintf(stdout, "开始朗读（engine=%s）\n", resp.Engine)
 	return nil
 }

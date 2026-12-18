@@ -32,6 +32,7 @@ type engine struct {
 	store          *Store
 	client         *http.Client
 	systemOCR      SystemOCRFunc
+	speak          SpeakFunc
 	stream         StreamFunc
 	fetchModels    FetchModelsFunc
 	wbEndpoint     string
@@ -50,6 +51,7 @@ func newEngine(store *Store, opts Options) *engine {
 		store:       store,
 		client:      opts.HTTPClient,
 		systemOCR:   opts.SystemOCR,
+		speak:       opts.Speak,
 		stream:      opts.Stream,
 		fetchModels: opts.FetchModels,
 		wbEndpoint:  opts.WorkBuddyEndpoint,
@@ -106,6 +108,56 @@ func (e *engine) prepareRequestWithKey(ctx context.Context, p Provider, tempAPIK
 		key = e.store.apiKey(p)
 	}
 	req := ChatRequest{BaseURL: p.BaseURL, Kind: p.Kind, Model: strings.TrimSpace(p.Model)}
+	if p.Kind == KindChatGPT {
+		sess := e.store.loadCGSession(p)
+		if sess == nil {
+			return req, ErrChatGPTNotSignedIn
+		}
+		if sess.expired() || sess.aged() {
+			if !sess.refreshable() {
+				if sess.expired() {
+					return req, ErrChatGPTExpired
+				}
+			} else {
+				lock := e.refreshLock(p.ID)
+				lock.Lock()
+				refreshed := false
+				var refreshErr error
+				latest := e.store.loadCGSession(p)
+				if latest == nil {
+					sess = nil
+				} else {
+					sess = latest
+					if sess.expired() || sess.aged() {
+						rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+						err := cgRefresh(rctx, e.client, sess)
+						cancel()
+						if err != nil && sess.expired() {
+							refreshErr = err
+						}
+						if err == nil {
+							if err := e.store.saveCGSession(p, sess); err == nil {
+								refreshed = true
+							}
+						}
+					}
+				}
+				lock.Unlock()
+				if refreshed {
+					_ = e.store.touch()
+				}
+				if refreshErr != nil {
+					return req, &ChatGPTRefreshError{Err: refreshErr}
+				}
+			}
+		}
+		if sess == nil {
+			return req, ErrChatGPTNotSignedIn
+		}
+		req.APIKey = sess.AccessToken
+		req.Headers = cgHeaders(sess)
+		return req, nil
+	}
 	if p.Kind != KindWorkbuddy {
 		req.APIKey = key
 		if req.APIKey == "" && p.Kind == KindMagpie {
@@ -267,6 +319,25 @@ func (e *engine) runWithProviderOpts(ctx context.Context, p Provider, tempAPIKey
 // defaultFetchModels lists the models of a provider: WorkBuddy's from its
 // product config, the others' from their OpenAI-compatible endpoint.
 func (e *engine) defaultFetchModels(ctx context.Context, p Provider, apiKey string) ([]ModelOption, error) {
+	if p.Kind == KindChatGPT {
+		mu := e.refreshLock(p.ID)
+		mu.Lock()
+		sess := e.store.loadCGSession(p)
+		if sess == nil {
+			mu.Unlock()
+			return nil, ErrChatGPTNotSignedIn
+		}
+		if sess.Expires > 0 && time.Now().UnixMilli() >= sess.Expires-60_000 {
+			if err := cgRefresh(ctx, e.client, sess); err != nil {
+				mu.Unlock()
+				return nil, &ChatGPTRefreshError{Err: err}
+			}
+			_ = e.store.saveCGSession(p, sess)
+			e.store.touch()
+		}
+		mu.Unlock()
+		return listChatGPTModels(ctx, e.client, p.BaseURL, sess)
+	}
 	if p.Kind == KindWorkbuddy {
 		sess := e.store.loadSession(p)
 		if sess == nil && apiKey == "" {

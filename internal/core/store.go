@@ -23,8 +23,9 @@ type Store struct {
 	subs    map[uint64]func(Snapshot)
 	nextSub uint64
 
-	sessMu   sync.Mutex
-	sessions map[string]*wbSession
+	sessMu     sync.Mutex
+	sessions   map[string]*wbSession
+	cgSessions map[string]*cgSession
 
 	blocks func() []BlockSpec
 }
@@ -37,8 +38,9 @@ func newStore(cfg Config, dataDir string, secrets SecretStore) *Store {
 		cfg:      copyConfig(cfg),
 		dataDir:  dataDir,
 		secrets:  secrets,
-		subs:     map[uint64]func(Snapshot){},
-		sessions: map[string]*wbSession{},
+		subs:       map[uint64]func(Snapshot){},
+		sessions:   map[string]*wbSession{},
+		cgSessions: map[string]*cgSession{},
 	}
 }
 
@@ -178,10 +180,83 @@ func (s *Store) saveSession(p Provider, sess *wbSession) error {
 	return nil
 }
 
-// dropSession removes the provider's WorkBuddy sign-in.
+// loadCGSession reads the provider's ChatGPT OAuth sign-in, nil when there is
+// none or it is unreadable.
+func (s *Store) loadCGSession(p Provider) *cgSession {
+	if p.Kind != KindChatGPT {
+		return nil
+	}
+	s.sessMu.Lock()
+	defer s.sessMu.Unlock()
+	if cached := s.cgSessions[p.ID]; cached != nil {
+		return cached.copy()
+	}
+	file, err := s.sessionFile(p)
+	if err != nil {
+		return nil
+	}
+	sealed, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	key, err := s.secrets.Get(p.SessionKey() + ".key")
+	if err != nil || len(key) != 32 {
+		return nil
+	}
+	data, err := openSealed(key, sealed)
+	if err != nil {
+		return nil
+	}
+	var sess cgSession
+	if json.Unmarshal(data, &sess) != nil || sess.AccessToken == "" {
+		return nil
+	}
+	s.cgSessions[p.ID] = sess.copy()
+	return &sess
+}
+
+// saveCGSession keeps the provider's ChatGPT OAuth sign-in sealed on disk.
+func (s *Store) saveCGSession(p Provider, sess *cgSession) error {
+	if sess == nil {
+		return nil
+	}
+	s.warmVault(true)
+	data, err := json.Marshal(sess)
+	if err != nil {
+		return err
+	}
+	key, err := s.sessionKey32(p)
+	if err != nil {
+		return err
+	}
+	sealed, err := seal(key, data)
+	if err != nil {
+		return err
+	}
+	s.sessMu.Lock()
+	defer s.sessMu.Unlock()
+	if s.dataDir != "" {
+		file, err := s.sessionFile(p)
+		if err != nil {
+			return err
+		}
+		tmp := file + ".tmp"
+		if err := os.WriteFile(tmp, sealed, 0o600); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, file); err != nil {
+			return err
+		}
+	}
+	s.cgSessions[p.ID] = sess.copy()
+	return nil
+}
+
+// dropSession removes the provider's sign-in (WorkBuddy or ChatGPT).
 func (s *Store) dropSession(p Provider) {
 	s.sessMu.Lock()
 	delete(s.sessions, p.ID)
+	delete(s.cgSessions, p.ID)
 	s.sessMu.Unlock()
 	if file, err := s.sessionFile(p); err == nil {
 		_ = os.Remove(file)
@@ -192,6 +267,17 @@ func (s *Store) dropSession(p Provider) {
 // moveSession moves a sign-in when onboarding replaces a provider ID.
 func (s *Store) moveSession(from, to Provider) error {
 	if from.ID == to.ID {
+		return nil
+	}
+	if from.Kind == KindChatGPT {
+		sess := s.loadCGSession(from)
+		if sess == nil {
+			return nil
+		}
+		if err := s.saveCGSession(to, sess); err != nil {
+			return err
+		}
+		s.dropSession(from)
 		return nil
 	}
 	sess := s.loadSession(from)
@@ -206,8 +292,8 @@ func (s *Store) moveSession(from, to Provider) error {
 }
 
 // authState says how a provider is authenticated: "key" an API key is
-// saved, "session" a WorkBuddy sign-in, "none" neither, "keyless" the kind
-// needs none.
+// saved, "session" a WorkBuddy or ChatGPT sign-in, "none" neither, "keyless"
+// the kind needs none.
 func (s *Store) authState(p Provider) string {
 	if IsKeylessKind(p.Kind) {
 		if s.apiKey(p) != "" {
@@ -216,6 +302,9 @@ func (s *Store) authState(p Provider) string {
 		return "keyless"
 	}
 	if p.Kind == KindWorkbuddy && s.loadSession(p) != nil {
+		return "session"
+	}
+	if p.Kind == KindChatGPT && s.loadCGSession(p) != nil {
 		return "session"
 	}
 	if s.apiKey(p) != "" {
@@ -237,8 +326,11 @@ func (s *Store) snapshotLocked() Snapshot {
 	for _, p := range cfg.Providers {
 		key := s.apiKey(p)
 		sess := (*wbSession)(nil)
+		cgSess := (*cgSession)(nil)
 		if p.Kind == KindWorkbuddy {
 			sess = s.loadSession(p)
+		} else if p.Kind == KindChatGPT {
+			cgSess = s.loadCGSession(p)
 		}
 		auth := s.authState(p)
 		st := ProviderStatus{
@@ -252,8 +344,10 @@ func (s *Store) snapshotLocked() Snapshot {
 		}
 		if sess != nil {
 			st.AccountName = sess.Nickname
+		} else if cgSess != nil {
+			st.AccountName = cgSess.displayName()
 		}
-		st.BadgeText = providerBadge(p, key, sess)
+		st.BadgeText = providerBadgeFor(p, key, sess, cgSess)
 		providers = append(providers, st)
 	}
 	templates := append([]Template(nil), AllTemplates(cfg.Templates)...)
@@ -266,6 +360,19 @@ func (s *Store) snapshotLocked() Snapshot {
 }
 
 func providerBadge(p Provider, key string, sess *wbSession) string {
+	return providerBadgeFor(p, key, sess, nil)
+}
+
+func providerBadgeFor(p Provider, key string, sess *wbSession, cgSess *cgSession) string {
+	if p.Kind == KindChatGPT {
+		if cgSess != nil {
+			if name := cgSess.displayName(); name != "" {
+				return "已登录 · " + name
+			}
+			return "已登录"
+		}
+		return "未登录"
+	}
 	if p.Kind == KindWorkbuddy {
 		if sess != nil {
 			if sess.Nickname != "" {

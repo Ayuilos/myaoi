@@ -474,6 +474,8 @@ type panel struct {
 	ocrKeys           *ui.Signal[string]
 	ocrShortcutFlowID   *ui.Signal[string]
 	freeNoticeDismissed *ui.Signal[bool]
+	pinned              *ui.Signal[bool]
+	speakingTarget      *ui.Signal[string]
 
 	// Inline Quick History mode (⌘H, Stitch Round 11 23c).
 	historyOpen       *ui.Signal[bool]
@@ -558,6 +560,8 @@ func newPanel(cfg config) *panel {
 		motionStyle:       ui.NewSignal(core.NormalizeMotionStyle(cfg.MotionStyle)),
 		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
 		ocrShortcutFlowID:   ui.NewSignal(cfg.OCRShortcutFlowID),
+		pinned:              ui.NewSignal(false),
+		speakingTarget:      ui.NewSignal(""),
 		freeNoticeDismissed: ui.NewSignal(cfg.FreeNoticeDismissed),
 		historyOpen:       ui.NewSignal(false),
 		historyQuery:      ui.NewSignal(""),
@@ -1614,6 +1618,9 @@ func (a *app) panelView() {
 		a.regenerate()
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings(tabGeneral, "") })
+	ui.Shortcut(ui.Cmd, ui.KeyP, a.togglePanelPin)
+	ui.Shortcut(ui.Cmd, ui.KeyS, a.toggleSpeakResult)
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyS, a.toggleSpeakSource)
 	ui.Shortcut(ui.Cmd, ui.KeyY, a.toggleQuickHistory)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyY, func() {
 		if a.openHistory != nil {
@@ -1671,7 +1678,7 @@ func (a *app) panelView() {
 	ui.OnCleanup(unsubHist)
 
 	var rootEl ui.Element
-	ui.Column().Ref(&rootEl).Style(page).OnKey(func(k ui.KeyEvent) bool {
+	ui.Column().Ref(&rootEl).Style(page).DragWindow().OnWindowDoubleClick(func() {}).OnKey(func(k ui.KeyEvent) bool {
 		// In MyGo v1.0.0-beta.11+, window-level Alt+digit shortcuts yield to focused text
 		// fields on macOS (Option+digit types symbols). Intercept Alt+1..9 on the panel
 		// root so quick flow execution works from the always-focused panel input/search.
@@ -1891,7 +1898,7 @@ func (a *app) headerView() {
 	}
 	var headerEl, slotWrapEl, slotStripEl ui.Element
 	var curX, curMaxX, leftFade, rightFade float32
-	ui.Row().Ref(&headerEl).Style(header).Children(func() {
+	ui.Row().Ref(&headerEl).Style(header).DragWindow().OnWindowDoubleClick(a.resetPanelPosition).Children(func() {
 		ui.Icon(iconBrandMark).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent), s.NoShrink(true), s.Margin(0, 4, 0, 0))
 		// Horizontally scrollable functional slot strip so 1..9 slots never
 		// push right-hand controls (target language & Settings) off-screen.
@@ -2007,6 +2014,27 @@ func (a *app) headerView() {
 				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyY)).Style(kbdBadge)
 			})
 		}).OnClick(a.toggleQuickHistory)
+		ui.Button("").Label(func() string {
+			if p.pinned.Get() {
+				return locales.PanelUnpin(ui.ShortcutText(ui.Cmd, ui.KeyP))
+			}
+			return locales.PanelPin(ui.ShortcutText(ui.Cmd, ui.KeyP))
+		}).Tooltip(func() string {
+			if p.pinned.Get() {
+				return locales.PanelUnpin(ui.ShortcutText(ui.Cmd, ui.KeyP))
+			}
+			return locales.PanelPin(ui.ShortcutText(ui.Cmd, ui.KeyP))
+		}).Style(s.Dynamic(func() s.Attr {
+			if p.pinned.Get() {
+				return s.Of(settingsGhostBtn, s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderColor(s.Palette.Accent.Alpha(0.45)), s.BorderWidth(1), s.TextColor(s.Palette.Accent))
+			}
+			return settingsGhostBtn
+		})).Children(func() {
+			btnIcon(iconPin)
+			ui.Show(func() bool { return cmdHeld(c) }, func() {
+				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyP)).Style(kbdBadge)
+			})
+		}).OnClick(a.togglePanelPin)
 		ui.Button("").Label(locales.PanelSettings).Tooltip(locales.PanelSettings).Style(settingsGhostBtn).Children(func() {
 			btnIcon(iconSettings)
 			ui.Show(func() bool { return cmdHeld(c) }, func() {
@@ -2273,6 +2301,7 @@ func (a *app) workView() {
 								return locales.PanelKeyCopySource(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC))
 							}).Style(kbdBadge)
 						})
+						a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
 						ui.Button(locales.PanelEdit).Style(linkButton).OnClick(func() {
 							p.sourceOpen.Set(true)
 							p.focus()
@@ -2282,8 +2311,9 @@ func (a *app) workView() {
 				})
 			}, func() {
 				ui.Show(working, func() {
-					ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16), s.Align(s.Center)).Children(func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16), s.Align(s.Center), s.Gap(6)).Children(func() {
 						ui.Text(a.sourceTitle).Style(cardTitle)
+						a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
 						ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
 					})
 				})
@@ -2406,6 +2436,65 @@ func stepStatusMark(status string) string {
 	}
 }
 
+func (a *app) speakButtonView(targetID string, textFn func() string, shortcutHint string, isSource bool) {
+	a.speakButtonViewDynamic(func() string { return targetID }, textFn, shortcutHint, isSource)
+}
+
+func (a *app) speakButtonViewDynamic(targetIDFn func() string, textFn func() string, shortcutHint string, isSource bool) {
+	p := a.panel
+	c := ui.Current()
+	isSpeaking := func() bool {
+		id := targetIDFn()
+		return id != "" && p.speakingTarget.Get() == id
+	}
+	visible := func() bool {
+		return isSpeaking() || strings.TrimSpace(textFn()) != ""
+	}
+	ui.Show(visible, func() {
+		ui.Button("").Label(func() string {
+			if isSpeaking() {
+				return locales.PanelStopSpeak()
+			}
+			if isSource {
+				if shortcutHint != "" {
+					return locales.PanelSpeakSourceKey(shortcutHint)
+				}
+				return locales.PanelSpeakSource()
+			}
+			if shortcutHint != "" {
+				return locales.PanelSpeakResultKey(shortcutHint)
+			}
+			return locales.PanelSpeakResult()
+		}).Style(s.Dynamic(func() s.Attr {
+			if isSpeaking() {
+				return s.Of(linkButton, s.Gap(4), s.NoShrink(true), s.TextColor(s.Palette.Accent))
+			}
+			return s.Of(linkButton, s.Gap(4), s.NoShrink(true))
+		})).Children(func() {
+			ui.Icon(func() *ui.SVG {
+				if isSpeaking() {
+					return iconStopSquare
+				}
+				return iconVolume
+			}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+			ui.Text(func() string {
+				if isSpeaking() {
+					return locales.PanelSpeaking()
+				}
+				if isSource {
+					return locales.PanelSpeakSource()
+				}
+				return locales.PanelSpeakResult()
+			}).Style(s.NoWrap(true), s.MaxLines(1))
+		}).OnClick(func() {
+			a.toggleSpeakTarget(targetIDFn(), textFn())
+		})
+		ui.Show(func() bool { return cmdHeld(c) && shortcutHint != "" && !isSpeaking() }, func() {
+			ui.Text(shortcutHint).Style(kbdBadge)
+		})
+	})
+}
+
 func (a *app) resultView() {
 	p := a.panel
 	var resultTopEl ui.Element
@@ -2476,6 +2565,11 @@ func (a *app) resultView() {
 						p.privacyShowMasked.Set(false)
 					}
 				})
+			})
+			ui.Show(func() bool {
+				return len(p.branchIDs.Get()) <= 1 && ((strings.TrimSpace(p.result.Get()) != "" && !p.hereBusy.Get()) || p.speakingTarget.Get() == "result")
+			}, func() {
+				a.speakButtonView("result", p.result.Get, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
 			})
 			ui.Show(p.hereBusy, func() {
 				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
@@ -2828,6 +2922,23 @@ func (a *app) parallelResultView() {
 		}, func() {
 			ui.Text(func() string { return locales.PanelBranchesCount(len(p.branchIDs.Get())) }).Style(badge, s.NoShrink(true))
 		})
+		ui.Show(func() bool { return !(len(p.branchIDs.Get()) == 2 && p.parallelLayout.Get() == 0) }, func() {
+			a.speakButtonViewDynamic(func() string {
+				o := p.outputs.Get()[p.key()]
+				if len(o.branches) == 0 {
+					return "result"
+				}
+				idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+				return "branch:" + o.branches[idx].id
+			}, func() string {
+				o := p.outputs.Get()[p.key()]
+				if len(o.branches) == 0 {
+					return ""
+				}
+				idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
+				return o.branches[idx].text
+			}, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
+		})
 		ui.Show(func() bool { return len(p.branchIDs.Get()) == 2 }, func() {
 			ui.Button("").Label(func() string {
 				if p.parallelLayout.Get() == 0 {
@@ -2911,6 +3022,12 @@ func (a *app) parallelSplitView() {
 						}
 					})
 					ui.Spacer()
+					a.speakButtonView("branch:"+stepID, func() string {
+						if b, _, ok := p.branchAt(stepID); ok {
+							return b.text
+						}
+						return ""
+					}, "", false)
 					ui.Button("").Label(func() string {
 						if b, _, ok := p.branchAt(stepID); ok && b.name != "" {
 							return locales.PanelCopyBranchAccessible(b.name)
@@ -3411,6 +3528,12 @@ func (a *app) inputKey(k ui.TextKey) bool {
 			return false
 		}
 		a.copyResult()
+	case k.Key == ui.KeyP && k.Mods == ui.Cmd:
+		a.togglePanelPin()
+	case k.Key == ui.KeyS && k.Mods == ui.Cmd:
+		a.toggleSpeakResult()
+	case k.Key == ui.KeyS && k.Mods == (ui.Cmd|ui.Shift):
+		a.toggleSpeakSource()
 	default:
 		return false
 	}
@@ -4022,6 +4145,22 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				if a.island != nil {
 					a.island.onRunDone(gen, finalOut, elapsed)
 				}
+				if autoMode := a.config().EffectiveTTSSettings().AutoSpeak; autoMode != core.TTSAutoOff {
+					srcText := strings.TrimSpace(input.Text)
+					if srcText == "" {
+						srcText = strings.TrimSpace(p.input.Peek())
+					}
+					if core.IsShortAutoSpeakText(srcText) {
+						switch autoMode {
+						case core.TTSAutoSource:
+							a.speakText("source", srcText)
+						case core.TTSAutoResult:
+							if strings.TrimSpace(finalOut) != "" {
+								a.speakText("result", finalOut)
+							}
+						}
+					}
+				}
 			}
 		})
 	}()
@@ -4130,6 +4269,8 @@ func (a *app) escape() {
 		p.focus()
 	case p.busy.Peek() && p.cancel != nil:
 		p.cancel()
+	case a.isSpeaking():
+		a.stopTTS()
 	case ok && sl.Kind == core.SlotKindLibrary && p.template.Peek() != "":
 		a.selectSlot(sl.ID)
 	case p.listShownPeek():
@@ -4141,6 +4282,9 @@ func (a *app) escape() {
 		}
 		a.hide()
 	default:
+		if p.pinned.Peek() {
+			a.setPanelPinned(false)
+		}
 		a.hide()
 	}
 }
