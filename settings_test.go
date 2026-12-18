@@ -1524,7 +1524,7 @@ func TestSettingsPanelSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.config().PanelSlots) != 6 || a.config().PanelSlots[5].FlowID != "builtin.ocr_academic" || a.config().PanelSlots[5].InputSource.Kind != core.InputScreenshot {
+	if len(a.config().PanelSlots) != 6 || a.config().PanelSlots[4].FlowID != "builtin.ocr_academic" || a.config().PanelSlots[4].InputSource.Kind != core.InputScreenshot || a.config().PanelSlots[5].Kind != core.SlotKindLibrary {
 		t.Fatalf("pinned image flow slot = %+v", a.config().PanelSlots)
 	}
 

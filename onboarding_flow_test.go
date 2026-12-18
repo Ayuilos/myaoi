@@ -677,3 +677,85 @@ func TestOnboardingBackgroundLocalizeAutoAppliesWithoutSubscribers(t *testing.T)
 		t.Fatalf("ApplyTag not consumed: %q", rem)
 	}
 }
+
+func TestOnboardingWelcomeThemeJewelDotsPicker(t *testing.T) {
+	h := newHarness(t, defaultConfig(), newSecrets())
+	savedCustom, err := h.a.kernel.SaveCustomTheme(core.CustomTheme{
+		Name: "森林薄雾",
+		Light: core.ThemePalette{
+			Accent: "#2E8B57",
+		},
+		Dark: core.ThemePalette{
+			Accent: "#3CB371",
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveCustomTheme: %v", err)
+	}
+
+	o := newOnboarding(h.a)
+	tt := ui.NewTester(func() { h.a.onboardingView(o) }, onboardWidth, onboardHeight)
+	t.Cleanup(func() { tt.SetLocale(""); tt.Close() })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// Default active theme name appears quietly in the Appearance header.
+	if !tt.HasText(locales.AppearancePresetKakiName()) {
+		t.Fatalf("welcome step missing default theme caption %q in %q", locales.AppearancePresetKakiName(), tt.Texts())
+	}
+
+	// Pick Cerulean jewel dot by accessible label.
+	if err := tt.Click(locales.AppearancePresetCeruleanName()); err != nil {
+		t.Fatalf("click Cerulean dot: %v", err)
+	}
+	tt.Frame()
+	if got := h.a.config().ThemePreset; got != core.ThemePresetCerulean {
+		t.Fatalf("ThemePreset after clicking Cerulean = %q, want %q", got, core.ThemePresetCerulean)
+	}
+	if got := o.activeTheme.Peek().ID; got != core.ThemePresetCerulean {
+		t.Fatalf("activeTheme.ID = %q, want %q", got, core.ThemePresetCerulean)
+	}
+	if !tt.HasText(locales.AppearancePresetCeruleanName()) {
+		t.Fatalf("welcome header missing updated theme caption %q", locales.AppearancePresetCeruleanName())
+	}
+
+	// Pick saved custom user theme dot.
+	if err := tt.Click("森林薄雾"); err != nil {
+		t.Fatalf("click custom theme dot: %v", err)
+	}
+	tt.Frame()
+	if got := h.a.config().ThemePreset; got != savedCustom.ID {
+		t.Fatalf("ThemePreset after clicking custom theme = %q, want %q", got, savedCustom.ID)
+	}
+	if !tt.HasText("森林薄雾") {
+		t.Fatalf("welcome header missing custom theme caption")
+	}
+
+	// Pick Obsidian and Matcha dots.
+	if err := tt.Click(locales.AppearancePresetObsidianName()); err != nil {
+		t.Fatalf("click Obsidian dot: %v", err)
+	}
+	tt.Frame()
+	if got := h.a.config().ThemePreset; got != core.ThemePresetObsidian {
+		t.Fatalf("ThemePreset after clicking Obsidian = %q, want %q", got, core.ThemePresetObsidian)
+	}
+
+	if err := tt.Click(locales.AppearancePresetMatchaName()); err != nil {
+		t.Fatalf("click Matcha dot: %v", err)
+	}
+	tt.Frame()
+	if got := h.a.config().ThemePreset; got != core.ThemePresetMatcha {
+		t.Fatalf("ThemePreset after clicking Matcha = %q, want %q", got, core.ThemePresetMatcha)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("onboarding untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("onboarding static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("onboarding owned writes: %q", w)
+	}
+}

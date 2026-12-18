@@ -360,7 +360,7 @@ func islandStepsEqual(a, b []stepView) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].id != b[i].id || a[i].name != b[i].name || a[i].status != b[i].status ||
+		if a[i].id != b[i].id || a[i].name != b[i].name || a[i].block != b[i].block || a[i].status != b[i].status ||
 			a[i].text != b[i].text || a[i].errText != b[i].errText {
 			return false
 		}
@@ -442,9 +442,16 @@ type dynamicIsland struct {
 	phase         islandPhase
 	kind          islandRunKind
 	hovered       bool
-	runGen        int
-	speakGen      uint64
-	runTitle      string
+	runGen             int
+	speakGen           uint64
+	speakingActive     bool
+	speakPhase         string
+	speakTitle         string
+	speakVoice         string
+	speakText          string
+	speakStartedAt     time.Time
+	suppressDoneForGen int
+	runTitle           string
 	finalText     string
 	startedAt     time.Time
 	lastDeltaAt   time.Time
@@ -482,6 +489,7 @@ type dynamicIsland struct {
 	// Reactive signals read by di.view().
 	showingSig        *ui.Signal[bool]
 	phaseSig          *ui.Signal[islandPhase]
+	speakPhaseSig     *ui.Signal[string]
 	kindSig           *ui.Signal[islandRunKind]
 	layoutSig         *ui.Signal[islandLayout]
 	animSig           *ui.Signal[islandMorphAnim]
@@ -529,6 +537,7 @@ func newDynamicIsland(a *app) *dynamicIsland {
 
 		showingSig:        ui.NewSignal(false),
 		phaseSig:          ui.NewSignal(islandHidden),
+		speakPhaseSig:     ui.NewSignal(""),
 		kindSig:           ui.NewSignal(islandRunText),
 		layoutSig:         ui.NewSignal(islandLayout{}),
 		animSig:           ui.NewSignal(islandMorphAnim{}),
@@ -651,7 +660,7 @@ func (di *dynamicIsland) setPanelVisible(visible bool) {
 	di.panelVisible = visible
 	if visible {
 		if di.phase == islandDone || di.phase == islandError {
-			di.clearToHidden()
+			di.clearOrResumeSpeaking()
 			return
 		}
 		if !di.alwaysShow {
@@ -705,6 +714,10 @@ func (di *dynamicIsland) setCaptureActive(active bool) {
 		return
 	}
 	di.captureActive = false
+	if di.phase == islandHidden && di.speakingActive {
+		di.enterSpeakingPhase()
+		return
+	}
 	if (di.phase == islandDone || di.phase == islandError) && !di.hovered && di.countdownStart.IsZero() {
 		di.resumeCountdown()
 		if di.phase == islandHidden {
@@ -744,57 +757,139 @@ func (di *dynamicIsland) onRunStart(info islandRunInfo) {
 	di.pausedSig.Set(false)
 	di.countdownHintSig.Set("")
 	di.countdownPaintSig.Set(islandCountdownPaint{})
+	di.syncRunningSpeakTag()
 
 	di.scheduleElapsedTick()
 	di.reconcile()
 }
 
-func (di *dynamicIsland) startSpeaking(gen uint64, title, voiceLabel, text string) {
-	if di.closed.Load() {
+func (di *dynamicIsland) syncRunningSpeakTag() {
+	if di.phase != islandRunning || !anySpeakStepRunning(di.stepsSig.Peek()) {
 		return
 	}
-	// An active LLM generation or visible Done/Error result card takes priority
-	// over background speech status so auto-speak never wipes out the 4s card.
-	if di.phase == islandRunning || di.phase == islandDone || di.phase == islandError {
+	if di.speakPhase == ttsPhaseSynthesizing {
+		di.wingTagSig.Set(locales.IslandSynthesizingTag())
+		di.floatingTitleSig.Set(locales.IslandSynthesizingTitle())
 		return
 	}
+	di.wingTagSig.Set(locales.IslandSpeakingTag())
+	di.floatingTitleSig.Set(locales.IslandSpeakingTitle())
+}
+
+func (di *dynamicIsland) enterSpeakingPhase() {
 	di.stopTimers()
-	di.speakGen = gen
 	di.phase = islandSpeaking
 	di.hovered = false
-	di.startedAt = di.now()
-	di.phaseSig.Set(islandSpeaking)
-	di.wingTagSig.Set(locales.IslandSpeakingTag())
-	di.floatingTitleSig.Set(locales.IslandSpeakingTag())
-	if strings.TrimSpace(title) == "" {
-		title = locales.IslandSpeakingTitle()
+	if !di.speakStartedAt.IsZero() {
+		di.startedAt = di.speakStartedAt
+	} else {
+		di.startedAt = di.now()
 	}
-	di.titleSig.Set(title)
-	di.runLabelSig.Set(strings.TrimSpace(voiceLabel))
-	di.snippetSig.Set(islandCollapseSnippet(text, 180))
-	di.elapsedSig.Set("0.0s")
+	di.phaseSig.Set(islandSpeaking)
+	di.speakPhaseSig.Set(di.speakPhase)
+	if di.speakPhase == ttsPhaseSynthesizing {
+		di.wingTagSig.Set(locales.IslandSynthesizingTag())
+		di.floatingTitleSig.Set(locales.IslandSynthesizingTitle())
+		di.titleSig.Set(locales.IslandSynthesizingTitle())
+	} else {
+		di.wingTagSig.Set(locales.IslandSpeakingTag())
+		di.floatingTitleSig.Set(locales.IslandSpeakingTag())
+		title := strings.TrimSpace(di.speakTitle)
+		if title == "" {
+			title = locales.IslandSpeakingTitle()
+		}
+		di.titleSig.Set(title)
+	}
+	di.runLabelSig.Set(di.speakVoice)
+	di.snippetSig.Set(islandCollapseSnippet(di.speakText, 180))
+	elapsed := max(0, di.now().Sub(di.startedAt))
+	di.elapsedSig.Set(fmt.Sprintf("%.1fs", elapsed.Seconds()))
+	di.pausedSig.Set(false)
 	di.countdownHintSig.Set("")
 	di.countdownPaintSig.Set(islandCountdownPaint{})
 	di.scheduleElapsedTick()
 	di.reconcile()
 }
 
+func (di *dynamicIsland) clearOrResumeSpeaking() {
+	if !di.closed.Load() && di.speakingActive {
+		di.stopConflictPoll()
+		di.enterSpeakingPhase()
+		return
+	}
+	di.clearToHidden()
+}
+
+func (di *dynamicIsland) startSpeaking(gen uint64, title, voiceLabel, text, phase string) {
+	if di.closed.Load() {
+		return
+	}
+	if phase == "" {
+		phase = ttsPhasePlaying
+	}
+	di.speakingActive = true
+	di.speakGen = gen
+	di.speakPhase = phase
+	di.speakTitle = strings.TrimSpace(title)
+	di.speakVoice = strings.TrimSpace(voiceLabel)
+	di.speakText = text
+	di.speakStartedAt = di.now()
+	di.speakPhaseSig.Set(phase)
+
+	if di.phase == islandRunning {
+		di.syncRunningSpeakTag()
+		di.reconcile()
+		return
+	}
+	// Visible Done/Error result card takes priority while counting down; once it
+	// clears, clearOrResumeSpeaking hands back to islandSpeaking automatically.
+	if di.phase == islandDone || di.phase == islandError {
+		return
+	}
+	di.enterSpeakingPhase()
+}
+
+func (di *dynamicIsland) updateSpeakingPhase(gen uint64, phase string) {
+	if di.closed.Load() || !di.speakingActive || (gen != 0 && di.speakGen != gen) {
+		return
+	}
+	di.speakPhase = phase
+	di.speakPhaseSig.Set(phase)
+	switch di.phase {
+	case islandSpeaking:
+		if phase == ttsPhaseSynthesizing {
+			di.wingTagSig.Set(locales.IslandSynthesizingTag())
+			di.floatingTitleSig.Set(locales.IslandSynthesizingTitle())
+			di.titleSig.Set(locales.IslandSynthesizingTitle())
+		} else {
+			di.wingTagSig.Set(locales.IslandSpeakingTag())
+			di.floatingTitleSig.Set(locales.IslandSpeakingTag())
+			title := strings.TrimSpace(di.speakTitle)
+			if title == "" {
+				title = locales.IslandSpeakingTitle()
+			}
+			di.titleSig.Set(title)
+		}
+	case islandRunning:
+		di.syncRunningSpeakTag()
+	}
+}
+
 func (di *dynamicIsland) finishSpeaking(gen uint64) {
-	if di.closed.Load() || di.phase != islandSpeaking || (gen != 0 && di.speakGen != gen) {
+	if di.closed.Load() || (gen != 0 && di.speakGen != gen) {
 		return
 	}
 	di.stopSpeaking()
 }
 
 func (di *dynamicIsland) stopSpeaking() {
+	di.speakingActive = false
+	di.speakPhase = ""
+	di.speakPhaseSig.Set("")
 	if di.closed.Load() || di.phase != islandSpeaking {
 		return
 	}
-	di.stopTimers()
-	di.phase = islandHidden
-	di.hovered = false
-	di.phaseSig.Set(islandHidden)
-	di.reconcile()
+	di.clearToHidden()
 }
 
 func (di *dynamicIsland) onRunProgress(info islandRunInfo) {
@@ -820,6 +915,7 @@ func (di *dynamicIsland) onRunProgress(info islandRunInfo) {
 	}
 	di.stepsSig.Set(append([]stepView(nil), info.Steps...))
 	di.branchesSig.Set(append([]stepView(nil), info.Branches...))
+	di.syncRunningSpeakTag()
 	if prevParallel != (info.Kind == islandRunParallel) && di.windowVisible && di.hovered {
 		di.reconcile()
 	}
@@ -846,7 +942,7 @@ func (di *dynamicIsland) onRunStopped(gen int) {
 	if gen != di.runGen {
 		return
 	}
-	di.clearToHidden()
+	di.clearOrResumeSpeaking()
 }
 
 func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Duration) {
@@ -857,8 +953,13 @@ func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Durat
 		return
 	}
 	di.stopElapsedTimer()
+	if gen == di.suppressDoneForGen {
+		di.suppressDoneForGen = 0
+		di.clearOrResumeSpeaking()
+		return
+	}
 	if di.panelVisible || !di.supported || di.mode == core.DynamicIslandModeOff {
-		di.clearToHidden()
+		di.clearOrResumeSpeaking()
 		return
 	}
 	di.phase = islandDone
@@ -886,7 +987,7 @@ func (di *dynamicIsland) onRunError(gen int, errText string, elapsed time.Durati
 	}
 	di.stopElapsedTimer()
 	if di.panelVisible || !di.supported || di.mode == core.DynamicIslandModeOff {
-		di.clearToHidden()
+		di.clearOrResumeSpeaking()
 		return
 	}
 	di.phase = islandError
@@ -1013,7 +1114,7 @@ func (di *dynamicIsland) resumeCountdown() {
 	}
 	di.pausedSig.Set(false)
 	if di.countdownRemain <= 0 {
-		di.clearToHidden()
+		di.clearOrResumeSpeaking()
 		return
 	}
 	di.countdownStart = di.now()
@@ -1050,7 +1151,7 @@ func (di *dynamicIsland) armCountdownTimers(rem time.Duration, isError bool) {
 			if di.runGen != gen || di.phase != phase || di.hovered {
 				return
 			}
-			di.clearToHidden()
+			di.clearOrResumeSpeaking()
 		})
 	})
 	var scheduleHint func()
@@ -1140,7 +1241,7 @@ func (di *dynamicIsland) stopCopiedTimer() {
 
 func (di *dynamicIsland) openPanel() {
 	if di.phase == islandDone || di.phase == islandError {
-		di.clearToHidden()
+		di.clearOrResumeSpeaking()
 	} else {
 		di.stopHoverLeaveTimer()
 		di.hovered = false
@@ -1153,6 +1254,12 @@ func (di *dynamicIsland) openPanel() {
 
 func (di *dynamicIsland) stopRun() {
 	if di.a != nil {
+		if di.a.isRunningFinalSpeakOnly() {
+			di.suppressDoneForGen = di.runGen
+			di.a.stopTTS()
+			di.clearToHidden()
+			return
+		}
 		di.a.stop()
 	}
 	di.clearToHidden()
@@ -1186,7 +1293,7 @@ func (di *dynamicIsland) copyDone() {
 }
 
 func (di *dynamicIsland) dismiss() {
-	di.clearToHidden()
+	di.clearOrResumeSpeaking()
 }
 
 func (di *dynamicIsland) close() {
@@ -2141,7 +2248,15 @@ func (di *dynamicIsland) expandedRunningView() {
 										case "done":
 											suffix = " ✓"
 										case "running":
-											suffix = " ↻"
+											if cur.block == "speak" {
+												if di.speakPhaseSig.Get() == ttsPhaseSynthesizing {
+													suffix = locales.PanelStepSynthesizingSuffix()
+												} else {
+													suffix = locales.PanelStepSpeakingSuffix()
+												}
+											} else {
+												suffix = " ↻"
+											}
 										case "error":
 											suffix = " !"
 										case "skipped":
@@ -2266,7 +2381,12 @@ func (di *dynamicIsland) expandedRunningView() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					ui.Button(locales.IslandBtnOpenPanel).Style(islandPrimaryBtn).OnClick(di.openPanel)
-					ui.Button(locales.IslandBtnStop).Style(islandGhostBtn).OnClick(di.stopRun)
+					ui.Button(func() string {
+						if onlySpeakStepsRunning(di.stepsSig.Get()) {
+							return locales.IslandStopSpeak()
+						}
+						return locales.IslandBtnStop()
+					}).Style(islandGhostBtn).OnClick(di.stopRun)
 				})
 				ui.Text(locales.IslandHintHoverPause).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
 			})

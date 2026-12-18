@@ -38,13 +38,17 @@ var (
 
 // TTSSettings is the normalized speech readout configuration stored in Config.
 type TTSSettings struct {
-	Engine    string  `json:"engine"`              // "system" | "ai"
-	Provider  string  `json:"provider,omitempty"`  // provider ID for AI TTS
-	Model     string  `json:"model,omitempty"`     // e.g. "gpt-4o-mini-tts", "qwen3-tts-flash"
-	Voice     string  `json:"voice,omitempty"`     // "" (auto) or explicit voice name/ID
-	Rate      float64 `json:"rate"`                // 0.5..2.0 (default 1.0)
-	AutoSpeak string  `json:"autoSpeak,omitempty"` // "off" | "source" | "result"
+	Engine        string  `json:"engine"`                  // "system" | "ai"
+	Provider      string  `json:"provider,omitempty"`      // provider ID for AI TTS
+	Model         string  `json:"model,omitempty"`         // e.g. "gpt-4o-mini-tts", "qwen3-tts-flash"
+	Voice         string  `json:"voice,omitempty"`         // "" (auto) or explicit voice name/ID
+	Rate          float64 `json:"rate"`                    // 0.5..2.0 (default 1.0)
+	AutoSpeak     string  `json:"autoSpeak,omitempty"`     // "off" | "source" | "result"
+	CacheDisabled bool    `json:"cacheDisabled,omitempty"` // true disables local hashed audio cache
 }
+
+// CacheEnabled reports whether synthesized AI speech audio is cached locally.
+func (s TTSSettings) CacheEnabled() bool { return !s.CacheDisabled }
 
 func NormalizeTTSEngine(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -81,13 +85,24 @@ func NormalizeTTSAutoSpeak(raw string) string {
 
 func (c Config) EffectiveTTSSettings() TTSSettings {
 	return TTSSettings{
-		Engine:    NormalizeTTSEngine(c.TTSEngine),
-		Provider:  strings.TrimSpace(c.TTSProvider),
-		Model:     strings.TrimSpace(c.TTSModel),
-		Voice:     strings.TrimSpace(c.TTSVoice),
-		Rate:      NormalizeTTSRate(c.TTSRate),
-		AutoSpeak: NormalizeTTSAutoSpeak(c.TTSAutoSpeak),
+		Engine:        NormalizeTTSEngine(c.TTSEngine),
+		Provider:      strings.TrimSpace(c.TTSProvider),
+		Model:         strings.TrimSpace(c.TTSModel),
+		Voice:         strings.TrimSpace(c.TTSVoice),
+		Rate:          NormalizeTTSRate(c.TTSRate),
+		AutoSpeak:     NormalizeTTSAutoSpeak(c.TTSAutoSpeak),
+		CacheDisabled: c.TTSCacheDisabled,
 	}
+}
+
+func defaultAITTSModelForProvider(p Provider) string {
+	if isQwenDashScopeTTS(p) {
+		return "qwen3-tts-flash"
+	}
+	if isOpenRouterTTS(p) {
+		return "fish-audio/s3-pro"
+	}
+	return "gpt-4o-mini-tts"
 }
 
 // TTSModelInfo describes one speech synthesis model and its supported parameters.
@@ -253,9 +268,20 @@ func (c *Core) cachedTTSModelInfo(baseURL, model string) (TTSModelInfo, bool) {
 // capabilities for subsequent SynthesizeSpeech calls.
 func (c *Core) ListTTSModels(ctx context.Context, providerID string) ([]TTSModelInfo, error) {
 	cfg := c.store.Snapshot().Config
-	p, ok := cfg.Provider(strings.TrimSpace(providerID))
-	if !ok {
-		return nil, ErrNoProvider
+	var (
+		p  Provider
+		ok bool
+	)
+	if pid := strings.TrimSpace(providerID); pid != "" {
+		p, ok = cfg.ProviderExact(pid)
+		if !ok {
+			return nil, ErrProviderNotFound
+		}
+	} else {
+		p, ok = cfg.Provider("")
+		if !ok {
+			return nil, ErrNoProvider
+		}
 	}
 	if !ProviderSupportsAITTS(p) {
 		return nil, ErrProviderNoTTS
@@ -358,6 +384,10 @@ func wrapPCM16LEToWAV(pcm []byte, sampleRate int) []byte {
 	}
 	if len(pcm)%2 == 1 {
 		pcm = pcm[:len(pcm)-1]
+	}
+	const maxPCM = math.MaxUint32 - 36
+	if uint64(len(pcm)) > maxPCM {
+		pcm = pcm[:maxPCM&^1]
 	}
 	const (
 		numChannels   = 1
@@ -467,11 +497,13 @@ type SynthesizeResult struct {
 	ProviderID string
 	Model      string
 	Voice      string
+	Cached     bool
 }
 
 // SpeakBlockRequest is handed to core.Options.Speak when a pipeline executes a
 // TrustSafe "speak" block.
 type SpeakBlockRequest struct {
+	StepID     string
 	Text       string
 	Engine     string
 	ProviderID string
@@ -544,15 +576,27 @@ func (c *Core) SynthesizeSpeech(ctx context.Context, req SynthesizeRequest) (Syn
 	ttsCfg := cfg.EffectiveTTSSettings()
 
 	provID := strings.TrimSpace(req.ProviderID)
+	explicitProv := provID != ""
 	if provID == "" {
 		provID = ttsCfg.Provider
 	}
 	if provID == "" {
 		provID = cfg.TextProvider
 	}
-	p, ok := cfg.Provider(provID)
-	if !ok {
-		return SynthesizeResult{}, ErrNoProvider
+	var (
+		p  Provider
+		ok bool
+	)
+	if explicitProv {
+		p, ok = cfg.ProviderExact(provID)
+		if !ok {
+			return SynthesizeResult{}, ErrProviderNotFound
+		}
+	} else {
+		p, ok = cfg.Provider(provID)
+		if !ok {
+			return SynthesizeResult{}, ErrNoProvider
+		}
 	}
 	if !ProviderSupportsAITTS(p) {
 		return SynthesizeResult{}, ErrProviderNoTTS
@@ -583,30 +627,102 @@ func (c *Core) SynthesizeSpeech(ctx context.Context, req SynthesizeRequest) (Syn
 		format = "mp3"
 	}
 
-	if isQwenDashScopeTTS(p) {
+	var (
+		effectiveModel  string
+		effectiveVoice  string
+		serverSpeedKey  string
+		cacheReqFormat  string
+		synthesizeFn    func() (SynthesizeResult, error)
+	)
+	switch {
+	case isQwenDashScopeTTS(p):
 		if model == "" {
-			model = "qwen3-tts-flash"
+			model = defaultAITTSModelForProvider(p)
 		}
 		if voice == "" {
 			voice = "Cherry"
 		}
-		return c.synthesizeQwenTTS(ctx, p, chatReq.APIKey, model, voice, text)
-	}
-
-	if isOpenRouterTTS(p) {
-		if model == "" {
-			model = "fish-audio/s3-pro"
+		effectiveModel, effectiveVoice, serverSpeedKey, cacheReqFormat = model, voice, "1.000", format
+		synthesizeFn = func() (SynthesizeResult, error) {
+			return c.synthesizeQwenTTS(ctx, p, chatReq.APIKey, model, voice, text)
 		}
-		return c.synthesizeOpenRouterTTS(ctx, p, chatReq, model, voice, rate, format, text)
+	case isOpenRouterTTS(p):
+		if model == "" {
+			model = defaultAITTSModelForProvider(p)
+		}
+		spec, hasSpec := c.cachedTTSModelInfo(p.BaseURL, model)
+		if !hasSpec {
+			spec = inferOpenRouterTTSSpec(model)
+		}
+		reqFormat := pickOpenRouterAudioFormat(format, spec.Formats)
+		reqVoice := strings.TrimSpace(voice)
+		if spec.VoiceExcluded {
+			reqVoice = ""
+		} else if len(spec.Voices) > 0 && (reqVoice == "" || !slices.Contains(spec.Voices, reqVoice)) {
+			reqVoice = spec.Voices[0]
+		}
+		speedKey := "1.000"
+		if spec.SupportsSpeed && math.Abs(rate-1.0) > 1e-6 {
+			speedKey = strconv.FormatFloat(rate, 'f', 3, 64)
+		}
+		effectiveModel, effectiveVoice, serverSpeedKey, cacheReqFormat = model, reqVoice, speedKey, reqFormat
+		synthesizeFn = func() (SynthesizeResult, error) {
+			return c.synthesizeOpenRouterTTS(ctx, p, chatReq, model, voice, rate, format, text)
+		}
+	default:
+		if model == "" {
+			model = defaultAITTSModelForProvider(p)
+		}
+		if voice == "" {
+			voice = "nova"
+		}
+		speedKey := "1.000"
+		if math.Abs(rate-1.0) > 1e-6 {
+			speedKey = strconv.FormatFloat(rate, 'f', 3, 64)
+		}
+		effectiveModel, effectiveVoice, serverSpeedKey, cacheReqFormat = model, voice, speedKey, format
+		synthesizeFn = func() (SynthesizeResult, error) {
+			return c.synthesizeOpenAITTS(ctx, p, chatReq, model, voice, rate, format, text)
+		}
 	}
 
-	if model == "" {
-		model = "gpt-4o-mini-tts"
+	cacheEnabled := ttsCfg.CacheEnabled() && c.ttsCache != nil
+	cacheKey := ""
+	if cacheEnabled {
+		cacheKey = ttsAudioCacheKey(
+			p.Kind,
+			strings.TrimRight(strings.TrimSpace(p.BaseURL), "/"),
+			effectiveModel,
+			effectiveVoice,
+			serverSpeedKey,
+			cacheReqFormat,
+			text,
+		)
+		if audio, cachedFmt, ok := c.ttsCache.Get(cacheKey); ok {
+			mime := "audio/mpeg"
+			if cachedFmt == "wav" {
+				mime = "audio/wav"
+			}
+			return SynthesizeResult{
+				Audio:      audio,
+				Format:     cachedFmt,
+				MIME:       mime,
+				ProviderID: p.ID,
+				Model:      effectiveModel,
+				Voice:      effectiveVoice,
+				Cached:     true,
+			}, nil
+		}
 	}
-	if voice == "" {
-		voice = "nova"
+
+	res, err := synthesizeFn()
+	if err != nil {
+		return SynthesizeResult{}, err
 	}
-	return c.synthesizeOpenAITTS(ctx, p, chatReq, model, voice, rate, format, text)
+	if cacheEnabled && len(res.Audio) > 0 {
+		c.ttsCache.Put(cacheKey, res.Format, res.Audio)
+	}
+	return res, nil
 }
 
 func pickOpenRouterAudioFormat(want string, supported []string) string {
@@ -686,15 +802,21 @@ func (c *Core) synthesizeOpenRouterTTS(ctx context.Context, p Provider, chatReq 
 	if resp.StatusCode != http.StatusOK {
 		return SynthesizeResult{}, httpError(resp)
 	}
-	audio, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	audio, err := io.ReadAll(io.LimitReader(resp.Body, (32<<20)+1))
 	if err != nil {
 		return SynthesizeResult{}, err
+	}
+	if len(audio) > 32<<20 {
+		return SynthesizeResult{}, errors.New("TTS 音频响应超过 32 MiB 上限")
 	}
 	if len(audio) == 0 {
 		return SynthesizeResult{}, errors.New("TTS 服务未返回音频数据")
 	}
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
 	if (reqFormat == "pcm" || strings.Contains(ct, "pcm") || strings.Contains(ct, "l16")) && !isRawAudioContainer(audio) {
+		if len(audio) < 2 {
+			return SynthesizeResult{}, errors.New("TTS 服务返回的 PCM 音频数据不完整")
+		}
 		audio = wrapPCM16LEToWAV(audio, 24000)
 		return SynthesizeResult{
 			Audio:      audio,
@@ -878,6 +1000,7 @@ func handleSpeakBlock(ctx context.Context, in BlockInput) (string, error) {
 			}
 		}
 		if err := in.Speak(ctx, SpeakBlockRequest{
+			StepID:     in.StepID,
 			Text:       in.Text,
 			Engine:     strings.TrimSpace(stringParam(in.Params, "engine")),
 			ProviderID: in.ProviderID,

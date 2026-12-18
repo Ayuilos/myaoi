@@ -39,6 +39,7 @@ type BlockSpec struct {
 // already bound to the step's provider; EmitDelta is nil for non-streaming
 // blocks.
 type BlockInput struct {
+	StepID             string
 	Text               string
 	Image              []byte
 	InputText          string

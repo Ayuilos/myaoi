@@ -869,3 +869,114 @@ func TestFlowOCREmptyTextStopsPipeline(t *testing.T) {
 		t.Errorf("downstream LLM called %d times on empty OCR", llmCalls)
 	}
 }
+
+func TestAllFlowsOrderingMoveFlowAndInsertPinnedSlot(t *testing.T) {
+	f1 := validPromptFlow()
+	f1.ID = "custom.one"
+	f1.Name = "翻译并朗读"
+	f2 := validPromptFlow()
+	f2.ID = "custom.two"
+	f2.Name = "润色摘要"
+	legacy := Template{ID: "custom.legacy_tpl", Name: "旧版模板", Prompt: "Summarize:\n{{text}}"}
+
+	got := AllFlows([]Flow{f1, f2}, []Template{legacy})
+	wantIDs := []string{
+		"custom.one",
+		"custom.two",
+		"custom.legacy_tpl",
+		"builtin.parallel_summary",
+		"builtin.dual_rewrite",
+		"builtin.academic",
+		"builtin.email",
+		"builtin.points",
+		"builtin.ocr_translate",
+		"builtin.ocr_academic",
+		"builtin.translate",
+		"builtin.rewrite",
+	}
+	gotIDs := make([]string, len(got))
+	for i, f := range got {
+		gotIDs[i] = f.ID
+	}
+	if !slices.Equal(gotIDs, wantIDs) {
+		t.Fatalf("AllFlows order =\n  %v\nwant:\n  %v", gotIDs, wantIDs)
+	}
+
+	// Verify MoveFlow swaps custom flows, clamps at boundaries, rejects built-ins/missing,
+	// persists across reload, and interoperates with legacy templates.
+	dir := t.TempDir()
+	sec := newMemorySecrets()
+	c, err := OpenDataDir(dir, sec, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveFlow(f1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveFlow(f2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveTemplate(legacy); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := c.MoveFlow("builtin.parallel_summary", -1); !errors.Is(err, errBuiltinFlow) {
+		t.Fatalf("MoveFlow builtin err = %v, want errBuiltinFlow", err)
+	}
+	if err := c.MoveFlow("builtin.academic", 1); !errors.Is(err, errBuiltinFlow) {
+		t.Fatalf("MoveFlow builtin template err = %v, want errBuiltinFlow", err)
+	}
+	if err := c.MoveFlow("custom.nonexistent", 1); !errors.Is(err, ErrFlowNotFound) {
+		t.Fatalf("MoveFlow missing err = %v, want ErrFlowNotFound", err)
+	}
+
+	// Boundary no-op at top/bottom.
+	if err := c.MoveFlow("custom.one", -1); err != nil {
+		t.Fatalf("boundary move up: %v", err)
+	}
+	if err := c.MoveFlow("custom.legacy_tpl", 1); err != nil {
+		t.Fatalf("boundary move down: %v", err)
+	}
+
+	// Swap custom.one down -> custom.two, custom.one, custom.legacy_tpl.
+	if err := c.MoveFlow("custom.one", 1); err != nil {
+		t.Fatalf("move down custom.one: %v", err)
+	}
+	snap := c.Snapshot()
+	if snap.Flows[0].ID != "custom.two" || snap.Flows[1].ID != "custom.one" || snap.Flows[2].ID != "custom.legacy_tpl" {
+		t.Fatalf("after swap flows[0..2] = %q, %q, %q", snap.Flows[0].ID, snap.Flows[1].ID, snap.Flows[2].ID)
+	}
+
+	// Move legacy template across boundary above custom.one -> promotes seamlessly.
+	if err := c.MoveFlow("custom.legacy_tpl", -1); err != nil {
+		t.Fatalf("move legacy template up: %v", err)
+	}
+	snap = c.Snapshot()
+	if snap.Flows[0].ID != "custom.two" || snap.Flows[1].ID != "custom.legacy_tpl" || snap.Flows[2].ID != "custom.one" {
+		t.Fatalf("after cross-boundary move flows[0..2] = %q, %q, %q", snap.Flows[0].ID, snap.Flows[1].ID, snap.Flows[2].ID)
+	}
+
+	// Reload from disk and confirm order persisted.
+	reloaded, err := OpenDataDir(dir, sec, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rFlows := reloaded.Snapshot().Flows
+	if rFlows[0].ID != "custom.two" || rFlows[1].ID != "custom.legacy_tpl" || rFlows[2].ID != "custom.one" {
+		t.Fatalf("reloaded flows[0..2] = %q, %q, %q", rFlows[0].ID, rFlows[1].ID, rFlows[2].ID)
+	}
+
+	// Verify InsertPinnedPanelSlot inserts before SlotKindLibrary and appends when absent.
+	pinned := PanelSlot{ID: "slot.custom_1", Kind: SlotKindFlow, FlowID: "custom.one", InputSource: SlotInputSource{Kind: InputShared}}
+	withLib, idx := InsertPinnedPanelSlot(DefaultPanelSlots(), pinned)
+	if idx != 3 || len(withLib) != 5 || withLib[3].FlowID != "custom.one" || withLib[4].Kind != SlotKindLibrary {
+		t.Fatalf("InsertPinnedPanelSlot(with library) idx=%d slots=%+v", idx, withLib)
+	}
+	noLibSlots := []PanelSlot{
+		{ID: "slot.translate", Kind: SlotKindFlow, FlowID: "builtin.translate", InputSource: SlotInputSource{Kind: InputShared}},
+	}
+	withoutLib, idx2 := InsertPinnedPanelSlot(noLibSlots, pinned)
+	if idx2 != 1 || len(withoutLib) != 2 || withoutLib[1].FlowID != "custom.one" {
+		t.Fatalf("InsertPinnedPanelSlot(without library) idx=%d slots=%+v", idx2, withoutLib)
+	}
+}

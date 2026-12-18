@@ -143,12 +143,25 @@ func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
 			return Provider{}, false
 		}
 		if step.Provider != "" {
-			return cfg.ProviderExact(step.Provider)
+			p, ok := cfg.ProviderExact(step.Provider)
+			if !ok {
+				return Provider{}, false
+			}
+			if p.ID == cfg.TTSProvider && strings.TrimSpace(cfg.TTSModel) != "" {
+				p.Model = strings.TrimSpace(cfg.TTSModel)
+			} else {
+				p.Model = defaultAITTSModelForProvider(p)
+			}
+			return p, true
 		}
-		if cfg.TTSProvider != "" {
-			return cfg.Provider(cfg.TTSProvider)
+		p, ok := cfg.SceneProvider("tts")
+		if !ok {
+			return Provider{}, false
 		}
-		return cfg.SceneProvider("text")
+		if strings.TrimSpace(cfg.TTSModel) == "" {
+			p.Model = defaultAITTSModelForProvider(p)
+		}
+		return p, true
 	}
 	if step.Provider != "" {
 		return cfg.ProviderExact(step.Provider)
@@ -167,6 +180,7 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 		}
 	}
 	return BlockInput{
+		StepID:             step.ID,
 		Text:               currentText,
 		Image:              input.Image,
 		InputText:          input.Text,
@@ -387,6 +401,11 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 					hs.ProviderName = systemOCRName()
 					hs.Model = "system-ocr"
 				}
+				if step.Block == "speak" && !stepHasProv[i] {
+					hs.ProviderID = ""
+					hs.ProviderName = "System TTS"
+					hs.Model = "system-tts"
+				}
 				results[i] = res
 				stageHist[i] = hs
 				if res.Err != nil {
@@ -493,16 +512,33 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 	}
 
 	var provID, provName, model string
+	// Priority 1: last non-skipped text/vision LLM step (exclude pass-through
+	// audio readout or local utility blocks so translate -> speak attributes the
+	// translation model as the primary entry model).
 	for i := len(steps) - 1; i >= 0; i-- {
-		if steps[i].Status != "skipped" && steps[i].Model != "" && steps[i].Model != "system-ocr" {
-			provID, provName, model = steps[i].ProviderID, steps[i].ProviderName, steps[i].Model
+		st := steps[i]
+		if st.Status != "skipped" && st.Block != "speak" && st.Block != "transform" && st.Block != "http" && st.Block != "command" &&
+			st.Model != "" && st.Model != "system-ocr" && st.Model != "system-tts" {
+			provID, provName, model = st.ProviderID, st.ProviderName, st.Model
 			break
 		}
 	}
+	// Priority 2: standalone AI speak step when no LLM step ran.
 	if model == "" {
 		for i := len(steps) - 1; i >= 0; i-- {
-			if steps[i].Status != "skipped" && steps[i].Model != "" {
-				provID, provName, model = steps[i].ProviderID, steps[i].ProviderName, steps[i].Model
+			st := steps[i]
+			if st.Status != "skipped" && st.Model != "" && st.Model != "system-ocr" && st.Model != "system-tts" {
+				provID, provName, model = st.ProviderID, st.ProviderName, st.Model
+				break
+			}
+		}
+	}
+	// Priority 3: offline system OCR / system TTS fallback.
+	if model == "" {
+		for i := len(steps) - 1; i >= 0; i-- {
+			st := steps[i]
+			if st.Status != "skipped" && st.Model != "" {
+				provID, provName, model = st.ProviderID, st.ProviderName, st.Model
 				break
 			}
 		}

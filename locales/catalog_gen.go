@@ -5538,6 +5538,54 @@ func (msgs Messages) FlowsEditLabel(name string) string {
 	return Catalog.Format(msgs.locale, "flowsEditLabel", map[string]any{"name": name})
 }
 
+// FlowsSectionCustom says "My Pipelines"
+// in the language the app shows.
+func FlowsSectionCustom() string {
+	return Catalog.Say("flowsSectionCustom", nil)
+}
+
+// FlowsSectionCustom says "My Pipelines"
+// in the language of msgs.
+func (msgs Messages) FlowsSectionCustom() string {
+	return Catalog.Format(msgs.locale, "flowsSectionCustom", nil)
+}
+
+// FlowsSectionBuiltin says "Built-in Pipelines"
+// in the language the app shows.
+func FlowsSectionBuiltin() string {
+	return Catalog.Say("flowsSectionBuiltin", nil)
+}
+
+// FlowsSectionBuiltin says "Built-in Pipelines"
+// in the language of msgs.
+func (msgs Messages) FlowsSectionBuiltin() string {
+	return Catalog.Format(msgs.locale, "flowsSectionBuiltin", nil)
+}
+
+// FlowsMoveUpLabel says "Move {name} Up"
+// in the language the app shows.
+func FlowsMoveUpLabel(name string) string {
+	return Catalog.Say("flowsMoveUpLabel", map[string]any{"name": name})
+}
+
+// FlowsMoveUpLabel says "Move {name} Up"
+// in the language of msgs.
+func (msgs Messages) FlowsMoveUpLabel(name string) string {
+	return Catalog.Format(msgs.locale, "flowsMoveUpLabel", map[string]any{"name": name})
+}
+
+// FlowsMoveDownLabel says "Move {name} Down"
+// in the language the app shows.
+func FlowsMoveDownLabel(name string) string {
+	return Catalog.Say("flowsMoveDownLabel", map[string]any{"name": name})
+}
+
+// FlowsMoveDownLabel says "Move {name} Down"
+// in the language of msgs.
+func (msgs Messages) FlowsMoveDownLabel(name string) string {
+	return Catalog.Format(msgs.locale, "flowsMoveDownLabel", map[string]any{"name": name})
+}
+
 // FlowsBackToList says "← Back to List"
 // in the language the app shows.
 func FlowsBackToList() string {
@@ -13662,6 +13710,66 @@ func (msgs Messages) PanelSpeaking() string {
 	return Catalog.Format(msgs.locale, "panelSpeaking", nil)
 }
 
+// PanelSynthesizingSpeech says "Synthesizing…"
+// in the language the app shows.
+func PanelSynthesizingSpeech() string {
+	return Catalog.Say("panelSynthesizingSpeech", nil)
+}
+
+// PanelSynthesizingSpeech says "Synthesizing…"
+// in the language of msgs.
+func (msgs Messages) PanelSynthesizingSpeech() string {
+	return Catalog.Format(msgs.locale, "panelSynthesizingSpeech", nil)
+}
+
+// PanelStatusSynthesizingSpeech says "Synthesizing speech…"
+// in the language the app shows.
+func PanelStatusSynthesizingSpeech() string {
+	return Catalog.Say("panelStatusSynthesizingSpeech", nil)
+}
+
+// PanelStatusSynthesizingSpeech says "Synthesizing speech…"
+// in the language of msgs.
+func (msgs Messages) PanelStatusSynthesizingSpeech() string {
+	return Catalog.Format(msgs.locale, "panelStatusSynthesizingSpeech", nil)
+}
+
+// PanelStatusSpeaking says "Speaking…"
+// in the language the app shows.
+func PanelStatusSpeaking() string {
+	return Catalog.Say("panelStatusSpeaking", nil)
+}
+
+// PanelStatusSpeaking says "Speaking…"
+// in the language of msgs.
+func (msgs Messages) PanelStatusSpeaking() string {
+	return Catalog.Format(msgs.locale, "panelStatusSpeaking", nil)
+}
+
+// PanelStepSynthesizingSuffix says " · Synthesizing…"
+// in the language the app shows.
+func PanelStepSynthesizingSuffix() string {
+	return Catalog.Say("panelStepSynthesizingSuffix", nil)
+}
+
+// PanelStepSynthesizingSuffix says " · Synthesizing…"
+// in the language of msgs.
+func (msgs Messages) PanelStepSynthesizingSuffix() string {
+	return Catalog.Format(msgs.locale, "panelStepSynthesizingSuffix", nil)
+}
+
+// PanelStepSpeakingSuffix says " · Speaking…"
+// in the language the app shows.
+func PanelStepSpeakingSuffix() string {
+	return Catalog.Say("panelStepSpeakingSuffix", nil)
+}
+
+// PanelStepSpeakingSuffix says " · Speaking…"
+// in the language of msgs.
+func (msgs Messages) PanelStepSpeakingSuffix() string {
+	return Catalog.Format(msgs.locale, "panelStepSpeakingSuffix", nil)
+}
+
 // IslandSpeakingTag says "Speaking"
 // in the language the app shows.
 func IslandSpeakingTag() string {
@@ -13684,6 +13792,30 @@ func IslandSpeakingTitle() string {
 // in the language of msgs.
 func (msgs Messages) IslandSpeakingTitle() string {
 	return Catalog.Format(msgs.locale, "islandSpeakingTitle", nil)
+}
+
+// IslandSynthesizingTag says "Synth"
+// in the language the app shows.
+func IslandSynthesizingTag() string {
+	return Catalog.Say("islandSynthesizingTag", nil)
+}
+
+// IslandSynthesizingTag says "Synth"
+// in the language of msgs.
+func (msgs Messages) IslandSynthesizingTag() string {
+	return Catalog.Format(msgs.locale, "islandSynthesizingTag", nil)
+}
+
+// IslandSynthesizingTitle says "Synthesizing speech"
+// in the language the app shows.
+func IslandSynthesizingTitle() string {
+	return Catalog.Say("islandSynthesizingTitle", nil)
+}
+
+// IslandSynthesizingTitle says "Synthesizing speech"
+// in the language of msgs.
+func (msgs Messages) IslandSynthesizingTitle() string {
+	return Catalog.Format(msgs.locale, "islandSynthesizingTitle", nil)
 }
 
 // IslandStopSpeak says "Stop"
@@ -13876,6 +14008,54 @@ func TtsAutoResult() string {
 // in the language of msgs.
 func (msgs Messages) TtsAutoResult() string {
 	return Catalog.Format(msgs.locale, "ttsAutoResult", nil)
+}
+
+// TtsCacheAudioLabel says "Cache AI synthesized speech locally"
+// in the language the app shows.
+func TtsCacheAudioLabel() string {
+	return Catalog.Say("ttsCacheAudioLabel", nil)
+}
+
+// TtsCacheAudioLabel says "Cache AI synthesized speech locally"
+// in the language of msgs.
+func (msgs Messages) TtsCacheAudioLabel() string {
+	return Catalog.Format(msgs.locale, "ttsCacheAudioLabel", nil)
+}
+
+// TtsCacheAudioNote says "Caches synthesized audio locally under hashed filenames (up to 100 MB) for instant replay without repeat API cost. Wh…"
+// in the language the app shows.
+func TtsCacheAudioNote() string {
+	return Catalog.Say("ttsCacheAudioNote", nil)
+}
+
+// TtsCacheAudioNote says "Caches synthesized audio locally under hashed filenames (up to 100 MB) for instant replay without repeat API cost. Wh…"
+// in the language of msgs.
+func (msgs Messages) TtsCacheAudioNote() string {
+	return Catalog.Format(msgs.locale, "ttsCacheAudioNote", nil)
+}
+
+// TtsCacheClearBtn says "Clear Audio Cache"
+// in the language the app shows.
+func TtsCacheClearBtn() string {
+	return Catalog.Say("ttsCacheClearBtn", nil)
+}
+
+// TtsCacheClearBtn says "Clear Audio Cache"
+// in the language of msgs.
+func (msgs Messages) TtsCacheClearBtn() string {
+	return Catalog.Format(msgs.locale, "ttsCacheClearBtn", nil)
+}
+
+// TtsCacheStatsCount says "{count} cached ({size})"
+// in the language the app shows.
+func TtsCacheStatsCount(count string, size string) string {
+	return Catalog.Say("ttsCacheStatsCount", map[string]any{"count": count, "size": size})
+}
+
+// TtsCacheStatsCount says "{count} cached ({size})"
+// in the language of msgs.
+func (msgs Messages) TtsCacheStatsCount(count string, size string) string {
+	return Catalog.Format(msgs.locale, "ttsCacheStatsCount", map[string]any{"count": count, "size": size})
 }
 
 // TtsProviderUnsupportedWarn says "Selected provider does not expose AI TTS; choose OpenRouter, OpenAI, Qwen, an OpenAI-compatible TTS endpoint, or Syst…"

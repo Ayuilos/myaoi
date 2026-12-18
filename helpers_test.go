@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -290,6 +291,7 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		endpoint = wbEndpoints[0]
 	}
 	dataDir := t.TempDir()
+	var liveApp atomic.Pointer[app]
 	kernel, err := core.NewWithConfig(cfg, core.Options{
 		DataDir:           dataDir,
 		Secrets:           secrets,
@@ -297,6 +299,7 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		DisableDiscovery:  true,
 		DisableCatalog:    true,
 		SystemOCR:         h.desk.recognizeText,
+		Speak:             makeSpeakHook(&liveApp),
 		Stream: func(ctx context.Context, r core.ChatRequest, onDelta func(string)) error {
 			return h.stream(ctx, r, onDelta)
 		},
@@ -308,10 +311,24 @@ func newHarness(t *testing.T, cfg config, secrets *memSecrets, wbEndpoints ...st
 		t.Fatal(err)
 	}
 	a := newApp(kernel, h.desk, clip)
+	liveApp.Store(a)
 	a.dataDir = dataDir
 	h.curLoc = "zh-Hans"
-	a.hide = func() { a.cancelSummon(); h.hidden++; h.visible = false }
-	a.show = func() { h.shown++; h.visible = true }
+	a.hide = func() {
+		a.cancelSummon()
+		h.hidden++
+		h.visible = false
+		if a.island != nil {
+			a.island.setPanelVisible(false)
+		}
+	}
+	a.show = func() {
+		h.shown++
+		h.visible = true
+		if a.island != nil {
+			a.island.setPanelVisible(true)
+		}
+	}
 	a.showInactive = func() { h.mu.Lock(); h.shownInactive++; h.mu.Unlock() }
 	a.showCaptureHUD = func(activeFlowID string, _ []core.Flow) {
 		h.mu.Lock()

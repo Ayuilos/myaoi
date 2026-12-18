@@ -26,18 +26,24 @@ type platformTTS interface {
 	playAudio(ctx context.Context, audio []byte, format string, rate float64) error
 }
 
+const (
+	ttsPhaseSynthesizing = "synthesizing"
+	ttsPhasePlaying      = "playing"
+)
+
 // ttsController coordinates single-active speech playback across the panel,
 // settings preview, pipeline speak blocks, Dynamic Island, and IPC/CLI/MCP.
 type ttsController struct {
 	a    *app
 	plat platformTTS
 
-	mu      sync.Mutex
-	gen     uint64
-	active  bool
-	target  string
-	cancel  context.CancelFunc
-	doneCh  chan struct{}
+	mu     sync.Mutex
+	gen    uint64
+	active bool
+	target string
+	phase  string
+	cancel context.CancelFunc
+	doneCh chan struct{}
 }
 
 func newTTSController(a *app, plat platformTTS) *ttsController {
@@ -68,6 +74,18 @@ func (tc *ttsController) activeTarget() string {
 	return tc.target
 }
 
+func (tc *ttsController) activePhase() string {
+	if tc == nil {
+		return ""
+	}
+	tc.mu.Lock()
+	defer tc.mu.Unlock()
+	if !tc.active {
+		return ""
+	}
+	return tc.phase
+}
+
 func (tc *ttsController) listSystemVoices() []systemVoiceInfo {
 	if tc == nil || tc.plat == nil {
 		return nil
@@ -84,6 +102,7 @@ func (tc *ttsController) stop() {
 	tc.gen++
 	tc.active = false
 	tc.target = ""
+	tc.phase = ""
 	tc.cancel = nil
 	tc.mu.Unlock()
 	if cancel != nil {
@@ -91,11 +110,21 @@ func (tc *ttsController) stop() {
 	}
 	if tc.a != nil {
 		tc.a.onPanel(func() {
-			if tc.a.panel != nil && tc.a.panel.speakingTarget != nil {
-				tc.a.panel.speakingTarget.Set("")
+			if tc.a.panel != nil {
+				if tc.a.panel.speakingTarget != nil {
+					tc.a.panel.speakingTarget.Set("")
+				}
+				if tc.a.panel.speakingPhase != nil {
+					tc.a.panel.speakingPhase.Set("")
+				}
 			}
 			if tc.a.island != nil {
 				tc.a.island.stopSpeaking()
+			}
+		})
+		tc.a.onSettings(func(st *settingsState) {
+			if st.ttsPreviewing != nil {
+				st.ttsPreviewing.Set(false)
 			}
 		})
 	}
@@ -147,12 +176,18 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 	ctx, cancel := context.WithCancel(parentCtx)
 	doneCh := make(chan struct{})
 
+	initialPhase := ttsPhasePlaying
+	if eng == core.TTSAI {
+		initialPhase = ttsPhaseSynthesizing
+	}
+
 	tc.mu.Lock()
 	prevCancel := tc.cancel
 	tc.gen++
 	gen := tc.gen
 	tc.active = true
 	tc.target = target
+	tc.phase = initialPhase
 	tc.cancel = cancel
 	tc.doneCh = doneCh
 	tc.mu.Unlock()
@@ -171,11 +206,21 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 	}
 
 	tc.a.onPanel(func() {
-		if tc.a.panel != nil && tc.a.panel.speakingTarget != nil {
-			tc.a.panel.speakingTarget.Set(target)
+		if tc.a.panel != nil {
+			if tc.a.panel.speakingTarget != nil {
+				tc.a.panel.speakingTarget.Set(target)
+			}
+			if tc.a.panel.speakingPhase != nil {
+				tc.a.panel.speakingPhase.Set(initialPhase)
+			}
 		}
 		if tc.a.island != nil {
-			tc.a.island.startSpeaking(gen, locales.IslandSpeakingTitle(), voiceLabel, text)
+			tc.a.island.startSpeaking(gen, locales.IslandSpeakingTitle(), voiceLabel, text, initialPhase)
+		}
+	})
+	tc.a.onSettings(func(st *settingsState) {
+		if st.ttsPreviewing != nil {
+			st.ttsPreviewing.Set(target == "settings-preview")
 		}
 	})
 
@@ -197,6 +242,28 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 			if synthErr != nil {
 				err = synthErr
 			} else if ctx.Err() == nil {
+				tc.mu.Lock()
+				if tc.gen == gen {
+					tc.phase = ttsPhasePlaying
+				}
+				tc.mu.Unlock()
+				tc.a.onPanel(func() {
+					tc.mu.Lock()
+					same := tc.gen == gen && tc.active
+					tc.mu.Unlock()
+					if !same {
+						return
+					}
+					if tc.a.panel != nil && tc.a.panel.speakingPhase != nil && tc.a.panel.speakingTarget != nil && tc.a.panel.speakingTarget.Peek() == target {
+						tc.a.panel.speakingPhase.Set(ttsPhasePlaying)
+					}
+					if tc.a.island != nil {
+						tc.a.island.updateSpeakingPhase(gen, ttsPhasePlaying)
+					}
+				})
+				tc.a.onSettings(func(st *settingsState) {
+					st.refreshTTSCacheStats(tc.a)
+				})
 				err = tc.plat.playAudio(ctx, res.Audio, res.Format, rate)
 			}
 		} else {
@@ -209,6 +276,7 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 		if stillCurrent {
 			tc.active = false
 			tc.target = ""
+			tc.phase = ""
 			tc.cancel = nil
 		}
 		tc.mu.Unlock()
@@ -218,6 +286,9 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 			tc.a.onPanel(func() {
 				if tc.a.panel != nil && tc.a.panel.speakingTarget != nil && tc.a.panel.speakingTarget.Peek() == target {
 					tc.a.panel.speakingTarget.Set("")
+					if tc.a.panel.speakingPhase != nil {
+						tc.a.panel.speakingPhase.Set("")
+					}
 				}
 				if tc.a.island != nil {
 					tc.a.island.finishSpeaking(gen)
@@ -225,6 +296,12 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 				if finalErr != nil && !errors.Is(finalErr, context.Canceled) && ctx.Err() == nil && target != "external" && tc.a.panel != nil {
 					tc.a.panel.err.Set(localizeCoreError(finalErr))
 				}
+			})
+			tc.a.onSettings(func(st *settingsState) {
+				if st.ttsPreviewing != nil {
+					st.ttsPreviewing.Set(false)
+				}
+				st.refreshTTSCacheStats(tc.a)
 			})
 		}
 		runErrCh <- err

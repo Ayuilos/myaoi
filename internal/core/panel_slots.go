@@ -103,6 +103,20 @@ func copyPanelSlots(in []PanelSlot) []PanelSlot {
 	return out
 }
 
+// InsertPinnedPanelSlot inserts slot right before the first SlotKindLibrary
+// ("流水线") catch-all slot so the library tab stays at the trailing end of
+// the top bar. When no library slot exists, slot is appended at the end.
+// Returns the resulting slice copy and the inserted index.
+func InsertPinnedPanelSlot(slots []PanelSlot, slot PanelSlot) ([]PanelSlot, int) {
+	out := copyPanelSlots(slots)
+	if idx := slices.IndexFunc(out, func(sl PanelSlot) bool { return sl.Kind == SlotKindLibrary }); idx >= 0 {
+		out = slices.Insert(out, idx, slot)
+		return out, idx
+	}
+	out = append(out, slot)
+	return out, len(out) - 1
+}
+
 // ValidInputSourceKind reports whether k is one of the known input sources.
 func ValidInputSourceKind(k InputSourceKind) bool {
 	return slices.Contains(AllInputSourceKinds, k)

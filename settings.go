@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"path/filepath"
 	"runtime"
@@ -257,6 +258,10 @@ type settingsState struct {
 	ttsAIVoice                             *ui.Signal[string]
 	ttsRateIdx                             *ui.Signal[int]
 	ttsAutoIdx                             *ui.Signal[int]
+	ttsCacheAudio                          *ui.Signal[bool]
+	ttsCacheFiles                          *ui.Signal[int]
+	ttsCacheBytes                          *ui.Signal[int64]
+	ttsPreviewing                          *ui.Signal[bool]
 	ttsModels                              *ui.Signal[map[string][]core.TTSModelInfo]
 	ttsFetching                            *ui.Signal[string]
 	systemVoices                           []systemVoiceInfo
@@ -493,6 +498,10 @@ func newSettingsState(a *app) *settingsState {
 		sceneTTSModel:   ui.NewSignal(cfg.EffectiveTTSSettings().Model),
 		ttsRateIdx:      ui.NewSignal(ttsRateToIndex(cfg.EffectiveTTSSettings().Rate)),
 		ttsAutoIdx:      ui.NewSignal(ttsAutoToIndex(cfg.EffectiveTTSSettings().AutoSpeak)),
+		ttsCacheAudio:   ui.NewSignal(cfg.EffectiveTTSSettings().CacheEnabled()),
+		ttsCacheFiles:   ui.NewSignal(a.kernel.TTSCacheStats().Files),
+		ttsCacheBytes:   ui.NewSignal(a.kernel.TTSCacheStats().Bytes),
+		ttsPreviewing:   ui.NewSignal(a.tts != nil && a.tts.activeTarget() == "settings-preview"),
 		ttsModels:       ui.NewSignalFunc(map[string][]core.TTSModelInfo{}, nil),
 		ttsFetching:     ui.NewSignal(""),
 		ocrProtocol:     ui.NewSignal(string(core.NormalizeOCRProtocol(cfg.OCRProtocol))),
@@ -616,6 +625,9 @@ func (a *app) showSettingsWith(tab int, id string) {
 		if st.aiThemeCancel != nil {
 			st.aiThemeCancel()
 			st.aiThemeCancel = nil
+		}
+		if a.tts != nil && a.tts.activeTarget() == "settings-preview" {
+			a.stopTTS()
 		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
@@ -1353,6 +1365,8 @@ func (a *app) advancedTab(st *settingsState) {
 		settingRowView(locales.AdvancedHistorySaveShot, locales.AdvancedHistorySaveShotNote, func() {
 			ui.Switch(st.histSaveShot, "").Label(locales.AdvancedHistorySaveShot)
 		})
+		ui.Divider()
+		a.ttsCacheSettingRow(st)
 		ui.Divider()
 		ui.Row().Style(settingRow).Children(func() {
 			ui.Column().Style(rowLabel).Children(func() {
@@ -2892,6 +2906,10 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		}
 		st.ttsRateIdx.Set(ttsRateToIndex(ttsCfg.Rate))
 		st.ttsAutoIdx.Set(ttsAutoToIndex(ttsCfg.AutoSpeak))
+		if st.ttsCacheAudio != nil {
+			st.ttsCacheAudio.Set(ttsCfg.CacheEnabled())
+		}
+		st.refreshTTSCacheStats(a)
 		st.syncingTTS = false
 	}
 	if st.custom != nil {
@@ -4061,10 +4079,93 @@ func systemVoiceIDFromLabel(voices []systemVoiceInfo, label string) string {
 	return ""
 }
 
+func (a *app) onSettings(fn func(*settingsState)) {
+	if a == nil || fn == nil {
+		return
+	}
+	if pw := a.panelWinAtomic.Load(); pw != nil {
+		if pw.IsDestroyed() {
+			return
+		}
+		pw.Update(func() {
+			if sw := a.settingsWin; sw != nil && !sw.IsDestroyed() {
+				sw.Update(func() {
+					if a.settings != nil && a.settingsWin == sw && !sw.IsDestroyed() {
+						fn(a.settings)
+					}
+				})
+			}
+		})
+		return
+	}
+	if st := a.settings; st != nil && st.post != nil {
+		st.post(func() {
+			if a.settings == st {
+				fn(st)
+			}
+		})
+	}
+}
+
+func (st *settingsState) refreshTTSCacheStats(a *app) {
+	if st == nil || a == nil || a.kernel == nil {
+		return
+	}
+	stats := a.kernel.TTSCacheStats()
+	if st.ttsCacheFiles != nil {
+		st.ttsCacheFiles.Set(stats.Files)
+	}
+	if st.ttsCacheBytes != nil {
+		st.ttsCacheBytes.Set(stats.Bytes)
+	}
+}
+
+func formatCacheByteSize(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	default:
+		return fmt.Sprintf("%d B", max(n, 0))
+	}
+}
+
+func (a *app) ttsCacheSettingRow(st *settingsState) {
+	settingRowView(locales.TtsCacheAudioLabel, locales.TtsCacheAudioNote, func() {
+		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Show(func() bool { return st.ttsCacheFiles.Get() > 0 }, func() {
+				ui.Text(func() string {
+					return locales.TtsCacheStatsCount(
+						strconv.Itoa(st.ttsCacheFiles.Get()),
+						formatCacheByteSize(st.ttsCacheBytes.Get()),
+					)
+				}).Style(caption, s.NoWrap(true))
+				ui.Button(locales.TtsCacheClearBtn).Style(smallButton).OnClick(func() {
+					_ = a.kernel.ClearTTSCache()
+					st.refreshTTSCacheStats(a)
+				})
+			})
+			ui.Switch(st.ttsCacheAudio, "").Label(locales.TtsCacheAudioLabel)
+		})
+	})
+	cacheMounted := false
+	ui.Watch(st.ttsCacheAudio.Get, func(v, prev bool) {
+		if !cacheMounted {
+			cacheMounted = true
+			return
+		}
+		if st.syncingTTS || st.syncingScenes || v == prev {
+			return
+		}
+		_ = a.kernel.SetTTSCacheEnabled(v)
+	})
+}
+
 func (a *app) ttsSceneSection(st *settingsState, names func() []string) {
 	c := ui.Current()
 	isPreviewing := func() bool {
-		return a.panel != nil && a.panel.speakingTarget != nil && a.panel.speakingTarget.Get() == "settings-preview"
+		return st.ttsPreviewing != nil && st.ttsPreviewing.Get()
 	}
 	sysVoiceOptions := func() []string {
 		out := make([]string, 0, len(st.systemVoices)+1)
@@ -4276,21 +4377,37 @@ func (a *app) ttsSceneSection(st *settingsState, names func() []string) {
 				ui.Segmented(st.ttsAutoIdx, locales.TtsAutoOff(), locales.TtsAutoSource(), locales.TtsAutoResult()).Label(locales.TtsAutoSpeakLabel)
 			})
 		})
+		a.ttsCacheSettingRow(st)
 	})
 
+	engMounted := false
 	ui.Watch(st.ttsEngine.Get, func(v, prev int) {
+		if !engMounted {
+			engMounted = true
+			return
+		}
 		if st.syncingTTS || st.syncingScenes || v == prev {
 			return
 		}
 		a.saveTTSSettings(st)
 	})
+	sysVoiceMounted := false
 	ui.Watch(st.ttsSystemVoice.Get, func(v, prev string) {
+		if !sysVoiceMounted {
+			sysVoiceMounted = true
+			return
+		}
 		if st.syncingTTS || st.syncingScenes || v == "" || v == prev {
 			return
 		}
 		a.saveTTSSettings(st)
 	})
+	sceneTTSMounted := false
 	ui.Watch(st.sceneTTS.Get, func(name, prev string) {
+		if !sceneTTSMounted {
+			sceneTTSMounted = true
+			return
+		}
 		if st.syncingTTS || st.syncingScenes || name == "" || prev == "" || name == prev {
 			return
 		}
@@ -4298,13 +4415,23 @@ func (a *app) ttsSceneSection(st *settingsState, names func() []string) {
 		st.ttsAIVoice.Set("")
 		a.saveTTSSettings(st)
 	})
+	rateMounted := false
 	ui.Watch(st.ttsRateIdx.Get, func(v, prev int) {
+		if !rateMounted {
+			rateMounted = true
+			return
+		}
 		if st.syncingTTS || st.syncingScenes || v == prev {
 			return
 		}
 		a.saveTTSSettings(st)
 	})
+	autoMounted := false
 	ui.Watch(st.ttsAutoIdx.Get, func(v, prev int) {
+		if !autoMounted {
+			autoMounted = true
+			return
+		}
 		if st.syncingTTS || st.syncingScenes || v == prev {
 			return
 		}
@@ -4335,12 +4462,13 @@ func (a *app) saveTTSSettings(st *settingsState) {
 	rateIdx := min(max(st.ttsRateIdx.Peek(), 0), len(ttsRateValues)-1)
 	autoIdx := min(max(st.ttsAutoIdx.Peek(), 0), len(ttsAutoValues)-1)
 	if err := a.kernel.SetTTSSettings(core.TTSSettings{
-		Engine:    eng,
-		Provider:  provID,
-		Model:     strings.TrimSpace(st.sceneTTSModel.Peek()),
-		Voice:     voice,
-		Rate:      ttsRateValues[rateIdx],
-		AutoSpeak: ttsAutoValues[autoIdx],
+		Engine:        eng,
+		Provider:      provID,
+		Model:         strings.TrimSpace(st.sceneTTSModel.Peek()),
+		Voice:         voice,
+		Rate:          ttsRateValues[rateIdx],
+		AutoSpeak:     ttsAutoValues[autoIdx],
+		CacheDisabled: st.ttsCacheAudio != nil && !st.ttsCacheAudio.Peek(),
 	}); err != nil {
 		st.sceneStatusErr.Set(true)
 		st.sceneStatus.Set(localizeCoreError(err))

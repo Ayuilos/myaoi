@@ -304,6 +304,7 @@ type Config struct {
 	TTSVoice                    string      `json:"ttsVoice,omitempty"`
 	TTSRate                     float64     `json:"ttsRate,omitempty"`
 	TTSAutoSpeak                string      `json:"ttsAutoSpeak,omitempty"`
+	TTSCacheDisabled            bool        `json:"ttsCacheDisabled,omitempty"`
 	Theme                       int           `json:"theme"`
 	FontSize                    int           `json:"fontSize"`
 	ThemePreset                 string        `json:"themePreset,omitempty"`
@@ -790,6 +791,13 @@ func (c *Config) sanitizeSceneProviders() {
 	repair(&c.TextProvider, &c.TextModel)
 	repair(&c.OCRProvider, &c.OCRModel)
 	repair(&c.TemplateProvider, &c.TemplateModel)
+	c.TTSProvider = strings.TrimSpace(c.TTSProvider)
+	if c.TTSProvider != "" {
+		if _, ok := c.ProviderExact(c.TTSProvider); !ok {
+			c.TTSProvider = ""
+			c.TTSModel = ""
+		}
+	}
 }
 
 // MigrateLegacyKey moves the first version's API key to its provider.

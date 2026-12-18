@@ -409,7 +409,38 @@ func (a *app) templateList(st *settingsState) {
 		}
 		return fs
 	}, flowsEqual)
-	ui.For(shown, func(f core.Flow) string { return f.ID }, func(f core.Flow) {
+	shownCustom := ui.NewMemoFunc(func() []core.Flow {
+		var out []core.Flow
+		for _, f := range shown.Get() {
+			if !f.Builtin {
+				out = append(out, f)
+			}
+		}
+		return out
+	}, flowsEqual)
+	shownBuiltin := ui.NewMemoFunc(func() []core.Flow {
+		var out []core.Flow
+		for _, f := range shown.Get() {
+			if f.Builtin {
+				out = append(out, f)
+			}
+		}
+		return out
+	}, flowsEqual)
+	customPos := func(id string, all []core.Flow) (idx, total int) {
+		idx = -1
+		for _, x := range all {
+			if x.Builtin {
+				continue
+			}
+			if x.ID == id {
+				idx = total
+			}
+			total++
+		}
+		return idx, total
+	}
+	renderCard := func(f core.Flow) {
 		totalSteps := 0
 		for _, sg := range f.Stages {
 			totalSteps += len(sg.Steps)
@@ -443,6 +474,33 @@ func (a *app) templateList(st *settingsState) {
 						flowMiniPreview(f)
 					}
 				})
+				if !f.Builtin {
+					ui.Show(func() bool {
+						_, total := customPos(f.ID, st.flows.Get())
+						return total > 1 && strings.TrimSpace(st.tplQuery.Get()) == "" && st.tplFilter.Get() != 3
+					}, func() {
+						ui.Button("").Label(func() string {
+							return locales.FlowsMoveUpLabel(localizeFlow(f).Name)
+						}).Style(slotMoveBtn).Disabled(func() bool {
+							idx, _ := customPos(f.ID, st.flows.Get())
+							return idx <= 0
+						}).Children(func() {
+							btnIcon(iconArrowUp)
+						}).OnClick(func() {
+							_ = a.workspace().MoveFlow(f.ID, -1)
+						})
+						ui.Button("").Label(func() string {
+							return locales.FlowsMoveDownLabel(localizeFlow(f).Name)
+						}).Style(slotMoveBtn).Disabled(func() bool {
+							idx, total := customPos(f.ID, st.flows.Get())
+							return idx < 0 || idx >= total-1
+						}).Children(func() {
+							btnIcon(iconArrowDown)
+						}).OnClick(func() {
+							_ = a.workspace().MoveFlow(f.ID, 1)
+						})
+					})
+				}
 				ui.Show(func() bool {
 					return slices.ContainsFunc(st.panelSlots.Get(), func(sl core.PanelSlot) bool {
 						return sl.Kind == core.SlotKindFlow && sl.FlowID == f.ID
@@ -470,7 +528,15 @@ func (a *app) templateList(st *settingsState) {
 				}
 			})
 		})
+	}
+	ui.Show(func() bool { return len(shownCustom.Get()) > 0 && len(shownBuiltin.Get()) > 0 }, func() {
+		ui.Text(locales.FlowsSectionCustom).Style(caption, s.FontWeight(s.Semibold))
 	})
+	ui.For(shownCustom, func(f core.Flow) string { return f.ID }, renderCard)
+	ui.Show(func() bool { return len(shownCustom.Get()) > 0 && len(shownBuiltin.Get()) > 0 }, func() {
+		ui.Text(locales.FlowsSectionBuiltin).Style(caption, s.FontWeight(s.Semibold), s.Margin(6, 0, 0, 0))
+	})
+	ui.For(shownBuiltin, func(f core.Flow) string { return f.ID }, renderCard)
 	ui.Show(func() bool { return len(shown.Get()) == 0 }, func() { ui.Text(locales.PanelNoFlowsFound).Style(caption) })
 }
 
@@ -485,6 +551,11 @@ func (st *settingsState) closeTemplateEditor() {
 		st.draftCancel()
 		st.draftCancel = nil
 	}
+	if st.tryCancel != nil {
+		st.tryCancel()
+		st.tryCancel = nil
+	}
+	st.tryBusy.Set(false)
 	st.draftGen++
 	st.aiBusy.Set(false)
 	st.aiStatus.Set("")

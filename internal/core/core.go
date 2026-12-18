@@ -79,7 +79,7 @@ type Snapshot struct {
 	Config    Config
 	Providers []ProviderStatus
 	Templates []Template  // built-ins first, then user templates
-	Flows     []Flow      // built-in/user flows, then non-conflicting template mappings
+	Flows     []Flow      // user custom flows & legacy custom templates first, then grouped built-ins
 	Blocks    []BlockSpec // the live block registry, deeply copied
 }
 
@@ -140,6 +140,7 @@ type Workspace interface {
 	ValidateFlow(f Flow) error
 	SaveFlow(f Flow) (Flow, error)
 	DeleteFlow(id string) error
+	MoveFlow(id string, delta int) error
 	DraftFlow(ctx context.Context, ask string, current *Flow) (Flow, error)
 	DraftFlowWithSource(ctx context.Context, ask string, current *Flow, source SourceContext) (Flow, error)
 
@@ -232,6 +233,9 @@ type Admin interface {
 	SetOCRProtocol(protocol string) error
 	SetOCRFlow(flowID string) error
 	SetTTSSettings(settings TTSSettings) error
+	SetTTSCacheEnabled(enabled bool) error
+	TTSCacheStats() TTSCacheStats
+	ClearTTSCache() error
 	SetPanelSlots(slots []PanelSlot) error
 	SetPanelPosition(custom bool, x, y int) error
 	SetElevatedBlocks(allowExternal, allowSystem bool) error
@@ -273,6 +277,7 @@ type Core struct {
 	discoveryClient  *http.Client
 	ttsModelsMu      sync.RWMutex
 	ttsModelsCache   map[string][]TTSModelInfo
+	ttsCache         *ttsAudioCache
 }
 
 var (
@@ -317,6 +322,7 @@ func NewWithConfig(cfg Config, opts Options) (*Core, error) {
 		catalog:          catalog,
 		disableDiscovery: opts.DisableDiscovery,
 		discoveryClient:  opts.HTTPClient,
+		ttsCache:         newTTSAudioCache(opts.DataDir),
 	}
 	history.setSecretProvider(c.activeSecretValues)
 	engine.setSecretProvider(c.activeSecretValues)
@@ -738,13 +744,19 @@ func (c *Core) SaveFlowAdmin(f Flow) (Flow, error) { return c.saveFlowWithTrust(
 // DeleteFlow deletes a user flow, never a built-in one. Deleting the active
 // OCR flow returns that setting to the safe built-in default.
 func (c *Core) DeleteFlow(id string) error {
-	if strings.HasPrefix(id, "builtin.") {
+	if isBuiltinFlowID(id) {
 		return errBuiltinFlow
 	}
 	return c.store.mutate(func(cfg *Config) (bool, error) {
-		before := len(cfg.Flows)
+		beforeFlows := len(cfg.Flows)
 		cfg.Flows = slices.DeleteFunc(cfg.Flows, func(f Flow) bool { return f.ID == id })
-		if len(cfg.Flows) == before {
+		deleted := len(cfg.Flows) < beforeFlows
+		if !deleted {
+			beforeTpls := len(cfg.Templates)
+			cfg.Templates = slices.DeleteFunc(cfg.Templates, func(t Template) bool { return t.ID == id })
+			deleted = len(cfg.Templates) < beforeTpls
+		}
+		if !deleted {
 			return false, ErrFlowNotFound
 		}
 		if cfg.OCRFlowID == id {
@@ -757,6 +769,93 @@ func (c *Core) DeleteFlow(id string) error {
 			cfg.OCRShortcutFlowID = ""
 		}
 		cfg.sanitize()
+		return true, nil
+	})
+}
+
+// MoveFlow reorders a user custom flow (or legacy custom template) by delta
+// positions within the user's custom flow list. Built-in flows cannot be moved.
+func (c *Core) MoveFlow(id string, delta int) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ErrFlowNotFound
+	}
+	if isBuiltinFlowID(id) {
+		return errBuiltinFlow
+	}
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		seen := map[string]bool{}
+		var unified []Flow
+		for _, f := range cfg.Flows {
+			if f.ID == "" || f.Builtin || isBuiltinFlowID(f.ID) || seen[f.ID] {
+				continue
+			}
+			seen[f.ID] = true
+			unified = append(unified, copyFlow(f))
+		}
+		pureCount := len(unified)
+		var legacyTemplates []Template
+		for _, t := range cfg.Templates {
+			if t.ID == "" || t.Builtin || isBuiltinFlowID(t.ID) || seen[t.ID] {
+				continue
+			}
+			seen[t.ID] = true
+			legacyTemplates = append(legacyTemplates, t)
+			unified = append(unified, TemplateToFlow(t))
+		}
+		i := slices.IndexFunc(unified, func(f Flow) bool { return f.ID == id })
+		if i < 0 {
+			return false, ErrFlowNotFound
+		}
+		if delta == 0 || len(unified) <= 1 {
+			return false, nil
+		}
+		j := max(0, min(len(unified)-1, i+delta))
+		if j == i {
+			return false, nil
+		}
+		// Move item from i to j.
+		moved := unified[i]
+		if j < i {
+			copy(unified[j+1:i+1], unified[j:i])
+		} else {
+			copy(unified[i:j], unified[i+1:j+1])
+		}
+		unified[j] = moved
+
+		switch {
+		case len(legacyTemplates) == 0 || (i < pureCount && j < pureCount):
+			cfg.Flows = unified[:pureCount]
+		case i >= pureCount && j >= pureCount:
+			li, lj := i-pureCount, j-pureCount
+			movedT := legacyTemplates[li]
+			if lj < li {
+				copy(legacyTemplates[lj+1:li+1], legacyTemplates[lj:li])
+			} else {
+				copy(legacyTemplates[li:lj], legacyTemplates[li+1:lj+1])
+			}
+			legacyTemplates[lj] = movedT
+			// Preserve any shadowed or non-participating cfg.Templates entries.
+			participating := make(map[string]bool, len(legacyTemplates))
+			for _, t := range legacyTemplates {
+				participating[t.ID] = true
+			}
+			rebuilt := make([]Template, 0, len(cfg.Templates))
+			rebuilt = append(rebuilt, legacyTemplates...)
+			for _, t := range cfg.Templates {
+				if !participating[t.ID] {
+					rebuilt = append(rebuilt, t)
+				}
+			}
+			cfg.Templates = rebuilt
+		default:
+			promoted := make(map[string]bool, len(legacyTemplates))
+			for _, t := range legacyTemplates {
+				promoted[t.ID] = true
+			}
+			cfg.Flows = unified
+			cfg.Templates = slices.DeleteFunc(cfg.Templates, func(t Template) bool { return promoted[t.ID] })
+		}
 		return true, nil
 	})
 }
@@ -1402,7 +1501,8 @@ func (c *Core) SetTTSSettings(s TTSSettings) error {
 			}
 		}
 		if cfg.TTSEngine == eng && cfg.TTSProvider == provID && cfg.TTSModel == model &&
-			cfg.TTSVoice == voice && cfg.TTSRate == rate && cfg.TTSAutoSpeak == autoSpeak {
+			cfg.TTSVoice == voice && cfg.TTSRate == rate && cfg.TTSAutoSpeak == autoSpeak &&
+			cfg.TTSCacheDisabled == s.CacheDisabled {
 			return false, nil
 		}
 		cfg.TTSEngine = eng
@@ -1411,8 +1511,38 @@ func (c *Core) SetTTSSettings(s TTSSettings) error {
 		cfg.TTSVoice = voice
 		cfg.TTSRate = rate
 		cfg.TTSAutoSpeak = autoSpeak
+		cfg.TTSCacheDisabled = s.CacheDisabled
 		return true, nil
 	})
+}
+
+// SetTTSCacheEnabled toggles local hashed disk caching for synthesized AI speech.
+func (c *Core) SetTTSCacheEnabled(enabled bool) error {
+	disabled := !enabled
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.TTSCacheDisabled == disabled {
+			return false, nil
+		}
+		cfg.TTSCacheDisabled = disabled
+		return true, nil
+	})
+}
+
+// TTSCacheStats returns the current file count and byte footprint of the local
+// AI TTS audio cache.
+func (c *Core) TTSCacheStats() TTSCacheStats {
+	if c == nil || c.ttsCache == nil {
+		return TTSCacheStats{}
+	}
+	return c.ttsCache.Stats()
+}
+
+// ClearTTSCache deletes all locally cached AI TTS audio clips.
+func (c *Core) ClearTTSCache() error {
+	if c == nil || c.ttsCache == nil {
+		return nil
+	}
+	return c.ttsCache.Clear()
 }
 
 // SetPanelPosition persists the user's dragged panel top-left coordinate across

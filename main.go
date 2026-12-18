@@ -947,6 +947,7 @@ func (a *app) stopPanelPosAnim() {
 	if a.posAnimTimer != nil {
 		a.posAnimTimer.Stop()
 		a.posAnimTimer = nil
+		a.posAnimCooldownUntil = time.Now().Add(40 * time.Millisecond)
 	}
 }
 
@@ -1091,6 +1092,10 @@ func (a *app) toggleSpeakTarget(target, text string) {
 
 func (a *app) toggleSpeakResult() {
 	if a.panel == nil || a.panel.listShownPeek() {
+		return
+	}
+	if a.tts != nil && isFlowSpeakTarget(a.tts.activeTarget()) {
+		a.tts.stop()
 		return
 	}
 	o := a.panel.outputs.Peek()[a.panel.keyPeek()]
@@ -1436,9 +1441,13 @@ func (a *app) triggerBoundFlow(flowID, shortcutKeys string) {
 
 // onPanel runs fn on the main thread with the panel's context current.
 func (a *app) onPanel(fn func()) {
-	if a.panelWin != nil {
-		a.panelWin.Update(fn)
-	} else {
+	if pw := a.panelWinAtomic.Load(); pw != nil {
+		if !pw.IsDestroyed() {
+			pw.Update(fn)
+		}
+		return
+	}
+	if a.panel != nil && a.panel.post != nil {
 		a.panel.post(fn)
 	}
 }
@@ -1946,6 +1955,34 @@ func runMCPCommand(args []string) int {
 	return 0
 }
 
+func makeSpeakHook(liveApp *atomic.Pointer[app]) core.SpeakFunc {
+	return func(ctx context.Context, req core.SpeakBlockRequest) error {
+		if ctx != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		a := liveApp.Load()
+		if a == nil || a.tts == nil {
+			return nil
+		}
+		if req.Source.Origin == core.OriginExternal && !a.config().ExternalAllowDesktop {
+			return core.ErrExternalDesktopDisabled
+		}
+		target := "flow"
+		if sid := strings.TrimSpace(req.StepID); sid != "" {
+			target = "flow:" + sid
+		}
+		return a.tts.start(ctx, speakOptions{
+			Target:     target,
+			Text:       req.Text,
+			Engine:     req.Engine,
+			ProviderID: req.ProviderID,
+			Voice:      req.Voice,
+			Rate:       req.Rate,
+			Wait:       true,
+		})
+	}
+}
+
 func main() {
 	// mygo generate runs the app far enough for App.Run to emit bindings.
 	// No window or user interaction exists in that mode, so never touch the
@@ -1968,26 +2005,7 @@ func main() {
 	var liveApp atomic.Pointer[app]
 	opts := core.Options{
 		SystemOCR: desk.recognizeText,
-		Speak: func(ctx context.Context, req core.SpeakBlockRequest) error {
-			if ctx != nil && ctx.Err() != nil {
-				return ctx.Err()
-			}
-			a := liveApp.Load()
-			if a == nil || a.tts == nil {
-				return nil
-			}
-			if req.Source.Origin == core.OriginExternal && !a.config().ExternalAllowDesktop {
-				return core.ErrExternalDesktopDisabled
-			}
-			return a.tts.start(context.Background(), speakOptions{
-				Target:     "flow",
-				Text:       req.Text,
-				Engine:     req.Engine,
-				ProviderID: req.ProviderID,
-				Voice:      req.Voice,
-				Rate:       req.Rate,
-			})
-		},
+		Speak:     makeSpeakHook(&liveApp),
 	}
 	var kernel core.Admin
 	dataDir := ""

@@ -3,6 +3,22 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.1] - 2026-12-19
+
+### Added
+- **ChatGPT Subscription Sign-In (`chatgpt`)**: Independent browser OAuth 2.0 PKCE sign-in for ChatGPT Plus / Pro / Team subscriptions with port-`1455` manual callback URL paste fallback, isolated session sealed in Myaoi's `vault.enc` (never reading or modifying `~/.codex/auth.json`), and default-unchecked External CLI/Agent quota protection.
+- **Full-Stack Speech Readout (TTS) & Blocking `speak` Pipeline Stage**:
+  - Supports **System Offline** voices (macOS `AVSpeechSynthesizer`, Windows `System.Speech`, Linux `spd-say` / `espeak-ng`) and **AI Speech** via **OpenRouter `/api/v1/audio/speech`** (defaulting to Fish Audio `fish-audio/s3-pro` with live `/audio/speech/models` discovery and raw PCM-to-WAV wrapping), OpenAI (`/v1/audio/speech`), Qwen DashScope (`qwen3-tts-flash`), and compatible endpoints.
+  - Added panel readout shortcuts (`⌘S` / `⌘⇧S`), playback speed selector (`0.75×`–`1.5×`), short-lookup auto-speak, opt-in CLI/MCP speech commands (`myaoi cli tts`, `myaoi_speak`), and blocking pipeline `speak` step execution with two-phase `Synthesizing → Speaking` 60fps soundwave feedback, clean playback stop without discarding upstream translations, and seamless Dynamic Island / notch continuation when the panel closes.
+  - **Configurable Local AI Speech Cache**: Synthesized AI audio is cached locally by default under `$PathUserData/tts-cache/` (opaque SHA-256 `0600` files, zero plaintext on disk, bounded 200 clips / 100 MB LRU) for zero-latency repeat replay without extra API cost, with a synced toggle and 1-click **Clear Audio Cache** in **Settings › Providers & Models › TTS** and **Settings › Advanced › History & Logs**.
+- **Free Panel Dragging, 120Hz Double-Click Reset & Top-Bar Pin (`⌘P`)**: Drag the central panel anywhere across multi-monitor setups with clamped cross-restart persistence, double-click empty header chrome for a smooth 120Hz ease-out reset to default position, and pin/unpin with `⌘P`.
+
+### Improved & Fixed
+- **Custom-First Pipeline Ordering & Reordering**: User custom pipelines now appear first (`⌥1`+ priority) under **My Pipelines** with `↑` / `↓` reordering in **Settings › Pipelines & Templates**, all 9 built-in pipelines are unified and grouped by text processing, screenshot OCR, and basic actions, and pinning a pipeline inserts it immediately before the `Pipelines` library tab.
+- **Pipeline History Model Attribution**: Fixed `translate → speak` pipelines to attribute the primary translation model on the top-level history entry while recording the configured TTS model (or `system-tts`) accurately on the `speak` step trace.
+- **Onboarding Welcome Polish**: Added minimalist jewel theme swatch dots beneath Light / Dark / System previews on the Welcome screen and made the free-software anti-resale notice confirm-to-dismiss (`Got it` / `知道了`) synced with the main panel.
+- **macOS Floating Panel & Concurrency Hardening**: Preserved `NSFloatingWindowLevel` when unpinning `Panel: true` windows, added a 150ms post-summon blur settle guard, hardened `a.onPanel` / `a.onSettings` main-thread window guards, prevented Settings › Providers mount-time TTS config writes, and verified zero races under `-race`.
+
 ## [0.3.0] - 2026-12-18
 
 ![Myaoi v0.3.0 Release Poster](https://raw.githubusercontent.com/Ayuilos/myaoi/v0.3.0/design/marketing/release-v0.3.0-poster.png)

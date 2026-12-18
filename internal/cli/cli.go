@@ -809,8 +809,15 @@ func cmdLayoutSet(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		}
 		if pid := strings.TrimSpace(*pinFlow); pid != "" {
 			inKind := core.InputSourceKind(strings.TrimSpace(*inputKind))
+			allowSwap := false
 			if inKind == "" {
 				inKind = core.InputShared
+				if fs, ferr := client.Flows(ctx); ferr == nil {
+					if fi := slices.IndexFunc(fs, func(f core.Flow) bool { return f.ID == pid }); fi >= 0 && core.FlowIsImageInput(fs[fi]) {
+						inKind = core.InputScreenshot
+						allowSwap = true
+					}
+				}
 			}
 			if idx := slices.IndexFunc(slots, func(sl core.PanelSlot) bool { return sl.Kind == core.SlotKindFlow && sl.FlowID == pid }); idx >= 0 {
 				if strings.TrimSpace(*slotName) != "" {
@@ -820,11 +827,12 @@ func cmdLayoutSet(ctx context.Context, args []string, stdin io.Reader, stdout, s
 					slots[idx].InputSource = core.SlotInputSource{Kind: inKind}
 				}
 			} else {
-				slots = append(slots, core.PanelSlot{
-					Name:        strings.TrimSpace(*slotName),
-					Kind:        core.SlotKindFlow,
-					FlowID:      pid,
-					InputSource: core.SlotInputSource{Kind: inKind},
+				slots, _ = core.InsertPinnedPanelSlot(slots, core.PanelSlot{
+					Name:         strings.TrimSpace(*slotName),
+					Kind:         core.SlotKindFlow,
+					FlowID:       pid,
+					InputSource:  core.SlotInputSource{Kind: inKind},
+					AllowOCRSwap: allowSwap,
 				})
 			}
 		}

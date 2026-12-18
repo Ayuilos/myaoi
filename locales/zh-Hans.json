@@ -475,6 +475,10 @@
   "flowsViewBtn": "查看",
   "flowsEditBtn": "编辑",
   "flowsEditLabel": "编辑 {name}",
+  "flowsSectionCustom": "我的流水线",
+  "flowsSectionBuiltin": "内置流水线",
+  "flowsMoveUpLabel": "上移 {name}",
+  "flowsMoveDownLabel": "下移 {name}",
   "flowsBackToList": "← 返回列表",
   "flowsEditorNew": "新建流水线",
   "flowsEditorBuiltin": "内置流水线 · {name}",
@@ -1183,9 +1187,16 @@
   "panelSpeakResultKey": "朗读 ({key})",
   "panelStopSpeak": "停止朗读",
   "panelSpeaking": "朗读中",
+  "panelSynthesizingSpeech": "合成中…",
+  "panelStatusSynthesizingSpeech": "正在合成语音…",
+  "panelStatusSpeaking": "正在朗读…",
+  "panelStepSynthesizingSuffix": " · 合成中…",
+  "panelStepSpeakingSuffix": " · 朗读中…",
 
   "islandSpeakingTag": "朗读中",
   "islandSpeakingTitle": "正在朗读",
+  "islandSynthesizingTag": "合成中",
+  "islandSynthesizingTitle": "正在合成语音",
   "islandStopSpeak": "停止朗读",
   "islandOpenPanel": "展开面板",
 
@@ -1203,6 +1214,10 @@
   "ttsAutoOff": "关闭",
   "ttsAutoSource": "读原文",
   "ttsAutoResult": "读译文",
+  "ttsCacheAudioLabel": "本地缓存 AI 合成语音",
+  "ttsCacheAudioNote": "开启后将合成语音以哈希文件名缓存在本机（上限 100 MB），重复朗读零延迟且不重复消耗额度；关闭时仅在内存中播放，播完即销毁。",
+  "ttsCacheClearBtn": "清空语音缓存",
+  "ttsCacheStatsCount": "已缓存 {count} 条（{size}）",
   "ttsProviderUnsupportedWarn": "当前所选服务商不支持 AI 语音合成，请选择 OpenRouter、OpenAI、通义千问或兼容 /v1/audio/speech 的服务商，或切回系统离线语音。",
   "builtinBlockSpeakTitle": "语音朗读"
 }

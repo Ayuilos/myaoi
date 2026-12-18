@@ -12,10 +12,20 @@ import (
 )
 
 type fakePlatformTTS struct {
-	mu      sync.Mutex
-	voices  []systemVoiceInfo
-	spoken  []string
-	blockCh chan struct{}
+	mu        sync.Mutex
+	voices    []systemVoiceInfo
+	spoken    []string
+	startedCh chan struct{}
+	blockCh   chan struct{}
+}
+
+func (f *fakePlatformTTS) notifyStarted() {
+	if f.startedCh != nil {
+		select {
+		case f.startedCh <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (f *fakePlatformTTS) supportsSystemTTS() bool { return true }
@@ -27,6 +37,7 @@ func (f *fakePlatformTTS) speakSystem(ctx context.Context, text, langBCP47, voic
 	f.spoken = append(f.spoken, text)
 	ch := f.blockCh
 	f.mu.Unlock()
+	f.notifyStarted()
 	if ch != nil {
 		select {
 		case <-ctx.Done():
@@ -41,6 +52,7 @@ func (f *fakePlatformTTS) playAudio(ctx context.Context, audio []byte, format st
 	f.spoken = append(f.spoken, "audio:"+format)
 	ch := f.blockCh
 	f.mu.Unlock()
+	f.notifyStarted()
 	if ch != nil {
 		select {
 		case <-ctx.Done():
@@ -198,6 +210,21 @@ func TestPanelPinTTSShortcutsEscapeAndIslandBackground(t *testing.T) {
 		t.Fatalf("TTS engine did not persist as system: %q", a.config().TTSEngine)
 	}
 
+	// Toggle local AI TTS audio cache off and back on -> persists TTSCacheDisabled.
+	if !a.config().EffectiveTTSSettings().CacheEnabled() {
+		t.Fatal("TTS audio cache should be enabled by default")
+	}
+	a.settings.ttsCacheAudio.Set(false)
+	stTester.Frame()
+	if a.config().EffectiveTTSSettings().CacheEnabled() {
+		t.Fatal("TTS audio cache did not persist as disabled")
+	}
+	a.settings.ttsCacheAudio.Set(true)
+	stTester.Frame()
+	if !a.config().EffectiveTTSSettings().CacheEnabled() {
+		t.Fatal("TTS audio cache did not persist as re-enabled")
+	}
+
 	close(ft.blockCh)
 	time.Sleep(10 * time.Millisecond)
 
@@ -302,5 +329,136 @@ func TestPanelResetAnimEasingAndDuration(t *testing.T) {
 	}
 	if dLong <= dShort {
 		t.Fatalf("silk duration did not scale with distance: short=%v long=%v", dShort, dLong)
+	}
+}
+
+func TestTranslateThenSpeakPipelineStageFeedbackAndDynamicIsland(t *testing.T) {
+	cfg := testConfig()
+	speakFlow := core.Flow{
+		ID: "custom.translate_then_speak", Name: "翻译并朗读", Description: "先翻译再朗读", Input: core.MediaText, Enabled: true,
+		Stages: []core.FlowStage{
+			{ID: "s1", Steps: []core.FlowStep{{ID: "tr", Name: "翻译", Block: "translate"}}},
+			{ID: "s2", Steps: []core.FlowStep{{ID: "sp", Name: "语音朗读", Block: "speak"}}},
+		},
+	}
+	cfg.Flows = []core.Flow{speakFlow}
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+
+	ft := &fakePlatformTTS{
+		voices:    []systemVoiceInfo{{ID: "com.apple.voice.zh", Name: "Tingting", Language: "zh-CN"}},
+		startedCh: make(chan struct{}, 4),
+		blockCh:   make(chan struct{}),
+	}
+	a.tts = newTTSController(a, ft)
+	di := newDynamicIsland(a)
+	di.supported = true
+	di.mode = core.DynamicIslandModeFloating
+	di.panelVisible = true
+	a.island = di
+
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("早上好")
+		return nil
+	}
+	p.input.Set("Good morning")
+	a.useTemplate(speakFlow.ID)
+
+	// Wait until Stage 2 (speak) actually enters playback.
+	select {
+	case <-ft.startedCh:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for pipeline speak step to start")
+	}
+	// Pump queued UI posts from EventStepStart and ttsController.start.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		if p.speakingTarget.Peek() == "flow:sp" && p.result.Peek() == "早上好" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+
+	// 1. Pipeline must still be in Stage 2 (running), NOT prematurely completed.
+	if !p.busy.Peek() || !p.hereBusy.Peek() {
+		t.Fatalf("pipeline finished prematurely before speech completed: busy=%v hereBusy=%v", p.busy.Peek(), p.hereBusy.Peek())
+	}
+	if p.result.Peek() != "早上好" {
+		t.Fatalf("result during speak stage = %q, want 早上好", p.result.Peek())
+	}
+	out := p.outputs.Peek()[p.keyPeek()]
+	if len(out.steps) != 2 || out.steps[0].status != "done" || out.steps[1].status != "running" {
+		t.Fatalf("unexpected step statuses during speak stage: %+v", out.steps)
+	}
+
+	// 2. Panel UI must clearly show speaking stage status, step pill feedback, and active stop pill.
+	if !tt.HasText("正在朗读…") {
+		t.Fatalf("missing speaking status in panel header: %q", tt.Texts())
+	}
+	if !tt.HasText("② 语音朗读 · 朗读中…") {
+		t.Fatalf("missing speaking suffix on step pill: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("停止朗读"); !ok {
+		t.Fatalf("missing active 停止朗读 button in result header: %q", tt.Texts())
+	}
+
+	// 3. Closing the panel while Stage 2 is speaking must immediately surface Dynamic Island with speaking feedback.
+	a.hide()
+	tt.Frame()
+	if !di.shouldBeVisible() {
+		t.Fatalf("Dynamic Island not visible after hiding panel during speak stage: phase=%v visible=%v", di.phase, di.panelVisible)
+	}
+	if got := di.wingTagSig.Peek(); got != "朗读中" {
+		t.Fatalf("Dynamic Island wing tag = %q, want 朗读中", got)
+	}
+
+	// 4. Re-opening panel and stopping speech via 停止朗读 finishes Stage 2 cleanly without marking translation stopped.
+	a.show()
+	tt.Frame()
+	if err := tt.Click("停止朗读"); err != nil {
+		t.Fatalf("click 停止朗读 failed: %v", err)
+	}
+	h.idle()
+	tt.Frame()
+	if p.busy.Peek() || p.hereStopped.Peek() {
+		t.Fatalf("stopping final speak stage should finish cleanly: busy=%v stopped=%v", p.busy.Peek(), p.hereStopped.Peek())
+	}
+	if p.result.Peek() != "早上好" {
+		t.Fatalf("translation lost after stopping speak stage: %q", p.result.Peek())
+	}
+	out = p.outputs.Peek()[p.keyPeek()]
+	if len(out.steps) != 2 || out.steps[1].status != "done" {
+		t.Fatalf("speak step should be done after clean stop: %+v", out.steps)
+	}
+
+	// 5. Persistent background speech fallback: if speech starts while islandRunning and
+	// onRunDone clears while panel is visible, hiding the panel must transition to islandSpeaking.
+	di.panelVisible = true
+	di.onRunStart(islandRunInfo{Gen: 99, Kind: islandRunText, WingTag: "译中", Title: "翻译"})
+	di.startSpeaking(42, "正在朗读", "系统离线语音", "背景朗读文本", ttsPhasePlaying)
+	di.onRunDone(99, "背景朗读文本", time.Second)
+	di.setPanelVisible(false)
+	if di.phase != islandSpeaking || !di.shouldBeVisible() {
+		t.Fatalf("island did not resume islandSpeaking after hiding panel: phase=%v visible=%v", di.phase, di.shouldBeVisible())
+	}
+	di.finishSpeaking(42)
+	if di.phase != islandHidden {
+		t.Fatalf("island phase after finishSpeaking = %v, want islandHidden", di.phase)
+	}
+
+	close(ft.blockCh)
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("panel untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("panel static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("panel owned writes: %q", w)
 	}
 }

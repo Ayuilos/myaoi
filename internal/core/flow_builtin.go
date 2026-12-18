@@ -64,27 +64,103 @@ var BuiltinFlows = []Flow{
 	},
 }
 
-// AllFlows returns built-in flows, then user flows, then legacy templates
-// mapped as one-step flows where their IDs do not collide with a flow.
-func AllFlows(customFlows []Flow, customTemplates []Template) []Flow {
-	out := copyFlows(BuiltinFlows)
-	seen := map[string]bool{}
-	for _, f := range out {
-		seen[f.ID] = true
+var builtinFlowOrder = []string{
+	// Text multi-step & scenario templates
+	"builtin.parallel_summary",
+	"builtin.dual_rewrite",
+	"builtin.academic",
+	"builtin.email",
+	"builtin.points",
+	// Image / screenshot OCR pipelines
+	"builtin.ocr_translate",
+	"builtin.ocr_academic",
+	// Basic single-step actions (already pinned on default top bar)
+	"builtin.translate",
+	"builtin.rewrite",
+}
+
+func isBuiltinFlowID(id string) bool {
+	if strings.HasPrefix(id, "builtin.") {
+		return true
 	}
+	for _, f := range BuiltinFlows {
+		if f.ID == id {
+			return true
+		}
+	}
+	for _, t := range BuiltinTemplates {
+		if t.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func orderedBuiltinFlows() []Flow {
+	byID := make(map[string]Flow, len(BuiltinFlows)+len(BuiltinTemplates))
+	for _, f := range BuiltinFlows {
+		byID[f.ID] = copyFlow(f)
+	}
+	for _, t := range BuiltinTemplates {
+		if _, exists := byID[t.ID]; !exists {
+			byID[t.ID] = TemplateToFlow(t)
+		}
+	}
+	out := make([]Flow, 0, len(byID))
+	seen := make(map[string]bool, len(byID))
+	for _, id := range builtinFlowOrder {
+		if f, ok := byID[id]; ok && !seen[id] {
+			seen[id] = true
+			out = append(out, f)
+		}
+	}
+	// Safety fallback in case a new built-in is ever added without updating builtinFlowOrder.
+	for _, f := range BuiltinFlows {
+		if !seen[f.ID] {
+			seen[f.ID] = true
+			out = append(out, copyFlow(f))
+		}
+	}
+	for _, t := range BuiltinTemplates {
+		if !seen[t.ID] {
+			seen[t.ID] = true
+			out = append(out, TemplateToFlow(t))
+		}
+	}
+	return out
+}
+
+// AllFlows returns user custom flows and non-colliding legacy custom templates
+// first (in user-configured order), followed by all built-in flows unified and
+// grouped by text processing, screenshot OCR, and basic single-step actions.
+func AllFlows(customFlows []Flow, customTemplates []Template) []Flow {
+	builtins := orderedBuiltinFlows()
+	reserved := make(map[string]bool, len(builtins))
+	for _, b := range builtins {
+		reserved[b.ID] = true
+	}
+	out := make([]Flow, 0, len(customFlows)+len(customTemplates)+len(builtins))
+	seen := make(map[string]bool, len(customFlows)+len(customTemplates)+len(builtins))
 	for _, f := range customFlows {
-		if f.Builtin || strings.HasPrefix(f.ID, "builtin.") || seen[f.ID] {
+		if f.ID == "" || f.Builtin || strings.HasPrefix(f.ID, "builtin.") || reserved[f.ID] || seen[f.ID] {
 			continue
 		}
 		seen[f.ID] = true
 		out = append(out, copyFlow(f))
 	}
-	for _, t := range AllTemplates(customTemplates) {
-		if t.ID == "" || seen[t.ID] {
+	for _, t := range customTemplates {
+		if t.ID == "" || t.Builtin || strings.HasPrefix(t.ID, "builtin.") || reserved[t.ID] || seen[t.ID] {
 			continue
 		}
 		seen[t.ID] = true
 		out = append(out, TemplateToFlow(t))
+	}
+	for _, b := range builtins {
+		if seen[b.ID] {
+			continue
+		}
+		seen[b.ID] = true
+		out = append(out, b)
 	}
 	return out
 }

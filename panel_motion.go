@@ -313,6 +313,50 @@ func liveDotView(epoch time.Time, motionFn func() string) {
 	})
 }
 
+// panelSoundWaveView paints a compact 3-bar accent-colored audio waveform that
+// animates smoothly at 60fps in Silk motion mode and stays crisp & static in
+// Minimal/Off/ReduceMotion modes.
+func panelSoundWaveView(epoch time.Time, motionFn func() string) {
+	var boxEl ui.Element
+	ui.Box().Ref(&boxEl).Style(s.Width(13), s.Height(12), s.NoShrink(true))
+	motion := core.MotionStyleSilk
+	if motionFn != nil {
+		ui.Effect(func() {
+			motion = motionFn()
+			boxEl.Repaint()
+		})
+	}
+	boxEl.Draw(func(pt *ui.Painter, r ui.Rect) {
+		const barW float32 = 2
+		const gap float32 = 2
+		baseH := [3]float32{5, 11, 7}
+		phases := [3]float64{0, 0.28, 0.56}
+		startX := r.X + (r.W-(barW*3+gap*2))/2
+		cy := r.Y + r.H/2
+		accent := pt.Theme().Accent
+		animate := !pt.ReduceMotion() && core.NormalizeMotionStyle(motion) == core.MotionStyleSilk
+		for i := range 3 {
+			h := baseH[i]
+			alpha := float32(0.90)
+			if animate {
+				const period = 1150 * time.Millisecond
+				t := math.Mod(float64(pt.Now().Sub(epoch))/float64(period)+phases[i], 1.0)
+				if t < 0 {
+					t += 1.0
+				}
+				wave := float32(0.5 * (1 - math.Cos(2*math.Pi*t)))
+				h = baseH[i] * (0.42 + 0.62*wave)
+				alpha = 0.65 + 0.35*wave
+			}
+			x := startX + float32(i)*(barW+gap)
+			pt.Fill(ui.Rect{X: x, Y: cy - h/2, W: barW, H: h}, accent.Alpha(alpha), 1)
+		}
+		if animate {
+			pt.AnimationFrameRate(60)
+		}
+	})
+}
+
 // shimmerStatusView renders the status text node (preserving accessibility and
 // exact layout metrics) and paints a smooth per-rune highlight sweep over it
 // while busy and motion is allowed.

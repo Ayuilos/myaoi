@@ -475,6 +475,10 @@
   "flowsViewBtn": "檢視",
   "flowsEditBtn": "編輯",
   "flowsEditLabel": "編輯 {name}",
+  "flowsSectionCustom": "我的流水線",
+  "flowsSectionBuiltin": "內建流水線",
+  "flowsMoveUpLabel": "上移 {name}",
+  "flowsMoveDownLabel": "下移 {name}",
   "flowsBackToList": "← 返回列表",
   "flowsEditorNew": "新建流水線",
   "flowsEditorBuiltin": "內建流水線 · {name}",
@@ -1183,9 +1187,16 @@
   "panelSpeakResultKey": "朗讀 ({key})",
   "panelStopSpeak": "停止朗讀",
   "panelSpeaking": "朗讀中",
+  "panelSynthesizingSpeech": "合成中…",
+  "panelStatusSynthesizingSpeech": "正在合成語音…",
+  "panelStatusSpeaking": "正在朗讀…",
+  "panelStepSynthesizingSuffix": " · 合成中…",
+  "panelStepSpeakingSuffix": " · 朗讀中…",
 
   "islandSpeakingTag": "朗讀中",
   "islandSpeakingTitle": "正在朗讀",
+  "islandSynthesizingTag": "合成中",
+  "islandSynthesizingTitle": "正在合成語音",
   "islandStopSpeak": "停止朗讀",
   "islandOpenPanel": "展開面板",
 
@@ -1203,6 +1214,10 @@
   "ttsAutoOff": "關閉",
   "ttsAutoSource": "讀原文",
   "ttsAutoResult": "讀譯文",
+  "ttsCacheAudioLabel": "本機快取 AI 合成語音",
+  "ttsCacheAudioNote": "開啟後將合成語音以雜湊檔名快取於本機（上限 100 MB），重複朗讀零延遲且不重複消耗額度；關閉時僅於記憶體中播放，播完即銷毀。",
+  "ttsCacheClearBtn": "清空語音快取",
+  "ttsCacheStatsCount": "已快取 {count} 條（{size}）",
   "ttsProviderUnsupportedWarn": "目前所選服務商不支援 AI 語音合成，請選擇 OpenRouter、OpenAI、通義千問或相容 /v1/audio/speech 的服務商，或切回系統離線語音。",
   "builtinBlockSpeakTitle": "語音朗讀"
 }

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -343,5 +345,143 @@ func TestOpenRouterTTSSynthesisFishAudioGeminiAndPCM(t *testing.T) {
 	}
 	if _, hasVoice := lastBody["voice"]; hasVoice {
 		t.Fatalf("voice-excluded model must omit voice, got %+v", lastBody)
+	}
+}
+
+func TestTTSAudioCacheHitBypassEvictAndClear(t *testing.T) {
+	var synthCalls atomic.Int32
+	fakeMP3 := []byte("ID3\x03\x00\x00\x00\x00\x00\x00cached-audio-payload")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		synthCalls.Add(1)
+		w.Header().Set("Content-Type", "audio/mpeg")
+		_, _ = w.Write(fakeMP3)
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{
+		{ID: "or", Kind: KindOpenRouter, Name: "OpenRouter", BaseURL: srv.URL + "/api/v1", Model: "google/gemma-4-26b-a4b-it:free"},
+	}
+	cfg.TextProvider = "or"
+	cfg.TTSEngine = TTSAI
+	cfg.TTSProvider = "or"
+	cfg.TTSModel = "fish-audio/s3-pro:free"
+
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.or", []byte("sk-or-cache"))
+	k, err := NewWithConfig(cfg, Options{
+		DataDir:          dir,
+		Secrets:          sec,
+		HTTPClient:       srv.Client(),
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. First synthesis hits network and writes 0600 hashed file under tts-cache/.
+	res1, err := k.SynthesizeSpeech(context.Background(), SynthesizeRequest{Text: "Hello cache world"})
+	if err != nil {
+		t.Fatalf("first synthesis: %v", err)
+	}
+	if res1.Cached || synthCalls.Load() != 1 || string(res1.Audio) != string(fakeMP3) {
+		t.Fatalf("unexpected first synthesis: cached=%v calls=%d len=%d", res1.Cached, synthCalls.Load(), len(res1.Audio))
+	}
+	stats := k.TTSCacheStats()
+	if stats.Files != 1 || stats.Bytes != int64(len(fakeMP3)) {
+		t.Fatalf("unexpected cache stats: %+v", stats)
+	}
+	entries, err := os.ReadDir(filepath.Join(dir, "tts-cache"))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected 1 file in tts-cache, err=%v len=%d", err, len(entries))
+	}
+	if strings.Contains(entries[0].Name(), "Hello") || !isValidTTSCacheFileName(entries[0].Name()) {
+		t.Fatalf("cache filename must be opaque sha256 hex, got %q", entries[0].Name())
+	}
+
+	// 2. Second identical synthesis hits cache with zero extra HTTP requests.
+	res2, err := k.SynthesizeSpeech(context.Background(), SynthesizeRequest{Text: "Hello cache world"})
+	if err != nil {
+		t.Fatalf("second synthesis: %v", err)
+	}
+	if !res2.Cached || synthCalls.Load() != 1 || string(res2.Audio) != string(fakeMP3) {
+		t.Fatalf("expected cache hit: cached=%v calls=%d", res2.Cached, synthCalls.Load())
+	}
+
+	// 3. Disabling TTS cache bypasses both reading and writing (memory-only).
+	if err := k.SetTTSCacheEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	res3, err := k.SynthesizeSpeech(context.Background(), SynthesizeRequest{Text: "Hello cache world"})
+	if err != nil {
+		t.Fatalf("uncached synthesis: %v", err)
+	}
+	if res3.Cached || synthCalls.Load() != 2 {
+		t.Fatalf("expected network synthesis when cache disabled: cached=%v calls=%d", res3.Cached, synthCalls.Load())
+	}
+
+	// 4. ClearTTSCache removes all cached files cleanly.
+	if err := k.ClearTTSCache(); err != nil {
+		t.Fatal(err)
+	}
+	if st := k.TTSCacheStats(); st.Files != 0 || st.Bytes != 0 {
+		t.Fatalf("cache not empty after clear: %+v", st)
+	}
+}
+
+func TestTranslateThenSpeakHistoryModelAttribution(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Providers = []Provider{
+		{ID: "magpie", Kind: KindMagpie, Name: "Magpie", BaseURL: "http://127.0.0.1:11434/v1", Model: "workbuddy/deepseek-v4.1-flash"},
+		{ID: "or", Kind: KindOpenRouter, Name: "OpenRouter", BaseURL: KindBaseURL(KindOpenRouter), Model: "google/gemma-4-26b-a4b-it:free"},
+	}
+	cfg.TextProvider = "magpie"
+	cfg.TTSEngine = TTSAI
+	cfg.TTSProvider = "or"
+	cfg.TTSModel = "fish-audio/s3-pro:free"
+
+	sec := newMemorySecrets()
+	_ = sec.Set("provider.or", []byte("sk-or-test"))
+	k, err := NewWithConfig(cfg, Options{
+		DataDir:          t.TempDir(),
+		Secrets:          sec,
+		DisableDiscovery: true,
+		DisableCatalog:   true,
+		Stream: func(_ context.Context, _ ChatRequest, onDelta func(string)) error {
+			onDelta("你好世界")
+			return nil
+		},
+		Speak: func(_ context.Context, _ SpeakBlockRequest) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow := Flow{
+		ID: "custom.translate_then_speak", Name: "翻译并朗读", Input: MediaAny, Enabled: true,
+		Stages: []FlowStage{
+			{ID: "s1", Steps: []FlowStep{{ID: "tr", Name: "翻译文本", Block: "translate"}}},
+			{ID: "s2", Steps: []FlowStep{{ID: "sp", Name: "朗读译文", Block: "speak"}}},
+		},
+	}
+	if _, err := k.RunFlow(context.Background(), FlowRequest{Inline: &flow, Input: FlowInput{Text: "Hello world"}}, nil); err != nil {
+		t.Fatalf("RunFlow translate->speak: %v", err)
+	}
+	entries := k.ListHistory(HistoryQuery{Limit: 5})
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 history entry, got %d", len(entries))
+	}
+	e := entries[0]
+	// Top-level entry must attribute the text translation model (magpie), NOT OpenRouter's chat or TTS model.
+	if e.ProviderID != "magpie" || e.Model != "workbuddy/deepseek-v4.1-flash" {
+		t.Fatalf("top-level history model = (%q, %q), want (magpie, workbuddy/deepseek-v4.1-flash)", e.ProviderID, e.Model)
+	}
+	if len(e.Steps) != 2 {
+		t.Fatalf("expected 2 history steps, got %d", len(e.Steps))
+	}
+	// Step 2 (speak) must record the configured TTS model, NOT OpenRouter's default chat LLM.
+	if e.Steps[1].ProviderID != "or" || e.Steps[1].Model != "fish-audio/s3-pro:free" {
+		t.Fatalf("speak step model = (%q, %q), want (or, fish-audio/s3-pro:free)", e.Steps[1].ProviderID, e.Steps[1].Model)
 	}
 }

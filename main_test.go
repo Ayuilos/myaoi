@@ -258,18 +258,18 @@ func TestTemplates(t *testing.T) {
 	if h.a.panel.mode.Peek() != modeTranslate || h.hidden != 0 {
 		t.Errorf("mode %d, hidden %d", h.a.panel.mode.Peek(), h.hidden)
 	}
-	// Alt+3 runs the third flow (builtin.parallel_summary, 2 parallel branches) from anywhere.
-	tt.Key(ui.Alt, ui.Key3)
+	// Alt+2 runs the second flow (builtin.parallel_summary, right after user custom.a, 2 parallel branches) from anywhere.
+	tt.Key(ui.Alt, ui.Key2)
 	h.idle()
 	if reqs := h.requests(); len(reqs) != 3 {
-		t.Errorf("Alt+3 requests = %d, want 3 (1 legacy + 2 parallel): %+v", len(reqs), reqs)
+		t.Errorf("Alt+2 requests = %d, want 3 (1 legacy + 2 parallel): %+v", len(reqs), reqs)
 	}
-	// Cmd+E edits the chosen flow, Cmd+N opens the AI flow composer for a new one.
+	// Cmd+E edits the chosen flow (first item is now user custom.a), Cmd+N opens the AI flow composer for a new one.
 	h.a.selectMode(modeTemplates)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyE)
 	tt.Key(ui.Cmd, ui.KeyN)
-	if len(h.opened) != 2 || h.opened[0] != "流水线与模板:builtin.ocr_translate" || h.opened[1] != "流水线与模板:new" {
+	if len(h.opened) != 2 || h.opened[0] != "流水线与模板:custom.a" || h.opened[1] != "流水线与模板:new" {
 		t.Errorf("opened %q", h.opened)
 	}
 }
@@ -2659,6 +2659,38 @@ func TestAppDesktopBridgeOpenPanelAndCaptureRegion(t *testing.T) {
 }
 
 func TestFreeSoftwareAntiResaleNotices(t *testing.T) {
+	// 1. Acknowledging the notice in Onboarding dismisses it in both Onboarding and the panel.
+	cfg1 := testConfig()
+	cfg1.FreeNoticeDismissed = false
+	h1 := newHarness(t, cfg1, newSecrets("provider.openai", "sk"))
+	ob1 := newOnboarding(h1.a)
+	obTT1 := ui.NewTester(func() { h1.a.onboardingView(ob1) }, 700, 560)
+	defer obTT1.Close()
+	if !obTT1.HasText(locales.FreeNoticeBadge()) || !obTT1.HasText(locales.PanelFreeNoticeDismiss()) {
+		t.Fatalf("onboarding welcome step missing dismissible free-software notice; texts=%q", obTT1.Texts())
+	}
+	if err := obTT1.Click(locales.PanelFreeNoticeDismiss()); err != nil {
+		t.Fatalf("failed to click onboarding free-notice dismiss button: %v", err)
+	}
+	obTT1.Frame()
+	if obTT1.HasText(locales.FreeNoticeBadge()) {
+		t.Fatalf("onboarding free-software notice still visible after dismiss")
+	}
+	if !h1.a.config().FreeNoticeDismissed {
+		t.Fatalf("expected FreeNoticeDismissed=true persisted from onboarding")
+	}
+	h1.tt.Frame()
+	if h1.tt.HasText(locales.PanelFreeNoticeOnce()) {
+		t.Fatalf("panel one-time notice should also be hidden after onboarding acknowledgement")
+	}
+	if u := obTT1.Untracked(); len(u) > 0 {
+		t.Errorf("onboarding untracked reads: %q", u)
+	}
+	if e := obTT1.StaticEffects(); len(e) > 0 {
+		t.Errorf("onboarding static effects: %q", e)
+	}
+
+	// 2. Acknowledging the one-time notice in the main panel hides it there and in Onboarding.
 	cfg := testConfig()
 	cfg.FreeNoticeDismissed = false
 	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
@@ -2684,17 +2716,18 @@ func TestFreeSoftwareAntiResaleNotices(t *testing.T) {
 		t.Errorf("panel static effects: %q", e)
 	}
 
-	// Onboarding Welcome step always displays the free-software anti-resale notice.
 	ob := newOnboarding(h.a)
 	obTT := ui.NewTester(func() { h.a.onboardingView(ob) }, 700, 560)
-	if !obTT.HasText(locales.FreeNoticeBadge()) {
-		t.Fatalf("onboarding welcome step missing free-software notice badge; texts=%q", obTT.Texts())
+	defer obTT.Close()
+	if obTT.HasText(locales.FreeNoticeBadge()) {
+		t.Fatalf("onboarding welcome step should stay dismissed once FreeNoticeDismissed=true")
 	}
 
-	// Settings › About displays the permanent anti-resale notice and by Ayuilos credit.
+	// 3. Settings › About permanently displays the anti-resale notice and by Ayuilos credit.
 	st := newSettingsState(h.a)
 	st.tab.Set(tabAbout)
 	stTT := ui.NewTester(func() { h.a.aboutTab(st) }, 820, 620)
+	defer stTT.Close()
 	if !stTT.HasText(locales.FreeNoticeBadge()) {
 		t.Fatalf("settings about tab missing free-software notice badge; texts=%q", stTT.Texts())
 	}

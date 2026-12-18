@@ -476,6 +476,7 @@ type panel struct {
 	freeNoticeDismissed *ui.Signal[bool]
 	pinned              *ui.Signal[bool]
 	speakingTarget      *ui.Signal[string]
+	speakingPhase       *ui.Signal[string]
 
 	// Inline Quick History mode (⌘H, Stitch Round 11 23c).
 	historyOpen       *ui.Signal[bool]
@@ -562,6 +563,7 @@ func newPanel(cfg config) *panel {
 		ocrShortcutFlowID:   ui.NewSignal(cfg.OCRShortcutFlowID),
 		pinned:              ui.NewSignal(false),
 		speakingTarget:      ui.NewSignal(""),
+		speakingPhase:       ui.NewSignal(""),
 		freeNoticeDismissed: ui.NewSignal(cfg.FreeNoticeDismissed),
 		historyOpen:       ui.NewSignal(false),
 		historyQuery:      ui.NewSignal(""),
@@ -1265,10 +1267,8 @@ func (a *app) pinEphemeralFlow() {
 		inKind = core.InputScreenshot
 	}
 	newID := "slot.pin." + fid
-	for _, existing := range cfg.PanelSlots {
-		if existing.ID == newID {
-			newID += ".1"
-		}
+	for slices.ContainsFunc(cfg.PanelSlots, func(existing core.PanelSlot) bool { return existing.ID == newID }) {
+		newID += ".1"
 	}
 	newSlot := core.PanelSlot{
 		ID:           newID,
@@ -1284,7 +1284,7 @@ func (a *app) pinEphemeralFlow() {
 		cp.lastImage = append([]byte(nil), epSess.lastImage...)
 		p.sessions[newID] = &cp
 	}
-	nextSlots := append(append([]core.PanelSlot(nil), cfg.PanelSlots...), newSlot)
+	nextSlots, insertedIdx := core.InsertPinnedPanelSlot(cfg.PanelSlots, newSlot)
 	if err := a.kernel.SetPanelSlots(nextSlots); err != nil {
 		p.err.Set(err.Error())
 		return
@@ -1296,7 +1296,11 @@ func (a *app) pinEphemeralFlow() {
 	p.ephemeralFlowID.Set("")
 	p.ephemeralKeys.Set("")
 	p.activeSlotID.Set(newID)
-	p.mode.Set(len(nextSlots) - 1)
+	if idx := slices.IndexFunc(p.slots.Peek(), func(sl core.PanelSlot) bool { return sl.ID == newID }); idx >= 0 {
+		p.mode.Set(idx)
+	} else {
+		p.mode.Set(insertedIdx)
+	}
 	p.loadSessionIntoActive(newSlot, false)
 	p.err.Set("")
 	p.focus()
@@ -2436,6 +2440,56 @@ func stepStatusMark(status string) string {
 	}
 }
 
+func isFlowSpeakTarget(t string) bool {
+	return t == "flow" || strings.HasPrefix(t, "flow:")
+}
+
+func flowHasSpeakBlock(f core.Flow) bool {
+	for _, st := range f.Stages {
+		for _, step := range st.Steps {
+			if step.Block == "speak" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func anySpeakStepRunning(steps []stepView) bool {
+	for _, st := range steps {
+		if st.status == "running" && st.block == "speak" {
+			return true
+		}
+	}
+	return false
+}
+
+// onlySpeakStepsRunning reports whether at least one speak step is actively
+// running and every unfinished step in the pipeline is a running speak step
+// (meaning all upstream text/OCR work is done and no future stages remain).
+func onlySpeakStepsRunning(steps []stepView) bool {
+	hasSpeak := false
+	for _, st := range steps {
+		if st.status == "done" || st.status == "skipped" {
+			continue
+		}
+		if st.status == "running" && st.block == "speak" {
+			hasSpeak = true
+			continue
+		}
+		return false
+	}
+	return hasSpeak
+}
+
+func (a *app) isRunningFinalSpeakOnly() bool {
+	if a == nil || a.panel == nil || !a.panel.busy.Peek() || !a.isSpeaking() {
+		return false
+	}
+	o := a.panel.outputs.Peek()[a.panel.runKey.Peek()]
+	return onlySpeakStepsRunning(o.steps)
+}
+
 func (a *app) speakButtonView(targetID string, textFn func() string, shortcutHint string, isSource bool) {
 	a.speakButtonViewDynamic(func() string { return targetID }, textFn, shortcutHint, isSource)
 }
@@ -2445,7 +2499,17 @@ func (a *app) speakButtonViewDynamic(targetIDFn func() string, textFn func() str
 	c := ui.Current()
 	isSpeaking := func() bool {
 		id := targetIDFn()
-		return id != "" && p.speakingTarget.Get() == id
+		if id == "" {
+			return false
+		}
+		cur := p.speakingTarget.Get()
+		if cur == id {
+			return true
+		}
+		if strings.HasPrefix(id, "branch:") && p.hereBusy.Get() && cur == "flow:"+strings.TrimPrefix(id, "branch:") {
+			return true
+		}
+		return id == "result" && p.hereBusy.Get() && isFlowSpeakTarget(cur)
 	}
 	visible := func() bool {
 		return isSpeaking() || strings.TrimSpace(textFn()) != ""
@@ -2467,27 +2531,53 @@ func (a *app) speakButtonViewDynamic(targetIDFn func() string, textFn func() str
 			return locales.PanelSpeakResult()
 		}).Style(s.Dynamic(func() s.Attr {
 			if isSpeaking() {
-				return s.Of(linkButton, s.Gap(4), s.NoShrink(true), s.TextColor(s.Palette.Accent))
+				return s.Of(
+					linkButton,
+					s.Gap(5),
+					s.NoShrink(true),
+					s.Padding(3, 9),
+					s.Radius(999),
+					s.Background(s.Palette.Accent.Alpha(0.14)),
+					s.BorderWidth(1),
+					s.BorderColor(s.Palette.Accent.Alpha(0.35)),
+					s.TextColor(s.Palette.Accent),
+					s.Hover(s.Background(s.Palette.Accent.Alpha(0.22))),
+				)
 			}
 			return s.Of(linkButton, s.Gap(4), s.NoShrink(true))
 		})).Children(func() {
-			ui.Icon(func() *ui.SVG {
-				if isSpeaking() {
-					return iconStopSquare
-				}
-				return iconVolume
-			}).Style(s.Width(13), s.Height(13), s.NoShrink(true))
-			ui.Text(func() string {
-				if isSpeaking() {
+			ui.Show(isSpeaking, func() {
+				ui.Show(func() bool { return p.speakingPhase.Get() == ttsPhaseSynthesizing }, func() {
+					liveDotView(p.motionEpoch, p.motionStyle.Get)
+				}, func() {
+					panelSoundWaveView(p.motionEpoch, p.motionStyle.Get)
+				})
+				ui.Text(func() string {
+					if p.speakingPhase.Get() == ttsPhaseSynthesizing {
+						return locales.PanelSynthesizingSpeech()
+					}
 					return locales.PanelSpeaking()
-				}
-				if isSource {
-					return locales.PanelSpeakSource()
-				}
-				return locales.PanelSpeakResult()
-			}).Style(s.NoWrap(true), s.MaxLines(1))
+				}).Style(s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1))
+				ui.Icon(iconStopSquare).Style(s.Width(10), s.Height(10), s.NoShrink(true))
+			}, func() {
+				ui.Icon(iconVolume).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					_ = c.Locale()
+					if isSource {
+						return locales.PanelSpeakSource()
+					}
+					return locales.PanelSpeakResult()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			})
 		}).OnClick(func() {
-			a.toggleSpeakTarget(targetIDFn(), textFn())
+			id := targetIDFn()
+			cur := p.speakingTarget.Peek()
+			isBranchFlowSpeak := strings.HasPrefix(id, "branch:") && p.hereBusy.Peek() && cur == "flow:"+strings.TrimPrefix(id, "branch:")
+			if id != "" && (cur == id || isBranchFlowSpeak || (id == "result" && p.hereBusy.Peek() && isFlowSpeakTarget(cur))) {
+				a.stopTTS()
+				return
+			}
+			a.toggleSpeakTarget(id, textFn())
 		})
 		ui.Show(func() bool { return cmdHeld(c) && shortcutHint != "" && !isSpeaking() }, func() {
 			ui.Text(shortcutHint).Style(kbdBadge)
@@ -2505,6 +2595,12 @@ func (a *app) resultView() {
 			shimmerStatusView(func() string {
 				if p.busy.Get() && !p.hereBusy.Get() {
 					return ""
+				}
+				if p.hereBusy.Get() && (isFlowSpeakTarget(p.speakingTarget.Get()) || anySpeakStepRunning(p.outputs.Get()[p.key()].steps)) {
+					if p.speakingPhase.Get() == ttsPhaseSynthesizing {
+						return locales.PanelStatusSynthesizingSpeech()
+					}
+					return locales.PanelStatusSpeaking()
 				}
 				return p.status.Get()
 			}, p.hereBusy.Get, p.motionEpoch, p.motionStyle.Get)
@@ -2567,11 +2663,13 @@ func (a *app) resultView() {
 				})
 			})
 			ui.Show(func() bool {
-				return len(p.branchIDs.Get()) <= 1 && ((strings.TrimSpace(p.result.Get()) != "" && !p.hereBusy.Get()) || p.speakingTarget.Get() == "result")
+				return len(p.branchIDs.Get()) <= 1 && ((strings.TrimSpace(p.result.Get()) != "" && !p.hereBusy.Get()) || p.speakingTarget.Get() == "result" || (p.hereBusy.Get() && isFlowSpeakTarget(p.speakingTarget.Get())))
 			}, func() {
 				a.speakButtonView("result", p.result.Get, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
 			})
-			ui.Show(p.hereBusy, func() {
+			ui.Show(func() bool {
+				return p.hereBusy.Get() && !(isFlowSpeakTarget(p.speakingTarget.Get()) && onlySpeakStepsRunning(p.outputs.Get()[p.key()].steps))
+			}, func() {
 				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
 			})
 			ui.Show(p.hereStopped, func() {
@@ -2709,13 +2807,20 @@ func (a *app) stepProgressView() {
 						return ""
 					}).Style(hint)
 				})
-				ui.Button(func() string {
+				pillLabel := func() string {
 					st, i, ok := p.stepAt(stepID)
 					if !ok {
 						return stepID
 					}
+					if st.block == "speak" && st.status == "running" {
+						if p.speakingPhase.Get() == ttsPhaseSynthesizing {
+							return stepNumberBadge(i) + " " + st.name + locales.PanelStepSynthesizingSuffix()
+						}
+						return stepNumberBadge(i) + " " + st.name + locales.PanelStepSpeakingSuffix()
+					}
 					return stepNumberBadge(i) + " " + st.name + stepStatusMark(st.status)
-				}).Style(s.Dynamic(func() s.Attr {
+				}
+				ui.Button("").Label(pillLabel).Style(s.Dynamic(func() s.Attr {
 					st, _, ok := p.stepAt(stepID)
 					if !ok {
 						return stepPill
@@ -2724,10 +2829,22 @@ func (a *app) stepProgressView() {
 						return stepPillErr
 					}
 					if p.inspectStep.Get() == stepID || st.status == "running" {
-						return stepPillOn
+						return s.Of(stepPillOn, s.Gap(4))
 					}
-					return stepPill
-				})).OnClick(func() {
+					return s.Of(stepPill, s.Gap(4))
+				})).Children(func() {
+					ui.Show(func() bool {
+						st, _, ok := p.stepAt(stepID)
+						return ok && st.block == "speak" && st.status == "running"
+					}, func() {
+						ui.Show(func() bool { return p.speakingPhase.Get() == ttsPhaseSynthesizing }, func() {
+							liveDotView(p.motionEpoch, p.motionStyle.Get)
+						}, func() {
+							panelSoundWaveView(p.motionEpoch, p.motionStyle.Get)
+						})
+					})
+					ui.Text(pillLabel).Style(s.NoWrap(true), s.MaxLines(1))
+				}).OnClick(func() {
 					if p.inspectStep.Peek() == stepID {
 						p.inspectStep.Set("")
 					} else {
@@ -2839,10 +2956,11 @@ func (a *app) singleResultView() {
 					}
 					return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 				}
-				if !busy && len(p.maskedItems.Get()) > 0 {
+				speakingOnly := busy && onlySpeakStepsRunning(p.outputs.Get()[p.key()].steps)
+				if (!busy || speakingOnly) && len(p.maskedItems.Get()) > 0 {
 					return resultBodyKey{kind: resultBodyPrivacyRestored, fontSize: fsIdx}
 				}
-				return resultBodyKey{kind: resultBodyText, fontSize: fsIdx, streaming: busy}
+				return resultBodyKey{kind: resultBodyText, fontSize: fsIdx, streaming: busy && !speakingOnly}
 			}, func(k resultBodyKey) {
 				fs := resultFontSizes[k.fontSize]
 				switch k.kind {
@@ -3255,8 +3373,6 @@ func (a *app) templateListView() {
 func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 	p := a.panel
 	c := ui.Current()
-	fs := p.flows.Peek()
-	i := slices.IndexFunc(fs, func(x core.Flow) bool { return x.ID == f.ID })
 	isMultiStep := len(f.Stages) > 1 || (len(f.Stages) == 1 && len(f.Stages[0].Steps) > 1)
 	ui.Row().Style(s.Dynamic(func() s.Attr {
 		if r.Selected() {
@@ -3294,14 +3410,23 @@ func (a *app) flowRow(f core.Flow, r ui.ListRow) {
 				return locales.PanelKeyEdit(ui.ShortcutText(ui.Cmd, ui.KeyE))
 			}).Style(kbdBadge)
 		})
-		if i >= 0 && i < 9 {
-			ui.Text(ui.ShortcutText(ui.Alt, ui.Key1+ui.Key(i))).Style(s.Dynamic(func() s.Attr {
+		ui.Show(func() bool {
+			idx := slices.IndexFunc(p.flows.Get(), func(x core.Flow) bool { return x.ID == f.ID })
+			return idx >= 0 && idx < 9
+		}, func() {
+			ui.Text(func() string {
+				idx := slices.IndexFunc(p.flows.Get(), func(x core.Flow) bool { return x.ID == f.ID })
+				if idx < 0 || idx >= 9 {
+					return ""
+				}
+				return ui.ShortcutText(ui.Alt, ui.Key1+ui.Key(idx))
+			}).Style(s.Dynamic(func() s.Attr {
 				if altHeld(c) {
 					return kbdBadge
 				}
 				return s.Of(hint, s.MinWidth(28), s.TextAlign(s.End))
 			}))
-		}
+		})
 	})
 }
 
@@ -3895,6 +4020,8 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				case core.EventStepStart:
 					if isCapture && ev.Block == "ocr" {
 						p.status.Set(locales.PanelStatusRecognizing())
+					} else if ev.Block == "speak" {
+						p.status.Set(locales.PanelStatusSpeaking())
 					} else if ev.StepName != "" && isMulti {
 						p.status.Set(ev.StepName + "…")
 					}
@@ -3908,6 +4035,9 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 							if o.branches[i].id == ev.StepID {
 								o.branches[i].status = "running"
 							}
+						}
+						if ev.Block == "speak" && o.text == "" && strings.TrimSpace(input.Text) != "" {
+							o.text = input.Text
 						}
 						return o
 					})
@@ -4145,18 +4275,20 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				if a.island != nil {
 					a.island.onRunDone(gen, finalOut, elapsed)
 				}
-				if autoMode := a.config().EffectiveTTSSettings().AutoSpeak; autoMode != core.TTSAutoOff {
-					srcText := strings.TrimSpace(input.Text)
-					if srcText == "" {
-						srcText = strings.TrimSpace(p.input.Peek())
-					}
-					if core.IsShortAutoSpeakText(srcText) {
-						switch autoMode {
-						case core.TTSAutoSource:
-							a.speakText("source", srcText)
-						case core.TTSAutoResult:
-							if strings.TrimSpace(finalOut) != "" {
-								a.speakText("result", finalOut)
+				if !flowHasSpeakBlock(flowCopy) {
+					if autoMode := a.config().EffectiveTTSSettings().AutoSpeak; autoMode != core.TTSAutoOff {
+						srcText := strings.TrimSpace(input.Text)
+						if srcText == "" {
+							srcText = strings.TrimSpace(p.input.Peek())
+						}
+						if core.IsShortAutoSpeakText(srcText) {
+							switch autoMode {
+							case core.TTSAutoSource:
+								a.speakText("source", srcText)
+							case core.TTSAutoResult:
+								if strings.TrimSpace(finalOut) != "" {
+									a.speakText("result", finalOut)
+								}
 							}
 						}
 					}
@@ -4253,6 +4385,10 @@ func (a *app) regenerate() {
 }
 
 func (a *app) stop() {
+	if a.isRunningFinalSpeakOnly() {
+		a.stopTTS()
+		return
+	}
 	if p := a.panel; p.cancel != nil {
 		p.cancel()
 	}
@@ -4267,6 +4403,8 @@ func (a *app) escape() {
 	case p.historyOpen.Peek():
 		p.historyOpen.Set(false)
 		p.focus()
+	case a.isRunningFinalSpeakOnly():
+		a.stopTTS()
 	case p.busy.Peek() && p.cancel != nil:
 		p.cancel()
 	case a.isSpeaking():

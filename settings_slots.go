@@ -1014,9 +1014,8 @@ func (a *app) pinFlowToPanel(st *settingsState, f core.Flow) {
 	if core.FlowIsImageInput(f) {
 		inKind = core.InputScreenshot
 	}
-	nextSlots := append([]core.PanelSlot(nil), cfg.PanelSlots...)
-	nextSlots = append(nextSlots, core.PanelSlot{
-		ID:          nextUniqueSlotID(nextSlots),
+	nextSlots, _ := core.InsertPinnedPanelSlot(cfg.PanelSlots, core.PanelSlot{
+		ID:          nextUniqueSlotID(cfg.PanelSlots),
 		Kind:        core.SlotKindFlow,
 		FlowID:      f.ID,
 		InputSource: core.SlotInputSource{Kind: inKind},

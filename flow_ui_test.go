@@ -525,3 +525,79 @@ func TestSettingsExternalAPIToggleAndProviderAllowlist(t *testing.T) {
 		t.Errorf("static effects: %q", e)
 	}
 }
+
+func TestSettingsCustomFlowOrderingAndMoveButtons(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom.first", Name: "翻译并朗读", Description: "先翻译再朗读", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "tr", Block: "translate"}}}},
+		},
+		{
+			ID: "custom.second", Name: "润色摘要", Description: "提取要点并润色", Input: core.MediaText, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "tr", Block: "translate"}}}},
+		},
+	}
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+
+	// Verify panel list puts custom flows first, followed by grouped built-ins.
+	h.tt.Frame()
+	pFlows := a.panel.flows.Peek()
+	if len(pFlows) < 4 || pFlows[0].ID != "custom.first" || pFlows[1].ID != "custom.second" || !pFlows[2].Builtin {
+		t.Fatalf("unexpected initial panel flow order: %+v", pFlows[:min(len(pFlows), 4)])
+	}
+
+	if err := tt.Click("流水线与模板"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("我的流水线") || !tt.HasText("内置流水线") {
+		t.Fatalf("expected custom & built-in section headers in settings list: %q", tt.Texts())
+	}
+
+	// Move custom.first down so custom.second becomes #1.
+	if err := tt.Click("下移 翻译并朗读"); err != nil {
+		t.Fatalf("click move down failed: %v", err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+
+	gotCfg := a.config().Flows
+	if len(gotCfg) != 2 || gotCfg[0].ID != "custom.second" || gotCfg[1].ID != "custom.first" {
+		t.Fatalf("config().Flows after move down = %+v", gotCfg)
+	}
+	pFlows = a.panel.flows.Peek()
+	if pFlows[0].ID != "custom.second" || pFlows[1].ID != "custom.first" {
+		t.Fatalf("panel flows did not sync after reorder: %q, %q", pFlows[0].ID, pFlows[1].ID)
+	}
+
+	// Move custom.first back up to #1.
+	if err := tt.Click("上移 翻译并朗读"); err != nil {
+		t.Fatalf("click move up failed: %v", err)
+	}
+	tt.Frame()
+	h.tt.Frame()
+
+	gotCfg = a.config().Flows
+	if len(gotCfg) != 2 || gotCfg[0].ID != "custom.first" || gotCfg[1].ID != "custom.second" {
+		t.Fatalf("config().Flows after move up = %+v", gotCfg)
+	}
+
+	// Pinning a custom flow inserts it right before the catch-all library slot.
+	if err := tt.Click("钉到顶栏 翻译并朗读"); err != nil {
+		t.Fatalf("pin custom flow failed: %v", err)
+	}
+	tt.Frame()
+	slots := a.config().PanelSlots
+	if len(slots) != 5 || slots[3].FlowID != "custom.first" || slots[4].Kind != core.SlotKindLibrary {
+		t.Fatalf("pinned custom flow should sit right before library slot: %+v", slots)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}

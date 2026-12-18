@@ -84,10 +84,15 @@ type onboarding struct {
 	scrGranted *ui.Signal[bool]
 
 	// Welcome live preferences.
-	uiLocaleTag   *ui.Signal[string]
-	uiLocaleLabel *ui.Signal[string]
-	theme         *ui.Signal[int]
-	activeTheme   *ui.Signal[core.CustomTheme]
+	uiLocaleTag    *ui.Signal[string]
+	uiLocaleLabel  *ui.Signal[string]
+	theme          *ui.Signal[int]
+	activeTheme    *ui.Signal[core.CustomTheme]
+	themePreset         *ui.Signal[string]
+	customThemes        *ui.Signal[[]core.CustomTheme]
+	customAccent        *ui.Signal[string]
+	hoveredThemeID      *ui.Signal[string]
+	freeNoticeDismissed *ui.Signal[bool]
 
 	// Provider setup + connection test.
 	region        *ui.Signal[int]
@@ -353,15 +358,22 @@ func newOnboarding(a *app) *onboarding {
 		groups = []string{groupCN, groupGlobal, groupCustom}
 	}
 
+	initTheme := core.ResolveActiveTheme(cfg)
+
 	o := &onboarding{
 		step:       ui.NewSignal(obStepWelcome),
 		axGranted:  ui.NewSignal(false),
 		scrGranted: ui.NewSignal(false),
 
-		uiLocaleTag:   ui.NewSignal(chosenTag),
-		uiLocaleLabel: ui.NewSignal(chosenLabel),
-		theme:         ui.NewSignal(cfg.Theme),
-		activeTheme:   ui.NewSignal(core.ResolveActiveTheme(cfg)),
+		uiLocaleTag:    ui.NewSignal(chosenTag),
+		uiLocaleLabel:  ui.NewSignal(chosenLabel),
+		theme:          ui.NewSignal(cfg.Theme),
+		activeTheme:    ui.NewSignal(initTheme),
+		themePreset:         ui.NewSignal(cfg.ThemePreset),
+		customThemes:        ui.NewSignalFunc(append([]core.CustomTheme(nil), cfg.CustomThemes...), slices.Equal),
+		customAccent:        ui.NewSignal(cfg.CustomAccent),
+		hoveredThemeID:      ui.NewSignal(""),
+		freeNoticeDismissed: ui.NewSignal(cfg.FreeNoticeDismissed),
 
 		region:       ui.NewSignal(0),
 		regionGroups: groups,
@@ -1040,7 +1052,11 @@ func (a *app) onboardingView(o *onboarding) {
 			if o.theme.Peek() != latest.Theme {
 				o.theme.Set(latest.Theme)
 			}
+			o.themePreset.Set(latest.ThemePreset)
+			o.customAccent.Set(latest.CustomAccent)
+			o.customThemes.Set(append([]core.CustomTheme(nil), latest.CustomThemes...))
 			o.activeTheme.Set(core.ResolveActiveTheme(latest))
+			o.freeNoticeDismissed.Set(latest.FreeNoticeDismissed)
 			applyConfigTheme(latest)
 		})
 	})
@@ -1220,60 +1236,196 @@ func onboardingThemeChoice(o *onboarding, idx int, label string) {
 	})
 }
 
+func (a *app) applyOnboardingThemePreset(o *onboarding, id string) {
+	_ = a.kernel.UpdateAppearance(core.AppearanceUpdate{ThemePreset: &id})
+	latest := a.config()
+	o.themePreset.Set(latest.ThemePreset)
+	o.customAccent.Set(latest.CustomAccent)
+	o.activeTheme.Set(core.ResolveActiveTheme(latest))
+	applyConfigTheme(latest)
+}
+
+func (o *onboarding) customThemeByID(id string) (core.CustomTheme, bool) {
+	for _, ct := range o.customThemes.Get() {
+		if ct.ID == id {
+			return ct, true
+		}
+	}
+	return core.CustomTheme{}, false
+}
+
+func (a *app) onboardingThemeDot(o *onboarding, id string, nameFn func() string, colorFn func() s.Color) {
+	ui.Button("").Label(nameFn).Tooltip(nameFn).Style(s.Dynamic(func() s.Attr {
+		col := colorFn()
+		base := s.Of(
+			s.Width(24), s.Height(24), s.MinHeight(0), s.Padding(0), s.Radius(999),
+			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Transparent),
+			s.Hover(s.Background(s.Palette.Surface.Alpha(0.75)), s.BorderColor(s.Palette.Border)),
+			s.Cursor(s.CursorPointer),
+		)
+		if o.themePreset.Get() == id && o.customAccent.Get() == "" {
+			return s.Of(base, s.BorderWidth(1.5), s.BorderColor(col), s.Background(col.Alpha(0.12)), s.Hover(s.Background(col.Alpha(0.16)), s.BorderColor(col)))
+		}
+		return base
+	})).OnHover(func(in bool) {
+		if in {
+			o.hoveredThemeID.Set(id)
+		} else if o.hoveredThemeID.Peek() == id {
+			o.hoveredThemeID.Set("")
+		}
+	}).OnClick(func() {
+		a.applyOnboardingThemePreset(o, id)
+	}).Children(func() {
+		ui.Box().Style(s.Dynamic(func() s.Attr {
+			return s.Of(
+				s.Width(14), s.Height(14), s.Radius(999), s.NoShrink(true),
+				s.Background(colorFn()),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Text.Alpha(0.14)),
+			)
+		}))
+	})
+}
+
 func (a *app) welcomeStep(o *onboarding) {
 	c := ui.Current()
-	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(18), s.Padding(4, 32, 0, 32)).Children(func() {
-		ui.Column().Style(obHero).Children(func() {
-			ui.Image(mascot()).Style(s.Width(72), s.Height(72))
-			onboardingHeroText(func() string { return locales.OnboardWelcomeTitle(appName()) }, locales.OnboardHelloSubtitle)
-		})
-
-		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(28), s.Align(s.End), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
-			ui.Column().Style(s.Width(190), s.Gap(7), s.NoShrink(true)).Children(func() {
-				ui.Text(locales.AppearanceLangSection).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
-				ui.Dynamic(func() {
-					_ = c.Locale()
-					opts, _, _ := onboardLocaleOptions(o.uiLocaleTag.Get())
-					ui.Select(o.uiLocaleLabel, opts).Label(locales.AppearanceLangSection).Style(s.Width(s.Fill))
-				})
+	customThemeIDs := ui.NewMemoFunc(func() []string {
+		list := o.customThemes.Get()
+		ids := make([]string, len(list))
+		for i, t := range list {
+			ids[i] = t.ID
+		}
+		return ids
+	}, slices.Equal)
+	themeLabelForID := func(id string) string {
+		for _, bt := range core.BuiltinThemes() {
+			if bt.ID == id {
+				return localizedPresetName(bt.ID, bt.Name)
+			}
+		}
+		if ct, ok := o.customThemeByID(id); ok {
+			return ct.Name
+		}
+		return ""
+	}
+	ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill), s.Height(0), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(20), s.Padding(4, 36)).Children(func() {
+			ui.Column().Style(obHero).Children(func() {
+				ui.Image(mascot()).Style(s.Width(72), s.Height(72))
+				onboardingHeroText(func() string { return locales.OnboardWelcomeTitle(appName()) }, locales.OnboardHelloSubtitle)
 			})
-			ui.Column().Style(s.Gap(7), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				ui.Text(locales.AppearanceTheme).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
-				ui.Dynamic(func() {
-					_ = c.Locale()
-					labels := localizedThemeLabels()
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						for i, label := range labels {
-							i, label := i, label
-							onboardingThemeChoice(o, i, label)
+
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(32), s.Align(s.Start), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(210), s.Gap(7), s.NoShrink(true)).Children(func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Height(16), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+						ui.Text(locales.AppearanceLangSection).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+					})
+					ui.Dynamic(func() {
+						_ = c.Locale()
+						opts, _, _ := onboardLocaleOptions(o.uiLocaleTag.Get())
+						ui.Select(o.uiLocaleLabel, opts).Label(locales.AppearanceLangSection).Style(s.Width(s.Fill))
+					})
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Start), s.Width(s.Fill), s.Padding(2, 0, 0, 0)).Children(func() {
+						ui.Icon(iconSparkles).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.Accent), s.NoShrink(true), s.Margin(2, 0, 0, 0))
+						ui.Text(func() string {
+							_ = c.Locale()
+							if _, name, ok := a.missingSystemLocale(); ok {
+								return locales.OnboardAILocaleHintForLang(name)
+							}
+							return locales.OnboardAILocaleHint()
+						}).Style(s.Grow(1), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+					})
+				})
+
+				ui.Column().Style(s.Width(220), s.Gap(7), s.NoShrink(true)).Children(func() {
+					ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(16), s.Align(s.Center), s.Gap(6)).Children(func() {
+						ui.Text(locales.AppearanceTheme).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+						ui.Spacer()
+						ui.Text(func() string {
+							_ = c.Locale()
+							if h := o.hoveredThemeID.Get(); h != "" {
+								if lbl := themeLabelForID(h); lbl != "" {
+									return lbl
+								}
+							}
+							th := o.activeTheme.Get()
+							if o.customAccent.Get() != "" {
+								return locales.AppearanceCustomBadge()
+							}
+							return localizedPresetName(th.ID, th.Name)
+						}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					})
+					ui.Dynamic(func() {
+						_ = c.Locale()
+						labels := localizedThemeLabels()
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+							for i, label := range labels {
+								i, label := i, label
+								onboardingThemeChoice(o, i, label)
+							}
+						})
+					})
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(7), s.Align(s.Center), s.Justify(s.Center), s.Width(s.Fill), s.Wrap(true), s.Padding(2, 0, 0, 0)).Children(func() {
+						for _, bt := range core.BuiltinThemes() {
+							bt := bt
+							dotColor := s.LightDark(s.Hex(bt.Light.Accent), s.Hex(bt.Dark.Accent))
+							a.onboardingThemeDot(
+								o,
+								bt.ID,
+								func() string { return localizedPresetName(bt.ID, bt.Name) },
+								func() s.Color { return dotColor },
+							)
 						}
+						ui.For(customThemeIDs, func(id string) string { return id }, func(id string) {
+							a.onboardingThemeDot(
+								o,
+								id,
+								func() string {
+									if ct, ok := o.customThemeByID(id); ok {
+										return ct.Name
+									}
+									return id
+								},
+								func() s.Color {
+									if ct, ok := o.customThemeByID(id); ok {
+										return s.LightDark(s.Hex(ct.Light.Accent), s.Hex(ct.Dark.Accent))
+									}
+									return s.Palette.Accent
+								},
+							)
+						})
 					})
 				})
 			})
-		})
 
-		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Justify(s.Center), s.Width(s.Fill)).Children(func() {
-			ui.Icon(iconSparkles).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-			ui.Text(func() string {
-				_ = c.Locale()
-				if _, name, ok := a.missingSystemLocale(); ok {
-					return locales.OnboardAILocaleHintForLang(name)
-				}
-				return locales.OnboardAILocaleHint()
-			}).Style(caption, s.TextAlign(s.Center))
-		})
-
-		ui.Column().Style(
-			s.Width(s.Fill), s.MaxWidth(480), s.Padding(10, 14), s.Radius(10),
-			s.Background(s.Palette.Accent.Alpha(0.07)),
-			s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.24)),
-			s.Gap(4),
-		).Children(func() {
-			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
-				ui.Icon(iconShield).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-				ui.Text(locales.FreeNoticeBadge).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+			ui.Show(func() bool { return !o.freeNoticeDismissed.Get() }, func() {
+				ui.Row().Style(
+					s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12),
+					s.Width(s.Fill), s.MaxWidth(462), s.Padding(8, 12), s.Radius(11),
+					s.Background(s.Palette.Surface.Alpha(0.45)),
+					s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.48)),
+				).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center)).Children(func() {
+							ui.Icon(iconShield).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+							ui.Text(locales.FreeNoticeBadge).Style(s.FontSize(11.5), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+						})
+						ui.Text(locales.FreeNoticeFull).Style(s.FontSize(10.5), s.TextColor(s.Palette.TextMuted.Alpha(0.85)))
+					})
+					ui.Button(locales.PanelFreeNoticeDismiss).Style(
+						s.FontSize(11), s.FontWeight(s.Semibold), s.Padding(3, 11), s.MinHeight(24), s.Radius(999),
+						s.NoShrink(true),
+						s.Background(s.Palette.Surface.Alpha(0.85)),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.85)),
+						s.TextColor(s.Palette.Text),
+						s.Hover(s.Background(s.Palette.Accent), s.BorderColor(s.Palette.Accent), s.TextColor(s.Palette.AccentText)),
+						s.Pressed(s.Background(s.Palette.AccentPressed), s.BorderColor(s.Palette.AccentPressed), s.TextColor(s.Palette.AccentText)),
+					).OnClick(func() {
+						o.freeNoticeDismissed.Set(true)
+						_ = a.kernel.DismissFreeNotice()
+					})
+				})
 			})
-			ui.Text(locales.FreeNoticeFull).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 
