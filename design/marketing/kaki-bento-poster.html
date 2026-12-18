@@ -93,9 +93,23 @@
       gap: 12px;
     }
 
-    .brand img {
+    .brand-badge {
       width: 44px;
       height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(160deg, #D65E3A 0%, #9E3D26 54%, #5C2420 100%);
+      border: 1px solid rgba(255, 240, 226, 0.30);
+      box-shadow: 0 4px 12px rgba(36, 12, 11, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-badge svg {
+      width: 32px;
+      height: 32px;
+      display: block;
     }
 
     .brand-name {
@@ -553,8 +567,8 @@
       width: 120px;
       height: 120px;
       border-radius: 28px;
-      background: #421B19;
-      border: 1px solid rgba(255, 236, 214, 0.2);
+      background: linear-gradient(160deg, #D65E3A 0%, #9E3D26 54%, #5C2420 100%);
+      border: 1px solid rgba(255, 240, 226, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -564,9 +578,10 @@
       box-shadow: 0 12px 24px rgba(48, 15, 11, 0.32);
     }
 
-    .app-icon img {
-      width: 86px;
-      height: 86px;
+    .app-icon svg {
+      width: 88px;
+      height: 88px;
+      display: block;
     }
 
     /* Card: Dynamic Island */
@@ -701,9 +716,11 @@
       justify-content: flex-end;
     }
 
-    .i-left img {
+    .i-left svg {
       width: 17px;
       height: 17px;
+      display: block;
+      flex-shrink: 0;
     }
 
     .i-check {
@@ -994,7 +1011,9 @@
 <main class="poster">
   <header class="top">
     <div class="brand">
-      <img src="../../resources/mascot.png" alt="喵译书猫吉祥物">
+      <span class="brand-badge" aria-label="喵译品牌标识">
+        <svg viewBox="0 0 1024 1024" fill="none"><path stroke="#FFFFFF" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/></svg>
+      </span>
       <div class="brand-name">喵译 <span class="brand-en">Myaoi</span></div>
     </div>
     <div class="header-note">一个轻巧的桌面 AI 翻译面板</div>
@@ -1090,7 +1109,7 @@
         <div class="scene-bar"><span><b>Safari</b></span><span>14:20</span></div>
         <div class="island">
           <div class="i-wings">
-            <div class="i-left"><img src="../../resources/mascot.png" alt=""><span class="i-check">✓</span><span class="i-title">已完成</span></div>
+            <div class="i-left"><svg viewBox="0 0 1024 1024" fill="none" aria-hidden="true"><path stroke="#FFFFFF" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/></svg><span class="i-check">✓</span><span class="i-title">已完成</span></div>
             <div class="i-right"><span class="i-time">1.8s</span><span class="i-x">×</span></div>
           </div>
           <div class="i-body">
@@ -1114,8 +1133,8 @@
         <h2>安装包，就这么小。</h2>
         <p>没有臃肿框架。下载快，安装也快。</p>
       </div>
-      <div class="app-icon">
-        <img src="../../resources/mascot.png" alt="喵译应用图标">
+      <div class="app-icon" aria-label="喵译应用图标">
+        <svg viewBox="0 0 1024 1024" fill="none"><path stroke="#FFFFFF" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/></svg>
       </div>
     </article>
 

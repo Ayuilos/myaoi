@@ -521,7 +521,7 @@ func (a *app) panelSlotsTab(st *settingsState) {
 	ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
 		ui.Text(locales.SlotsPreviewHint).Style(caption)
 		ui.Row().Style(slotPreviewBar).Children(func() {
-			ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true))
+			ui.Icon(iconBrandMark).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent), s.NoShrink(true))
 			ui.Row().Style(slotPreviewStrip).Scrollbars(false).Children(func() {
 				ui.For(st.panelSlots, func(sl core.PanelSlot) string { return sl.ID }, func(sl core.PanelSlot) {
 					slotID := sl.ID

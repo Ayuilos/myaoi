@@ -630,6 +630,7 @@ pre {
 .inline-cat-trigger svg {
   width: 17px;
   height: 17px;
+  color: var(--accent-brand);
 }
 
 .hero-hint-caption {
@@ -665,6 +666,7 @@ pre {
 .selection-floater svg {
   width: 18px;
   height: 18px;
+  color: var(--accent-brand);
 }
 
 /* Feature Bands */
@@ -1373,6 +1375,10 @@ pre {
   cursor: default;
   max-width: calc(100vw - 2rem);
   flex-wrap: wrap;
+}
+
+.freeze-hud > .brand-mark {
+  color: var(--accent-brand);
 }
 
 .freeze-hud-hints {
@@ -2111,8 +2117,9 @@ pre {
   height: 32px;
   flex-shrink: 0;
   border-radius: 9px;
-  background: linear-gradient(160deg, #542320, #381614);
-  box-shadow: inset 0 1px 0 rgba(244, 216, 177, 0.18), 0 2px 6px rgba(36, 12, 11, 0.25);
+  background: linear-gradient(160deg, #d65e3a 0%, #9e3d26 54%, #5c2420 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 232, 0.24), 0 2px 6px rgba(58, 20, 15, 0.24);
 }
 
 .brand-icon-badge .brand-mark {
@@ -2356,8 +2363,9 @@ pre {
   aspect-ratio: 1;
   flex-shrink: 0;
   border-radius: 26px;
-  background: #421b19;
-  border: 1px solid rgba(255, 236, 214, 0.2);
+  background: linear-gradient(160deg, #d65e3a 0%, #9e3d26 54%, #5c2420 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 240, 226, 0.26);
   transform: rotate(-5deg);
   box-shadow: 0 12px 24px rgba(48, 15, 11, 0.32);
 }

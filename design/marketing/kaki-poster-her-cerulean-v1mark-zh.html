@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Myaoi /v0.2.12 — Her Swiss Layout × Cerulean Pixel Sky + V1 Mark (ZH)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1440px;
+    overflow: hidden;
+    background: #EBE7DF;
+    font-family: "Helvetica Neue", "SF Pro Display", "PingFang SC", -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .poster {
+    position: relative;
+    width: 1080px;
+    height: 1440px;
+    overflow: hidden;
+    background: #EBE7DF;
+  }
+
+  .top-row {
+    position: absolute;
+    top: 44px;
+    left: 72px;
+    right: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .author-mark {
+    height: 60px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+    filter: contrast(1.06);
+  }
+
+  .swatch-bar {
+    display: flex;
+    width: 222px;
+    height: 18px;
+  }
+  .swatch-bar span { display: block; flex: 1; height: 18px; }
+  .sw-ink  { background: #181514; }
+  .sw-sky  { background: #3A7FBE; }
+  .sw-kaki { background: #C8563C; }
+
+  .title-row {
+    position: absolute;
+    left: 72px;
+    right: 72px;
+    bottom: 1096px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .author-stack {
+    font-weight: 500;
+    font-size: 35px;
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    color: #BF523B;
+  }
+
+  .brand-lockup {
+    display: flex;
+    align-items: flex-end;
+    gap: 18px;
+  }
+
+  .v1-mark {
+    height: 78px;
+    width: auto;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .brand-name {
+    font-weight: 700;
+    font-size: 96px;
+    line-height: 0.84;
+    letter-spacing: -0.048em;
+    color: #141210;
+  }
+
+  .stage {
+    position: absolute;
+    left: 72px;
+    top: 368px;
+    width: 936px;
+    height: 892px;
+    overflow: hidden;
+    background: #2E77B8;
+  }
+
+  .stage img.art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 88%;
+    display: block;
+  }
+
+  .footer-row {
+    position: absolute;
+    left: 72px;
+    right: 72px;
+    top: 1298px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .version-num {
+    font-weight: 700;
+    font-size: 52px;
+    line-height: 0.96;
+    letter-spacing: -0.045em;
+    color: #141210;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .feature-cols {
+    display: flex;
+    align-items: flex-start;
+    gap: 36px;
+    padding-top: 2px;
+  }
+
+  .f-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.44;
+    letter-spacing: 0.01em;
+    color: #141210;
+  }
+</style>
+</head>
+<body>
+<div class="poster">
+  <div class="top-row">
+    <img class="author-mark" src="./author-ayuilos-mark.png" alt="Ayuilos author brand mark" />
+    <div class="swatch-bar">
+      <span class="sw-ink"></span>
+      <span class="sw-sky"></span>
+      <span class="sw-kaki"></span>
+    </div>
+  </div>
+
+  <div class="title-row">
+    <div class="author-stack">
+      an<br/>Ayuilos<br/>desktop<br/>app
+    </div>
+    <div class="brand-lockup">
+      <svg class="v1-mark" viewBox="124 180 776 664" xmlns="http://www.w3.org/2000/svg">
+        <path fill="none" stroke="#141210" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"
+          d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
+      </svg>
+      <div class="brand-name">Myaoi</div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <img class="art" src="./kaki-pixel-v4-raw-cerulean.png" alt="Seated cat gazing up at cerulean sky with pixel clouds" />
+  </div>
+
+  <div class="footer-row">
+    <div class="version-num">/v0.2.12</div>
+    <div class="feature-cols">
+      <div class="f-col">
+        <span>单线猫耳书卷新标识</span>
+        <span>主题工坊与毛玻璃定制</span>
+        <span>AI 一句话配双色主题</span>
+      </div>
+      <div class="f-col">
+        <span>CLI 与 MCP 能力扩展</span>
+        <span>流水线 JSON 内联试跑</span>
+        <span>多步提示词编排增强</span>
+      </div>
+      <div class="f-col">
+        <span>历史记录检索与导出</span>
+        <span>面板布局动态调优</span>
+        <span>桌面唤起与截屏联动</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

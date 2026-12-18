@@ -1,14 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Myaoi">
-  <defs>
-    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-      <rect width="1024" height="1024" fill="#fff"/>
-      <rect x="346" y="456" width="92" height="184" rx="46" fill="#000"/>
-      <rect x="586" y="456" width="92" height="184" rx="46" fill="#000"/>
-    </mask>
-  </defs>
-  <g fill="#000" stroke="#000" stroke-linejoin="round" stroke-width="56" mask="url(#cut)">
-    <path d="M196 318 C204 236 236 176 276 172 C316 168 342 228 356 306 Z"/>
-    <path d="M828 318 C820 236 788 176 748 172 C708 168 682 228 668 306 Z"/>
-    <path d="M512 334 C420 290 290 280 150 300 L150 812 C290 798 420 812 512 870 C604 812 734 798 874 812 L874 300 C734 280 604 290 512 334 Z"/>
+  <g transform="translate(512 512) scale(1.10) translate(-512 -512)">
+    <path fill="none" stroke="#000000" stroke-width="88" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
   </g>
 </svg>

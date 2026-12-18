@@ -73,14 +73,14 @@
 
 ## 品牌与吉祥物
 
-- 吉祥物是「书猫」：一本摊开的书组成猫脸，书页外侧露出一对圆耳朵，一条猫尾从书后绕到书的右下角。对应「喵」（猫）与「译」（书 / 文字）。当前暂定版本基于草稿 `brand/mascot/catbook-drafts/agy-r2/A6.jpg`。
-- 配色采用 Kaki 品牌色系：App 图标为深柿酒红渐变底（`#542320` → `#381614`）+ 柿橘猫 `#D96E45`（书壳、耳朵、尾巴、五官）+ 柿霜米色书页 `#F4D8B1`；书脊 `#D8B58A`。五官沿用 Miffan 的两只竖胶囊眼睛加一个小圆点。姊妹应用 Miffan 保留自己的米饭碗配色，不随之改动。
+- 品牌标识是极简「灵动开卷书猫（V1）」：由**一根连续圆润的纯白粗线**一气呵成，顶部双峰如轻快立起的猫耳、底部双弧如摊开书页与中央书脊，去掉卡通五官与尾巴，同时唤起「喵」（猫耳）与「译」（摊开的书）的双重意象，充满活力且在 16px–1024px 全尺寸清晰可辨。
+- 配色延用 Kaki 品牌色系：App 图标采用「醇柿跨阶渐变」底色（`160deg`：`#D65E3A` 0% → `#9E3D26` 54% → `#5C2420` 100%）+ 纯白 `#FFFFFF` 单线标识；应用内小尺寸裸标直接随主题取 Kaki 强调色（浅色 `#BC5638` / 深色 `#F18F50`），纯黑灵动岛与暗色截屏 HUD 使用纯白 `#FFFFFF`。姊妹应用 Miffan 保留自己的米饭碗配色，不随之改动。
 - 文件（预览在 `brand/mascot/preview/`）：
-  - `brand/mascot/myaoi-mascot.svg`：带深柿酒红渐变背景，用于应用图标与宣传。
-  - `brand/mascot/myaoi-mascot-transparent.svg`：透明背景，用于应用内（空状态、引导页、关于页），浅色与深色背景通用。
-  - `brand/mascot/myaoi-tray-template.svg`：单色菜单栏 / 托盘模板图标（macOS template image，系统自动着色）。只保留书 + 耳朵轮廓和两只镂空眼睛，16–22px 可读。
-  - `brand/mascot/myaoi-mascot-reference.jpg`：选定的生成草稿原图。
-- 吉祥物要克制，只出现在：面板空状态、加载 / 流式输出时的小指示、划词小图标、托盘、引导页、关于页。翻译结果区域不放角色。
+  - `brand/mascot/myaoi-mascot.svg`：全出血醇柿跨阶渐变底，用于生成应用图标 `resources/icon.png`（`1024×1024`）。
+  - `brand/mascot/myaoi-mascot-badge.svg`：圆角矩形徽章（`rx=232`），用于生成 `resources/mascot.png`（`256×256`）与 Windows/Linux 托盘图标 `resources/tray-color.png`。
+  - `brand/mascot/myaoi-mascot-transparent.svg`：透明背景纯单线 `currentColor` 矢量源，用于应用内矢量图标与官网 `BookCatMark`。
+  - `brand/mascot/myaoi-tray-template.svg`：单色菜单栏模板图标（macOS template image，系统自动着色）。
+- 标识要克制，只出现在：面板顶栏、加载 / 灵动岛、划词小图标、托盘、引导页、关于页。翻译结果区域不放标识。
 - 如果 Stitch 无法导入 SVG，用一个标注为 mascot 的占位块代替，不要让 Stitch 自己画别的角色。
 
 ## 已确认的设计决定（第 1 轮评审后）

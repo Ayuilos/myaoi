@@ -177,6 +177,11 @@ var (
 			`<circle cx="8.5" cy="9.5" r="1.5"/>` +
 			`<polyline points="21 15 16 10 5 20"/>`,
 	)
+	iconBrandMark = ui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">` +
+			`<path fill="none" stroke="currentColor" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>` +
+			`</svg>`,
+	))
 )
 
 var allIcons = map[string]*ui.SVG{
@@ -211,6 +216,7 @@ var allIcons = map[string]*ui.SVG{
 	"eyeOff":      iconEyeOff,
 	"chart":       iconChart,
 	"image":       iconImage,
+	"brandMark":   iconBrandMark,
 }
 
 func navIcon(svg *ui.SVG) {
