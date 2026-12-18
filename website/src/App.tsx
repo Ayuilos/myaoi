@@ -2,6 +2,7 @@ import { Button } from "@ui-sdk/solid/button"
 import { Toast, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast"
 import { createEffect, createSignal, Show } from "solid-js"
 import { AgentBentoSection, SiteFooter } from "./components/AgentAndFooterSection"
+import { AppearanceStudioSection } from "./components/AppearanceStudioSection"
 import { BentoHighlightsRow } from "./components/BentoHighlightsRow"
 import { BookCatMark } from "./components/BookCatMark"
 import { DownloadPage } from "./components/DownloadPage"
@@ -151,14 +152,21 @@ export function App() {
         fallback={<DownloadPage />}
       >
         <Show when={!isMobile()} fallback={<MobileView />}>
-          <main class="bento-main">
-            <div class="container bento-grid">
-              <HeroPlayground />
-              <BentoHighlightsRow />
-              <PipelineStudioSection />
-              <PrivacyXRaySection />
-              <FreezeOcrAndTraceSection />
-              <AgentBentoSection />
+          <main class="apple-main">
+            <HeroPlayground />
+            <AppearanceStudioSection />
+            <div class="apple-band apple-band-neutral">
+              <div class="container bento-grid">
+                <BentoHighlightsRow />
+                <PipelineStudioSection />
+                <PrivacyXRaySection />
+                <FreezeOcrAndTraceSection />
+              </div>
+            </div>
+            <div class="apple-band apple-band-white">
+              <div class="container">
+                <AgentBentoSection />
+              </div>
             </div>
           </main>
           <SiteFooter />

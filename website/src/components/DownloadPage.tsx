@@ -12,7 +12,6 @@ import {
 import type { DesktopOs } from "../lib/platform"
 import { downloadTarget, navigateHome, navigateToDownload } from "../lib/router"
 import { copy, toaster } from "../lib/store"
-import { BookCatMark } from "./BookCatMark"
 
 const OS_LIST: DesktopOs[] = ["macos", "windows", "linux"]
 
@@ -41,9 +40,6 @@ export function DownloadPage() {
       <div class="container download-page-inner">
         <div class="download-hero bento-tile bento-tile-hero download-hero-bento">
           <div class="download-hero-mark">
-            <span class="brand-icon-badge brand-icon-badge-lg">
-              <BookCatMark class="download-mascot" />
-            </span>
             <span class="mobile-hero-pill">{copy().dlTargetLabel(downloadTarget())}</span>
           </div>
 
@@ -69,6 +65,11 @@ export function DownloadPage() {
             </a>
           </div>
         </div>
+
+        <aside class="download-free-notice" aria-label={copy().dlFreeNoticeBadge}>
+          <strong class="download-free-title">{copy().dlFreeNoticeBadge}</strong>
+          <p class="download-free-body">{copy().dlFreeNoticeBody}</p>
+        </aside>
 
         <Tabs
           value={activeOs()}

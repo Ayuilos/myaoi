@@ -11,12 +11,13 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { createSignal } from "solid-js"
 import {
   CLI_SNIPPET,
+  GITHUB_URL,
   LICENSE_URL,
   LLMS_TXT,
   MCP_SNIPPET,
   XATTR_CMD,
 } from "../lib/demoData"
-import { DOWNLOADS } from "../lib/downloads"
+import { DOWNLOADS, MIFFAN_SITE_URL, SHOWCASE_TAG } from "../lib/downloads"
 import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
 import { appendTrace, copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
@@ -37,13 +38,14 @@ export function AgentBentoSection() {
   const [cliTab, setCliTab] = createSignal<"cli" | "mcp">("cli")
 
   return (
-    <>
-      <section id="agents" class="bento-tile bento-tile-wine bento-span-5 bento-agent-tile">
+    <div class="bento-grid">
+      <section id="agents" class="bento-tile bento-tile-dark bento-span-5 bento-agent-tile">
+        <div class="chapter-kicker">llms.txt · CLI &amp; MCP</div>
         <h2 class="section-title">{copy().s5Title}</h2>
         <p class="section-desc">{copy().s5Desc}</p>
         <div>
           <Button
-            class="btn btn-apricot"
+            class="btn btn-light-solid"
             onClick={() => copyText(LLMS_TXT, copy().toastCopiedLlms, "复制 llms.txt")}
           >
             <svg
@@ -67,161 +69,198 @@ export function AgentBentoSection() {
 
       <div class="bento-tile bento-tile-paper bento-span-7 bento-terminal-tile">
         <div class="terminal-card bento-inset-card">
-            <Tabs
-              value={cliTab()}
-              onValueChange={(next) => {
-                if (next === "cli" || next === "mcp") setCliTab(next)
-              }}
-            >
-              <div class="terminal-tabs">
-                <TabsList class="segment-list" aria-label={copy().s5AdvancedHint}>
-                  <TabsTab value="cli" class="segment-tab">
-                    myaoi cli
-                  </TabsTab>
-                  <TabsTab value="mcp" class="segment-tab">
-                    myaoi mcp
-                  </TabsTab>
-                </TabsList>
+          <Tabs
+            value={cliTab()}
+            onValueChange={(next) => {
+              if (next === "cli" || next === "mcp") setCliTab(next)
+            }}
+          >
+            <div class="terminal-tabs">
+              <TabsList class="segment-list" aria-label={copy().s5AdvancedHint}>
+                <TabsTab value="cli" class="segment-tab">
+                  myaoi cli
+                </TabsTab>
+                <TabsTab value="mcp" class="segment-tab">
+                  myaoi mcp
+                </TabsTab>
+              </TabsList>
 
-                <span class="meta-chip">{copy().s5AdvancedHint}</span>
+              <span class="meta-chip">{copy().s5AdvancedHint}</span>
 
-                <Button
-                  class="btn btn-ghost btn-sm"
-                  aria-label={copy().s5CopyCmd}
-                  onClick={() =>
-                    copyText(
-                      cliTab() === "cli" ? CLI_SNIPPET : MCP_SNIPPET,
-                      copy().toastCopiedCmd
-                    )
-                  }
-                >
-                  <span>{copy().s5CopyCmd}</span>
-                </Button>
-              </div>
+              <Button
+                class="btn btn-ghost btn-sm"
+                aria-label={copy().s5CopyCmd}
+                onClick={() =>
+                  copyText(
+                    cliTab() === "cli" ? CLI_SNIPPET : MCP_SNIPPET,
+                    copy().toastCopiedCmd
+                  )
+                }
+              >
+                <span>{copy().s5CopyCmd}</span>
+              </Button>
+            </div>
 
-              <TabsPanel value="cli">
-                <pre class="terminal-code">{CLI_SNIPPET}</pre>
-              </TabsPanel>
-              <TabsPanel value="mcp">
-                <pre class="terminal-code">{MCP_SNIPPET}</pre>
-              </TabsPanel>
-            </Tabs>
-          </div>
+            <TabsPanel value="cli">
+              <pre class="terminal-code">{CLI_SNIPPET}</pre>
+            </TabsPanel>
+            <TabsPanel value="mcp">
+              <pre class="terminal-code">{MCP_SNIPPET}</pre>
+            </TabsPanel>
+          </Tabs>
         </div>
-      </>
+      </div>
+    </div>
   )
 }
 
 export function SiteFooter() {
   return (
-      <footer class="site-footer">
-        <div class="container footer-inner footer-bento-bar">
-          <div class="footer-brand">
-            <div class="brand-lockup">
-              <span class="brand-icon-badge">
-                <BookCatMark class="brand-mark" />
+    <footer class="site-footer">
+      <div class="container site-footer-shell">
+        <div class="footer-finale-stage">
+          <div class="mini-poster footer-gallery-poster" aria-hidden="true">
+            <div class="mp-top">
+              <img class="mp-author" src="/art/author-ayuilos-mark.png" alt="" />
+              <span class="swatch-tri">
+                <span class="sw-ink" />
+                <span class="sw-sky" />
+                <span class="sw-kaki" />
               </span>
-              <span>{copy().footerBrand}</span>
             </div>
-            <p class="footer-legal">
-              <span class="footer-url-pill">myaoi.ayuilos.me</span>
-              <span class="footer-tagline">{copy().footerTagline}</span>
-            </p>
-            <p class="footer-legal">
-              <a href={LICENSE_URL} target="_blank" rel="noreferrer">
-                {copy().footerLegal}
-              </a>
-            </p>
+            <div class="mp-title">
+              <div class="mp-credit">
+                an<br />
+                Ayuilos<br />
+                desktop<br />
+                app
+              </div>
+              <div class="mp-lockup">
+                <BookCatMark class="mp-mark" />
+                <span>Myaoi</span>
+              </div>
+            </div>
+            <img class="mp-art" src="/art/cerulean-sky.jpg" alt="" />
+            <div class="mp-foot">
+              <span>{SHOWCASE_TAG}</span>
+              <small>{copy().posterFootSummary}</small>
+            </div>
           </div>
 
-          <div class="footer-downloads">
-            <Button
-              class="btn btn-primary btn-sm"
-              render={(props) => (
-                <a
-                  {...props}
-                  href={downloadHref("mac-arm64")}
-                  onClick={(e) => handleSpaNav(e, () => navigateToDownload("mac-arm64"))}
-                />
-              )}
-            >
-              <span>{copy().footerMac}</span>
-            </Button>
-            <Button
-              class="btn btn-sm"
-              render={(props) => (
-                <a
-                  {...props}
-                  href={downloadHref("win-amd64")}
-                  onClick={(e) => handleSpaNav(e, () => navigateToDownload("win-amd64"))}
-                />
-              )}
-            >
-              <span>{copy().footerWin}</span>
-            </Button>
-            <Button
-              class="btn btn-sm"
-              render={(props) => (
-                <a
-                  {...props}
-                  href={downloadHref("linux-deb-amd64")}
-                  onClick={(e) =>
-                    handleSpaNav(e, () => navigateToDownload("linux-deb-amd64"))
-                  }
-                />
-              )}
-            >
-              <span>{copy().footerLinux}</span>
-            </Button>
-            <Button
-              class="btn btn-sm"
-              render={(props) => (
-                <a
-                  {...props}
-                  href={DOWNLOADS.githubReleasesPage}
-                  target="_blank"
-                  rel="noreferrer"
-                />
-              )}
-            >
-              <span>{copy().footerGithubFallback}</span>
-            </Button>
-            <Popover>
-              <PopoverTrigger class="btn btn-ghost btn-sm">
-                <span>{copy().footerMacHelpTrigger}</span>
-              </PopoverTrigger>
-              <PopoverContent
-                class="mac-help-popover"
-                side="top"
-                align="end"
-                sideOffset={8}
+          <div class="footer-finale-copy">
+            <div class="chapter-kicker">{copy().colophonKicker}</div>
+            <h2 class="footer-finale-title">{copy().colophonTitle}</h2>
+            <p class="chapter-desc footer-finale-desc">{copy().colophonDesc}</p>
+
+            <div class="footer-os-grid">
+              <a
+                class="footer-os-card"
+                href={downloadHref("mac-arm64")}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload("mac-arm64"))}
               >
-                <PopoverTitle class="mac-help-title">
-                  {copy().footerMacHelpTitle}
-                </PopoverTitle>
-                <PopoverDescription class="mac-help-desc">
-                  {copy().footerMacHelpDesc}
-                </PopoverDescription>
-                <ol class="mac-help-steps">
-                  <li>{copy().footerMacHelpStep1}</li>
-                  <li>{copy().footerMacHelpStep2}</li>
-                </ol>
-                <code class="mac-help-code">{XATTR_CMD}</code>
-                <div class="mac-help-actions">
-                  <Button
-                    class="btn btn-primary btn-sm"
-                    onClick={() => copyText(XATTR_CMD, copy().toastCopiedXattr)}
-                  >
-                    <span>{copy().footerMacHelpCopy}</span>
-                  </Button>
-                  <PopoverClose class="btn btn-ghost btn-sm">
-                    <span>{copy().footerMacHelpClose}</span>
-                  </PopoverClose>
-                </div>
-              </PopoverContent>
-            </Popover>
+                <strong>{copy().footerMac}</strong>
+                <span>{copy().footerMacSub}</span>
+                <em class="footer-os-action">{copy().navDownloadShort} →</em>
+              </a>
+
+              <a
+                class="footer-os-card"
+                href={downloadHref("win-amd64")}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload("win-amd64"))}
+              >
+                <strong>{copy().footerWin}</strong>
+                <span>{copy().footerWinSub}</span>
+                <em class="footer-os-action">{copy().navDownloadShort} →</em>
+              </a>
+
+              <a
+                class="footer-os-card"
+                href={downloadHref("linux-deb-amd64")}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownload("linux-deb-amd64"))}
+              >
+                <strong>{copy().footerLinux}</strong>
+                <span>{copy().footerLinuxSub}</span>
+                <em class="footer-os-action">{copy().navDownloadShort} →</em>
+              </a>
+            </div>
+
+            <div class="footer-helper-row">
+              <a
+                class="footer-helper-link"
+                href={DOWNLOADS.githubReleasesPage}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {copy().footerGithubFallback}
+              </a>
+              <span aria-hidden="true">·</span>
+              <Popover>
+                <PopoverTrigger class="footer-helper-btn">
+                  <span>{copy().footerMacHelpTrigger}</span>
+                </PopoverTrigger>
+                <PopoverContent
+                  class="mac-help-popover"
+                  side="top"
+                  align="start"
+                  sideOffset={8}
+                >
+                  <PopoverTitle class="mac-help-title">
+                    {copy().footerMacHelpTitle}
+                  </PopoverTitle>
+                  <PopoverDescription class="mac-help-desc">
+                    {copy().footerMacHelpDesc}
+                  </PopoverDescription>
+                  <ol class="mac-help-steps">
+                    <li>{copy().footerMacHelpStep1}</li>
+                    <li>{copy().footerMacHelpStep2}</li>
+                  </ol>
+                  <code class="mac-help-code">{XATTR_CMD}</code>
+                  <div class="mac-help-actions">
+                    <Button
+                      class="btn btn-primary btn-sm"
+                      onClick={() => copyText(XATTR_CMD, copy().toastCopiedXattr)}
+                    >
+                      <span>{copy().footerMacHelpCopy}</span>
+                    </Button>
+                    <PopoverClose class="btn btn-ghost btn-sm">
+                      <span>{copy().footerMacHelpClose}</span>
+                    </PopoverClose>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
         </div>
-      </footer>
+
+        <div class="footer-colophon-bar">
+          <div class="footer-colophon-left">
+            <img
+              class="footer-author-mark"
+              src="/art/author-ayuilos-mark.png"
+              alt=""
+              aria-hidden="true"
+            />
+            <span class="footer-brand-name">{copy().footerBrand}</span>
+            <span class="footer-url-pill">myaoi.ayuilos.me</span>
+            <span class="footer-tagline">{copy().footerTagline}</span>
+          </div>
+
+          <div class="footer-colophon-links">
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <a href="/llms.txt" target="_blank" rel="noreferrer">
+              llms.txt
+            </a>
+            <a href={MIFFAN_SITE_URL} target="_blank" rel="noreferrer">
+              {copy().navMiffanMobile}
+            </a>
+            <a href={LICENSE_URL} target="_blank" rel="noreferrer">
+              {copy().footerLegal}
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
   )
 }

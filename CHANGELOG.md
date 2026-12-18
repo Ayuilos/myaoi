@@ -3,19 +3,22 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
-## [0.2.12] - 2026-12-18
+## [0.3.0] - 2026-12-18
 
-![Myaoi v0.2.12 Release Poster](https://raw.githubusercontent.com/Ayuilos/myaoi/v0.2.12/design/marketing/release-v0.2.12-poster.png)
+![Myaoi v0.3.0 Release Poster](https://raw.githubusercontent.com/Ayuilos/myaoi/v0.3.0/design/marketing/release-v0.3.0-poster.png)
 
 ### Added & Changed
-- **Monoline Brand Identity Refresh**: Redesigned Myaoi's brand mark into a single continuous pure-white stroke uniting cat ears and an open book on a 3-stop Kaki cross-step gradient (`#D65E3A` → `#9E3D26` → `#5C2420`), rolled out across the macOS/Windows/Linux app icon, menu-bar template & color tray icons, main panel, Dynamic Island, screenshot capture HUD & overlay, selection trigger, Settings, Onboarding, website, and feature Bento poster.
+- **Monoline Brand Identity Refresh**: Redesigned Myaoi's brand mark into a single continuous stroke uniting cat ears and an open book, rolled out across the macOS/Windows/Linux app icon, menu-bar template & color tray icons, main panel, Dynamic Island, screenshot capture HUD & overlay, selection trigger, Settings, Onboarding, website, and README showcase.
 - **Appearance & Theme Customization Studio**: Reorganized **Settings › Appearance & Language** into three sub-tabs (**Theme & Glass** | **Typography & Motion** | **Interface Language**) with live zero-restart hot-swapping across every window:
   - **6 Paired Presets & Custom Themes**: Built-in Light + Dark presets (**Kaki**, **Cerulean**, **Matcha**, **Obsidian**, **Nord**, **Rose**), custom `#RRGGBB` accent color with automatic WCAG AA Light/Dark palette derivation, and saved custom themes.
   - **AI Theme Studio**: Generate WCAG-checked Light/Dark color palettes and ergonomic glass/typography/motion pairings from natural language, with instant live preview, 1-click **Revert**, and **Save Theme** — also available via `myaoi cli theme` and MCP (`myaoi://theme`, `myaoi_configure_theme`).
   - **Frosted Glass, Typography, Geometry, Motion & Chrome**: Live window backdrop material (`Frosted` / `Clear Glass` / `Solid` on macOS; `Acrylic` / `Mica` / `Solid` on Windows 11), card frosting density (`Light` / `Balanced` / `Dense`), cross-platform window opacity (`75%–100%`), font family (`Sans` / `Serif` / `Mono` / custom local font), corner radius (`4px` / `8px` / `12px`), UI spacing density (`Compact` / `Standard` / `Roomy`), main panel width (`Compact` / `Standard` / `Wide`), theme-tinted silk-light streaming motion (`Silk Light` / `Minimal` / `Off`), and macOS menu-bar tray icon style (`Monochrome` / `Theme Color`).
 - **Opt-in Extended CLI & MCP Capabilities**: Added four default-OFF extended capabilities under Settings › Advanced › External CLI / Agent Integration — read-only redacted History search & Markdown export (`myaoi cli history`, `myaoi://history`, `myaoi_search_history`), Workspace panel tab, target-language & theme tuning (`myaoi cli layout`, `myaoi cli theme`, `myaoi://layout`, `myaoi://theme`, `myaoi_update_layout`, `myaoi_configure_theme`), master + per-flow opt-in triggering of human-saved elevated `http`/`command` flows by `flow_id`, and desktop panel summon & interactive region capture actions (`myaoi cli desktop open|capture`, `myaoi_desktop_action`).
+- **Official Website & README Overhaul**: Redesigned the official website (`https://myaoi.ayuilos.me`) with an Apple-inspired neutral editorial aesthetic unbound from single-color brand lock-in, featuring a live interactive Appearance & Liquid Glass Studio, miniature `/v0.3.0` poster colophon, and refreshed Retina native app screenshots across `README.md` and `README.zh-CN.md`.
 
 ### Improved & Fixed
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.13` to `v1.0.0-beta.14`.
+- **Clear Liquid Glass Contrast & Esc/Enter Rerun UX**: Hardened `Clear Glass` legibility over pure black and white desktop backdrops, and added instant `↵` (`Enter`) / `⌘R` regeneration with clear UI hints after stopping a stream with `Esc`.
 - **Inline Flow Dry-Run & Multi-Step MCP Prompts**: `myaoi cli flow run --file <draft.json>` and `myaoi_run_flow` now support dry-running unsaved inline Flow JSON definitions, multi-step flows expose full prompt sequences over MCP, and local history records tag external CLI/MCP runs accurately.
 - **Dynamic Island Capture & Lifecycle Hardening**: Hardened screenshot-freeze suppression and window/timer lifecycle guards on Dynamic Island.
 

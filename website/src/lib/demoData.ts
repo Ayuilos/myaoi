@@ -57,8 +57,9 @@ export const OCR_SPECIMEN_TEXT =
 export const OCR_SPECIMEN_TRANSLATION =
   "京都秋日行程便签\n09:00 · 哲学之道 — 安静的运河畔散步\n12:30 · 南禅寺庭园 — 红枫庭院\n18:00 · 鸭川河畔 — 晚餐预约\n提示：寺庙门票请准备现金。"
 
-export const CLI_SNIPPET = `$ myaoi translate --flow translate < spec.md
-$ myaoi flow run bilingual-points --stream`
+export const CLI_SNIPPET = `$ myaoi cli theme draft --apply "深夜森林护眼绿，书卷衬线"
+$ myaoi cli translate --to "简体中文" < spec.md
+$ myaoi cli flow run builtin.parallel_summary --stream`
 
 export const MCP_SNIPPET = `{
   "mcpServers": {

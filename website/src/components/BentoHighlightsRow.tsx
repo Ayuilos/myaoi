@@ -1,7 +1,6 @@
 import { For } from "solid-js"
 import { visitorShortcuts } from "../lib/platform"
 import { copy } from "../lib/store"
-import { BookCatMark } from "./BookCatMark"
 
 const PROVIDERS = ["OpenAI", "Claude", "Gemini", "Ollama", "LM Studio", "DeepSeek"]
 
@@ -16,9 +15,6 @@ export function BentoHighlightsRow() {
           </div>
           <h2 class="bento-tile-title">{copy().bentoSizeTitle}</h2>
           <p class="bento-tile-desc">{copy().bentoSizeDesc}</p>
-        </div>
-        <div class="bento-app-icon" aria-hidden="true">
-          <BookCatMark />
         </div>
       </article>
 

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Myaoi /v0.3.0 — Feature Overview Bento (ZH)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1120px;
+    background: #F5F5F7;
+    color: #141210;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 1120px;
+    padding: 44px 48px 40px;
+    background: #F5F5F7;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 6px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #515154;
+    margin-bottom: 10px;
+  }
+  .brand-row svg { width: 22px; height: 20px; color: #141210; }
+  .tri { display: inline-flex; width: 42px; height: 5px; }
+  .tri span { flex: 1; }
+  h1 {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    color: #141210;
+  }
+  h1 em { font-style: normal; color: #6E6E73; }
+  .top-right {
+    text-align: right;
+    font-size: 13px;
+    color: #6E6E73;
+    line-height: 1.6;
+  }
+  .top-right strong { display: block; color: #141210; font-size: 18px; letter-spacing: -0.03em; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px;
+  }
+  .tile {
+    background: #FFFFFF;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    border-radius: 22px;
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: 0 2px 8px rgba(20, 18, 16, 0.04);
+  }
+  .tile.dark {
+    background: #111318;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #F5F5F7;
+  }
+  .tile.paper {
+    background: #EBE7DF;
+    border-color: rgba(20, 18, 16, 0.09);
+  }
+  .c7 { grid-column: span 7; }
+  .c5 { grid-column: span 5; }
+  .c6 { grid-column: span 6; }
+  .c4 { grid-column: span 4; }
+  .c8 { grid-column: span 8; }
+  .c12 { grid-column: span 12; }
+  .kicker { font-size: 11.5px; font-weight: 600; color: #2E77B8; margin-bottom: 5px; }
+  .dark .kicker { color: #6CB4EE; }
+  .title { font-size: 23px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.18; }
+  .desc { font-size: 13.5px; color: #515154; line-height: 1.55; margin-top: 6px; }
+  .dark .desc { color: #A1A1A6; }
+  .kbd {
+    display: inline-block;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.14);
+    color: #141210;
+  }
+  .dark .kbd {
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #F5F5F7;
+  }
+  .swatches { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sw-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .island-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: #0A0B0E;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12.5px;
+  }
+  .metric { font-size: 46px; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+  .metric small { font-size: 20px; font-weight: 600; color: #6E6E73; margin-left: 2px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(20, 18, 16, 0.06);
+  }
+  .dark .pill { background: rgba(255, 255, 255, 0.09); color: #E5E5EA; }
+  .mask-code {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: #D8E2EC;
+  }
+  .mask-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(124, 194, 174, 0.20);
+    color: #9CE0CB;
+    border: 1px solid rgba(124, 194, 174, 0.36);
+  }
+  .flow-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .flow-node {
+    padding: 6px 12px;
+    border-radius: 9px;
+    background: #FFFFFF;
+    border: 1px solid rgba(20, 18, 16, 0.10);
+  }
+  .flow-node.hi { background: #141210; color: #FFFFFF; border-color: transparent; }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    font-size: 12.5px;
+    color: #6E6E73;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="top">
+    <div>
+      <div class="brand-row">
+        <svg viewBox="124 180 776 664"><path fill="none" stroke="currentColor" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/></svg>
+        <span>Myaoi 喵译</span>
+        <span class="tri"><span style="background:#181514"></span><span style="background:#3A7FBE"></span><span style="background:#C8563C"></span></span>
+      </div>
+      <h1>一呼即达。<em>母语般顺滑。</em></h1>
+    </div>
+    <div class="top-right">
+      <strong>/v0.3.0</strong>
+      <span>macOS · Windows · Linux · Go + MyGo</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Row 1: Appearance & Liquid Glass Studio (v0.3.0 flagship) + Select/Replace -->
+    <div class="tile c7">
+      <div>
+        <div class="kicker">v0.3.0 · 主题工坊与液态玻璃</div>
+        <div class="title">6 套明暗双色预置，亦可 AI 一句话配主题。</div>
+        <div class="desc">原生清透液态玻璃 / 毛玻璃 / 纯色实底实时热切换，支持自定义 #RRGGBB、书卷衬线与等宽代码字体。</div>
+      </div>
+      <div class="swatches">
+        <span class="sw-pill"><span class="dot" style="background:#2E77B8"></span>晴空 Cerulean</span>
+        <span class="sw-pill"><span class="dot" style="background:#141210"></span>水墨 Obsidian</span>
+        <span class="sw-pill"><span class="dot" style="background:#BC5638"></span>柿染 Kaki</span>
+        <span class="sw-pill"><span class="dot" style="background:#3B7A57"></span>竹青 Matcha</span>
+        <span class="sw-pill"><span class="dot" style="background:#4A6B8A"></span>冷岩 Nord</span>
+        <span class="sw-pill"><span class="dot" style="background:#A84E68"></span>暮樱 Rose</span>
+      </div>
+    </div>
+
+    <div class="tile c5 paper">
+      <div>
+        <div class="kicker">⌥M · ⌘↵ · ↵ 重新生成</div>
+        <div class="title">划词即译，原地替换。</div>
+        <div class="desc">任意应用内呼出聚焦面板，译完一键替换回原位并自动恢复剪贴板，不打断阅读与写作。</div>
+      </div>
+      <div class="pill-row">
+        <span class="kbd">⌥M 唤出</span>
+        <span class="kbd">⌘↵ 原地替换</span>
+        <span class="kbd">⌥⇧M 时停识图</span>
+        <span class="kbd">⌘Y 历史</span>
+      </div>
+    </div>
+
+    <!-- Row 2: Native <10MB + Privacy X-Ray + Dynamic Island -->
+    <div class="tile c4">
+      <div>
+        <div class="kicker">Native Architecture</div>
+        <div class="metric">&lt;10<small>MB</small></div>
+        <div class="desc">纯 Go + MyGo 原生构建，无 Electron / WebView 负担，三端一致瞬时启动。</div>
+      </div>
+      <div class="pill-row">
+        <span class="pill">OpenAI</span><span class="pill">Claude</span><span class="pill">Gemini</span><span class="pill">Ollama</span>
+      </div>
+    </div>
+
+    <div class="tile c4 dark">
+      <div>
+        <div class="kicker">默认开启 · 本地隐私脱敏</div>
+        <div class="title">发往 AI 前，先在本地藏好。</div>
+        <div class="desc">单文件 AES-256-GCM 密钥箱（vault.enc）；请求直连服务商，零云端中转。</div>
+      </div>
+      <div class="mask-code">Bearer <span class="mask-tag">[API_KEY_1]</span> · <span class="mask-tag">[EMAIL_1]</span></div>
+    </div>
+
+    <div class="tile c4 dark">
+      <div>
+        <div class="kicker">macOS 刘海融合 · Windows 顶部悬浮</div>
+        <div class="title">后台生成，灵动岛相伴。</div>
+        <div class="desc">隐藏面板不中断任务，自动避让第三方刘海工具，译完悬停预览一键复制。</div>
+      </div>
+      <div class="island-bar">
+        <span style="display:inline-flex;align-items:center;gap:8px;"><span class="dot" style="background:#6CB4EE"></span>Myaoi · 译文完成</span>
+        <span style="color:#6CB4EE;font-weight:600;">复制</span>
+      </div>
+    </div>
+
+    <!-- Row 3: Stage-Branch Pipelines + CLI & MCP -->
+    <div class="tile c12" style="flex-direction:row;align-items:center;gap:28px;">
+      <div style="flex:1;">
+        <div class="kicker">Stage-Branch Pipelines · CLI &amp; MCP</div>
+        <div class="title">1–9 自定义功能区、串并联流水线与本机 Agent 接入。</div>
+        <div class="desc">去 PDF 换行 + 译文 // 要点双栏对照 + 专用本地 OCR（Vision / GLM-OCR / DeepSeek-OCR），并可通过 0600 本机 Socket 接入 myaoi cli 与 myaoi mcp。</div>
+      </div>
+      <div class="flow-strip" style="flex-shrink:0;">
+        <span class="flow-node">时停识图 / 划词</span>
+        <span>→</span>
+        <span class="flow-node">译文 ∥ 要点</span>
+        <span>→</span>
+        <span class="flow-node hi">原地替换 / CLI</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span><strong>myaoi.ayuilos.me</strong> · 个人与职场免费使用 · PolyForm Noncommercial 1.0.0</span>
+    <span>github.com/ayuilos/myaoi · 内置 llms.txt 权威 AI 手册</span>
+  </div>
+</div>
+</body>
+</html>

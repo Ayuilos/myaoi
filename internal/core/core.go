@@ -148,6 +148,7 @@ type Workspace interface {
 	DeleteCustomTheme(id string) error
 	DraftTheme(ctx context.Context, ask string) (ThemeDraft, error)
 	DraftThemeWithSource(ctx context.Context, ask string, source SourceContext) (ThemeDraft, error)
+	DismissFreeNotice() error
 }
 
 // ExternalLayout describes the workspace layout and language settings exposed
@@ -1791,6 +1792,18 @@ func (c *Core) SetOnboarded(done bool) error {
 			return false, nil
 		}
 		cfg.Onboarded = done
+		return true, nil
+	})
+}
+
+// DismissFreeNotice records that the user acknowledged the one-time
+// free-software & anti-resale notice in the main panel.
+func (c *Core) DismissFreeNotice() error {
+	return c.store.mutate(func(cfg *Config) (bool, error) {
+		if cfg.FreeNoticeDismissed {
+			return false, nil
+		}
+		cfg.FreeNoticeDismissed = true
 		return true, nil
 	})
 }

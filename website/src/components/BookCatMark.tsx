@@ -1,9 +1,14 @@
-export function BookCatMark(props: { class?: string; label?: string }) {
+export function BookCatMark(props: {
+  class?: string
+  label?: string
+  style?: Record<string, string> | string
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 1024 1024"
       class={props.class}
+      style={props.style}
       role={props.label ? "img" : undefined}
       aria-label={props.label}
       aria-hidden={props.label ? undefined : "true"}

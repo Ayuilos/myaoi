@@ -1153,5 +1153,12 @@
   "errThemeNotFound": "未找到指定的主题",
   "errThemeDraftEmptyPrompt": "请先描述你想要的主题风格",
   "errThemeDraftInvalidJSON": "AI 未返回有效的主题 JSON，请换个描述再试",
-  "errThemeDraftMissingAccent": "AI 返回的主题缺少有效的十六进制强调色"
+  "errThemeDraftMissingAccent": "AI 返回的主题缺少有效的十六进制强调色",
+
+  "aboutAuthorCredit": "Myaoi · by Ayuilos",
+  "aboutOfficialSiteBtn": "访问唯一官网",
+  "freeNoticeBadge": "免费与防倒卖声明",
+  "freeNoticeFull": "本软件面向用户永久免费开放下载（唯一官网 myaoi.ayuilos.me），严禁任何第三方收费售卖或付费代装。如果你是花钱购买获得，说明遭遇了违规倒卖，请立即向卖家申请全额退款并投诉。",
+  "panelFreeNoticeOnce": "免费声明：本软件永久免费（官网 myaoi.ayuilos.me），严禁第三方售卖或收费代装；若付费购得请立即退款投诉。",
+  "panelFreeNoticeDismiss": "知道了"
 }

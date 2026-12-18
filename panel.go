@@ -472,7 +472,8 @@ type panel struct {
 	cornerRadius      *ui.Signal[int]
 	motionStyle       *ui.Signal[string]
 	ocrKeys           *ui.Signal[string]
-	ocrShortcutFlowID *ui.Signal[string]
+	ocrShortcutFlowID   *ui.Signal[string]
+	freeNoticeDismissed *ui.Signal[bool]
 
 	// Inline Quick History mode (⌘H, Stitch Round 11 23c).
 	historyOpen       *ui.Signal[bool]
@@ -556,7 +557,8 @@ func newPanel(cfg config) *panel {
 		cornerRadius:      ui.NewSignal(core.NormalizeCornerRadius(cfg.CornerRadius)),
 		motionStyle:       ui.NewSignal(core.NormalizeMotionStyle(cfg.MotionStyle)),
 		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
-		ocrShortcutFlowID: ui.NewSignal(cfg.OCRShortcutFlowID),
+		ocrShortcutFlowID:   ui.NewSignal(cfg.OCRShortcutFlowID),
+		freeNoticeDismissed: ui.NewSignal(cfg.FreeNoticeDismissed),
 		historyOpen:       ui.NewSignal(false),
 		historyQuery:      ui.NewSignal(""),
 		historyFilter:     ui.NewSignal("all"),
@@ -599,6 +601,7 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	setGlobalMotionStyle(motion)
 	p.ocrKeys.Set(keysText(cfg.OCRShortcut))
 	p.ocrShortcutFlowID.Set(cfg.OCRShortcutFlowID)
+	p.freeNoticeDismissed.Set(cfg.FreeNoticeDismissed)
 	ocrID := cfg.OCRFlowID
 	if ocrID == "" {
 		ocrID = core.DefaultConfig().OCRFlowID
@@ -3207,7 +3210,28 @@ func (a *app) footerView() {
 		})
 	}
 	var footerEl ui.Element
-	ui.Row().Ref(&footerEl).Style(footer).Children(func() {
+	ui.Column().Ref(&footerEl).Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+		ui.Show(func() bool { return !p.freeNoticeDismissed.Get() && !p.listShown() }, func() {
+			ui.Row().Style(
+				s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8),
+				s.Padding(6, 14), s.Background(s.Palette.Accent.Alpha(0.08)),
+				s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Accent.Alpha(0.20)),
+			).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+				ui.Text(locales.PanelFreeNoticeOnce).Style(s.FontSize(11), s.TextColor(s.Palette.Text), s.Grow(1))
+				ui.Button(locales.PanelFreeNoticeDismiss).Style(
+					s.FontSize(11), s.FontWeight(s.Semibold), s.Padding(2, 9), s.Radius(999), s.MinHeight(22),
+					s.NoShrink(true),
+					s.Background(s.Palette.Accent), s.BorderColor(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
+					s.Hover(s.Background(s.Palette.AccentHover), s.BorderColor(s.Palette.AccentHover), s.TextColor(s.Palette.AccentText)),
+					s.Pressed(s.Background(s.Palette.AccentPressed), s.BorderColor(s.Palette.AccentPressed), s.TextColor(s.Palette.AccentText)),
+				).OnClick(func() {
+					p.freeNoticeDismissed.Set(true)
+					_ = a.workspace().DismissFreeNotice()
+				})
+			})
+		})
+		ui.Row().Style(footer).Children(func() {
 		ui.Show(func() bool { return p.err.Get() != "" }, func() {
 			ui.Text(p.err).Style(errorText)
 		}, func() {
@@ -3357,6 +3381,7 @@ func (a *app) footerView() {
 				btnIcon(iconRefresh)
 				ui.Text(regenLabel).Style(s.NoWrap(true), s.MaxLines(1))
 			}).OnClick(a.regenerate)
+		})
 		})
 	})
 	if p.measure != nil {

@@ -328,6 +328,7 @@ type Config struct {
 	PrivacyMaskAllow            []string    `json:"privacyMaskAllow,omitempty"`
 	BetaUpdates                 bool        `json:"betaUpdates,omitempty"`
 	Onboarded                   bool        `json:"onboarded"`
+	FreeNoticeDismissed         bool        `json:"freeNoticeDismissed,omitempty"`
 
 	// BaseURL and Model are the first version's single provider, read to
 	// migrate it.

@@ -264,6 +264,7 @@ func testConfig() config {
 	cfg := defaultConfig()
 	cfg.Providers[0].Model = "test-model"
 	cfg.Onboarded = true
+	cfg.FreeNoticeDismissed = true
 	return cfg
 }
 

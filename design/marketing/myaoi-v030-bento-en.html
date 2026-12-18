@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Myaoi /v0.3.0 — Feature Overview Bento (EN)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1120px;
+    background: #F5F5F7;
+    color: #141210;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    width: 1120px;
+    padding: 44px 48px 40px;
+    background: #F5F5F7;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 6px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #515154;
+    margin-bottom: 10px;
+  }
+  .brand-row svg { width: 22px; height: 20px; color: #141210; }
+  .tri { display: inline-flex; width: 42px; height: 5px; }
+  .tri span { flex: 1; }
+  h1 {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    color: #141210;
+  }
+  h1 em { font-style: normal; color: #6E6E73; }
+  .top-right {
+    text-align: right;
+    font-size: 13px;
+    color: #6E6E73;
+    line-height: 1.6;
+  }
+  .top-right strong { display: block; color: #141210; font-size: 18px; letter-spacing: -0.03em; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px;
+  }
+  .tile {
+    background: #FFFFFF;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    border-radius: 22px;
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: 0 2px 8px rgba(20, 18, 16, 0.04);
+  }
+  .tile.dark {
+    background: #111318;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #F5F5F7;
+  }
+  .tile.paper {
+    background: #EBE7DF;
+    border-color: rgba(20, 18, 16, 0.09);
+  }
+  .c7 { grid-column: span 7; }
+  .c5 { grid-column: span 5; }
+  .c4 { grid-column: span 4; }
+  .c12 { grid-column: span 12; }
+  .kicker { font-size: 11.5px; font-weight: 600; color: #2E77B8; margin-bottom: 5px; }
+  .dark .kicker { color: #6CB4EE; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.18; }
+  .desc { font-size: 13.5px; color: #515154; line-height: 1.55; margin-top: 6px; }
+  .dark .desc { color: #A1A1A6; }
+  .kbd {
+    display: inline-block;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.14);
+    color: #141210;
+  }
+  .swatches { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+  .sw-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .island-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: #0A0B0E;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12.5px;
+  }
+  .metric { font-size: 46px; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+  .metric small { font-size: 20px; font-weight: 600; color: #6E6E73; margin-left: 2px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(20, 18, 16, 0.06);
+  }
+  .mask-code {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: #D8E2EC;
+  }
+  .mask-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(124, 194, 174, 0.20);
+    color: #9CE0CB;
+    border: 1px solid rgba(124, 194, 174, 0.36);
+  }
+  .flow-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: #F5F5F7;
+    border: 1px solid rgba(20, 18, 16, 0.08);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .flow-node {
+    padding: 6px 12px;
+    border-radius: 9px;
+    background: #FFFFFF;
+    border: 1px solid rgba(20, 18, 16, 0.10);
+  }
+  .flow-node.hi { background: #141210; color: #FFFFFF; border-color: transparent; }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    font-size: 12.5px;
+    color: #6E6E73;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="top">
+    <div>
+      <div class="brand-row">
+        <svg viewBox="124 180 776 664"><path fill="none" stroke="currentColor" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/></svg>
+        <span>Myaoi</span>
+        <span class="tri"><span style="background:#181514"></span><span style="background:#3A7FBE"></span><span style="background:#C8563C"></span></span>
+      </div>
+      <h1>Summon anywhere. <em>Native to the core.</em></h1>
+    </div>
+    <div class="top-right">
+      <strong>/v0.3.0</strong>
+      <span>macOS · Windows · Linux · Go + MyGo</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="tile c7">
+      <div>
+        <div class="kicker">v0.3.0 · Appearance &amp; Liquid Glass Studio</div>
+        <div class="title">6 Paired Themes, Liquid Glass &amp; AI Theme Studio.</div>
+        <div class="desc">Hot-swap Clear Liquid Glass, Frosted, or Solid backdrops, custom #RRGGBB accents, serif/mono fonts, or describe a mood for AI to compose with WCAG AA contrast protection.</div>
+      </div>
+      <div class="swatches">
+        <span class="sw-pill"><span class="dot" style="background:#2E77B8"></span>Cerulean</span>
+        <span class="sw-pill"><span class="dot" style="background:#141210"></span>Obsidian</span>
+        <span class="sw-pill"><span class="dot" style="background:#BC5638"></span>Kaki</span>
+        <span class="sw-pill"><span class="dot" style="background:#3B7A57"></span>Matcha</span>
+        <span class="sw-pill"><span class="dot" style="background:#4A6B8A"></span>Nord</span>
+        <span class="sw-pill"><span class="dot" style="background:#A84E68"></span>Rose</span>
+      </div>
+    </div>
+
+    <div class="tile c5 paper">
+      <div>
+        <div class="kicker">⌥M · ⌘↵ · ↵ Rerun</div>
+        <div class="title">Select, translate, replace in place.</div>
+        <div class="desc">Summon like Spotlight in any app, stream results immediately, and replace selection in place while restoring your clipboard.</div>
+      </div>
+      <div class="pill-row">
+        <span class="kbd">⌥M Summon</span>
+        <span class="kbd">⌘↵ Replace</span>
+        <span class="kbd">⌥⇧M Freeze OCR</span>
+        <span class="kbd">⌘Y History</span>
+      </div>
+    </div>
+
+    <div class="tile c4">
+      <div>
+        <div class="kicker">Native Go + MyGo</div>
+        <div class="metric">&lt;10<small>MB</small></div>
+        <div class="desc">Zero Electron or WebView overhead. Instant launch across macOS, Windows &amp; Linux.</div>
+      </div>
+      <div class="pill-row">
+        <span class="pill">OpenAI</span><span class="pill">Claude</span><span class="pill">Gemini</span><span class="pill">Ollama</span>
+      </div>
+    </div>
+
+    <div class="tile c4 dark">
+      <div>
+        <div class="kicker">Default-ON · Local Privacy</div>
+        <div class="title">Masked locally before sending.</div>
+        <div class="desc">AES-256-GCM vault.enc; reversible placeholders restore live while streaming. Zero cloud relay.</div>
+      </div>
+      <div class="mask-code">Bearer <span class="mask-tag">[API_KEY_1]</span> · <span class="mask-tag">[EMAIL_1]</span></div>
+    </div>
+
+    <div class="tile c4 dark">
+      <div>
+        <div class="kicker">macOS Notch · Windows Floating</div>
+        <div class="title">Dynamic Island background progress.</div>
+        <div class="desc">Keep working while pipelines run; auto-yields to third-party notch apps with 1-click Copy.</div>
+      </div>
+      <div class="island-bar">
+        <span style="display:inline-flex;align-items:center;gap:8px;"><span class="dot" style="background:#6CB4EE"></span>Myaoi · Done</span>
+        <span style="color:#6CB4EE;font-weight:600;">Copy</span>
+      </div>
+    </div>
+
+    <div class="tile c12" style="flex-direction:row;align-items:center;gap:28px;">
+      <div style="flex:1;">
+        <div class="kicker">Stage-Branch Pipelines · CLI &amp; MCP</div>
+        <div class="title">1–9 Customizable Tabs, Parallel Workflows &amp; Local Agent API.</div>
+        <div class="desc">Chain local PDF unwrap, side-by-side Translate // Key Points, offline Vision / GLM-OCR / DeepSeek-OCR, and opt-in 0600 Unix socket CLI &amp; MCP tools.</div>
+      </div>
+      <div class="flow-strip" style="flex-shrink:0;">
+        <span class="flow-node">Freeze OCR / Select</span>
+        <span>→</span>
+        <span class="flow-node">Translate ∥ Points</span>
+        <span>→</span>
+        <span class="flow-node hi">Replace / CLI</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span><strong>myaoi.ayuilos.me</strong> · Free for personal &amp; work use · PolyForm Noncommercial 1.0.0</span>
+    <span>github.com/ayuilos/myaoi · Built-in llms.txt AI manual</span>
+  </div>
+</div>
+</body>
+</html>

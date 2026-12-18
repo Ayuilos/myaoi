@@ -2601,9 +2601,27 @@ func (a *app) aboutTab(st *settingsState) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 0, 6, 0)).Children(func() {
 		ui.Image(mascot()).Style(s.Width(108), s.Height(108))
 		ui.Text(appName).Style(s.FontSize(22), s.FontWeight(s.Bold))
-		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(12))
+		ui.Text(locales.AboutAuthorCredit).Style(caption, s.FontSize(12))
 		ui.Text(locales.AppTagline).Style(s.FontSize(13), s.Margin(4, 0, 0, 0))
 		ui.Text(locales.AppPrivacyNote).Style(caption)
+	})
+
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(12, 14), s.Radius(10),
+		s.Background(s.Palette.Accent.Alpha(0.08)),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.26)),
+		s.Gap(6),
+	).Children(func() {
+		ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Icon(iconShield).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+			ui.Text(locales.FreeNoticeBadge).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1))
+			ui.Button(locales.AboutOfficialSiteBtn).Style(smallButton).OnClick(func() {
+				if st.openURL != nil {
+					st.openURL("https://myaoi.ayuilos.me")
+				}
+			})
+		})
+		ui.Text(locales.FreeNoticeFull).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	})
 
 	ui.Text(locales.AboutUpdatesSection).Style(sectionTitle)

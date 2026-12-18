@@ -87,6 +87,7 @@ type onboarding struct {
 	uiLocaleTag   *ui.Signal[string]
 	uiLocaleLabel *ui.Signal[string]
 	theme         *ui.Signal[int]
+	activeTheme   *ui.Signal[core.CustomTheme]
 
 	// Provider setup + connection test.
 	region        *ui.Signal[int]
@@ -350,6 +351,7 @@ func newOnboarding(a *app) *onboarding {
 		uiLocaleTag:   ui.NewSignal(chosenTag),
 		uiLocaleLabel: ui.NewSignal(chosenLabel),
 		theme:         ui.NewSignal(cfg.Theme),
+		activeTheme:   ui.NewSignal(core.ResolveActiveTheme(cfg)),
 
 		region:       ui.NewSignal(0),
 		regionGroups: groups,
@@ -652,19 +654,29 @@ func (a *app) finishOnboarding() {
 	_ = a.kernel.SetOnboarded(true)
 }
 
-var (
-	obPageGradient = ui.LinearGradient{
-		From:  s.LightDark(s.Hex("#FCF7F0"), s.Hex("#1A1312")),
-		To:    s.LightDark(s.Hex("#F4DFC4"), s.Hex("#301D1A")),
+func obPageGradientForTheme(th core.CustomTheme) ui.LinearGradient {
+	lightFrom := s.Hex(th.Light.Surface).MixOklab(s.Hex(th.Light.Background), 0.35)
+	lightTo := s.Hex(th.Light.Background).MixOklab(s.Hex(th.Light.Accent), 0.10)
+	darkFrom := s.Hex(th.Dark.Background)
+	darkTo := s.Hex(th.Dark.Surface).MixOklab(s.Hex(th.Dark.Accent), 0.12)
+	return ui.LinearGradient{
+		From:  s.LightDark(lightFrom, darkFrom),
+		To:    s.LightDark(lightTo, darkTo),
 		Angle: 155,
 		Oklab: true,
 	}
-	obPage = s.Of(
+}
+
+func obPageStyleForTheme(th core.CustomTheme) s.Attr {
+	return s.Of(
 		s.Width(s.Fill),
 		s.Height(s.Fill),
 		s.Background(s.Palette.Background),
-		ui.GradientFill(obPageGradient),
+		ui.GradientFill(obPageGradientForTheme(th)),
 	)
+}
+
+var (
 	obStepShell = s.Of(
 		s.Width(s.Fill),
 		s.Grow(1),
@@ -1007,18 +1019,37 @@ func (a *app) onboardingView(o *onboarding) {
 	})
 	ui.OnCleanup(offLocaleJob)
 
+	// Stay synced if theme preset / custom accent changes in Settings or CLI.
+	offCore := a.kernel.Subscribe(func(_ core.Snapshot) {
+		c.Post(func() {
+			latest := a.config()
+			if o.theme.Peek() != latest.Theme {
+				o.theme.Set(latest.Theme)
+			}
+			o.activeTheme.Set(core.ResolveActiveTheme(latest))
+			applyConfigTheme(latest)
+		})
+	})
+	ui.OnCleanup(offCore)
+
 	// Keep theme reactive across all steps when changed on Step 1.
 	ui.Watch(o.theme.Get, func(v, prev int) {
 		if v == prev {
 			return
 		}
 		cfg := a.config()
+		if cfg.Theme == v {
+			applyConfigTheme(cfg)
+			return
+		}
 		cfg.Theme = v
 		applyConfigTheme(cfg)
 		_ = a.kernel.SetAppearance(v, cfg.FontSize)
 	})
 
-	ui.Column().Style(obPage).Children(func() {
+	ui.Column().Style(s.Dynamic(func() s.Attr {
+		return obPageStyleForTheme(o.activeTheme.Get())
+	})).Children(func() {
 		a.onboardingTopBar(o)
 		onboardingProgress(o)
 		ui.Column().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
@@ -1105,18 +1136,35 @@ func onboardingHeroText(title, subtitle func() string) {
 }
 
 func onboardingThemeChoice(o *onboarding, idx int, label string) {
-	lightSurface := s.Hex("#FFFDF9")
-	lightInk := s.Hex("#2C1B18")
-	darkSurface := s.Hex("#261D1B")
-	darkInk := s.Hex("#F6EDE2")
-	preview := func(bg, ink s.Color) {
-		ui.Box().Style(
-			s.Width(46), s.Height(29), s.Radius(8),
-			s.Background(bg), s.BorderColor(s.Palette.Border.Alpha(0.55)), s.BorderWidth(1), s.Overflow(s.Clip),
-		).Children(func() {
+	preview := func(dark bool) {
+		ui.Box().Style(s.Dynamic(func() s.Attr {
+			th := o.activeTheme.Get()
+			bg := s.Hex(th.Light.Surface)
+			if dark {
+				bg = s.Hex(th.Dark.Surface)
+			}
+			return s.Of(
+				s.Width(46), s.Height(29), s.Radius(8),
+				s.Background(bg), s.BorderColor(s.Palette.Border.Alpha(0.55)), s.BorderWidth(1), s.Overflow(s.Clip),
+			)
+		})).Children(func() {
 			ui.Column().Style(s.Padding(6, 7), s.Gap(3), s.Width(s.Fill)).Children(func() {
-				ui.Box().Style(s.Width(20), s.Height(3), s.Radius(2), s.Background(ink.Alpha(0.75)))
-				ui.Box().Style(s.Width(30), s.Height(3), s.Radius(2), s.Background(ink.Alpha(0.28)))
+				ui.Box().Style(s.Dynamic(func() s.Attr {
+					th := o.activeTheme.Get()
+					ink := s.Hex(th.Light.Text)
+					if dark {
+						ink = s.Hex(th.Dark.Text)
+					}
+					return s.Of(s.Width(20), s.Height(3), s.Radius(2), s.Background(ink.Alpha(0.75)))
+				}))
+				ui.Box().Style(s.Dynamic(func() s.Attr {
+					th := o.activeTheme.Get()
+					ink := s.Hex(th.Light.Text)
+					if dark {
+						ink = s.Hex(th.Dark.Text)
+					}
+					return s.Of(s.Width(30), s.Height(3), s.Radius(2), s.Background(ink.Alpha(0.28)))
+				}))
 			})
 		})
 	}
@@ -1140,14 +1188,18 @@ func onboardingThemeChoice(o *onboarding, idx int, label string) {
 					s.BorderColor(s.Palette.Border.Alpha(0.55)), s.BorderWidth(1),
 				).Children(func() {
 					ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-						ui.Box().Style(s.Width(23), s.Height(s.Fill), s.Background(lightSurface))
-						ui.Box().Style(s.Width(23), s.Height(s.Fill), s.Background(darkSurface))
+						ui.Box().Style(s.Dynamic(func() s.Attr {
+							return s.Of(s.Width(23), s.Height(s.Fill), s.Background(s.Hex(o.activeTheme.Get().Light.Surface)))
+						}))
+						ui.Box().Style(s.Dynamic(func() s.Attr {
+							return s.Of(s.Width(23), s.Height(s.Fill), s.Background(s.Hex(o.activeTheme.Get().Dark.Surface)))
+						}))
 					})
 				})
 			} else if idx == 1 {
-				preview(darkSurface, darkInk)
+				preview(true)
 			} else {
-				preview(lightSurface, lightInk)
+				preview(false)
 			}
 			ui.Text(label).Style(s.FontSize(11), s.TextAlign(s.Center), s.NoWrap(true))
 		})
@@ -1156,7 +1208,7 @@ func onboardingThemeChoice(o *onboarding, idx int, label string) {
 
 func (a *app) welcomeStep(o *onboarding) {
 	c := ui.Current()
-	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(24), s.Padding(4, 32, 0, 32)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(18), s.Padding(4, 32, 0, 32)).Children(func() {
 		ui.Column().Style(obHero).Children(func() {
 			ui.Image(mascot()).Style(s.Width(72), s.Height(72))
 			onboardingHeroText(func() string { return locales.OnboardWelcomeTitle(appName()) }, locales.OnboardHelloSubtitle)
@@ -1195,6 +1247,19 @@ func (a *app) welcomeStep(o *onboarding) {
 				}
 				return locales.OnboardAILocaleHint()
 			}).Style(caption, s.TextAlign(s.Center))
+		})
+
+		ui.Column().Style(
+			s.Width(s.Fill), s.MaxWidth(480), s.Padding(10, 14), s.Radius(10),
+			s.Background(s.Palette.Accent.Alpha(0.07)),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.24)),
+			s.Gap(4),
+		).Children(func() {
+			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+				ui.Text(locales.FreeNoticeBadge).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+			})
+			ui.Text(locales.FreeNoticeFull).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 

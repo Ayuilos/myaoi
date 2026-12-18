@@ -1296,5 +1296,12 @@
   "errThemeNotFound": "Theme preset not found.",
   "errThemeDraftEmptyPrompt": "Describe the theme mood or style you want first.",
   "errThemeDraftInvalidJSON": "AI did not return valid theme JSON. Try rephrasing your description.",
-  "errThemeDraftMissingAccent": "AI theme draft is missing a valid hex accent color."
+  "errThemeDraftMissingAccent": "AI theme draft is missing a valid hex accent color.",
+
+  "aboutAuthorCredit": "Myaoi · by Ayuilos",
+  "aboutOfficialSiteBtn": "Official Website",
+  "freeNoticeBadge": "Free Software & Anti-Resale Notice",
+  "freeNoticeFull": "This software is permanently free for users (official website: myaoi.ayuilos.me). Paid resale or paid installation by any third party is strictly prohibited — if you were charged for this app, request a full refund and report the seller immediately.",
+  "panelFreeNoticeOnce": "Free software: Permanently free at myaoi.ayuilos.me — third-party resale is prohibited. Request a refund if you were charged.",
+  "panelFreeNoticeDismiss": "Got it"
 }

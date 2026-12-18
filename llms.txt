@@ -3,7 +3,7 @@
 > Website: https://myaoi.ayuilos.me (`https://myaoi.ayuilos.me/llms.txt`)
 > Downloads: https://myaoi-dl.ayuilos.me/ (primary mirror; latest metadata at https://myaoi-dl.ayuilos.me/latest.json) · https://github.com/ayuilos/myaoi/releases (GitHub fallback)
 > Repository: https://github.com/ayuilos/myaoi
-> License: PolyForm Noncommercial 1.0.0 (free official binaries for personal & workplace use; commercial forks/repackaging prohibited; `Myaoi`/`喵译` & Book-Cat mascot reserved to `ayuilos`)
+> License: PolyForm Noncommercial 1.0.0 (permanently free official binaries at `https://myaoi.ayuilos.me` for personal & workplace use; paid resale, paid installation, and commercial forks/repackaging are strictly prohibited — built-in anti-resale notices appear in Onboarding, first-time panel footer, and Settings › About; `Myaoi`/`喵译` & Book-Cat mascot reserved to `ayuilos`)
 > Purpose: Paste or link this document to any LLM so it can accurately answer how to install, configure, automate, or troubleshoot Myaoi.
 
 ## 1. Overview & Privacy Model

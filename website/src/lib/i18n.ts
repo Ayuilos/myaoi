@@ -126,6 +126,8 @@ export interface Copy {
   miffanCta: string
   mobileFeatures: MobileFeatureItem[]
   dlPageTitle: string
+  dlFreeNoticeBadge: string
+  dlFreeNoticeBody: string
   dlPlatformTabsLabel: string
   dlOsTabLabel: (os: DesktopOs) => string
   dlTargetLabel: (id: DownloadTargetId) => string
@@ -170,6 +172,50 @@ export interface Copy {
   bentoFlowNote: string
   bentoPrivacyDemoNote: string
   footerTagline: string
+  navChapTry: string
+  navChapStudio: string
+  navChapPipelines: string
+  navChapOcr: string
+  navChapPrivacy: string
+  navChapPrivacyAndCli: string
+  navChapAgents: string
+  navOverview: string
+  navDownloadShort: string
+  navMiffanMobile: string
+  navOpenSource: string
+  navAiManual: string
+  footerMacSub: string
+  footerWinSub: string
+  footerLinuxSub: string
+  heroEyebrow: string
+  heroExploreStudio: string
+  studioKicker: string
+  studioTitle: string
+  studioDesc: string
+  studioCtrlPreset: string
+  studioCtrlGlass: string
+  studioCtrlFont: string
+  studioCtrlAI: string
+  studioGlassClear: string
+  studioGlassFrosted: string
+  studioGlassSolid: string
+  studioFontSans: string
+  studioFontSerif: string
+  studioFontMono: string
+  studioBgSky: string
+  studioBgDarkCode: string
+  studioBgPaper: string
+  studioAiForest: string
+  studioAiEink: string
+  studioAiMint: string
+  studioSampleLabel: string
+  studioSampleText: string
+  studioWcagNotice: string
+  studioCopyCli: string
+  posterFootSummary: string
+  colophonKicker: string
+  colophonTitle: string
+  colophonDesc: string
 }
 
 function buildZhCopy(os: DesktopOs): Copy {
@@ -288,7 +334,7 @@ function buildZhCopy(os: DesktopOs): Copy {
   s5CopyLlms: "复制使用指南给 AI",
   s5AdvancedHint: "进阶 · 命令行与 AI 工具接入",
   s5CopyCmd: "复制命令",
-  footerBrand: "Myaoi by Miffan",
+  footerBrand: "Crafted by Ayuilos",
   footerLegal: "个人与职场免费使用 · PolyForm Noncommercial 1.0.0 · macOS / Windows / Linux",
   footerMac: "macOS",
   footerWin: "Windows",
@@ -345,6 +391,9 @@ function buildZhCopy(os: DesktopOs): Copy {
     },
   ],
   dlPageTitle: `正在下载 Myaoi 喵译 · ${RELEASE_TAG}`,
+  dlFreeNoticeBadge: "免费与防倒卖声明",
+  dlFreeNoticeBody:
+    "本软件面向用户永久免费开放下载（唯一官网 myaoi.ayuilos.me），严禁任何第三方收费售卖或付费代装。如果你是花钱购买获得，说明遭遇了违规倒卖，请立即向卖家申请全额退款并投诉。",
   dlPlatformTabsLabel: "选择操作系统",
   dlOsTabLabel: (os) =>
     os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux",
@@ -416,6 +465,53 @@ function buildZhCopy(os: DesktopOs): Copy {
   bentoFlowNote: "自由串联 · 多路并行 · 按应用触发",
   bentoPrivacyDemoNote: "发送前自动遮盖，返回即还原",
   footerTagline: "免费使用 · 本地优先 · 零云端中转",
+  navChapTry: "体验",
+  navChapStudio: "外观工坊",
+  navChapPipelines: "流水线",
+  navChapOcr: "时停识图",
+  navChapPrivacy: "隐私",
+  navChapPrivacyAndCli: "隐私与 CLI",
+  navChapAgents: "CLI / MCP",
+  navOverview: "概览",
+  navDownloadShort: "下载",
+  navMiffanMobile: "Miffan 移动端",
+  navOpenSource: "GitHub",
+  navAiManual: "llms.txt",
+  footerMacSub: "Apple Silicon 与 Intel · .dmg",
+  footerWinSub: "x64 与 ARM64 · 安装包",
+  footerLinuxSub: ".deb · .rpm · tar.gz",
+  heroEyebrow: "Myaoi /v0.3.0 · 单线新标识与液态外观工坊",
+  heroExploreStudio: "探索 v0.3.0 外观工坊 ›",
+  studioKicker: "v0.3.0 全新特性 · 摆脱单一主题色绑定",
+  studioTitle: "自由定制你的桌面气息。",
+  studioDesc:
+    "内置 6 套经过 WCAG AA 对比度校验的明暗双色预置、原生液态毛玻璃与纯色实底实时热切换、书卷衬线与等宽阅读字体；更支持用一句话让 AI 为你配出一整套主题。",
+  studioCtrlPreset: "预置主题色板",
+  studioCtrlGlass: "窗口材质",
+  studioCtrlFont: "阅读字体",
+  studioCtrlAI: "AI 主题工坊 · 一句话直配",
+  studioGlassClear: "清透液态玻璃",
+  studioGlassFrosted: "标准毛玻璃",
+  studioGlassSolid: "纯色实底",
+  studioFontSans: "无衬线",
+  studioFontSerif: "书卷衬线",
+  studioFontMono: "等宽代码",
+  studioBgSky: "晴空原画底",
+  studioBgDarkCode: "深黑代码屏（对比度测试）",
+  studioBgPaper: "极简浅白纸",
+  studioAiForest: "深夜森林护眼绿 · 衬线",
+  studioAiEink: "极简墨水屏 · 实底",
+  studioAiMint: "晴空清透玻璃 · 等宽",
+  studioSampleLabel: "原文 · Design Systems",
+  studioSampleText:
+    "好的桌面工具不该强迫用户迁就某一种情绪色。无论是清晨的晴空玻璃、午夜的代码黑屏，还是安静的纸页衬线，界面都应如原生系统般自然融入。",
+  studioWcagNotice: "WCAG AA 对比度护航已生效",
+  studioCopyCli: "复制命令",
+  posterFootSummary: "单线新标 · 液态外观工坊 · CLI/MCP",
+  colophonKicker: "/v0.3.0 · 全平台正式支持",
+  colophonTitle: "现在就装进你的桌面。",
+  colophonDesc:
+    "个人与企业日常办公免费使用，自带 Ed25519 签名验证增量更新。零账号强迫，支持 BYOK 与本机 Ollama / LM Studio。",
   }
 }
 
@@ -535,7 +631,7 @@ function buildEnCopy(os: DesktopOs): Copy {
   s5CopyLlms: "Copy Guide for AI",
   s5AdvancedHint: "Advanced · CLI & AI Tool Integration",
   s5CopyCmd: "Copy command",
-  footerBrand: "Myaoi by Miffan",
+  footerBrand: "Crafted by Ayuilos",
   footerLegal: "Free for personal & work use · PolyForm Noncommercial 1.0.0 · macOS / Windows / Linux",
   footerMac: "macOS",
   footerWin: "Windows",
@@ -595,6 +691,9 @@ function buildEnCopy(os: DesktopOs): Copy {
     },
   ],
   dlPageTitle: `Downloading Myaoi · ${RELEASE_TAG}`,
+  dlFreeNoticeBadge: "Free Software & Anti-Resale Notice",
+  dlFreeNoticeBody:
+    "This software is permanently free for users (official website: myaoi.ayuilos.me). Paid resale or paid installation by any third party is strictly prohibited — if you were charged for this app, request a full refund and report the seller immediately.",
   dlPlatformTabsLabel: "Choose operating system",
   dlOsTabLabel: (os) =>
     os === "macos" ? "macOS" : os === "windows" ? "Windows" : "Linux",
@@ -669,6 +768,53 @@ function buildEnCopy(os: DesktopOs): Copy {
   bentoFlowNote: "Chainable · Parallel · App-aware",
   bentoPrivacyDemoNote: "Masked before send, restored on return",
   footerTagline: "Free · Local-first · Zero cloud relay",
+  navChapTry: "Playground",
+  navChapStudio: "Themes & Glass",
+  navChapPipelines: "Pipelines",
+  navChapOcr: "Freeze OCR",
+  navChapPrivacy: "Privacy",
+  navChapPrivacyAndCli: "Privacy & CLI",
+  navChapAgents: "CLI / MCP",
+  navOverview: "Overview",
+  navDownloadShort: "Download",
+  navMiffanMobile: "Miffan Mobile",
+  navOpenSource: "GitHub",
+  navAiManual: "llms.txt",
+  footerMacSub: "Apple Silicon & Intel · .dmg",
+  footerWinSub: "x64 & ARM64 · Installer",
+  footerLinuxSub: ".deb · .rpm · tar.gz",
+  heroEyebrow: "Myaoi /v0.3.0 · Monoline Identity & Liquid Glass Studio",
+  heroExploreStudio: "Explore v0.3.0 Theme Studio ›",
+  studioKicker: "New in v0.3.0 · Unbound from a single brand color",
+  studioTitle: "Your desktop. Your atmosphere.",
+  studioDesc:
+    "6 WCAG AA paired Light & Dark presets, live native Liquid Glass / Frosted / Solid backdrops, Serif and Monospace reading fonts, and an AI Theme Studio that composes full palettes from plain language.",
+  studioCtrlPreset: "Paired Theme Presets",
+  studioCtrlGlass: "Window Material",
+  studioCtrlFont: "Reading Font",
+  studioCtrlAI: "AI Theme Studio · 1-Click Moods",
+  studioGlassClear: "Clear Glass",
+  studioGlassFrosted: "Frosted",
+  studioGlassSolid: "Solid",
+  studioFontSans: "Sans",
+  studioFontSerif: "Serif",
+  studioFontMono: "Mono",
+  studioBgSky: "Cerulean Sky",
+  studioBgDarkCode: "Dark Code (Contrast Check)",
+  studioBgPaper: "Clean Paper",
+  studioAiForest: "Night Forest · Serif",
+  studioAiEink: "E-Ink Paper · Solid",
+  studioAiMint: "Clear Sky Glass · Mono",
+  studioSampleLabel: "Source · Design Systems",
+  studioSampleText:
+    "Great desktop tools never force one mood color on every workspace. From airy morning glass to midnight code screens and quiet serif paper, Myaoi adapts natively.",
+  studioWcagNotice: "WCAG AA contrast guard active",
+  studioCopyCli: "Copy CLI",
+  posterFootSummary: "Monoline Mark · Liquid Glass · CLI/MCP",
+  colophonKicker: "/v0.3.0 · macOS, Windows & Linux",
+  colophonTitle: "Ready on your desktop.",
+  colophonDesc:
+    "Free for personal and workplace use with Ed25519-signed delta updates. Zero account lock-in — bring your own API key or local Ollama / LM Studio runtime.",
   }
 }
 

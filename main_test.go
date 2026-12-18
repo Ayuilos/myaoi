@@ -2657,3 +2657,86 @@ func TestAppDesktopBridgeOpenPanelAndCaptureRegion(t *testing.T) {
 		t.Fatalf("CaptureRegion cancel = (canceled=%v, err=%v)", canceled, err)
 	}
 }
+
+func TestFreeSoftwareAntiResaleNotices(t *testing.T) {
+	cfg := testConfig()
+	cfg.FreeNoticeDismissed = false
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	tt := h.tt
+
+	if !tt.HasText(locales.PanelFreeNoticeOnce()) {
+		t.Fatalf("panel missing one-time free-software notice; texts=%q", tt.Texts())
+	}
+	if err := tt.Click(locales.PanelFreeNoticeDismiss()); err != nil {
+		t.Fatalf("failed to click panel free-notice dismiss button: %v", err)
+	}
+	tt.Frame()
+	if tt.HasText(locales.PanelFreeNoticeOnce()) {
+		t.Fatalf("free-software notice still visible after dismiss")
+	}
+	if !h.a.config().FreeNoticeDismissed {
+		t.Fatalf("expected FreeNoticeDismissed=true persisted in config")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("panel untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("panel static effects: %q", e)
+	}
+
+	// Onboarding Welcome step always displays the free-software anti-resale notice.
+	ob := newOnboarding(h.a)
+	obTT := ui.NewTester(func() { h.a.onboardingView(ob) }, 700, 560)
+	if !obTT.HasText(locales.FreeNoticeBadge()) {
+		t.Fatalf("onboarding welcome step missing free-software notice badge; texts=%q", obTT.Texts())
+	}
+
+	// Settings › About displays the permanent anti-resale notice and by Ayuilos credit.
+	st := newSettingsState(h.a)
+	st.tab.Set(tabAbout)
+	stTT := ui.NewTester(func() { h.a.aboutTab(st) }, 820, 620)
+	if !stTT.HasText(locales.FreeNoticeBadge()) {
+		t.Fatalf("settings about tab missing free-software notice badge; texts=%q", stTT.Texts())
+	}
+	if !stTT.HasText(locales.AboutAuthorCredit()) {
+		t.Fatalf("settings about tab missing %q; texts=%q", locales.AboutAuthorCredit(), stTT.Texts())
+	}
+	if stTT.HasText("Myaoi by Miffan") {
+		t.Fatalf("settings about tab still contains legacy Myaoi by Miffan")
+	}
+}
+
+func TestOnboardingThemeBackgroundSync(t *testing.T) {
+	kakiCfg := testConfig()
+	kakiCfg.ThemePreset = core.ThemePresetKaki
+	cerCfg := testConfig()
+	cerCfg.ThemePreset = core.ThemePresetCerulean
+
+	gKaki := obPageGradientForTheme(core.ResolveActiveTheme(kakiCfg))
+	gCer := obPageGradientForTheme(core.ResolveActiveTheme(cerCfg))
+	if gKaki.To == gCer.To {
+		t.Fatalf("expected distinct onboarding gradients for Kaki vs Cerulean, both got %+v", gCer.To)
+	}
+
+	h := newHarness(t, kakiCfg, newSecrets("provider.openai", "sk"))
+	ob := newOnboarding(h.a)
+	obTT := ui.NewTester(func() { h.a.onboardingView(ob) }, 720, 620)
+	if got := ob.activeTheme.Peek().ID; got != core.ThemePresetKaki {
+		t.Fatalf("initial onboarding activeTheme = %q, want %q", got, core.ThemePresetKaki)
+	}
+
+	cer := core.ThemePresetCerulean
+	if err := h.a.kernel.UpdateAppearance(core.AppearanceUpdate{ThemePreset: &cer}); err != nil {
+		t.Fatalf("UpdateAppearance: %v", err)
+	}
+	obTT.Frame()
+	if got := ob.activeTheme.Peek().ID; got != core.ThemePresetCerulean {
+		t.Fatalf("updated onboarding activeTheme = %q, want %q", got, core.ThemePresetCerulean)
+	}
+	if u := obTT.Untracked(); len(u) > 0 {
+		t.Errorf("onboarding untracked reads: %q", u)
+	}
+	if e := obTT.StaticEffects(); len(e) > 0 {
+		t.Errorf("onboarding static effects: %q", e)
+	}
+}

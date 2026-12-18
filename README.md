@@ -9,12 +9,13 @@
 <br/>
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/ayuilos/myaoi?style=flat-square&color=C76644)](https://github.com/ayuilos/myaoi/releases)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-5B544D?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
-[![Built with Go + MyGo](https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-1C1A17?style=flat-square)](https://github.com/egoist/mygo)
-[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6E665E?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/ayuilos/myaoi?style=flat-square&color=141210)](https://github.com/ayuilos/myaoi/releases)
+[![Website](https://img.shields.io/badge/website-myaoi.ayuilos.me-2E77B8?style=flat-square)](https://myaoi.ayuilos.me)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-515154?style=flat-square)](https://github.com/ayuilos/myaoi/releases)
+[![Built with Go + MyGo](https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-141210?style=flat-square)](https://github.com/egoist/mygo)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6E6E73?style=flat-square)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md) · [AI Manual (`llms.txt`)](llms.txt) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ayuilos/myaoi/releases)
+**English** · [简体中文](README.zh-CN.md) · [Official Website](https://myaoi.ayuilos.me) · [AI Manual (`llms.txt`)](llms.txt) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ayuilos/myaoi/releases)
 
 </div>
 
@@ -25,38 +26,45 @@
 ## Feature Overview
 
 <p align="center">
-  <img src="design/marketing/kaki-bento-poster.png" alt="Myaoi (喵译) Feature Bento Overview — instant selection translation, freeze-screen OCR, in-place replace, local privacy masking, Dynamic Island background progress, <10MB native build, BYOK & local models, modular pipelines" width="760">
+  <img src="design/marketing/myaoi-v030-bento-en.png" alt="Myaoi v0.3.0 Feature Overview — 6 paired themes & Liquid Glass studio, instant selection translation & in-place replace, freeze-screen OCR, local privacy masking, Dynamic Island background progress, <10MB native Go + MyGo build, BYOK & local models, modular pipelines, CLI & MCP" width="760">
 </p>
 
 ## Live App Showcase
 
 <p align="center">
-  <img src="docs/assets/app-panel-spotlight.png" alt="Myaoi compact 148px Spotlight idle panel" width="760">
+  <img src="docs/assets/app-panel-spotlight.png" alt="Myaoi v0.3.0 compact 148px Spotlight idle panel" width="760">
   <br/>
-  <sub><b>Compact Spotlight Bar</b> — 148px idle height anchored in the upper center, expanding smoothly downward when results stream in.</sub>
+  <sub><b>Compact Spotlight Bar</b> — 148px idle height anchored in the upper center with the monoline Book-Cat mark, expanding smoothly downward when results stream in.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/assets/app-panel-parallel.png" alt="Myaoi parallel pipeline side-by-side split result" width="760">
+  <img src="docs/assets/app-settings-appearance.png" alt="Myaoi v0.3.0 Appearance & Liquid Glass Studio with 6 presets and AI Theme Studio" width="760">
+  <br/>
+  <sub><b>Appearance &amp; Liquid Glass Studio</b> — 6 paired Light &amp; Dark presets, custom #RRGGBB accents, native Liquid Glass / Frosted / Solid backdrops, and AI Theme Studio (also scriptable via CLI &amp; MCP).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/app-panel-parallel.png" alt="Myaoi v0.3.0 parallel pipeline side-by-side split result" width="760">
   <br/>
   <sub><b>Stage-Branch Parallel Pipelines</b> — Run serial + parallel workflows (e.g., Translate // Key Points) with hybrid side-by-side or tabbed results.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/assets/app-settings-slots.png" alt="Myaoi Panel Functional Tabs studio in Settings" width="760">
+  <img src="docs/assets/app-settings-slots.png" alt="Myaoi v0.3.0 Panel Functional Tabs studio in Settings" width="760">
   <br/>
-  <sub><b>Customizable Panel Tabs (1–9)</b> — WYSIWYG top-bar preview, isolated sessions, and 7 input sources including cross-tab output/source chaining.</sub>
+  <sub><b>Customizable Panel Tabs (1–9)</b> — Drag-to-reorder top-bar preview, isolated sessions, and 7 input sources including cross-tab output/source chaining.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/assets/app-panel-dark.png" alt="Myaoi warm charcoal dark mode translation result" width="760">
+  <img src="docs/assets/app-panel-dark.png" alt="Myaoi v0.3.0 dark mode translation result" width="760">
   <br/>
-  <sub><b>Warm Charcoal Dark Mode</b> — Automatic Light / Dark / System appearance with live ⌘ / ⌥ modifier shortcut hints.</sub>
+  <sub><b>Paired Dark Mode</b> — Automatic Light / Dark / System appearance across all 6 presets and custom themes, with live ⌘ / ⌥ modifier shortcut hints.</sub>
 </p>
 
 ## Highlights
 
-- **Spotlight-grade speed**: Native Go + MyGo UI with zero WebView overhead; `⌥M` captures selection and translates immediately, `⌘↵` replaces text in place and restores your clipboard.
+- **Spotlight-grade speed & Dynamic Island**: Native Go + MyGo UI (`<10 MB`, zero WebView overhead); `⌥M` captures selection and translates immediately, `⌘↵` replaces text in place and restores your clipboard, and native Dynamic Island (macOS notch-fusion / auto-yield & Windows floating capsule) tracks background progress.
+- **Appearance, Liquid Glass & AI Theme Studio**: 6 paired Light + Dark presets (`Kaki`, `Cerulean`, `Matcha`, `Obsidian`, `Nord`, `Rose`), custom `#RRGGBB` WCAG AA palette derivation, live Liquid Glass / Frosted / Solid backdrops, Serif/Mono/Sans reading fonts, and natural-language AI Theme Studio — hot-swapping across every window and controllable via `myaoi cli theme` & MCP.
 - **1–9 customizable top-bar tabs**: Pin any built-in or custom pipeline, isolate screenshot OCR sessions so results persist when switching tabs, and chain one tab's output into another.
 - **Modular Stage-Branch pipelines**: Combine zero-latency local transforms (PDF line-unwrap, regex, glossary) with serial/parallel AI steps, AI flow drafting, and foreground-app auto-suggestions.
 - **Local-first privacy & default-ON pre-send masking**: All API keys and OAuth tokens are sealed in a single AES-256-GCM vault (`vault.enc`) keyed by one OS keychain secret. Before sending text prompts to any AI provider (raw images sent to AI Vision OCR are not masked), Myaoi locally replaces detected secrets (API keys, private keys, Bearer/JWT tokens, passwords) and PII (emails, phones, IDs, bank cards, internal IPs, detailed Chinese addresses, custom words) with reversible placeholders, restores them live while streaming with subtle inline highlights, and keeps local history logs redacted — with a calm collapsible `🛡 Masked N` inspection drawer and 1-click allowlist for non-secret PII/words. Zero cloud relay, zero telemetry.

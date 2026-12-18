@@ -38,10 +38,15 @@ var trayTemplatePNG []byte
 //go:embed resources/tray-color.png
 var trayColorPNG []byte
 
+type mygoSecretStore struct{}
+
+func (mygoSecretStore) Get(key string) ([]byte, error)        { return mygo.Secrets.Get(key) }
+func (mygoSecretStore) Set(key string, value []byte) error    { return mygo.Secrets.Set(key, value) }
+
 // secretBacking is the OS credential store in production. Isolated e2e runs
 // and mygo's binding-generation mode replace it with memory secrets, so an
 // unsigned development binary never blocks first launch on a keychain prompt.
-var secretBacking core.SecretStore = mygo.Secrets
+var secretBacking core.SecretStore = mygoSecretStore{}
 
 type aiLocaleJobState struct {
 	Busy         bool

@@ -79,6 +79,26 @@ describe("Myaoi website interactive flows", () => {
     expect(screen.getByText("已自动保护 3 项")).toBeTruthy()
   })
 
+  it("updates Appearance Studio preset, glass material, and AI mood CLI command live", async () => {
+    const user = userEvent.setup()
+    render(() => <App />)
+
+    await user.click(screen.getByRole("button", { name: "竹青 Matcha" }))
+    expect(
+      screen.getByText("$ myaoi cli theme set --preset matcha --glass clear --font sans")
+    ).toBeTruthy()
+
+    await user.click(screen.getByRole("tab", { name: "标准毛玻璃" }))
+    expect(
+      screen.getByText("$ myaoi cli theme set --preset matcha --glass frosted --font sans")
+    ).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "极简墨水屏 · 实底" }))
+    expect(
+      screen.getByText("$ myaoi cli theme set --preset obsidian --glass solid --font serif")
+    ).toBeTruthy()
+  })
+
   it("opens Freeze OCR overlay and confirms into Spotlight OCR", async () => {
     const user = userEvent.setup()
     render(() => <App />)
