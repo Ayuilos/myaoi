@@ -292,6 +292,7 @@ type Config struct {
 	FontSize                    int           `json:"fontSize"`
 	ThemePreset                 string        `json:"themePreset,omitempty"`
 	CustomAccent                string        `json:"customAccent,omitempty"`
+	CustomPalette               *CustomTheme  `json:"customPalette,omitempty"`
 	CustomThemes                []CustomTheme `json:"customThemes,omitempty"`
 	GlassMaterial               string        `json:"glassMaterial,omitempty"`
 	GlassFrost                  string        `json:"glassFrost,omitempty"`
@@ -701,6 +702,15 @@ func (c *Config) sanitizeAppearance() {
 		}
 		c.CustomThemes = clean
 	}
+	if c.CustomPalette != nil {
+		cp, _ := sanitizeCustomTheme(*c.CustomPalette)
+		cp.ID = ThemePresetCustom
+		cp.Builtin = false
+		c.CustomPalette = &cp
+		if c.CustomAccent == "" {
+			c.CustomAccent = cp.Light.Accent
+		}
+	}
 	if hex, ok := NormalizeHexColor(c.CustomAccent); ok {
 		c.CustomAccent = hex
 	} else {
@@ -711,8 +721,11 @@ func (c *Config) sanitizeAppearance() {
 	case preset == "":
 		c.ThemePreset = ThemePresetKaki
 	case strings.EqualFold(preset, ThemePresetCustom):
-		if c.CustomAccent != "" {
+		if c.CustomAccent != "" || c.CustomPalette != nil {
 			c.ThemePreset = ThemePresetCustom
+			if c.CustomPalette != nil && c.CustomAccent == "" {
+				c.CustomAccent = c.CustomPalette.Light.Accent
+			}
 		} else {
 			c.ThemePreset = ThemePresetKaki
 		}
@@ -805,6 +818,10 @@ func copyConfig(c Config) Config {
 	c.Blocklist = append([]string(nil), c.Blocklist...)
 	c.Templates = append([]Template(nil), c.Templates...)
 	c.CustomThemes = append([]CustomTheme(nil), c.CustomThemes...)
+	if c.CustomPalette != nil {
+		cp := *c.CustomPalette
+		c.CustomPalette = &cp
+	}
 	c.Flows = copyFlows(c.Flows)
 	c.PanelSlots = copyPanelSlots(c.PanelSlots)
 	c.ExternalProviders = append([]string(nil), c.ExternalProviders...)

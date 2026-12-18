@@ -93,4 +93,26 @@ func TestCLIThemeCommands(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("theme delete failed: code=%d err=%q", code, errOut)
 	}
+
+	// Zero-flag theme set, negative opacity, and --radius 0 must return clear errors instead of being silently dropped.
+	if _, _, code = run("theme", "set"); code == 0 {
+		t.Fatal("expected usage error for zero-flag theme set")
+	}
+	if _, _, code = run("theme", "set", "--opacity", "-0.5"); code == 0 {
+		t.Fatal("expected error for negative --opacity")
+	}
+	if _, _, code = run("theme", "set", "--radius", "0"); code == 0 {
+		t.Fatal("expected error for --radius 0")
+	}
+	out, errOut, code = run("theme", "set", "--radius", "4", "--json")
+	if code != 0 {
+		t.Fatalf("theme set --radius 4 failed: code=%d err=%q", code, errOut)
+	}
+	var stSharp core.ExternalThemeState
+	if err := json.Unmarshal([]byte(out), &stSharp); err != nil {
+		t.Fatalf("unmarshal --radius 4 JSON: %v", err)
+	}
+	if stSharp.CornerRadius != 4 {
+		t.Fatalf("CornerRadius after --radius 4 = %d, want 4", stSharp.CornerRadius)
+	}
 }

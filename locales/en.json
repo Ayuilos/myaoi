@@ -1288,5 +1288,13 @@
   "appearanceTrayIconStyle": "Menu-bar tray icon",
   "appearanceTrayIconStyleNote": "Choose between macOS monochrome template icon or a theme-tinted color badge.",
   "appearanceTrayTemplate": "Monochrome",
-  "appearanceTrayColor": "Theme Color"
+  "appearanceTrayColor": "Theme Color",
+
+  "errInvalidHexColor": "Invalid color format — use a #RRGGBB hex value (e.g. #2E77B8).",
+  "errMaxCustomThemes": "Maximum custom themes reached (up to 32).",
+  "errBuiltinThemeImmutable": "Built-in themes cannot be deleted.",
+  "errThemeNotFound": "Theme preset not found.",
+  "errThemeDraftEmptyPrompt": "Describe the theme mood or style you want first.",
+  "errThemeDraftInvalidJSON": "AI did not return valid theme JSON. Try rephrasing your description.",
+  "errThemeDraftMissingAccent": "AI theme draft is missing a valid hex accent color."
 }

@@ -1456,21 +1456,34 @@ func (a *app) trayMenu() *mygo.Menu {
 	})
 }
 
-func (a *app) desiredTrayIcon(cfg core.Config) (icon []byte, isTemplate bool, cacheKey string) {
+func (a *app) desiredTrayIconSpec(cfg core.Config) (isTemplate bool, useStaticKaki bool, grad [3]string, cacheKey string) {
 	if runtime.GOOS == "darwin" && core.NormalizeTrayIconStyle(cfg.TrayIconStyle) != core.TrayIconColor {
-		return trayTemplatePNG, true, "template"
+		return true, false, [3]string{}, "template"
 	}
 	active := core.ResolveActiveTheme(cfg)
-	grad := active.Light.Grad
-	key := "color:" + grad[0] + ":" + grad[1] + ":" + grad[2]
-	if active.ID == core.ThemePresetKaki && cfg.CustomAccent == "" {
-		return trayColorPNG, false, key
+	grad = active.Light.Grad
+	if cfg.Theme == 1 {
+		grad = active.Dark.Grad
 	}
-	return renderColoredTrayPNG(trayTemplatePNG, grad), false, key
+	if active.ID == core.ThemePresetKaki && cfg.CustomAccent == "" && cfg.CustomPalette == nil && cfg.Theme != 1 {
+		return false, true, grad, "color:kaki-static"
+	}
+	return false, false, grad, "color:" + grad[0] + ":" + grad[1] + ":" + grad[2]
+}
+
+func renderTrayIconFromSpec(isTemplate, useStaticKaki bool, grad [3]string) []byte {
+	if isTemplate {
+		return trayTemplatePNG
+	}
+	if useStaticKaki {
+		return trayColorPNG
+	}
+	return renderColoredTrayPNG(trayTemplatePNG, grad)
 }
 
 func (a *app) setUpTray() {
-	icon, isTemplate, key := a.desiredTrayIcon(a.config())
+	isTemplate, useStaticKaki, grad, key := a.desiredTrayIconSpec(a.config())
+	icon := renderTrayIconFromSpec(isTemplate, useStaticKaki, grad)
 	var err error
 	a.tray, err = mygo.NewTray(mygo.TrayOptions{Icon: icon, IconIsTemplate: isTemplate, ToolTip: appName()})
 	if err != nil {
@@ -1485,8 +1498,9 @@ func (a *app) updateTray() {
 	if a.tray == nil {
 		return
 	}
-	if icon, isTemplate, key := a.desiredTrayIcon(a.config()); key != a.lastTrayIconKey {
+	if isTemplate, useStaticKaki, grad, key := a.desiredTrayIconSpec(a.config()); key != a.lastTrayIconKey {
 		a.lastTrayIconKey = key
+		icon := renderTrayIconFromSpec(isTemplate, useStaticKaki, grad)
 		_ = a.tray.SetIcon(icon, isTemplate)
 	}
 	a.tray.SetMenu(a.trayMenu())

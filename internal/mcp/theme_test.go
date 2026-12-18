@@ -96,4 +96,26 @@ func TestMCPThemeResourceAndTool(t *testing.T) {
 	if len(st.CustomThemes) != 1 || st.CustomThemes[0].Name != "竹影清风" || st.FontFamily != core.FontFamilySerif {
 		t.Fatalf("unexpected final theme state: %+v", st)
 	}
+
+	// When ExternalAllowLayout is disabled, resources/read on myaoi://theme and myaoi://layout must be rejected.
+	if err := c.SetExternalPermissions(core.ExternalPermissions{AllowLayout: false}); err != nil {
+		t.Fatal(err)
+	}
+	var deniedOut bytes.Buffer
+	deniedIn := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":10,"method":"resources/read","params":{"uri":"myaoi://theme"}}`,
+		`{"jsonrpc":"2.0","id":11,"method":"resources/read","params":{"uri":"myaoi://layout"}}`,
+	}, "\n") + "\n"
+	if err := mcpSrv.Serve(context.Background(), strings.NewReader(deniedIn), &deniedOut); err != nil {
+		t.Fatalf("Serve denied: %v", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(deniedOut.String()), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("unmarshal denied response %q: %v", line, err)
+		}
+		if m["error"] == nil {
+			t.Fatalf("expected error reading restricted resource when AllowLayout=false: %s", line)
+		}
+	}
 }

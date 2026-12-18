@@ -306,7 +306,7 @@ func (a *app) updateAppearanceAndRefresh(st *settingsState, upd core.AppearanceU
 func (a *app) applyCustomAccent(st *settingsState) {
 	hex, ok := core.NormalizeHexColor(st.customAccentHex.Peek())
 	if !ok {
-		st.themeNotice.Set(core.ErrInvalidHexColor.Error())
+		st.themeNotice.Set(localizeCoreError(core.ErrInvalidHexColor))
 		st.themeNoticeErr.Set(true)
 		return
 	}
@@ -314,7 +314,7 @@ func (a *app) applyCustomAccent(st *settingsState) {
 	st.themeNotice.Set("")
 	st.themeNoticeErr.Set(false)
 	if err := a.updateAppearanceAndRefresh(st, core.AppearanceUpdate{CustomAccent: &hex}); err != nil {
-		st.themeNotice.Set(err.Error())
+		st.themeNotice.Set(localizeCoreError(err))
 		st.themeNoticeErr.Set(true)
 	}
 }
@@ -322,13 +322,13 @@ func (a *app) applyCustomAccent(st *settingsState) {
 func (a *app) saveCurrentCustomTheme(st *settingsState) {
 	hex, ok := core.NormalizeHexColor(st.customAccentHex.Peek())
 	if !ok {
-		st.themeNotice.Set(core.ErrInvalidHexColor.Error())
+		st.themeNotice.Set(localizeCoreError(core.ErrInvalidHexColor))
 		st.themeNoticeErr.Set(true)
 		return
 	}
 	l, d, err := core.DeriveThemeFromAccent(hex)
 	if err != nil {
-		st.themeNotice.Set(err.Error())
+		st.themeNotice.Set(localizeCoreError(err))
 		st.themeNoticeErr.Set(true)
 		return
 	}
@@ -343,7 +343,7 @@ func (a *app) saveCurrentCustomTheme(st *settingsState) {
 		Dark:  d,
 	})
 	if err != nil {
-		st.themeNotice.Set(err.Error())
+		st.themeNotice.Set(localizeCoreError(err))
 		st.themeNoticeErr.Set(true)
 		return
 	}
@@ -351,6 +351,17 @@ func (a *app) saveCurrentCustomTheme(st *settingsState) {
 	st.customThemeName.Set("")
 	st.themeNotice.Set(locales.AppearanceThemeSavedNotice(saved.Name))
 	st.themeNoticeErr.Set(false)
+}
+
+func (a *app) cancelDraftTheme(st *settingsState) {
+	st.aiThemeGen++
+	if st.aiThemeCancel != nil {
+		st.aiThemeCancel()
+		st.aiThemeCancel = nil
+	}
+	st.aiThemeBusy.Set(false)
+	st.aiThemeStatus.Set("")
+	st.aiThemeStatusErr.Set(false)
 }
 
 func (a *app) startDraftTheme(st *settingsState) {
@@ -361,6 +372,8 @@ func (a *app) startDraftTheme(st *settingsState) {
 	if st.aiThemeCancel != nil {
 		st.aiThemeCancel()
 	}
+	st.aiThemeGen++
+	gen := st.aiThemeGen
 	ctx, cancel := context.WithCancel(context.Background())
 	st.aiThemeCancel = cancel
 	st.aiThemeBusy.Set(true)
@@ -371,15 +384,13 @@ func (a *app) startDraftTheme(st *settingsState) {
 	go func() {
 		draft, err := a.kernel.DraftTheme(ctx, prompt)
 		post(func() {
+			if a.settings != st || st.aiThemeGen != gen || ctx.Err() != nil {
+				return
+			}
 			st.aiThemeBusy.Set(false)
 			st.aiThemeCancel = nil
 			if err != nil {
-				if ctx.Err() != nil {
-					st.aiThemeStatus.Set("")
-					st.aiThemeStatusErr.Set(false)
-					return
-				}
-				st.aiThemeStatus.Set(err.Error())
+				st.aiThemeStatus.Set(localizeCoreError(err))
 				st.aiThemeStatusErr.Set(true)
 				return
 			}
@@ -392,8 +403,8 @@ func (a *app) startDraftTheme(st *settingsState) {
 			st.aiThemeDraft.Set(&dCopy)
 
 			upd := core.AppearanceUpdate{}
-			accent := draft.Theme.Light.Accent
-			upd.CustomAccent = &accent
+			pal := draft.Theme
+			upd.CustomPalette = &pal
 			if draft.Mode != "" {
 				if idx, ok := core.ParseThemeMode(draft.Mode); ok {
 					upd.Theme = &idx
@@ -423,8 +434,8 @@ func (a *app) startDraftTheme(st *settingsState) {
 				ms := draft.MotionStyle
 				upd.MotionStyle = &ms
 			}
-			if err := a.kernel.UpdateAppearance(upd); err != nil {
-				st.aiThemeStatus.Set(err.Error())
+			if err := a.updateAppearanceAndRefresh(st, upd); err != nil {
+				st.aiThemeStatus.Set(localizeCoreError(err))
 				st.aiThemeStatusErr.Set(true)
 				return
 			}
@@ -444,10 +455,16 @@ func (a *app) revertAIThemeDraft(st *settingsState) {
 	t, p, acc := snap.Theme, snap.ThemePreset, snap.CustomAccent
 	gm, gf, op := snap.GlassMaterial, snap.GlassFrost, snap.WindowOpacity
 	cr, ud, ff, ms := snap.CornerRadius, snap.UIDensity, snap.FontFamily, snap.MotionStyle
+	var pal *core.CustomTheme
+	if snap.CustomPalette != nil {
+		cp := *snap.CustomPalette
+		pal = &cp
+	}
 	_ = a.updateAppearanceAndRefresh(st, core.AppearanceUpdate{
 		Theme:         &t,
 		ThemePreset:   &p,
 		CustomAccent:  &acc,
+		CustomPalette: pal,
 		GlassMaterial: &gm,
 		GlassFrost:    &gf,
 		WindowOpacity: &op,
@@ -467,7 +484,7 @@ func (a *app) saveAIThemeDraft(st *settingsState) {
 	}
 	saved, err := a.kernel.SaveCustomTheme(draft.Theme)
 	if err != nil {
-		st.aiThemeStatus.Set(err.Error())
+		st.aiThemeStatus.Set(localizeCoreError(err))
 		st.aiThemeStatusErr.Set(true)
 		return
 	}
@@ -549,7 +566,7 @@ func (a *app) appearanceTab(st *settingsState) {
 		_ = a.kernel.UpdateAppearance(core.AppearanceUpdate{FontSize: &v})
 	})
 	ui.Watch(st.glassMatIdx.Get, func(v, _ int) {
-		if st.syncingAppearance {
+		if st.syncingAppearance || v == glassMaterialIndex(runtime.GOOS, a.config().GlassMaterial) {
 			return
 		}
 		mat := glassMaterialForIndex(runtime.GOOS, v)
@@ -876,9 +893,7 @@ func (a *app) appearanceThemeSubTab(st *settingsState, customThemeIDs *ui.Memo[[
 				Style(s.Grow(1))
 			ui.Show(st.aiThemeBusy, func() {
 				ui.Button(locales.AppearanceAICancelBtn).Style(smallButton).OnClick(func() {
-					if st.aiThemeCancel != nil {
-						st.aiThemeCancel()
-					}
+					a.cancelDraftTheme(st)
 				})
 			}, func() {
 				ui.PrimaryButton(locales.AppearanceAIGenerateBtn).Style(smallButton).OnClick(func() {

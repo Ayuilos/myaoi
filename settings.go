@@ -180,6 +180,7 @@ type settingsState struct {
 	aiThemeDraft             *ui.Signal[*core.ThemeDraft]
 	aiThemeRevertSnap        *core.Config
 	aiThemeCancel            context.CancelFunc
+	aiThemeGen               int
 	glassMatIdx              *ui.Signal[int]
 	glassFrostIdx            *ui.Signal[int]
 	winOpacity               *ui.Signal[float64]
@@ -570,8 +571,10 @@ func (a *app) showSettingsWith(tab int, id string) {
 		if st.tryCancel != nil {
 			st.tryCancel()
 		}
+		st.aiThemeGen++
 		if st.aiThemeCancel != nil {
 			st.aiThemeCancel()
+			st.aiThemeCancel = nil
 		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {

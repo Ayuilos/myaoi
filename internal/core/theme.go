@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"slices"
 	"strconv"
@@ -111,8 +112,9 @@ type CustomTheme struct {
 // Any nil field is left unchanged.
 type AppearanceUpdate struct {
 	Theme          *int     `json:"theme,omitempty"`
-	ThemePreset    *string  `json:"themePreset,omitempty"`
-	CustomAccent   *string  `json:"customAccent,omitempty"`
+	ThemePreset    *string      `json:"themePreset,omitempty"`
+	CustomAccent   *string      `json:"customAccent,omitempty"`
+	CustomPalette  *CustomTheme `json:"customPalette,omitempty"`
 	GlassMaterial  *string  `json:"glassMaterial,omitempty"`
 	GlassFrost     *string  `json:"glassFrost,omitempty"`
 	WindowOpacity  *float64 `json:"windowOpacity,omitempty"`
@@ -681,7 +683,12 @@ func ensureContrastAgainst(fg, bg string, minRatio float64, preferLight bool) st
 }
 
 // ErrInvalidHexColor is returned when a supplied theme color is not a valid #RRGGBB hex string.
-var ErrInvalidHexColor = errors.New("颜色格式无效，请使用 #RRGGBB 十六进制色值（如 #2E77B8）")
+var (
+	ErrInvalidHexColor       = errors.New("颜色格式无效，请使用 #RRGGBB 十六进制色值（如 #2E77B8）")
+	ErrMaxCustomThemes       = errors.New("已达到自定义主题数量上限（最多 32 套）")
+	ErrBuiltinThemeImmutable = errors.New("内置主题不能删除")
+	ErrThemeNotFound         = errors.New("未找到指定的主题")
+)
 
 // DeriveThemeFromAccent generates harmonious Light & Dark ThemePalettes from a
 // single accent hex color while guaranteeing WCAG AA contrast on text & buttons.
@@ -844,9 +851,25 @@ func SanitizeThemePalette(p, base ThemePalette, dark bool) ThemePalette {
 }
 
 func slugifyThemeID(name string) string {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return "custom.theme"
+	}
+	lower := strings.ToLower(trimmed)
+	hasNonASCII := false
+	for _, r := range lower {
+		if r > unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsNumber(r)) {
+			hasNonASCII = true
+			break
+		}
+	}
+	maxASCII := 28
+	if hasNonASCII {
+		maxASCII = 20
+	}
 	var b strings.Builder
 	lastDash := false
-	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+	for _, r := range lower {
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
 			b.WriteRune(r)
 			lastDash = false
@@ -854,15 +877,45 @@ func slugifyThemeID(name string) string {
 			b.WriteByte('-')
 			lastDash = true
 		}
-		if b.Len() >= 28 {
+		if b.Len() >= maxASCII {
 			break
 		}
 	}
 	slug := strings.Trim(b.String(), "-")
-	if slug == "" {
-		slug = "theme"
+	if slug == "" || hasNonASCII {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(lower))
+		suffix := fmt.Sprintf("%06x", h.Sum32()&0xffffff)
+		if slug == "" {
+			slug = "t-" + suffix
+		} else {
+			slug = slug + "-" + suffix
+		}
 	}
 	return "custom." + slug
+}
+
+func sanitizeCustomThemeID(raw string) (string, bool) {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(raw) {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+			if b.Len() >= 48 {
+				break
+			}
+		}
+	}
+	id := strings.Trim(b.String(), ".")
+	if id == "" || IsBuiltinThemeID(id) || strings.HasPrefix(strings.ToLower(id), "builtin.") || strings.EqualFold(id, ThemePresetCustom) {
+		return "", false
+	}
+	if !strings.HasPrefix(id, "custom.") {
+		id = "custom." + strings.TrimPrefix(id, ".")
+	}
+	if id == "custom." {
+		return "", false
+	}
+	return id, true
 }
 
 func sanitizeCustomTheme(t CustomTheme) (CustomTheme, bool) {
@@ -878,14 +931,11 @@ func sanitizeCustomTheme(t CustomTheme) (CustomTheme, bool) {
 	if len([]rune(t.Sub)) > 24 {
 		t.Sub = string([]rune(t.Sub)[:24])
 	}
-	id := strings.TrimSpace(t.ID)
-	if id == "" || IsBuiltinThemeID(id) || strings.HasPrefix(strings.ToLower(id), "builtin.") || strings.EqualFold(id, ThemePresetCustom) {
-		id = slugifyThemeID(t.Name)
+	if id, ok := sanitizeCustomThemeID(t.ID); ok {
+		t.ID = id
+	} else {
+		t.ID = slugifyThemeID(t.Name)
 	}
-	if !strings.HasPrefix(id, "custom.") {
-		id = "custom." + strings.TrimPrefix(id, ".")
-	}
-	t.ID = id
 
 	seedAccent := t.Light.Accent
 	if _, ok := NormalizeHexColor(seedAccent); !ok {
@@ -907,6 +957,12 @@ func sanitizeCustomTheme(t CustomTheme) (CustomTheme, bool) {
 func ResolveActiveTheme(cfg Config) CustomTheme {
 	preset := strings.TrimSpace(cfg.ThemePreset)
 	if strings.EqualFold(preset, ThemePresetCustom) {
+		if cfg.CustomPalette != nil {
+			cp := *cfg.CustomPalette
+			cp.ID = ThemePresetCustom
+			cp.Builtin = false
+			return cp
+		}
 		if hex, ok := NormalizeHexColor(cfg.CustomAccent); ok {
 			l, d, err := DeriveThemeFromAccent(hex)
 			if err == nil {
@@ -948,11 +1004,24 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 		}
 		cfg.FontSize = *req.FontSize
 	}
+	if req.CustomPalette != nil {
+		cp, _ := sanitizeCustomTheme(*req.CustomPalette)
+		cp.ID = ThemePresetCustom
+		cp.Builtin = false
+		cfg.CustomPalette = &cp
+		cfg.CustomAccent = cp.Light.Accent
+		if req.ThemePreset == nil {
+			cfg.ThemePreset = ThemePresetCustom
+		}
+	}
 	if req.CustomAccent != nil {
 		raw := strings.TrimSpace(*req.CustomAccent)
 		if raw == "" {
 			cfg.CustomAccent = ""
-			if cfg.ThemePreset == ThemePresetCustom && req.ThemePreset == nil {
+			if req.CustomPalette == nil {
+				cfg.CustomPalette = nil
+			}
+			if cfg.ThemePreset == ThemePresetCustom && req.ThemePreset == nil && cfg.CustomPalette == nil {
 				cfg.ThemePreset = ThemePresetKaki
 			}
 		} else {
@@ -961,6 +1030,9 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 				return false, ErrInvalidHexColor
 			}
 			cfg.CustomAccent = hex
+			if req.CustomPalette == nil {
+				cfg.CustomPalette = nil
+			}
 			if req.ThemePreset == nil {
 				cfg.ThemePreset = ThemePresetCustom
 			}
@@ -974,9 +1046,14 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 			if req.CustomAccent == nil {
 				cfg.CustomAccent = ""
 			}
+			if req.CustomPalette == nil {
+				cfg.CustomPalette = nil
+			}
 		case strings.EqualFold(preset, ThemePresetCustom):
-			if _, ok := NormalizeHexColor(cfg.CustomAccent); !ok {
-				return false, ErrInvalidHexColor
+			if cfg.CustomPalette == nil {
+				if _, ok := NormalizeHexColor(cfg.CustomAccent); !ok {
+					return false, ErrInvalidHexColor
+				}
 			}
 			cfg.ThemePreset = ThemePresetCustom
 		case IsBuiltinThemeID(preset):
@@ -984,13 +1061,19 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 			if req.CustomAccent == nil {
 				cfg.CustomAccent = ""
 			}
+			if req.CustomPalette == nil {
+				cfg.CustomPalette = nil
+			}
 		case slices.ContainsFunc(cfg.CustomThemes, func(t CustomTheme) bool { return t.ID == preset }):
 			cfg.ThemePreset = preset
 			if req.CustomAccent == nil {
 				cfg.CustomAccent = ""
 			}
+			if req.CustomPalette == nil {
+				cfg.CustomPalette = nil
+			}
 		default:
-			return false, fmt.Errorf("未找到主题预置 %q", preset)
+			return false, fmt.Errorf("%w: %s", ErrThemeNotFound, preset)
 		}
 	}
 	if req.GlassMaterial != nil {
@@ -1026,6 +1109,7 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 		before.FontSize != cfg.FontSize ||
 		before.ThemePreset != cfg.ThemePreset ||
 		before.CustomAccent != cfg.CustomAccent ||
+		!equalCustomPalettePtr(before.CustomPalette, cfg.CustomPalette) ||
 		before.GlassMaterial != cfg.GlassMaterial ||
 		before.GlassFrost != cfg.GlassFrost ||
 		before.WindowOpacity != cfg.WindowOpacity ||
@@ -1038,6 +1122,35 @@ func applyAppearanceUpdateToConfig(cfg *Config, req AppearanceUpdate) (bool, err
 	return changed, nil
 }
 
+func equalCustomPalettePtr(a, b *CustomTheme) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
+}
+
+func upsertCustomTheme(list []CustomTheme, raw CustomTheme) ([]CustomTheme, CustomTheme, error) {
+	_, explicitID := sanitizeCustomThemeID(raw.ID)
+	clean, _ := sanitizeCustomTheme(raw)
+	if explicitID {
+		if idx := slices.IndexFunc(list, func(x CustomTheme) bool { return x.ID == clean.ID }); idx >= 0 {
+			list[idx] = clean
+			return list, clean, nil
+		}
+	}
+	if len(list) >= maxCustomThemes {
+		return list, CustomTheme{}, ErrMaxCustomThemes
+	}
+	baseID := clean.ID
+	for n := 2; slices.ContainsFunc(list, func(x CustomTheme) bool { return x.ID == clean.ID }); n++ {
+		clean.ID = fmt.Sprintf("%s-%d", baseID, n)
+	}
+	return append(list, clean), clean, nil
+}
+
 // UpdateAppearance applies partial updates to the user's appearance settings.
 func (c *Core) UpdateAppearance(req AppearanceUpdate) error {
 	return c.store.mutate(func(cfg *Config) (bool, error) {
@@ -1046,27 +1159,17 @@ func (c *Core) UpdateAppearance(req AppearanceUpdate) error {
 }
 
 // SaveCustomTheme validates, sanitizes, and persists a user custom theme
-// (updating in place if ID matches an existing custom theme, or generating a
-// unique custom.<slug> ID if needed).
+// (updating in place only when the caller supplies an explicit existing ID,
+// otherwise always creating a new unique custom.<slug> ID).
 func (c *Core) SaveCustomTheme(t CustomTheme) (CustomTheme, error) {
 	var saved CustomTheme
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
-		clean, _ := sanitizeCustomTheme(t)
-		idx := slices.IndexFunc(cfg.CustomThemes, func(x CustomTheme) bool { return x.ID == clean.ID })
-		if idx >= 0 {
-			cfg.CustomThemes[idx] = clean
-			saved = clean
-			return true, nil
+		next, ct, err := upsertCustomTheme(cfg.CustomThemes, t)
+		if err != nil {
+			return false, err
 		}
-		if len(cfg.CustomThemes) >= maxCustomThemes {
-			return false, fmt.Errorf("最多可保存 %d 套自定义主题", maxCustomThemes)
-		}
-		baseID := clean.ID
-		for n := 2; slices.ContainsFunc(cfg.CustomThemes, func(x CustomTheme) bool { return x.ID == clean.ID }); n++ {
-			clean.ID = fmt.Sprintf("%s-%d", baseID, n)
-		}
-		cfg.CustomThemes = append(cfg.CustomThemes, clean)
-		saved = clean
+		cfg.CustomThemes = next
+		saved = ct
 		return true, nil
 	})
 	return saved, err
@@ -1077,12 +1180,12 @@ func (c *Core) SaveCustomTheme(t CustomTheme) (CustomTheme, error) {
 func (c *Core) DeleteCustomTheme(id string) error {
 	id = strings.TrimSpace(id)
 	if id == "" || IsBuiltinThemeID(id) {
-		return errors.New("内置主题不能删除")
+		return ErrBuiltinThemeImmutable
 	}
 	return c.store.mutate(func(cfg *Config) (bool, error) {
 		idx := slices.IndexFunc(cfg.CustomThemes, func(x CustomTheme) bool { return x.ID == id })
 		if idx < 0 {
-			return false, fmt.Errorf("自定义主题 %q 不存在", id)
+			return false, fmt.Errorf("%w: %s", ErrThemeNotFound, id)
 		}
 		cfg.CustomThemes = slices.Delete(cfg.CustomThemes, idx, idx+1)
 		if cfg.ThemePreset == id {
@@ -1147,39 +1250,33 @@ func (c *Core) ExternalUpdateTheme(req AppearanceUpdate) (ExternalThemeState, er
 }
 
 // ExternalSaveCustomTheme saves a custom theme (and optionally activates it)
-// when ExternalAllowLayout is enabled.
-func (c *Core) ExternalSaveCustomTheme(t CustomTheme, activate bool) (ExternalThemeState, error) {
+// when ExternalAllowLayout is enabled, returning the persisted theme and updated state.
+func (c *Core) ExternalSaveCustomTheme(t CustomTheme, activate bool) (CustomTheme, ExternalThemeState, error) {
 	if !c.store.Snapshot().Config.ExternalAllowLayout {
-		return ExternalThemeState{}, ErrExternalLayoutDisabled
+		return CustomTheme{}, ExternalThemeState{}, ErrExternalLayoutDisabled
 	}
+	var saved CustomTheme
 	err := c.store.mutate(func(cfg *Config) (bool, error) {
 		if !cfg.ExternalAllowLayout {
 			return false, ErrExternalLayoutDisabled
 		}
-		clean, _ := sanitizeCustomTheme(t)
-		idx := slices.IndexFunc(cfg.CustomThemes, func(x CustomTheme) bool { return x.ID == clean.ID })
-		if idx >= 0 {
-			cfg.CustomThemes[idx] = clean
-		} else {
-			if len(cfg.CustomThemes) >= maxCustomThemes {
-				return false, fmt.Errorf("最多可保存 %d 套自定义主题", maxCustomThemes)
-			}
-			baseID := clean.ID
-			for n := 2; slices.ContainsFunc(cfg.CustomThemes, func(x CustomTheme) bool { return x.ID == clean.ID }); n++ {
-				clean.ID = fmt.Sprintf("%s-%d", baseID, n)
-			}
-			cfg.CustomThemes = append(cfg.CustomThemes, clean)
+		next, ct, err := upsertCustomTheme(cfg.CustomThemes, t)
+		if err != nil {
+			return false, err
 		}
+		cfg.CustomThemes = next
+		saved = ct
 		if activate {
-			cfg.ThemePreset = clean.ID
+			cfg.ThemePreset = saved.ID
 			cfg.CustomAccent = ""
+			cfg.CustomPalette = nil
 		}
 		return true, nil
 	})
 	if err != nil {
-		return ExternalThemeState{}, err
+		return CustomTheme{}, ExternalThemeState{}, err
 	}
-	return c.ExternalGetTheme(), nil
+	return saved, c.ExternalGetTheme(), nil
 }
 
 // ExternalDeleteCustomTheme deletes a saved custom theme when

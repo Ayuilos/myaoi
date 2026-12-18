@@ -77,6 +77,14 @@ type rawThemeDraftJSON struct {
 }
 
 // ParseThemeDraft extracts and validates a ThemeDraft from raw model output,
+// Sentinel errors returned by AI theme drafting & parsing.
+var (
+	ErrThemeDraftEmptyPrompt   = errors.New("请先描述你想要的主题风格")
+	ErrThemeDraftInvalidJSON   = errors.New("AI 未返回有效的主题 JSON，请换个描述再试")
+	ErrThemeDraftMissingAccent = errors.New("AI 返回的主题缺少有效的十六进制强调色")
+)
+
+// ParseThemeDraft parses and sanitizes an LLM's JSON response into a ThemeDraft,
 // deriving any missing palette tokens and repairing low-contrast colors so the
 // result is always WCAG AA legible.
 func ParseThemeDraft(raw string) (ThemeDraft, error) {
@@ -88,7 +96,7 @@ func ParseThemeDraft(raw string) (ThemeDraft, error) {
 	}
 	var parsed rawThemeDraftJSON
 	if err := json.Unmarshal([]byte(s), &parsed); err != nil {
-		return ThemeDraft{}, errors.New("AI 未返回有效的主题 JSON，请换个描述再试")
+		return ThemeDraft{}, ErrThemeDraftInvalidJSON
 	}
 
 	accent, ok := NormalizeHexColor(parsed.Accent)
@@ -99,7 +107,7 @@ func ParseThemeDraft(raw string) (ThemeDraft, error) {
 		accent, ok = NormalizeHexColor(parsed.Dark.Accent)
 	}
 	if !ok {
-		return ThemeDraft{}, errors.New("AI 返回的主题缺少有效的十六进制强调色")
+		return ThemeDraft{}, ErrThemeDraftMissingAccent
 	}
 
 	baseL, baseD, err := DeriveThemeFromAccent(accent)
@@ -111,13 +119,14 @@ func ParseThemeDraft(raw string) (ThemeDraft, error) {
 		name = "AI 定制主题"
 	}
 	ct := CustomTheme{
-		ID:    slugifyThemeID(name),
 		Name:  name,
 		Sub:   strings.TrimSpace(parsed.Sub),
 		Light: SanitizeThemePalette(parsed.Light, baseL, false),
 		Dark:  SanitizeThemePalette(parsed.Dark, baseD, true),
 	}
 	ct, _ = sanitizeCustomTheme(ct)
+	// Keep ID empty on unsaved drafts so SaveCustomTheme always creates a unique entry.
+	ct.ID = ""
 
 	out := ThemeDraft{
 		Name:  ct.Name,
@@ -167,7 +176,7 @@ func (c *Core) DraftTheme(ctx context.Context, ask string) (ThemeDraft, error) {
 func (c *Core) DraftThemeWithSource(ctx context.Context, ask string, source SourceContext) (ThemeDraft, error) {
 	ask = strings.TrimSpace(ask)
 	if ask == "" {
-		return ThemeDraft{}, errors.New("请先描述你想要的主题风格")
+		return ThemeDraft{}, ErrThemeDraftEmptyPrompt
 	}
 	cfg := c.store.Snapshot().Config
 	p, ok := cfg.SceneProvider("template")

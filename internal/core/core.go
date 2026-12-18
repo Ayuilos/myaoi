@@ -187,7 +187,7 @@ type ExternalWorkspace interface {
 	ExternalUpdateLayout(req ExternalLayoutUpdate) (ExternalLayout, error)
 	ExternalGetTheme() ExternalThemeState
 	ExternalUpdateTheme(req AppearanceUpdate) (ExternalThemeState, error)
-	ExternalSaveCustomTheme(t CustomTheme, activate bool) (ExternalThemeState, error)
+	ExternalSaveCustomTheme(t CustomTheme, activate bool) (CustomTheme, ExternalThemeState, error)
 	ExternalDeleteCustomTheme(id string) (ExternalThemeState, error)
 	CanExternalTriggerFlow(f Flow) bool
 	ExternalRunSavedFlow(ctx context.Context, flowID string, input FlowInput, pinSystemOCR bool, onEvent func(FlowEvent)) (FlowResult, error)

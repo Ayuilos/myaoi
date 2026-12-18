@@ -244,7 +244,7 @@ func renderColoredTrayPNG(templatePNG []byte, grad [3]string) []byte {
 	const rad = 10.0
 
 	var mask image.Image
-	if len(templatePNG) == len(trayTemplatePNG) {
+	if bytes.Equal(templatePNG, trayTemplatePNG) {
 		mask = decodedTrayMask()
 	}
 	if mask == nil && len(templatePNG) > 0 {
@@ -258,9 +258,11 @@ func renderColoredTrayPNG(templatePNG []byte, grad [3]string) []byte {
 		return trayColorPNG
 	}
 
-	// Pick crisp foreground glyph ink (white on rich/dark gradients, deep ink on very bright gradients).
+	// Pick crisp foreground glyph ink (white on rich/dark gradients, deep ink when white contrast drops).
 	glyphR, glyphG, glyphB := 255.0, 255.0, 255.0
-	if core.RelativeLuminance(grad[1]) > 0.58 {
+	whiteContrast := core.ContrastRatio(grad[1], "#FFFFFF")
+	darkContrast := core.ContrastRatio(grad[1], "#141212")
+	if whiteContrast < 3.2 && darkContrast > whiteContrast {
 		glyphR, glyphG, glyphB = 20.0, 18.0, 18.0
 	}
 

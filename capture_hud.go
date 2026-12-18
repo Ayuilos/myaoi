@@ -232,12 +232,25 @@ func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
 		s.Radius(captureHUDHeight / 2),
 		s.Dynamic(func() s.Attr {
 			if vibrant.Get() && !c.Preferences().ReduceTransparency && fill {
+				isClear := core.NormalizeGlassMaterial(h.glassMaterial.Get()) == core.GlassMaterialClear
 				if c.NativeGlassSupported() {
-					if core.NormalizeGlassMaterial(h.glassMaterial.Get()) == core.GlassMaterialClear {
+					if isClear {
 						la, da := clearGlassRootVeilAlphas(h.glassFrost.Get())
 						return s.Background(s.LightDark(s.Palette.Background.Alpha(la), s.Palette.Background.Alpha(da)))
 					}
 					return s.Background(s.Transparent)
+				}
+				if isClear {
+					frostScale := float32(1.0)
+					switch core.NormalizeGlassFrost(h.glassFrost.Get()) {
+					case core.GlassFrostClear:
+						frostScale = 0.65
+					case core.GlassFrostDense:
+						frostScale = 1.45
+					}
+					la := min(max(0.68*frostScale, 0.54), 0.84)
+					da := min(max(0.52*frostScale, 0.42), 0.78)
+					return s.Background(s.LightDark(s.Palette.Background.Alpha(la), s.Palette.Background.Alpha(da)))
 				}
 				return s.Background(s.LightDark(s.Palette.Background.Alpha(0.30), s.Palette.Background.Alpha(0.40)))
 			}

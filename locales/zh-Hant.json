@@ -1145,5 +1145,13 @@
   "appearanceTrayIconStyle": "選單列托盤圖示",
   "appearanceTrayIconStyleNote": "可選 macOS 系統單色範本圖示，或跟隨目前主題漸層的彩色圖示。",
   "appearanceTrayTemplate": "單色範本",
-  "appearanceTrayColor": "彩色主題"
+  "appearanceTrayColor": "彩色主題",
+
+  "errInvalidHexColor": "顏色格式無效，請使用 #RRGGBB 十六進位色碼（如 #2E77B8）",
+  "errMaxCustomThemes": "已達自訂主題數量上限（最多 32 套）",
+  "errBuiltinThemeImmutable": "內建主題不可刪除",
+  "errThemeNotFound": "找不到指定的主題",
+  "errThemeDraftEmptyPrompt": "請先描述你想要的主題風格",
+  "errThemeDraftInvalidJSON": "AI 未回傳有效的主題 JSON，請換個描述再試",
+  "errThemeDraftMissingAccent": "AI 回傳的主題缺少有效的十六進位強調色"
 }

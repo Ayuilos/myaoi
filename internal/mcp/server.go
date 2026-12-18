@@ -303,8 +303,14 @@ func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage
 	case "myaoi://history":
 		payload, err = s.client.History(ctx, core.HistoryQuery{Limit: 20}, false)
 	case "myaoi://layout":
+		if perms, _ := s.activePerms(ctx); !perms.AllowLayout {
+			return nil, core.ErrExternalLayoutDisabled
+		}
 		payload, err = s.client.GetLayout(ctx)
 	case "myaoi://theme":
+		if perms, _ := s.activePerms(ctx); !perms.AllowLayout {
+			return nil, core.ErrExternalLayoutDisabled
+		}
 		payload, err = s.client.GetTheme(ctx)
 	default:
 		return nil, fmt.Errorf("unknown resource URI: %s", p.URI)

@@ -225,4 +225,84 @@ func TestParseThemeDraftAndDraftTheme(t *testing.T) {
 	if got.Name != "深夜松林" {
 		t.Fatalf("got.Name = %q, want 深夜松林", got.Name)
 	}
+	if got.Theme.ID != "" {
+		t.Fatalf("unsaved draft Theme.ID = %q, want empty", got.Theme.ID)
+	}
+}
+
+func TestSaveCustomThemeCJKNoOverwriteAndExplicitUpdate(t *testing.T) {
+	c, err := NewWithConfig(DefaultConfig(), Options{DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l1, d1, _ := DeriveThemeFromAccent("#2B8A6E")
+	l2, d2, _ := DeriveThemeFromAccent("#3B5998")
+	l3, d3, _ := DeriveThemeFromAccent("#8A4F2B")
+
+	s1, err := c.SaveCustomTheme(CustomTheme{Name: "深夜森林", Light: l1, Dark: d1})
+	if err != nil {
+		t.Fatalf("save 1: %v", err)
+	}
+	s2, err := c.SaveCustomTheme(CustomTheme{Name: "墨水屏阅读", Light: l2, Dark: d2})
+	if err != nil {
+		t.Fatalf("save 2: %v", err)
+	}
+	// Duplicate CJK name without explicit ID must create a 3rd entry with -2 suffix, not overwrite s1.
+	s3, err := c.SaveCustomTheme(CustomTheme{Name: "深夜森林", Light: l3, Dark: d3})
+	if err != nil {
+		t.Fatalf("save 3: %v", err)
+	}
+	if s1.ID == s2.ID || s1.ID == s3.ID || s2.ID == s3.ID {
+		t.Fatalf("expected 3 distinct CJK custom theme IDs, got %q, %q, %q", s1.ID, s2.ID, s3.ID)
+	}
+	if got := len(c.Snapshot().Config.CustomThemes); got != 3 {
+		t.Fatalf("CustomThemes count = %d, want 3", got)
+	}
+
+	// Supplying an explicit existing ID updates in place without growing the slice.
+	updated, err := c.SaveCustomTheme(CustomTheme{ID: s1.ID, Name: "深夜森林 Pro", Light: l3, Dark: d3})
+	if err != nil {
+		t.Fatalf("explicit update: %v", err)
+	}
+	if updated.ID != s1.ID || updated.Name != "深夜森林 Pro" {
+		t.Fatalf("explicit update changed ID or failed: %+v", updated)
+	}
+	if got := len(c.Snapshot().Config.CustomThemes); got != 3 {
+		t.Fatalf("CustomThemes count after explicit update = %d, want 3", got)
+	}
+}
+
+func TestCustomPalettePreviewAndCopyIsolation(t *testing.T) {
+	c, err := NewWithConfig(DefaultConfig(), Options{DisableDiscovery: true, DisableCatalog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, d, _ := DeriveThemeFromAccent("#2D7A56")
+	l.Background = "#F1F5EE"
+	l.Surface = "#FAFDF8"
+	d.Background = "#0F1813"
+	d.Surface = "#17241D"
+	pal := CustomTheme{Name: "松林纸韵", Light: l, Dark: d}
+	if err := c.UpdateAppearance(AppearanceUpdate{CustomPalette: &pal}); err != nil {
+		t.Fatalf("UpdateAppearance CustomPalette: %v", err)
+	}
+	snap := c.Snapshot().Config
+	active := ResolveActiveTheme(snap)
+	if snap.ThemePreset != ThemePresetCustom || active.Light.Background != "#F1F5EE" || active.Dark.Surface != "#17241D" {
+		t.Fatalf("CustomPalette not preserved in ResolveActiveTheme: preset=%q active=%+v", snap.ThemePreset, active)
+	}
+	// Verify copyConfig deep-copies CustomPalette.
+	copied := copyConfig(snap)
+	copied.CustomPalette.Name = "Mutated"
+	if snap.CustomPalette.Name == "Mutated" {
+		t.Fatal("copyConfig did not deep-copy CustomPalette")
+	}
+	// Switching to a built-in preset clears CustomPalette.
+	kaki := ThemePresetKaki
+	if err := c.UpdateAppearance(AppearanceUpdate{ThemePreset: &kaki}); err != nil {
+		t.Fatalf("switch to kaki: %v", err)
+	}
+	if c.Snapshot().Config.CustomPalette != nil {
+		t.Fatalf("CustomPalette should clear on preset switch")
+	}
 }

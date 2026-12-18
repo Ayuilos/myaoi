@@ -801,14 +801,14 @@ func (s *Server) handleUpdateTheme(w http.ResponseWriter, r *http.Request) {
 	case strings.TrimSpace(req.DeleteThemeID) != "":
 		state, err = ext.ExternalDeleteCustomTheme(req.DeleteThemeID)
 	case req.SaveTheme != nil:
-		state, err = ext.ExternalSaveCustomTheme(*req.SaveTheme, req.ActivateSaved)
+		_, state, err = ext.ExternalSaveCustomTheme(*req.SaveTheme, req.ActivateSaved)
 		if err == nil && req.Update != nil {
 			state, err = ext.ExternalUpdateTheme(*req.Update)
 		}
 	case req.Update != nil:
 		state, err = ext.ExternalUpdateTheme(*req.Update)
 	default:
-		state = ext.ExternalGetTheme()
+		state, err = ext.ExternalUpdateTheme(core.AppearanceUpdate{})
 	}
 	if err != nil {
 		code := http.StatusBadRequest
@@ -848,6 +848,18 @@ func (s *Server) handleDraftTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	defer release()
 
+	// Re-check external layout & provider permissions after acquiring the semaphore
+	// in case the user revoked access while this request waited in queue.
+	snap = s.ws.Snapshot()
+	if !snap.Config.ExternalAllowLayout {
+		writeErr(w, http.StatusForbidden, core.ErrExternalLayoutDisabled)
+		return
+	}
+	if err := checkProviderAllowed(snap.Config, "", snap.Config.TemplateProvider); err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+
 	req.Source.Origin = core.OriginExternal
 	if strings.TrimSpace(req.Source.AppName) == "" {
 		req.Source.AppName = "CLI / MCP"
@@ -866,29 +878,21 @@ func (s *Server) handleDraftTheme(w http.ResponseWriter, r *http.Request) {
 	if saveName != "" || req.Apply {
 		themeToSave := draft.Theme
 		if saveName != "" {
+			themeToSave.ID = ""
 			themeToSave.Name = saveName
-		}
-		if saveName != "" {
-			state, serr := ext.ExternalSaveCustomTheme(themeToSave, req.Apply)
+			saved, state, serr := ext.ExternalSaveCustomTheme(themeToSave, req.Apply)
 			if serr != nil {
 				writeErr(w, http.StatusBadRequest, serr)
 				return
 			}
 			resp.State = state
-			if len(state.CustomThemes) > 0 {
-				resp.SavedID = state.CustomThemes[len(state.CustomThemes)-1].ID
-				for _, ct := range state.CustomThemes {
-					if ct.Name == themeToSave.Name {
-						resp.SavedID = ct.ID
-					}
-				}
-			}
+			resp.SavedID = saved.ID
 		}
 		if req.Apply {
 			upd := core.AppearanceUpdate{}
 			if saveName == "" {
-				accent := draft.Theme.Light.Accent
-				upd.CustomAccent = &accent
+				pal := draft.Theme
+				upd.CustomPalette = &pal
 			}
 			if draft.Mode != "" {
 				if idx, valid := core.ParseThemeMode(draft.Mode); valid {

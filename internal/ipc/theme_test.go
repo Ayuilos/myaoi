@@ -57,8 +57,11 @@ func TestIPCThemeEndpointsAndPermissionGating(t *testing.T) {
 		t.Fatalf("unexpected initial theme state: %+v", st)
 	}
 
-	// Mutating while ExternalAllowLayout=false must fail.
+	// Mutating while ExternalAllowLayout=false must fail (including empty POST /v1/theme).
 	preset := core.ThemePresetMatcha
+	if _, err := cli.MutateTheme(ctx, ThemeMutateReq{}); err == nil {
+		t.Fatal("expected error for empty POST /v1/theme when ExternalAllowLayout is disabled")
+	}
 	if _, err := cli.MutateTheme(ctx, ThemeMutateReq{Update: &core.AppearanceUpdate{ThemePreset: &preset}}); err == nil {
 		t.Fatal("expected error when ExternalAllowLayout is disabled")
 	}
@@ -79,11 +82,22 @@ func TestIPCThemeEndpointsAndPermissionGating(t *testing.T) {
 		t.Fatalf("unexpected updated theme: %+v", updated)
 	}
 
-	resp, err := cli.DraftTheme(ctx, DraftThemeReq{Prompt: "星海深蓝", Apply: true, SaveAs: "星海深蓝"})
+	// Apply without SaveAs must preserve full AI Light & Dark palettes in ActiveTheme.
+	previewResp, err := cli.DraftTheme(ctx, DraftThemeReq{Prompt: "星海深蓝", Apply: true})
+	if err != nil {
+		t.Fatalf("DraftTheme apply-only: %v", err)
+	}
+	if !previewResp.Applied || previewResp.SavedID != "" || previewResp.State.ActiveTheme.Dark.Accent != previewResp.Draft.Theme.Dark.Accent {
+		t.Fatalf("apply-only DraftTheme did not preserve full AI palette: %+v", previewResp)
+	}
+
+	// SaveAs with >40-rune CJK name must still return exact SavedID.
+	longName := strings.Repeat("星海深蓝夜读", 9) // 54 runes > 40-rune cap
+	resp, err := cli.DraftTheme(ctx, DraftThemeReq{Prompt: "星海深蓝", Apply: true, SaveAs: longName})
 	if err != nil {
 		t.Fatalf("DraftTheme: %v", err)
 	}
-	if !resp.Applied || !strings.HasPrefix(resp.SavedID, "custom.") || resp.State.Mode != "dark" || resp.State.CornerRadius != 12 {
+	if !resp.Applied || !strings.HasPrefix(resp.SavedID, "custom.") || resp.State.Mode != "dark" || resp.State.CornerRadius != 12 || resp.State.Preset != resp.SavedID {
 		t.Fatalf("unexpected DraftThemeResp: %+v", resp)
 	}
 

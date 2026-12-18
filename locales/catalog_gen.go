@@ -13279,3 +13279,87 @@ func AppearanceTrayColor() string {
 func (msgs Messages) AppearanceTrayColor() string {
 	return Catalog.Format(msgs.locale, "appearanceTrayColor", nil)
 }
+
+// ErrInvalidHexColor says "Invalid color format — use a #RRGGBB hex value (e.g. #2E77B8)."
+// in the language the app shows.
+func ErrInvalidHexColor() string {
+	return i18n.Say(func(l string) string { return In(l).ErrInvalidHexColor() })
+}
+
+// ErrInvalidHexColor says "Invalid color format — use a #RRGGBB hex value (e.g. #2E77B8)."
+// in the language of msgs.
+func (msgs Messages) ErrInvalidHexColor() string {
+	return Catalog.Format(msgs.locale, "errInvalidHexColor", nil)
+}
+
+// ErrMaxCustomThemes says "Maximum custom themes reached (up to 32)."
+// in the language the app shows.
+func ErrMaxCustomThemes() string {
+	return i18n.Say(func(l string) string { return In(l).ErrMaxCustomThemes() })
+}
+
+// ErrMaxCustomThemes says "Maximum custom themes reached (up to 32)."
+// in the language of msgs.
+func (msgs Messages) ErrMaxCustomThemes() string {
+	return Catalog.Format(msgs.locale, "errMaxCustomThemes", nil)
+}
+
+// ErrBuiltinThemeImmutable says "Built-in themes cannot be deleted."
+// in the language the app shows.
+func ErrBuiltinThemeImmutable() string {
+	return i18n.Say(func(l string) string { return In(l).ErrBuiltinThemeImmutable() })
+}
+
+// ErrBuiltinThemeImmutable says "Built-in themes cannot be deleted."
+// in the language of msgs.
+func (msgs Messages) ErrBuiltinThemeImmutable() string {
+	return Catalog.Format(msgs.locale, "errBuiltinThemeImmutable", nil)
+}
+
+// ErrThemeNotFound says "Theme preset not found."
+// in the language the app shows.
+func ErrThemeNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).ErrThemeNotFound() })
+}
+
+// ErrThemeNotFound says "Theme preset not found."
+// in the language of msgs.
+func (msgs Messages) ErrThemeNotFound() string {
+	return Catalog.Format(msgs.locale, "errThemeNotFound", nil)
+}
+
+// ErrThemeDraftEmptyPrompt says "Describe the theme mood or style you want first."
+// in the language the app shows.
+func ErrThemeDraftEmptyPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).ErrThemeDraftEmptyPrompt() })
+}
+
+// ErrThemeDraftEmptyPrompt says "Describe the theme mood or style you want first."
+// in the language of msgs.
+func (msgs Messages) ErrThemeDraftEmptyPrompt() string {
+	return Catalog.Format(msgs.locale, "errThemeDraftEmptyPrompt", nil)
+}
+
+// ErrThemeDraftInvalidJSON says "AI did not return valid theme JSON. Try rephrasing your description."
+// in the language the app shows.
+func ErrThemeDraftInvalidJSON() string {
+	return i18n.Say(func(l string) string { return In(l).ErrThemeDraftInvalidJSON() })
+}
+
+// ErrThemeDraftInvalidJSON says "AI did not return valid theme JSON. Try rephrasing your description."
+// in the language of msgs.
+func (msgs Messages) ErrThemeDraftInvalidJSON() string {
+	return Catalog.Format(msgs.locale, "errThemeDraftInvalidJSON", nil)
+}
+
+// ErrThemeDraftMissingAccent says "AI theme draft is missing a valid hex accent color."
+// in the language the app shows.
+func ErrThemeDraftMissingAccent() string {
+	return i18n.Say(func(l string) string { return In(l).ErrThemeDraftMissingAccent() })
+}
+
+// ErrThemeDraftMissingAccent says "AI theme draft is missing a valid hex accent color."
+// in the language of msgs.
+func (msgs Messages) ErrThemeDraftMissingAccent() string {
+	return Catalog.Format(msgs.locale, "errThemeDraftMissingAccent", nil)
+}

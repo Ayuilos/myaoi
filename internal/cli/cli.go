@@ -1032,45 +1032,64 @@ func cmdThemeSet(ctx context.Context, args []string, stdout, stderr io.Writer) e
 		return err
 	}
 
+	visited := make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+
 	upd := core.AppearanceUpdate{}
+	changed := false
 	if strings.TrimSpace(*mode) != "" {
 		idx, ok := core.ParseThemeMode(*mode)
 		if !ok {
 			return fmt.Errorf("无效明暗模式 %q（支持 light / dark / system）", *mode)
 		}
 		upd.Theme = &idx
+		changed = true
 	}
 	if strings.TrimSpace(*preset) != "" {
 		v := strings.TrimSpace(*preset)
 		upd.ThemePreset = &v
+		changed = true
 	}
 	if strings.TrimSpace(*accent) != "" {
 		v := strings.TrimSpace(*accent)
 		upd.CustomAccent = &v
+		changed = true
 	}
 	if strings.TrimSpace(*glass) != "" {
 		v := strings.TrimSpace(*glass)
 		upd.GlassMaterial = &v
+		changed = true
 	}
 	if strings.TrimSpace(*frost) != "" {
 		v := strings.TrimSpace(*frost)
 		upd.GlassFrost = &v
+		changed = true
 	}
-	if *opacity >= 0 {
+	if visited["opacity"] {
+		if *opacity <= 0 || *opacity > 100 {
+			return fmt.Errorf("无效不透明度 %v（范围 0.75-1.00 或 75-100）", *opacity)
+		}
 		v := *opacity
 		upd.WindowOpacity = &v
+		changed = true
 	}
-	if *radius > 0 {
+	if visited["radius"] {
+		if *radius <= 0 {
+			return fmt.Errorf("无效圆角 %d（支持 4 / 8 / 12）", *radius)
+		}
 		v := *radius
 		upd.CornerRadius = &v
+		changed = true
 	}
 	if strings.TrimSpace(*density) != "" {
 		v := strings.TrimSpace(*density)
 		upd.UIDensity = &v
+		changed = true
 	}
 	if strings.TrimSpace(*font) != "" {
 		v := strings.TrimSpace(*font)
 		upd.FontFamily = &v
+		changed = true
 	}
 	if strings.TrimSpace(*fontSize) != "" {
 		var fsIdx int
@@ -1085,18 +1104,25 @@ func cmdThemeSet(ctx context.Context, args []string, stdout, stderr io.Writer) e
 			return fmt.Errorf("无效字号 %q（支持 14 / 16 / 18）", *fontSize)
 		}
 		upd.FontSize = &fsIdx
+		changed = true
 	}
 	if strings.TrimSpace(*panelWidth) != "" {
 		v := strings.TrimSpace(*panelWidth)
 		upd.PanelWidthMode = &v
+		changed = true
 	}
 	if strings.TrimSpace(*motion) != "" {
 		v := strings.TrimSpace(*motion)
 		upd.MotionStyle = &v
+		changed = true
 	}
 	if strings.TrimSpace(*tray) != "" {
 		v := strings.TrimSpace(*tray)
 		upd.TrayIconStyle = &v
+		changed = true
+	}
+	if !changed {
+		return errors.New("请至少指定一个要修改的主题或外观参数")
 	}
 
 	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).MutateTheme(ctx, ipc.ThemeMutateReq{Update: &upd})

@@ -1984,3 +1984,60 @@ func TestSettingsAppearanceStudioThemesGlassAndAI(t *testing.T) {
 		t.Errorf("appearance studio static effects: %v", se)
 	}
 }
+
+func TestSettingsAppearanceGlassMountGuardAndAIDraftCancelRace(t *testing.T) {
+	// Mounting Settings > Appearance when GlassMaterial is a cross-platform value ("mica")
+	// must NOT silently mutate config.json on mount.
+	cfg := testConfig()
+	cfg.GlassMaterial = core.GlassMaterialMica
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+	st.open(a, tabAppearance, "")
+	tt.Frame()
+	if got := a.config().GlassMaterial; got != core.GlassMaterialMica {
+		t.Fatalf("opening Settings > Appearance mutated GlassMaterial from mica to %q", got)
+	}
+
+	// AI Theme Studio cancellation & generation race: canceling request #1 must prevent it
+	// from applying after cancel or clobbering request #2's busy state.
+	req1Ready := make(chan struct{})
+	req1Finish := make(chan struct{})
+	req2Release := make(chan struct{})
+	callNum := 0
+	h.stream = func(ctx context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		callNum++
+		if callNum == 1 {
+			close(req1Ready)
+			<-req1Finish
+			// Simulate finishing with err == nil right after cancellation.
+			onDelta(`{"name":"Stale","accent":"#AA1111","mode":"dark","light":{"background":"#F5EFEA","surface":"#FFFBF8"},"dark":{"background":"#181210","surface":"#241A16"}}`)
+			return nil
+		}
+		<-req2Release
+		onDelta(`{"name":"Fresh","accent":"#2B7A56","mode":"light","light":{"background":"#EFF5F0","surface":"#F9FCF9"},"dark":{"background":"#0F1814","surface":"#17241D"}}`)
+		return nil
+	}
+
+	st.aiThemePrompt.Set("req1")
+	a.startDraftTheme(st)
+	<-req1Ready
+	a.cancelDraftTheme(st)
+	st.aiThemePrompt.Set("req2")
+	a.startDraftTheme(st)
+	close(req1Finish)
+	tt.Frame()
+	if !st.aiThemeBusy.Peek() {
+		t.Fatal("stale canceled request #1 clobbered active request #2 busy state")
+	}
+
+	close(req2Release)
+	h.settle(func() bool { tt.Frame(); return !st.aiThemeBusy.Peek() })
+	tt.Frame()
+
+	// Live preview must preserve the full AI Light & Dark palettes (not generic #FFFFFF surface).
+	active := core.ResolveActiveTheme(a.config())
+	if active.Name != "Fresh" || active.Light.Background != "#EFF5F0" || active.Light.Surface != "#F9FCF9" {
+		t.Fatalf("AI live preview did not preserve full Light palette: %+v", active)
+	}
+}

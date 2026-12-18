@@ -278,6 +278,20 @@ func localizeCoreError(err error) string {
 		return locales.ErrProviderNotFound()
 	case errors.Is(err, core.ErrKeepOneProvider):
 		return locales.ErrKeepOneProvider()
+	case errors.Is(err, core.ErrInvalidHexColor):
+		return locales.ErrInvalidHexColor()
+	case errors.Is(err, core.ErrMaxCustomThemes):
+		return locales.ErrMaxCustomThemes()
+	case errors.Is(err, core.ErrBuiltinThemeImmutable):
+		return locales.ErrBuiltinThemeImmutable()
+	case errors.Is(err, core.ErrThemeNotFound):
+		return locales.ErrThemeNotFound()
+	case errors.Is(err, core.ErrThemeDraftEmptyPrompt):
+		return locales.ErrThemeDraftEmptyPrompt()
+	case errors.Is(err, core.ErrThemeDraftInvalidJSON):
+		return locales.ErrThemeDraftInvalidJSON()
+	case errors.Is(err, core.ErrThemeDraftMissingAccent):
+		return locales.ErrThemeDraftMissingAccent()
 	case errors.Is(err, errNoCaptureTool):
 		return locales.ErrLinuxNoCaptureTool()
 	default:

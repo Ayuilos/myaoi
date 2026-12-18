@@ -1145,5 +1145,13 @@
   "appearanceTrayIconStyle": "菜单栏托盘图标",
   "appearanceTrayIconStyleNote": "可选 macOS 系统单色模板图标，或跟随当前主题渐变的彩色图标。",
   "appearanceTrayTemplate": "单色模板",
-  "appearanceTrayColor": "彩色主题"
+  "appearanceTrayColor": "彩色主题",
+
+  "errInvalidHexColor": "颜色格式无效，请使用 #RRGGBB 十六进制色值（如 #2E77B8）",
+  "errMaxCustomThemes": "已达到自定义主题数量上限（最多 32 套）",
+  "errBuiltinThemeImmutable": "内置主题不能删除",
+  "errThemeNotFound": "未找到指定的主题",
+  "errThemeDraftEmptyPrompt": "请先描述你想要的主题风格",
+  "errThemeDraftInvalidJSON": "AI 未返回有效的主题 JSON，请换个描述再试",
+  "errThemeDraftMissingAccent": "AI 返回的主题缺少有效的十六进制强调色"
 }

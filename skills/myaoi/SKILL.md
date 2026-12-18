@@ -65,6 +65,7 @@ myaoi cli theme list --json
 myaoi cli theme show --json
 myaoi cli theme set --preset cerulean --mode dark --glass clear --frost clear --opacity 0.94 --radius 12 --font serif --motion minimal
 myaoi cli theme draft --apply --save "深夜森林" "深夜森林护眼绿，柔和衬线阅读，极简微光"
+myaoi cli theme save --activate mytheme.json
 myaoi cli theme delete custom.my-theme
 
 # Opt-in: open/populate the main panel or launch interactive region screenshot capture
