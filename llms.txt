@@ -141,7 +141,7 @@ There are **two installation paths** on Linux:
 ### Panel Shortcuts
 - `⌘1`–`⌘9`: Switch between configured top-bar functional tabs (up to 9). Repeating `⌘<digit>` while already on a screenshot tab immediately triggers a fresh screenshot capture (clicking the active screenshot tab keeps the current result).
 - `Tab` / `Shift+Tab`: Cycle functional tabs.
-- `↵`: Run active tab / pipeline (`Shift+↵` inserts a newline).
+- `↵`: Run active tab / pipeline (`Shift+↵` inserts a newline); also immediately reruns/regenerates after stopping with `Esc` or when the source card is collapsed.
 - `⌘C`: Copy selected input text if highlighted, otherwise copy the active result.
 - `⌘⇧C`: Copy source text.
 - `⌘↵`: Replace the original selected text in the source app with the result (clipboard is restored afterward).
@@ -214,9 +214,14 @@ There are **two installation paths** on Linux:
   - Configurable **Retention Days** (`7` / `30` / `90` / `365` / `Forever`) and **Max Entries** (`500` / `1000` / `2000` / `5000` / `Unlimited`) using locale-safe integer settings. **Starred entries are permanently exempt** from retention and cap pruning, and external CLI/MCP calls have an independent quota so they cannot evict local user history.
   - Supports **Pause Recording** and **Clear All History** with 2-step confirmation.
 
-## 8. Multi-Language UI & Custom Target Languages
+## 8. Appearance Studio, Multi-Language UI & Custom Target Languages
 
-- **Interface Language (Settings › Appearance & Language)**: Built-in `en`, `zh-Hans`, `zh-Hant`. Enter any BCP 47 tag or language name (e.g. `ja`, `fr`, `de`, `한국어`) to generate a full UI locale pack using your configured AI model.
+- **Appearance & Theme Customization Studio (Settings › Appearance & Language)**: Reorganized into a 3-segment sub-tab header (**Theme & Glass** | **Typography & Motion** | **Interface Language**) with live hot-swapping across all open windows:
+  - **6 Paired Built-in Presets (Light + Dark)** (`kaki` default, `cerulean`, `matcha`, `obsidian`, `nord`, `rose`), **Custom Accent Color** (`#RRGGBB` with automatic WCAG AA Light & Dark palette derivation), and **Saved Custom Themes**.
+  - **AI Theme Studio**: Describe a mood or reading atmosphere in natural language to generate a WCAG-checked Light/Dark palette plus optional glass, radius, density, font, and motion recommendations — with instant live preview, 1-click **Revert**, and **Save Theme**.
+  - **Frosted Glass & Translucency**: Live **Window Backdrop Material** (`frosted` / `clear` Liquid Glass / `solid` on macOS; `acrylic` / `mica` / `solid` on Windows 11), **Card Frosting Density** (`clear` / `balanced` / `dense`), and cross-platform **Window Opacity** (`75%–100%`, including Linux).
+  - **Typography, Geometry, Motion & Chrome**: **Font Family** (`sans` / `serif` / `mono` / custom installed font), **Result Font Size** (`14` / `16` / `18`), **Corner Radius** (`4px` / `8px` / `12px`), **UI Density** (`compact` / `standard` / `roomy`), **Main Panel Width** (`compact` 560 / `standard` 680 / `wide` 820), **Silk-Light Streaming Motion** (`silk` / `minimal` / `off`, dynamically tinted to the active theme accent), **macOS Menu-Bar Tray Icon** (`template` monochrome / `color` theme-tinted badge), and **Dynamic Island** settings.
+- **Interface Language (Settings › Appearance & Language › Interface Language)**: Built-in `en`, `zh-Hans`, `zh-Hant`. Enter any BCP 47 tag or language name (e.g. `ja`, `fr`, `de`, `한국어`) to generate a full UI locale pack using your configured AI model.
   - Runs with **2-way concurrent background batching** — closing Settings does not interrupt generation, partial checkpoints are saved to disk for resume, reopening Settings restores live progress, and an active-task indicator appears in the Settings sidebar even when viewing other tabs.
   - The Settings sidebar width adapts automatically to longer translated tab labels. Brand-new generated languages activate immediately; updates to an already-loaded language pack display an inline **Restart Now / Later** prompt.
 - **Custom Target Languages (Settings › General)**: Built-in target languages are always available; add any custom language or style (e.g. `Русский`, `Tiếng Việt`, `文言文`, `粤语`).
@@ -227,7 +232,7 @@ Enable **External CLI / Agent Integration** and authorize specific providers (Wo
 
 Four optional **Extended Capabilities (Opt-in, all OFF by default)** can also be toggled in **Settings › Advanced › External CLI / Agent Integration**:
 - **History & Notes Read Access** (`Off` / `Starred Only ★` / `All Text`): read-only redacted text search & Markdown export (never exposes raw screenshots or clear/delete).
-- **Workspace Layout & Language Tuning**: orchestrate top-bar panel tabs (1–9), default OCR flow, shortcut target flow bindings, and custom/default target languages.
+- **Workspace Layout, Language & Theme Tuning**: orchestrate top-bar panel tabs (1–9), default OCR flow, shortcut target flow bindings, custom/default target languages, and full visual theme/glass/typography/motion settings (including AI theme drafting).
 - **Trigger Authorized Elevated Pipelines by ID**: master gate + per-flow opt-in inside the GUI Flow Editor lets external callers trigger human-saved `http`/`command` flows by `flow_id` (external callers can never create, edit, delete, or inline-run elevated blocks).
 - **Desktop Panel & Capture Actions**: open/populate the main panel for human review or launch interactive region screenshot capture (never auto-pastes into other apps).
 
@@ -243,6 +248,9 @@ cat paper.txt | myaoi cli flow run --file /tmp/draft.json --json   # dry-run uns
 myaoi cli history --filter starred --markdown                      # opt-in history read/export
 myaoi cli layout show --json                                       # inspect panel tabs & target languages
 myaoi cli layout set --pin-flow builtin.parallel_summary --target-lang "English"  # opt-in layout update
+myaoi cli theme list --json                                        # inspect active theme, presets & custom themes
+myaoi cli theme set --preset cerulean --mode dark --glass clear --radius 12 --font serif  # opt-in theme update
+myaoi cli theme draft --apply --save "Night Forest" "deep forest green, serif reading"    # opt-in AI theme composer
 myaoi cli desktop open --flow builtin.translate "draft text"       # opt-in desktop panel summon
 myaoi cli desktop capture --run-flow --json                        # opt-in interactive screenshot capture
 ```

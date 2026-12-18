@@ -328,6 +328,73 @@ func TestEscape(t *testing.T) {
 	}
 }
 
+func TestEscapeStopRerunWithEnterAndUIHints(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	var attempt int
+	started1 := make(chan struct{})
+	started2 := make(chan struct{})
+	h.stream = func(ctx context.Context, _ chatRequest, onDelta func(string)) error {
+		attempt++
+		switch attempt {
+		case 1:
+			// Stop BEFORE first token (TTFT): result is empty.
+			close(started1)
+			<-ctx.Done()
+			return ctx.Err()
+		case 2:
+			// Stop MID-stream: partial text already arrived.
+			onDelta("partial-out")
+			close(started2)
+			<-ctx.Done()
+			return ctx.Err()
+		default:
+			onDelta("final-ok")
+			return nil
+		}
+	}
+
+	h.a.panel.input.Set("hello world")
+	h.a.run()
+	<-started1
+	h.tt.Frame()
+
+	// 1) Esc before first token -> clear empty-stopped guidance + Rerun ↵ button visible.
+	h.tt.Key(0, ui.KeyEscape)
+	h.idle()
+	h.tt.Frame()
+	if !h.tt.HasText(locales.PanelStoppedEmptyBody(ui.ShortcutText(ui.Cmd, ui.KeyR))) {
+		t.Fatalf("missing empty-stopped guidance text: %q", h.tt.Texts())
+	}
+	if !h.tt.HasText(locales.PanelRerunEnterShortcut()) {
+		t.Fatalf("missing Rerun ↵ button after pre-TTFT stop: %q", h.tt.Texts())
+	}
+
+	// Pressing plain Enter immediately restarts generation!
+	h.tt.Key(0, ui.KeyEnter)
+	<-started2
+	h.tt.Frame()
+
+	// 2) Esc mid-stream -> keeps partial text + shows rerun hint + Enter restarts to completion.
+	h.tt.Key(0, ui.KeyEscape)
+	h.idle()
+	h.tt.Frame()
+	if !h.tt.HasText("partial-out") || !h.tt.HasText(locales.PanelStoppedActionHint(ui.ShortcutText(ui.Cmd, ui.KeyR))) {
+		t.Fatalf("missing partial output or stopped rerun hint: %q", h.tt.Texts())
+	}
+	h.tt.Key(0, ui.KeyEnter)
+	h.idle()
+	h.tt.Frame()
+	if !h.tt.HasText("final-ok") {
+		t.Fatalf("Enter did not rerun after mid-stream stop: %q", h.tt.Texts())
+	}
+	if u := h.tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+	if se := h.tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("static effects: %v", se)
+	}
+}
+
 func TestTabCyclesModes(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets(key, "sk"))
 	h.tt.Focus("原文")
@@ -1467,6 +1534,31 @@ func TestPanelGlassStyleAndThemeSource(t *testing.T) {
 	}
 	if got := panelGlassBorderAlphaForOS("darwin"); got != 0.68 {
 		t.Fatalf("panelGlassBorderAlphaForOS(darwin) = %v, want 0.68", got)
+	}
+
+	// Clear Liquid Glass must apply a protective contrast veil over nativeGlass so
+	// text remains WCAG AA legible even over pure #000000 black (Light Mode) or
+	// pure #FFFFFF white (Dark Mode) across all 6 built-in themes.
+	for _, frost := range []string{core.GlassFrostClear, core.GlassFrostBalanced, core.GlassFrostDense} {
+		got := panelGlassRootStyleForMaterial("darwin", true, false, true, core.GlassMaterialClear, frost)
+		if got == s.Background(s.Transparent) || got == (s.Attr{}) {
+			t.Fatalf("Clear Liquid Glass (%s) must not leave root fully transparent: %+v", frost, got)
+		}
+		la, da := clearGlassRootVeilAlphas(frost)
+		for _, bt := range core.BuiltinThemes() {
+			// Worst-case floor (balanced/dense) even assuming 0% scatter from NSGlassEffectViewStyleClear,
+			// and with a conservative 35% contribution from panelVibrancyTintFor on all frost levels.
+			effLight := 1 - (1-0.35)*(1-float64(la))
+			effDark := 1 - (1-0.35)*(1-float64(da))
+			overBlack := core.MixHex("#000000", bt.Light.Background, effLight)
+			if r := core.ContrastRatio(bt.Light.Text, overBlack); r < 4.5 {
+				t.Errorf("Clear Liquid Glass %s/%s over #000000 contrast %.2f < 4.5 (%s on %s)", bt.ID, frost, r, bt.Light.Text, overBlack)
+			}
+			overWhite := core.MixHex("#FFFFFF", bt.Dark.Background, effDark)
+			if r := core.ContrastRatio(bt.Dark.Text, overWhite); r < 4.5 {
+				t.Errorf("Clear Liquid Glass %s/%s over #FFFFFF contrast %.2f < 4.5 (%s on %s)", bt.ID, frost, r, bt.Dark.Text, overWhite)
+			}
+		}
 	}
 
 	// Verify NewWithConfig repairs stale scene provider IDs (P2-1).

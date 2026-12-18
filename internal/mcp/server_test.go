@@ -347,11 +347,11 @@ func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"myaoi_update_layout","arguments":{"target_lang":"English","pin_flow_id":"builtin.parallel_summary"}}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"myaoi_desktop_action","arguments":{"action":"capture_screen"}}}`,
 	)
-	if len(on["1"]["result"].(map[string]any)["resources"].([]any)) != 5 {
-		t.Fatalf("opt-in resources count != 5: %+v", on["1"])
+	if len(on["1"]["result"].(map[string]any)["resources"].([]any)) != 6 {
+		t.Fatalf("opt-in resources count != 6: %+v", on["1"])
 	}
-	if len(on["2"]["result"].(map[string]any)["tools"].([]any)) != 8 {
-		t.Fatalf("opt-in tools count != 8: %+v", on["2"])
+	if len(on["2"]["result"].(map[string]any)["tools"].([]any)) != 9 {
+		t.Fatalf("opt-in tools count != 9: %+v", on["2"])
 	}
 	if raw3, _ := json.Marshal(on["3"]); !strings.Contains(string(raw3), "mcp starred note") {
 		t.Fatalf("myaoi_search_history failed: %s", raw3)

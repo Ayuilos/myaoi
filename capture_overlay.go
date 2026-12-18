@@ -257,6 +257,7 @@ type captureOverlayResult struct {
 
 type captureDisplayPane struct {
 	display      mygo.Display
+	themeCfg     core.Config
 	topSafeInset int
 	rawPNG       []byte
 	bmp          *ui.Bitmap
@@ -311,7 +312,9 @@ func (p *captureDisplayPane) clearSelection() {
 
 func (p *captureDisplayPane) view() {
 	c := ui.Current()
-	applyTheme(1)
+	cfg := p.themeCfg
+	cfg.Theme = 1
+	applyConfigTheme(cfg)
 	c.Root().Style(s.Background(s.RGB(0, 0, 0)))
 
 	maxW := float32(p.display.Bounds.Width)
@@ -483,7 +486,7 @@ func (p *captureDisplayPane) view() {
 					ui.Box().Style(
 						s.Position(s.Absolute),
 						s.Top(r.Y), s.Left(r.X), s.Width(r.W), s.Height(r.H),
-						s.BorderWidth(2), s.BorderColor(kakiApricot),
+						s.BorderWidth(2), s.BorderColor(s.Palette.Accent),
 						s.Background(s.Transparent),
 					)
 				}
@@ -509,7 +512,7 @@ func (p *captureDisplayPane) view() {
 							s.Width(hs), s.Height(hs),
 							s.Radius(999),
 							s.Background(s.RGB(255, 255, 255)),
-							s.BorderWidth(1.5), s.BorderColor(kakiApricot),
+							s.BorderWidth(1.5), s.BorderColor(s.Palette.Accent),
 						)
 					}
 				}
@@ -565,7 +568,7 @@ func (p *captureDisplayPane) view() {
 				s.Background(s.Hex("#201816").Alpha(0.90)),
 				s.BorderWidth(1), s.BorderColor(kakiCream.Alpha(0.18)),
 			).Children(func() {
-				ui.Image(mascot()).Style(s.Width(18), s.Height(18), s.NoShrink(true))
+				ui.Icon(iconBrandMark).Style(s.Width(18), s.Height(18), s.TextColor(s.RGB(255, 255, 255)), s.NoShrink(true))
 				ui.Text(func() string { return locales.CaptureHUDTitle(appName()) }).Style(
 					s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)), s.NoWrap(true), s.NoShrink(true),
 				)
@@ -584,8 +587,8 @@ func (p *captureDisplayPane) view() {
 							ui.Button("").Label(fname).Tooltip(fname).Style(s.Dynamic(func() s.Attr {
 								if p.activeFlowID.Get() == fid {
 									return s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(11), s.FontWeight(s.Bold),
-										s.Background(kakiApricot), s.BorderColor(s.Transparent), s.TextColor(kakiDarkInk),
-										s.Hover(s.Background(s.Hex("#F5A068"))), s.Pressed(s.Background(s.Hex("#DC7A3D"))),
+										s.Background(s.Palette.Accent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.AccentText),
+										s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)),
 										s.MaxWidth(210), s.Overflow(s.Clip), s.NoShrink(true), s.MinHeight(0))
 								}
 								return s.Of(s.Padding(3, 10), s.Radius(999), s.FontSize(11),
@@ -657,8 +660,8 @@ func (p *captureDisplayPane) view() {
 
 				ui.Button("").Label(locales.CaptureOverlayConfirm).Style(
 					s.Padding(5, 12), s.Radius(7), s.FontSize(12), s.FontWeight(s.Semibold), s.Gap(5), s.MinHeight(0),
-					s.Background(kakiApricot), s.BorderColor(s.Transparent), s.TextColor(kakiDarkInk),
-					s.Hover(s.Background(s.Hex("#F5A068"))), s.Pressed(s.Background(s.Hex("#DC7A3D"))),
+					s.Background(s.Palette.Accent), s.BorderColor(s.Transparent), s.TextColor(s.Palette.AccentText),
+					s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)),
 				).Children(func() {
 					btnIcon(iconCheck)
 					ui.Text(locales.CaptureOverlayConfirm).Style(s.NoWrap(true), s.MaxLines(1))
@@ -852,7 +855,13 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 				continue
 			}
 		}
-		panes = append(panes, newCaptureDisplayPane(sh.d, sh.png, bmp, cfgImg.Width, cfgImg.Height, activeFlowID, flows))
+		pane := newCaptureDisplayPane(sh.d, sh.png, bmp, cfgImg.Width, cfgImg.Height, activeFlowID, flows)
+		if co.a != nil {
+			pane.themeCfg = co.a.config()
+		} else {
+			pane.themeCfg = core.DefaultConfig()
+		}
+		panes = append(panes, pane)
 	}
 	if len(panes) == 0 {
 		co.clearIfActive(sess)

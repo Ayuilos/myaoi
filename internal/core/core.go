@@ -143,6 +143,11 @@ type Workspace interface {
 	DeleteTemplate(id string) error
 	SetTargetLang(lang string) error
 	SetAppearance(theme, fontSize int) error
+	UpdateAppearance(req AppearanceUpdate) error
+	SaveCustomTheme(t CustomTheme) (CustomTheme, error)
+	DeleteCustomTheme(id string) error
+	DraftTheme(ctx context.Context, ask string) (ThemeDraft, error)
+	DraftThemeWithSource(ctx context.Context, ask string, source SourceContext) (ThemeDraft, error)
 }
 
 // ExternalLayout describes the workspace layout and language settings exposed
@@ -180,6 +185,10 @@ type ExternalWorkspace interface {
 	ExternalExportHistoryMarkdown(q HistoryQuery) (string, error)
 	ExternalGetLayout() ExternalLayout
 	ExternalUpdateLayout(req ExternalLayoutUpdate) (ExternalLayout, error)
+	ExternalGetTheme() ExternalThemeState
+	ExternalUpdateTheme(req AppearanceUpdate) (ExternalThemeState, error)
+	ExternalSaveCustomTheme(t CustomTheme, activate bool) (ExternalThemeState, error)
+	ExternalDeleteCustomTheme(id string) (ExternalThemeState, error)
 	CanExternalTriggerFlow(f Flow) bool
 	ExternalRunSavedFlow(ctx context.Context, flowID string, input FlowInput, pinSystemOCR bool, onEvent func(FlowEvent)) (FlowResult, error)
 }
@@ -278,6 +287,7 @@ func New(opts Options) (*Core, error) {
 // NewWithConfig opens a core over cfg. It is primarily useful for tests and
 // for embedders that perform their own migration before construction.
 func NewWithConfig(cfg Config, opts Options) (*Core, error) {
+	cfg.sanitizeAppearance()
 	cfg.sanitizeSceneProviders()
 	cfg.PanelSlots = sanitizePanelSlots(cfg.PanelSlots, cfg.OCRFlowID, AllFlows(cfg.Flows, cfg.Templates))
 	registry := DefaultBlockRegistry()

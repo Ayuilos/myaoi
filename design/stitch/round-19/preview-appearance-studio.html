@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Myaoi（喵译）Round 19 · 外观主题工坊与设置页重组交互原型</title>
+<style>
+  :root {
+    --bg: #FBF6EE;
+    --surface: #FFFDF9;
+    --surface-hover: #F4ECE0;
+    --surface-pressed: #EBDFCE;
+    --border: #E8DAC8;
+    --border-strong: #D2BFA9;
+    --text: #2C1B18;
+    --text-muted: #6E564E;
+    --accent: #BC5638;
+    --accent-hover: #A6492D;
+    --accent-text: #FFFDF9;
+    --accent-soft: rgba(188, 86, 56, 0.14);
+    --grad-1: #D65E3A;
+    --grad-2: #9E3D26;
+    --grad-3: #5C2420;
+
+    --radius: 8px;
+    --card-radius: 11px;
+    --space-scale: 1;
+    --panel-w: 440px;
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    --result-size: 16px;
+    --win-opacity: 1;
+    --glass-blur: 28px;
+    --glass-sat: 165%;
+    --panel-bg-alpha: 0.66;
+    --card-alpha: 0.56;
+    --card-border-alpha: 0.72;
+    --glass-rim: rgba(255, 255, 255, 0.68);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* Simulated macOS Desktop Wallpapers so glass & opacity are genuinely visible */
+  body.wall-cerulean {
+    background:
+      radial-gradient(circle at 18% 18%, rgba(255, 250, 240, 0.92) 0%, transparent 38%),
+      radial-gradient(circle at 78% 22%, rgba(214, 94, 58, 0.28) 0%, transparent 40%),
+      radial-gradient(circle at 70% 82%, rgba(164, 212, 184, 0.55) 0%, transparent 45%),
+      linear-gradient(155deg, #2C6FB0 0%, #5CA0DC 46%, #A3CBEB 78%, #DFCEB4 100%);
+  }
+  body.wall-studio {
+    background:
+      radial-gradient(circle at 22% 20%, #F7D4AE 0%, transparent 44%),
+      radial-gradient(circle at 80% 24%, #C7E0D8 0%, transparent 46%),
+      radial-gradient(circle at 52% 88%, #E9C1AC 0%, transparent 50%),
+      linear-gradient(135deg, #E8DBD0 0%, #CBBBA9 100%);
+  }
+  body.wall-night {
+    background:
+      radial-gradient(circle at 18% 20%, rgba(188, 86, 56, 0.42) 0%, transparent 44%),
+      radial-gradient(circle at 82% 26%, rgba(46, 119, 184, 0.46) 0%, transparent 46%),
+      radial-gradient(circle at 50% 85%, rgba(62, 123, 94, 0.34) 0%, transparent 48%),
+      linear-gradient(145deg, #0E131B 0%, #19212D 55%, #121015 100%);
+  }
+
+  /* macOS Top Menu Bar + Dynamic Island */
+  .menubar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: 32px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(246, 244, 240, 0.62);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(22, 18, 16, 0.90);
+  }
+  body.wall-night .menubar {
+    background: rgba(18, 20, 26, 0.64);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    color: rgba(246, 242, 236, 0.92);
+  }
+
+  .mb-left, .mb-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .mb-chip-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.07);
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+  body.wall-night .mb-chip-group { background: rgba(255, 255, 255, 0.10); }
+  .mb-btn {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .mb-btn.active {
+    background: rgba(255, 255, 255, 0.88);
+    color: #1A1614;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+  }
+
+  /* Dynamic Island in Menu Bar */
+  .island {
+    position: relative;
+    height: 24px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: #080808;
+    color: #FAF6F0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.10);
+    overflow: hidden;
+  }
+  .island.hidden { opacity: 0.25; }
+  .island-rail {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    background-size: 200% 100%;
+    animation: railMove 2.4s ease-in-out infinite alternate;
+  }
+  .island.motion-minimal .island-rail {
+    animation: none;
+    opacity: 0.55;
+  }
+  .island.motion-off .island-rail { display: none; }
+
+  @keyframes railMove {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+
+  /* Tray icon in menu bar */
+  .tray-icon-wrap {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    transition: all 0.2s ease;
+  }
+  .tray-icon-wrap.colored {
+    background: linear-gradient(160deg, var(--grad-1) 0%, var(--grad-2) 54%, var(--grad-3) 100%);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.22);
+  }
+
+  /* Main Workspace Stage */
+  .stage {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 18px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .windows-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 24px;
+    flex-wrap: nowrap;
+  }
+
+  /* Authentic 800 x 540 Myaoi Settings Window */
+  .settings-win {
+    width: 800px;
+    height: 560px;
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-family);
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 64px rgba(10, 12, 18, 0.28), 0 2px 8px rgba(10, 12, 18, 0.12);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+
+  .win-titlebar {
+    height: 36px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .traffic-lights { display: flex; gap: 7px; }
+  .tl { width: 11px; height: 11px; border-radius: 50%; }
+  .tl-r { background: #FF5F57; }
+  .tl-y { background: #FEBC2E; }
+  .tl-g { background: #28C840; }
+  .win-title-txt { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+  .settings-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  /* 8-Tab Sidebar — unchanged height stability */
+  .sidebar {
+    width: 194px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .side-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 8px 12px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .brand-sq {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(160deg, var(--grad-1) 0%, var(--grad-2) 54%, var(--grad-3) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .side-item {
+    height: 31px;
+    padding: 0 10px;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: default;
+  }
+  .side-item.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.14);
+  }
+  .side-spacer { flex: 1; }
+  .side-ver {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 4px 10px 0;
+  }
+
+  /* Right Content Pane with Sticky Header + 3-Segment Sub-Tab Switcher */
+  .content-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  .content-header {
+    padding: 14px 22px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .subtabs {
+    display: inline-flex;
+    background: var(--surface-hover);
+    padding: 3px;
+    border-radius: calc(var(--radius) + 1px);
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .subtab {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: calc(var(--radius) - 1px);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .subtab.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.16);
+  }
+
+  .content-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: calc(11px * var(--space-scale)) calc(13px * var(--space-scale));
+    display: flex;
+    flex-direction: column;
+    gap: calc(9px * var(--space-scale));
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .row-label { display: flex; flex-direction: column; gap: 2px; }
+  .row-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .row-note { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    opacity: 0.8;
+  }
+
+  /* Segmented Control */
+  .seg {
+    display: inline-flex;
+    background: var(--surface-hover);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .seg button.active {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  /* 6 Preset Theme Gallery (3x2 grid) */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .preset-card {
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    border-radius: var(--radius);
+    padding: 8px 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-align: left;
+    transition: all 0.15s ease;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .preset-card:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+  .preset-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+    background: var(--surface);
+  }
+  .swatch-pill {
+    width: 30px;
+    height: 30px;
+    border-radius: calc(var(--radius) - 1px);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid rgba(128,128,128,0.22);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .swatch-dot {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid #FFFFFF;
+  }
+  .preset-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .preset-name { font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .preset-sub { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Custom Accent & Saved Themes Row */
+  .custom-color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .color-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 3px 8px 3px 4px;
+  }
+  input[type="color"] {
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .hex-input {
+    width: 72px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-hover); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-text);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  /* AI Theme Composer */
+  .ai-box {
+    background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 60%);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--card-radius);
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ai-chip {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .ai-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .ai-input-row { display: flex; gap: 8px; align-items: center; }
+  .text-input {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    outline: none;
+  }
+  .text-input:focus { border-color: var(--accent); }
+  .ai-status {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Slider */
+  .slider-wrap { display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { accent-color: var(--accent); width: 126px; cursor: pointer; }
+  .slider-val { font-family: "SF Mono", Menlo, monospace; font-size: 11px; font-weight: 700; width: 36px; text-align: right; color: var(--text-muted); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--surface-hover);
+    color: var(--text-muted);
+  }
+  .badge-accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Right Column: Live Floating Panel + Selection Trigger Preview */
+  .live-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 556px;
+    flex-shrink: 0;
+  }
+
+  .live-caption {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 6px rgba(0,0,0,0.32);
+    padding: 0 4px;
+  }
+
+  .floating-panel {
+    position: relative;
+    width: var(--panel-w);
+    max-width: 100%;
+    border-radius: calc(var(--card-radius) + 5px);
+    opacity: var(--win-opacity);
+    background: color-mix(in srgb, var(--bg) calc(var(--panel-bg-alpha) * 100%), transparent);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    border: 1px solid var(--glass-rim);
+    box-shadow: 0 24px 56px rgba(10, 14, 24, 0.30), inset 0 1px 0 rgba(255,255,255,0.42);
+    color: var(--text);
+    font-family: var(--font-family);
+    overflow: hidden;
+    transition: width 0.22s ease, border-radius 0.2s ease, opacity 0.15s ease, background 0.2s ease;
+  }
+
+  /* Silk-Light Streaming Edge Rails */
+  .silk-rail-top, .silk-rail-bottom {
+    height: 2.5px;
+    width: 100%;
+    background: linear-gradient(90deg, transparent 5%, var(--accent) 50%, transparent 95%);
+    background-size: 200% 100%;
+    animation: railMove 2.2s ease-in-out infinite alternate;
+  }
+  .silk-rail-bottom { animation-direction: alternate-reverse; }
+  .floating-panel.motion-minimal .silk-rail-top,
+  .floating-panel.motion-minimal .silk-rail-bottom {
+    animation: none;
+    opacity: 0.42;
+    height: 1.5px;
+  }
+  .floating-panel.motion-off .silk-rail-top,
+  .floating-panel.motion-off .silk-rail-bottom {
+    display: none;
+  }
+
+  .panel-head {
+    padding: calc(10px * var(--space-scale)) calc(14px * var(--space-scale));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-tabs { display: flex; align-items: center; gap: 4px; }
+  .ptab {
+    font-size: 12px;
+    font-weight: 600;
+    padding: calc(4px * var(--space-scale)) calc(10px * var(--space-scale));
+    border-radius: var(--radius);
+    color: var(--text-muted);
+  }
+  .ptab.active {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .panel-lang {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--surface) calc(var(--card-alpha) * 100%), transparent);
+    border: 1px solid color-mix(in srgb, var(--border) calc(var(--card-border-alpha) * 100%), transparent);
+    color: var(--text);
+  }
+
+  .panel-source {
+    margin: 0 calc(14px * var(--space-scale)) calc(8px * var(--space-scale));
+    padding: calc(8px * var(--space-scale)) calc(12px * var(--space-scale));
+    border-radius: var(--card-radius);
+    background: color-mix(in srgb, var(--surface) calc(var(--card-alpha) * 100%), transparent);
+    border: 1px solid color-mix(in srgb, var(--border) calc(var(--card-border-alpha) * 100%), transparent);
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+  .panel-source-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-muted);
+  }
+
+  .panel-result {
+    padding: calc(6px * var(--space-scale)) calc(16px * var(--space-scale)) calc(14px * var(--space-scale));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .result-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .result-text {
+    font-size: var(--result-size);
+    line-height: 1.62;
+    color: var(--text);
+  }
+
+  .panel-footer {
+    padding: calc(8px * var(--space-scale)) calc(14px * var(--space-scale));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+  .footer-hint { font-size: 11px; color: var(--text-muted); }
+  .footer-actions { display: flex; gap: 6px; }
+
+  /* Floating Selection Trigger Preview */
+  .trigger-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(14px);
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.28);
+  }
+  .sel-trigger-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(160deg, var(--grad-1) 0%, var(--grad-2) 54%, var(--grad-3) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.32);
+  }
+
+  /* Bottom CLI & MCP Live Inspector Bar */
+  .cli-drawer {
+    max-width: 1408px;
+    width: 100%;
+    margin: 0 auto;
+    border-radius: 12px;
+    background: rgba(16, 18, 24, 0.84);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #EDE8E1;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 11.5px;
+  }
+  .cli-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #F6EDE2;
+  }
+  .cli-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .cli-code {
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.5;
+    color: #E2D9CE;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .cli-label { font-size: 10px; color: #9BB7D4; margin-bottom: 4px; display: block; text-transform: uppercase; letter-spacing: 0.08em; }
+  .hidden-pane { display: none !important; }
+</style>
+</head>
+<body class="wall-cerulean">
+
+<!-- Simulated macOS Menu Bar + Notch Dynamic Island -->
+<header class="menubar">
+  <div class="mb-left">
+    <span></span>
+    <span>Myaoi</span>
+    <div class="mb-chip-group" title="切换壁纸以测试毛玻璃透射效果">
+      <button class="mb-btn active" data-wall="wall-cerulean">山岚晴空</button>
+      <button class="mb-btn" data-wall="wall-studio">暖阳画室</button>
+      <button class="mb-btn" data-wall="wall-night">暗夜星河</button>
+    </div>
+  </div>
+
+  <div class="island" id="dynamic-island">
+    <svg viewBox="124 180 776 664" width="14" height="12" xmlns="http://www.w3.org/2000/svg">
+      <path fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"
+        d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
+    </svg>
+    <span>译中 · 0.6s</span>
+    <div class="island-rail"></div>
+  </div>
+
+  <div class="mb-right">
+    <div class="tray-icon-wrap" id="tray-icon" title="菜单栏托盘图标（受托盘样式控制）">
+      <svg id="tray-svg" viewBox="124 180 776 664" width="15" height="13" xmlns="http://www.w3.org/2000/svg">
+        <path id="tray-path" fill="none" stroke="currentColor" stroke-width="102" stroke-linecap="round" stroke-linejoin="round"
+          d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
+      </svg>
+    </div>
+    <span>Round 19 交互原型</span>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="windows-row">
+    <!-- Left: Authentic 800 x 560 Settings Window with 3-Subtab Appearance Studio -->
+    <section class="settings-win" id="settings-win">
+      <div class="win-titlebar">
+        <div class="traffic-lights"><span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span></div>
+        <div class="win-title-txt">设置 — 外观与语言（重组后）</div>
+        <div style="width:46px"></div>
+      </div>
+      <div class="settings-body">
+        <aside class="sidebar">
+          <div class="side-brand">
+            <div class="brand-sq">
+              <svg viewBox="124 180 776 664" width="14" height="12" xmlns="http://www.w3.org/2000/svg">
+                <path fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"
+                  d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
+              </svg>
+            </div>
+            <span>喵译 Myaoi</span>
+          </div>
+          <div class="side-item">通用</div>
+          <div class="side-item">面板栏位</div>
+          <div class="side-item">服务商与模型</div>
+          <div class="side-item">流水线与模板</div>
+          <div class="side-item active">外观与语言</div>
+          <div class="side-item">快捷键</div>
+          <div class="side-item">高级</div>
+          <div class="side-item">关于 喵译</div>
+          <div class="side-spacer"></div>
+          <div class="side-ver">v0.2.12 · macOS</div>
+        </aside>
+
+        <div class="content-pane">
+          <div class="content-header">
+            <div class="page-title">外观与语言</div>
+            <div class="subtabs" id="subtabs">
+              <button class="subtab active" data-subtab="theme">主题与材质</button>
+              <button class="subtab" data-subtab="typo">排版与动效</button>
+              <button class="subtab" data-subtab="lang">界面语言</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Theme & Frosted Glass -->
+          <div class="content-scroll" id="pane-theme">
+            <div class="section-title">
+              <span>主题色与预置</span>
+              <span class="badge badge-accent" id="active-theme-badge">柿染 Kaki · 浅色</span>
+            </div>
+
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">明暗模式</span>
+                </div>
+                <div class="seg" id="seg-mode">
+                  <button class="active" data-mode="light">浅色</button>
+                  <button data-mode="dark">深色</button>
+                  <button data-mode="system">跟随系统</button>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="preset-grid" id="preset-grid"></div>
+
+              <div class="divider"></div>
+
+              <div class="custom-color-row">
+                <span class="row-name" style="margin-right:4px">自定义主色</span>
+                <div class="color-input-wrap">
+                  <input type="color" id="accent-picker" value="#BC5638" />
+                  <input type="text" class="hex-input" id="accent-hex" value="#BC5638" maxlength="7" />
+                </div>
+                <button class="btn" id="btn-save-custom">保存为我的主题</button>
+                <span class="row-note" id="custom-saved-note"></span>
+              </div>
+            </div>
+
+            <!-- AI Theme Composer -->
+            <div class="ai-box">
+              <div class="section-title" style="margin-top:0">
+                <span>✨ AI 主题工坊</span>
+                <span class="row-note">一句话自动生成亮/暗双色板 + 玻璃与圆角搭配</span>
+              </div>
+              <div class="ai-chips">
+                <button class="ai-chip" data-ai="forest">深夜森林护眼</button>
+                <button class="ai-chip" data-ai="eink">墨水屏衬线阅读</button>
+                <button class="ai-chip" data-ai="cyber">赛博薄荷液态玻璃</button>
+                <button class="ai-chip" data-ai="kyoto">京都落日暖陶</button>
+              </div>
+              <div class="ai-input-row">
+                <input type="text" class="text-input" id="ai-prompt" placeholder="描述你想要的气质，例如：像清晨薄雾一样安静、微透毛玻璃…" />
+                <button class="btn btn-primary" id="btn-ai-gen">AI 生成</button>
+              </div>
+              <div class="ai-status hidden-pane" id="ai-status-row">
+                <span id="ai-status-msg"></span>
+                <div style="display:flex;gap:6px">
+                  <button class="btn" id="btn-ai-revert">撤回</button>
+                  <button class="btn btn-primary" id="btn-ai-save">保存</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Frosted Glass & Opacity -->
+            <div class="section-title"><span>毛玻璃与通透度</span></div>
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">窗口背景材质</span>
+                  <span class="row-note">macOS 实时切换液态玻璃/磨砂；Win11 支持亚克力/云母</span>
+                </div>
+                <div class="seg" id="seg-glass">
+                  <button class="active" data-glass="frosted">标准毛玻璃</button>
+                  <button data-glass="clear">清透液态玻璃</button>
+                  <button data-glass="solid">纯色实底</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">卡片磨砂浓度</span>
+                  <span class="row-note">调节原文卡片与结果区的半透明遮罩厚度</span>
+                </div>
+                <div class="seg" id="seg-frost">
+                  <button data-frost="clear">高透</button>
+                  <button class="active" data-frost="balanced">均衡</button>
+                  <button data-frost="dense">厚重</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">窗口整体不透明度</span>
+                  <span class="row-note">全平台生效（含 Linux 无系统毛玻璃环境）</span>
+                </div>
+                <div class="slider-wrap">
+                  <input type="range" id="opacity-slider" min="75" max="100" value="100" />
+                  <span class="slider-val" id="opacity-val">100%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Typography, Geometry, Motion & Desktop -->
+          <div class="content-scroll hidden-pane" id="pane-typo">
+            <div class="section-title"><span>字体与阅读排版</span></div>
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">界面与译文字体</span>
+                  <span class="row-note">长文翻译推荐书卷衬线体，代码文档推荐无衬线或等宽体</span>
+                </div>
+                <div class="seg" id="seg-font">
+                  <button class="active" data-font="sans">无衬线</button>
+                  <button data-font="serif">书卷衬线</button>
+                  <button data-font="mono">等宽代码</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">译文字号</span>
+                </div>
+                <div class="seg" id="seg-fontsize">
+                  <button data-size="14">小 14</button>
+                  <button class="active" data-size="16">中 16</button>
+                  <button data-size="18">大 18</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-title"><span>圆角、密度与面板宽度</span></div>
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">控件与卡片圆角</span>
+                </div>
+                <div class="seg" id="seg-radius">
+                  <button data-radius="4">硬朗 4px</button>
+                  <button class="active" data-radius="8">温润 8px</button>
+                  <button data-radius="12">圆润 12px</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">界面紧凑度（留白密度）</span>
+                </div>
+                <div class="seg" id="seg-density">
+                  <button data-density="compact">紧凑</button>
+                  <button class="active" data-density="standard">标准</button>
+                  <button data-density="roomy">舒展</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">主面板宽度档位</span>
+                  <span class="row-note">宽屏阅读模式尤其适合双栏并行流水线对比</span>
+                </div>
+                <div class="seg" id="seg-width">
+                  <button class="active" data-width="440">标准</button>
+                  <button data-width="510">中宽</button>
+                  <button data-width="570">宽屏阅读</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-title"><span>动效、托盘与灵动岛</span></div>
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">AI 生成丝光流光动效</span>
+                  <span class="row-note">流光颜色自动跟随当前主题强调色</span>
+                </div>
+                <div class="seg" id="seg-motion">
+                  <button class="active" data-motion="silk">灵动丝光</button>
+                  <button data-motion="minimal">极简静谧</button>
+                  <button data-motion="off">关闭动效</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">菜单栏托盘图标（macOS）</span>
+                </div>
+                <div class="seg" id="seg-tray">
+                  <button class="active" data-tray="template">系统单色</button>
+                  <button data-tray="color">彩色主题图标</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">灵动岛显示策略</span>
+                  <span class="row-note">原灵动岛分组收束于此，进度条同步跟随当前主题色</span>
+                </div>
+                <div class="seg" id="seg-island">
+                  <button class="active" data-island="auto">自动避让</button>
+                  <button data-island="floating">悬浮</button>
+                  <button data-island="off">关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: Interface Language (cleanly isolated) -->
+          <div class="content-scroll hidden-pane" id="pane-lang">
+            <div class="section-title"><span>界面语言</span></div>
+            <div class="group">
+              <div class="setting-row">
+                <div class="row-label">
+                  <span class="row-name">跟随系统语言</span>
+                  <span class="row-note">原界面语言与 AI 语言包模块完整移入此子页，不再与主题混排</span>
+                </div>
+                <span class="badge badge-accent">使用中</span>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div style="display:flex;align-items:center;gap:6px"><span class="row-name">简体中文</span><span class="badge">zh-Hans</span><span class="badge">内置</span></div>
+                <button class="btn">切换</button>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div style="display:flex;align-items:center;gap:6px"><span class="row-name">English</span><span class="badge">en</span><span class="badge">内置</span></div>
+                <button class="btn">切换</button>
+              </div>
+              <div class="divider"></div>
+              <div class="setting-row">
+                <div style="display:flex;align-items:center;gap:6px"><span class="row-name">日本語</span><span class="badge">ja</span><span class="badge">AI 生成</span></div>
+                <button class="btn">切换</button>
+              </div>
+            </div>
+            <div class="section-title"><span>AI 生成界面语言包</span></div>
+            <div class="group">
+              <span class="row-note">输入任意语言代码或名称（如 ja、ko、fr、de），由已配置的 AI 后台翻译整套界面文案。</span>
+              <div class="ai-input-row">
+                <input type="text" class="text-input" placeholder="例如：ja / 한국어 / Français" />
+                <button class="btn btn-primary">生成语言包</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Live Myaoi Floating Panel + Floating Selection Trigger -->
+    <section class="live-column">
+      <div class="live-caption">
+        <span>实时联动预览 · 主面板（⌥M）</span>
+        <span id="live-spec-pill">Frosted Glass · 8px · Standard</span>
+      </div>
+
+      <div class="floating-panel" id="live-panel">
+        <div class="silk-rail-top"></div>
+        <div class="panel-head">
+          <div class="panel-tabs">
+            <div class="ptab active">翻译</div>
+            <div class="ptab">润色</div>
+            <div class="ptab">截图识图</div>
+            <div class="ptab">双栏总结</div>
+          </div>
+          <div class="panel-lang">简中 ▾</div>
+        </div>
+
+        <div class="panel-source">
+          <div class="panel-source-head">
+            <span>原文 · Safari</span>
+            <span>收起</span>
+          </div>
+          <div>Good tools stay quiet until called, and carry the exact tone of the workspace you chose to live in.</div>
+        </div>
+
+        <div class="panel-result">
+          <div class="result-label"><span class="live-dot"></span>实时译文</div>
+          <div class="result-text">好的工具在被唤起前始终保持安静，而在出现的那一刻，恰如其分地融入你所选择的工作空间气质。</div>
+        </div>
+
+        <div class="panel-footer">
+          <span class="footer-hint">⌘↵ 替换原文 · ⌘C 复制</span>
+          <div class="footer-actions">
+            <button class="btn">重译</button>
+            <button class="btn btn-primary">复制</button>
+          </div>
+        </div>
+        <div class="silk-rail-bottom"></div>
+      </div>
+
+      <div class="trigger-preview-row">
+        <div class="sel-trigger-badge">
+          <svg viewBox="124 180 776 664" width="16" height="14" xmlns="http://www.w3.org/2000/svg">
+            <path fill="none" stroke="#FFFFFF" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"
+              d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>
+          </svg>
+        </div>
+        <span>划词悬浮小图标与顶部灵动岛同步联动当前主题色</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Bottom Live CLI & MCP Equivalent Commands -->
+  <section class="cli-drawer">
+    <div class="cli-drawer-head">
+      <span>CLI / MCP 实时等价配置预览（受「设置 › 高级 › 外部 CLI / Agent 集成」权限保护）</span>
+      <span style="font-size:11px;color:#9BB7D4">当前所有可视化调整均可通过终端或 Agent 一键复现</span>
+    </div>
+    <div class="cli-grid">
+      <div class="cli-code"><span class="cli-label">CLI Command</span><span id="cli-out"></span></div>
+      <div class="cli-code"><span class="cli-label">MCP Tool · myaoi_configure_theme</span><span id="mcp-out"></span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const PRESETS = [
+    {
+      id: "kaki", name: "柿染 Kaki", sub: "品牌默认",
+      light: { bg: "#FBF6EE", surface: "#FFFDF9", hover: "#F4ECE0", pressed: "#EBDFCE", border: "#E8DAC8", borderStrong: "#D2BFA9", text: "#2C1B18", muted: "#6E564E", accent: "#BC5638", accentHover: "#A6492D", accentText: "#FFFDF9", grad: ["#D65E3A", "#9E3D26", "#5C2420"] },
+      dark:  { bg: "#1A1413", surface: "#261D1B", hover: "#322623", pressed: "#3D2E2A", border: "#3C2E2A", borderStrong: "#54413B", text: "#F6EDE2", muted: "#AD988D", accent: "#F18F50", accentHover: "#F5A068", accentText: "#2A1210", grad: ["#D65E3A", "#9E3D26", "#5C2420"] }
+    },
+    {
+      id: "cerulean", name: "晴空 Cerulean", sub: "天青通透",
+      light: { bg: "#F2F7FC", surface: "#FFFFFF", hover: "#E6F0FA", pressed: "#D7E6F5", border: "#D0E0F0", borderStrong: "#A8C4DF", text: "#142230", muted: "#53697E", accent: "#2E77B8", accentHover: "#24639C", accentText: "#FFFFFF", grad: ["#4996D8", "#2E77B8", "#1B4A78"] },
+      dark:  { bg: "#101822", surface: "#172230", hover: "#202F42", pressed: "#293B52", border: "#2A3C52", borderStrong: "#3F5875", text: "#EAF2FA", muted: "#8EA6BF", accent: "#6CB4EE", accentHover: "#86C4F4", accentText: "#0E1D2D", grad: ["#4996D8", "#2E77B8", "#1B4A78"] }
+    },
+    {
+      id: "matcha", name: "竹青 Matcha", sub: "松烟护眼",
+      light: { bg: "#F3F7F4", surface: "#FCFDFB", hover: "#E6EFE9", pressed: "#D8E6DD", border: "#D2E2D7", borderStrong: "#AEC8B7", text: "#18261E", muted: "#546B5D", accent: "#3B7A57", accentHover: "#2F6547", accentText: "#FCFDFB", grad: ["#549B73", "#3B7A57", "#214B34"] },
+      dark:  { bg: "#111915", surface: "#1A251F", hover: "#23322A", pressed: "#2D3F35", border: "#2C3E34", borderStrong: "#415C4D", text: "#EBF4EE", muted: "#93AE9E", accent: "#79C298", accentHover: "#91D0AC", accentText: "#0F2117", grad: ["#549B73", "#3B7A57", "#214B34"] }
+    },
+    {
+      id: "obsidian", name: "水墨 Obsidian", sub: "瑞士黑白",
+      light: { bg: "#F5F4F0", surface: "#FFFFFF", hover: "#ECEAE4", pressed: "#E0DDD5", border: "#DDDAD2", borderStrong: "#BDB9AE", text: "#181715", muted: "#66635C", accent: "#22201E", accentHover: "#3A3734", accentText: "#FFFFFF", grad: ["#3D3B38", "#22201E", "#0E0D0C"] },
+      dark:  { bg: "#111110", surface: "#1C1C1A", hover: "#272724", pressed: "#32322E", border: "#30302C", borderStrong: "#4A4A44", text: "#F2F0EB", muted: "#9D9A92", accent: "#EAE8E2", accentHover: "#FFFFFF", accentText: "#141412", grad: ["#4E4C48", "#2B2927", "#141312"] }
+    },
+    {
+      id: "nord", name: "冷岩 Nord", sub: "北欧极客",
+      light: { bg: "#EFF3F7", surface: "#FAFBFD", hover: "#E3EAF2", pressed: "#D6E0EC", border: "#CFD9E5", borderStrong: "#AEBFD2", text: "#1E2836", muted: "#5A6B80", accent: "#4A6B8A", accentHover: "#3B5874", accentText: "#FAFBFD", grad: ["#668BAE", "#4A6B8A", "#2C4359"] },
+      dark:  { bg: "#151B23", surface: "#1E2733", hover: "#273342", pressed: "#314052", border: "#303E50", borderStrong: "#465B75", text: "#EBF0F6", muted: "#94A6BA", accent: "#88C0D0", accentHover: "#9FD0DE", accentText: "#122129", grad: ["#668BAE", "#4A6B8A", "#2C4359"] }
+    },
+    {
+      id: "rose", name: "暮樱 Rose", sub: "温润灰粉",
+      light: { bg: "#FCF5F7", surface: "#FFFDFE", hover: "#F5E7EC", pressed: "#ECD8E0", border: "#E9D4DC", borderStrong: "#D1B0BC", text: "#2C1820", muted: "#755562", accent: "#A84E68", accentHover: "#8F3F56", accentText: "#FFFDFE", grad: ["#C96A85", "#A84E68", "#692B3D"] },
+      dark:  { bg: "#1C1317", surface: "#281C22", hover: "#34242C", pressed: "#412D37", border: "#402C35", borderStrong: "#5B404C", text: "#F8EDF1", muted: "#B495A2", accent: "#E593AA", accentHover: "#EEA9BD", accentText: "#2A1219", grad: ["#C96A85", "#A84E68", "#692B3D"] }
+    }
+  ];
+
+  const AI_RECIPES = {
+    forest: { label: "AI · 深夜森林护眼", mode: "dark", preset: "matcha", glass: "frosted", frost: "balanced", radius: 8, font: "serif", motion: "minimal", prompt: "深夜森林护眼绿，柔和衬线阅读，极简微光" },
+    eink:   { label: "AI · 墨水屏阅读", mode: "light", preset: "obsidian", glass: "solid", frost: "dense", radius: 4, font: "serif", motion: "off", prompt: "电子墨水屏质感，纯色实底，硬朗小圆角，关闭动效" },
+    cyber:  { label: "AI · 赛博薄荷玻璃", mode: "dark", preset: "nord", glass: "clear", frost: "clear", radius: 12, font: "mono", motion: "silk", prompt: "赛博薄荷高透液态玻璃，等宽字体，大圆角丝光" },
+    kyoto:  { label: "AI · 京都落日暖陶", mode: "light", preset: "kaki", glass: "frosted", frost: "balanced", radius: 12, font: "serif", motion: "silk", prompt: "京都落日暖陶柿红，温润毛玻璃，书卷衬线" }
+  };
+
+  const state = {
+    mode: "light",
+    preset: "kaki",
+    customAccent: null,
+    glass: "frosted",
+    frost: "balanced",
+    opacity: 100,
+    font: "sans",
+    fontSize: 16,
+    radius: 8,
+    density: "standard",
+    width: 440,
+    motion: "silk",
+    tray: "template",
+    island: "auto",
+    aiPrompt: "",
+    prevState: null
+  };
+
+  function hexToRgb(hex) {
+    const h = hex.replace("#", "");
+    return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+  }
+  function mix(hexA, hexB, t) {
+    const a = hexToRgb(hexA), b = hexToRgb(hexB);
+    const r = Math.round(a[0]*(1-t)+b[0]*t), g = Math.round(a[1]*(1-t)+b[1]*t), bl = Math.round(a[2]*(1-t)+b[2]*t);
+    return "#" + [r,g,bl].map(v => v.toString(16).padStart(2,"0")).join("");
+  }
+
+  function activeTokens() {
+    const dark = state.mode === "dark";
+    if (state.customAccent) {
+      const a = state.customAccent;
+      return dark ? {
+        bg: mix("#121214", a, 0.08), surface: mix("#1C1C20", a, 0.11), hover: mix("#26262C", a, 0.14), pressed: mix("#303038", a, 0.16),
+        border: mix("#32323A", a, 0.16), borderStrong: mix("#484854", a, 0.22),
+        text: "#F5F2EE", muted: "#A6A09A", accent: mix(a, "#FFFFFF", 0.26), accentHover: mix(a, "#FFFFFF", 0.36), accentText: "#141212",
+        grad: [mix(a, "#FFFFFF", 0.14), a, mix(a, "#000000", 0.42)]
+      } : {
+        bg: mix("#FAF9F7", a, 0.05), surface: "#FFFFFF", hover: mix("#F2F0EC", a, 0.08), pressed: mix("#E8E4DE", a, 0.12),
+        border: mix("#E4E0D8", a, 0.14), borderStrong: mix("#CCC6BC", a, 0.22),
+        text: "#1E1A18", muted: "#68605A", accent: a, accentHover: mix(a, "#000000", 0.14), accentText: "#FFFFFF",
+        grad: [mix(a, "#FFFFFF", 0.14), a, mix(a, "#000000", 0.42)]
+      };
+    }
+    const p = PRESETS.find(x => x.id === state.preset) || PRESETS[0];
+    return dark ? p.dark : p.light;
+  }
+
+  function renderPresets() {
+    const grid = document.getElementById("preset-grid");
+    grid.innerHTML = "";
+    for (const p of PRESETS) {
+      const btn = document.createElement("button");
+      btn.className = "preset-card" + (!state.customAccent && state.preset === p.id ? " active" : "");
+      btn.innerHTML = `
+        <div class="swatch-pill">
+          <div style="background:${p.light.bg}"></div>
+          <div style="background:${p.dark.bg}"></div>
+          <div class="swatch-dot" style="background:${p.light.accent}"></div>
+        </div>
+        <div class="preset-meta">
+          <span class="preset-name">${p.name}</span>
+          <span class="preset-sub">${p.sub}</span>
+        </div>`;
+      btn.onclick = () => {
+        state.preset = p.id;
+        state.customAccent = null;
+        document.getElementById("accent-picker").value = p.light.accent;
+        document.getElementById("accent-hex").value = p.light.accent;
+        applyAll();
+      };
+      grid.appendChild(btn);
+    }
+  }
+
+  function applyAll() {
+    const root = document.documentElement.style;
+    const t = activeTokens();
+    const [ar, ag, ab] = hexToRgb(t.accent);
+
+    root.setProperty("--bg", t.bg);
+    root.setProperty("--surface", t.surface);
+    root.setProperty("--surface-hover", t.hover);
+    root.setProperty("--surface-pressed", t.pressed);
+    root.setProperty("--border", t.border);
+    root.setProperty("--border-strong", t.borderStrong);
+    root.setProperty("--text", t.text);
+    root.setProperty("--text-muted", t.muted);
+    root.setProperty("--accent", t.accent);
+    root.setProperty("--accent-hover", t.accentHover);
+    root.setProperty("--accent-text", t.accentText);
+    root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.15)`);
+    root.setProperty("--grad-1", t.grad[0]);
+    root.setProperty("--grad-2", t.grad[1]);
+    root.setProperty("--grad-3", t.grad[2]);
+
+    // Glass material & frosting
+    if (state.glass === "solid") {
+      root.setProperty("--glass-blur", "0px");
+      root.setProperty("--glass-sat", "100%");
+      root.setProperty("--panel-bg-alpha", "1");
+      root.setProperty("--glass-rim", t.border);
+    } else if (state.glass === "clear") {
+      root.setProperty("--glass-blur", "12px");
+      root.setProperty("--glass-sat", "190%");
+      root.setProperty("--panel-bg-alpha", state.mode === "dark" ? "0.34" : "0.38");
+      root.setProperty("--glass-rim", state.mode === "dark" ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.86)");
+    } else {
+      root.setProperty("--glass-blur", "28px");
+      root.setProperty("--glass-sat", "165%");
+      root.setProperty("--panel-bg-alpha", state.mode === "dark" ? "0.62" : "0.68");
+      root.setProperty("--glass-rim", state.mode === "dark" ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.68)");
+    }
+
+    const frostMap = { clear: [0.34, 0.48], balanced: [0.58, 0.72], dense: [0.84, 0.90] };
+    const [ca, cba] = state.glass === "solid" ? [1, 1] : frostMap[state.frost];
+    root.setProperty("--card-alpha", String(ca));
+    root.setProperty("--card-border-alpha", String(cba));
+    root.setProperty("--win-opacity", String(state.opacity / 100));
+
+    // Geometry & Typography
+    root.setProperty("--radius", state.radius + "px");
+    root.setProperty("--card-radius", (state.radius + 3) + "px");
+    const densMap = { compact: 0.78, standard: 1, roomy: 1.24 };
+    root.setProperty("--space-scale", String(densMap[state.density]));
+    root.setProperty("--panel-w", state.width + "px");
+    root.setProperty("--result-size", state.fontSize + "px");
+
+    const fontMap = {
+      sans: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif',
+      serif: '"New York", "Songti SC", "Georgia", "Hiragino Mincho ProN", serif',
+      mono: '"SF Mono", "JetBrains Mono", Menlo, "PingFang SC", monospace'
+    };
+    root.setProperty("--font-family", fontMap[state.font]);
+
+    // Motion & Tray & Island
+    const lp = document.getElementById("live-panel");
+    lp.classList.toggle("motion-minimal", state.motion === "minimal");
+    lp.classList.toggle("motion-off", state.motion === "off");
+
+    const isl = document.getElementById("dynamic-island");
+    isl.classList.toggle("motion-minimal", state.motion === "minimal");
+    isl.classList.toggle("motion-off", state.motion === "off");
+    isl.classList.toggle("hidden", state.island === "off");
+
+    const trayWrap = document.getElementById("tray-icon");
+    const trayPath = document.getElementById("tray-path");
+    if (state.tray === "color") {
+      trayWrap.classList.add("colored");
+      trayPath.setAttribute("stroke", "#FFFFFF");
+    } else {
+      trayWrap.classList.remove("colored");
+      trayPath.setAttribute("stroke", "currentColor");
+    }
+
+    // Active badge & spec summary
+    const pObj = PRESETS.find(x => x.id === state.preset);
+    const themeLabel = state.customAccent ? `自定义 ${state.customAccent}` : (pObj ? pObj.name : state.preset);
+    const modeLabel = state.mode === "dark" ? "深色" : state.mode === "light" ? "浅色" : "跟随系统";
+    document.getElementById("active-theme-badge").textContent = `${themeLabel} · ${modeLabel}`;
+    document.getElementById("live-spec-pill").textContent = `${state.glass} · ${state.radius}px · ${state.density} · ${state.font}`;
+
+    // Sync segmented UI
+    syncSeg("seg-mode", "mode", state.mode);
+    syncSeg("seg-glass", "glass", state.glass);
+    syncSeg("seg-frost", "frost", state.frost);
+    syncSeg("seg-font", "font", state.font);
+    syncSeg("seg-fontsize", "size", String(state.fontSize));
+    syncSeg("seg-radius", "radius", String(state.radius));
+    syncSeg("seg-density", "density", state.density);
+    syncSeg("seg-width", "width", String(state.width));
+    syncSeg("seg-motion", "motion", state.motion);
+    syncSeg("seg-tray", "tray", state.tray);
+    syncSeg("seg-island", "island", state.island);
+
+    renderPresets();
+    renderCLIMCP();
+  }
+
+  function syncSeg(id, attr, val) {
+    document.querySelectorAll(`#${id} button`).forEach(b => {
+      b.classList.toggle("active", b.dataset[attr] === val);
+    });
+  }
+
+  function renderCLIMCP() {
+    const parts = ["myaoi cli theme set", `--mode ${state.mode}`];
+    if (state.customAccent) parts.push(`--accent "${state.customAccent}"`);
+    else parts.push(`--preset ${state.preset}`);
+    parts.push(`--glass ${state.glass}`, `--frost ${state.frost}`);
+    if (state.opacity < 100) parts.push(`--opacity ${(state.opacity / 100).toFixed(2)}`);
+    parts.push(`--radius ${state.radius}`, `--density ${state.density}`, `--font ${state.font}`, `--font-size ${state.fontSize}`);
+    parts.push(`--panel-width ${state.width === 440 ? "standard" : state.width === 510 ? "wide" : "reading"}`, `--motion ${state.motion}`, `--tray ${state.tray}`);
+    document.getElementById("cli-out").textContent = state.aiPrompt
+      ? `myaoi cli theme draft --apply "${state.aiPrompt}"\n# 生效等价参数：\n${parts.join(" ")}`
+      : parts.join(" ");
+
+    const payload = {
+      mode: state.mode,
+      ...(state.customAccent ? { accent: state.customAccent } : { preset: state.preset }),
+      glass: state.glass,
+      frost: state.frost,
+      opacity: Number((state.opacity / 100).toFixed(2)),
+      radius: state.radius,
+      density: state.density,
+      font: state.font,
+      font_size: state.fontSize,
+      motion: state.motion,
+      tray_style: state.tray
+    };
+    if (state.aiPrompt) payload.prompt = state.aiPrompt;
+    document.getElementById("mcp-out").textContent = JSON.stringify(payload, null, 2);
+  }
+
+  // Event bindings
+  document.querySelectorAll(".mb-btn[data-wall]").forEach(btn => {
+    btn.onclick = () => {
+      document.body.className = btn.dataset.wall;
+      document.querySelectorAll(".mb-btn[data-wall]").forEach(b => b.classList.toggle("active", b === btn));
+    };
+  });
+
+  function switchSubtab(tab) {
+    document.querySelectorAll(".subtab").forEach(b => b.classList.toggle("active", b.dataset.subtab === tab));
+    ["theme", "typo", "lang"].forEach(id => {
+      document.getElementById("pane-" + id).classList.toggle("hidden-pane", id !== tab);
+    });
+  }
+  document.querySelectorAll(".subtab").forEach(btn => {
+    btn.onclick = () => switchSubtab(btn.dataset.subtab);
+  });
+
+  function bindSeg(id, attr, fn) {
+    document.querySelectorAll(`#${id} button`).forEach(btn => {
+      btn.onclick = () => { state.aiPrompt = ""; fn(btn.dataset[attr]); applyAll(); };
+    });
+  }
+  bindSeg("seg-mode", "mode", v => state.mode = v);
+  bindSeg("seg-glass", "glass", v => state.glass = v);
+  bindSeg("seg-frost", "frost", v => state.frost = v);
+  bindSeg("seg-font", "font", v => state.font = v);
+  bindSeg("seg-fontsize", "size", v => state.fontSize = Number(v));
+  bindSeg("seg-radius", "radius", v => state.radius = Number(v));
+  bindSeg("seg-density", "density", v => state.density = v);
+  bindSeg("seg-width", "width", v => state.width = Number(v));
+  bindSeg("seg-motion", "motion", v => state.motion = v);
+  bindSeg("seg-tray", "tray", v => state.tray = v);
+  bindSeg("seg-island", "island", v => state.island = v);
+
+  document.getElementById("opacity-slider").oninput = (e) => {
+    state.opacity = Number(e.target.value);
+    document.getElementById("opacity-val").textContent = state.opacity + "%";
+    applyAll();
+  };
+
+  document.getElementById("accent-picker").oninput = (e) => {
+    state.customAccent = e.target.value.toUpperCase();
+    document.getElementById("accent-hex").value = state.customAccent;
+    applyAll();
+  };
+  document.getElementById("accent-hex").onchange = (e) => {
+    const v = e.target.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      state.customAccent = v.toUpperCase();
+      document.getElementById("accent-picker").value = state.customAccent;
+      applyAll();
+    }
+  };
+  document.getElementById("btn-save-custom").onclick = () => {
+    document.getElementById("custom-saved-note").textContent = "✓ 已保存到「我的主题」";
+  };
+
+  function runAIRecipe(key, customText) {
+    state.prevState = { ...state };
+    const r = AI_RECIPES[key] || AI_RECIPES.forest;
+    state.mode = r.mode;
+    state.preset = r.preset;
+    state.customAccent = null;
+    state.glass = r.glass;
+    state.frost = r.frost;
+    state.radius = r.radius;
+    state.font = r.font;
+    state.motion = r.motion;
+    state.aiPrompt = customText || r.prompt;
+    document.getElementById("ai-prompt").value = state.aiPrompt;
+    document.getElementById("ai-status-msg").textContent = `✓ 已按描述生成「${r.label}」（WCAG AA 对比度校验通过）`;
+    document.getElementById("ai-status-row").classList.remove("hidden-pane");
+    applyAll();
+  }
+  document.querySelectorAll(".ai-chip").forEach(btn => {
+    btn.onclick = () => runAIRecipe(btn.dataset.ai);
+  });
+  document.getElementById("btn-ai-gen").onclick = () => {
+    const txt = document.getElementById("ai-prompt").value.trim();
+    if (/墨|纸|白|简/i.test(txt)) runAIRecipe("eink", txt);
+    else if (/赛博|薄荷|极客|霓虹/i.test(txt)) runAIRecipe("cyber", txt);
+    else if (/落日|京都|暖|柿/i.test(txt)) runAIRecipe("kyoto", txt);
+    else runAIRecipe("forest", txt || AI_RECIPES.forest.prompt);
+  };
+  document.getElementById("btn-ai-revert").onclick = () => {
+    if (state.prevState) {
+      Object.assign(state, state.prevState);
+      state.prevState = null;
+      document.getElementById("ai-status-row").classList.add("hidden-pane");
+      applyAll();
+    }
+  };
+  document.getElementById("btn-ai-save").onclick = () => {
+    document.getElementById("ai-status-msg").textContent = "✓ 已保存至预置画廊，CLI / MCP 可直接调用";
+  };
+
+  // Expose helper for CDP screenshot automation
+  window.__setProtoState = (patch, subtab, wall) => {
+    if (wall) {
+      document.body.className = wall;
+      document.querySelectorAll(".mb-btn[data-wall]").forEach(b => b.classList.toggle("active", b.dataset.wall === wall));
+    }
+    if (patch && patch.aiKey) {
+      runAIRecipe(patch.aiKey);
+    } else if (patch) {
+      Object.assign(state, patch);
+      applyAll();
+    }
+    if (subtab) switchSubtab(subtab);
+  };
+
+  applyAll();
+</script>
+</body>
+</html>

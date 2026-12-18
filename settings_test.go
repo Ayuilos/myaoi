@@ -928,6 +928,10 @@ func TestSettingsLocaleSwitchAndAIGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if err := tt.Click(locales.AppearanceSubTabLang()); err != nil {
+		t.Fatalf("switch to Interface Language sub-tab: %v", err)
+	}
+	tt.Frame()
 	if !tt.HasText("界面语言") || !tt.HasText("用 AI 生成新界面语言") {
 		t.Fatalf("appearance tab missing language sections: %q", tt.Texts())
 	}
@@ -1847,6 +1851,7 @@ func TestSettingsDynamicIslandAppearanceTab(t *testing.T) {
 	a := h.a
 	st := a.settings
 	st.open(a, tabAppearance, "")
+	st.appearanceSubTab.Set(1)
 	tt.Frame()
 
 	if err := a.kernel.SetDynamicIsland(core.DynamicIslandModeFloating, true); err != nil {
@@ -1876,10 +1881,106 @@ func TestSettingsDynamicIslandAppearanceTab(t *testing.T) {
 	if !st.diEnabled.Peek() {
 		t.Fatal("diEnabled should flip back to true when mode is auto")
 	}
+	// Exercise all 3 Appearance sub-tabs and verify zero untracked reads or static effects.
+	for _, sub := range []int{0, 1, 2} {
+		st.appearanceSubTab.Set(sub)
+		tt.Frame()
+	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("appearance tab untracked signal reads: %v", u)
 	}
 	if se := tt.StaticEffects(); len(se) > 0 {
 		t.Errorf("appearance tab static effects: %v", se)
+	}
+}
+
+func TestSettingsAppearanceStudioThemesGlassAndAI(t *testing.T) {
+	cfg := testConfig()
+	h, tt := settingsHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+	st.open(a, tabAppearance, "")
+	tt.Frame()
+
+	// Default landing sub-tab is 0 (Theme & Glass).
+	if got := st.appearanceSubTab.Peek(); got != 0 {
+		t.Fatalf("default appearanceSubTab = %d, want 0", got)
+	}
+
+	// Click Cerulean preset card.
+	if err := tt.Click(locales.AppearancePresetCeruleanName()); err != nil {
+		t.Fatalf("click Cerulean preset: %v", err)
+	}
+	tt.Frame()
+	if got := a.config().ThemePreset; got != core.ThemePresetCerulean {
+		t.Fatalf("ThemePreset = %q, want cerulean", got)
+	}
+
+	// Apply custom accent hex and save as custom theme.
+	st.customAccentHex.Set("#2B8A6E")
+	if err := tt.Click(locales.AppearanceApplyAccentBtn()); err != nil {
+		t.Fatalf("click apply accent: %v", err)
+	}
+	tt.Frame()
+	if got := a.config().ThemePreset; got != core.ThemePresetCustom {
+		t.Fatalf("ThemePreset after custom accent = %q, want custom", got)
+	}
+	if got := a.config().CustomAccent; got != "#2B8A6E" {
+		t.Fatalf("CustomAccent = %q, want #2B8A6E", got)
+	}
+	st.customThemeName.Set("Forest Studio")
+	if err := tt.Click(locales.AppearanceSaveThemeBtn()); err != nil {
+		t.Fatalf("click save theme: %v", err)
+	}
+	tt.Frame()
+	if len(a.config().CustomThemes) != 1 || a.config().CustomThemes[0].Name != "Forest Studio" {
+		t.Fatalf("expected saved custom theme, got %+v", a.config().CustomThemes)
+	}
+	savedID := a.config().CustomThemes[0].ID
+
+	// AI Theme Composer: draft -> auto-preview -> revert -> re-draft -> save.
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta(`{"name":"深夜松烟","sub":"护眼","accent":"#3B7A57","mode":"dark","glassMaterial":"clear","glassFrost":"dense","cornerRadius":12,"fontFamily":"serif","motionStyle":"minimal"}`)
+		return nil
+	}
+	st.aiThemePrompt.Set("深夜松烟护眼")
+	a.startDraftTheme(st)
+	h.settle(func() bool { tt.Frame(); return !st.aiThemeBusy.Peek() })
+	tt.Frame()
+	if a.config().Theme != 1 || a.config().GlassMaterial != core.GlassMaterialClear || a.config().CornerRadius != 12 || a.config().FontFamily != core.FontFamilySerif || a.config().MotionStyle != core.MotionStyleMinimal {
+		t.Fatalf("AI theme preview did not apply expected config: %+v", a.config())
+	}
+
+	// Revert restores pre-AI snapshot (savedID).
+	a.revertAIThemeDraft(st)
+	tt.Frame()
+	if a.config().ThemePreset != savedID {
+		t.Fatalf("after revert ThemePreset = %q, want %q", a.config().ThemePreset, savedID)
+	}
+
+	// Switch to Sub-tab 1 (Typography & Motion) and mutate controls.
+	st.appearanceSubTab.Set(1)
+	tt.Frame()
+	st.radiusIdx.Set(0)
+	st.densityIdx.Set(2)
+	st.panelWidthIdx.Set(2)
+	st.motionIdx.Set(2)
+	tt.Frame()
+	if a.config().CornerRadius != 4 || a.config().UIDensity != core.UIDensityRoomy || a.config().PanelWidthMode != core.PanelWidthWide || a.config().MotionStyle != core.MotionStyleOff {
+		t.Fatalf("typography/motion watchers did not persist: r=%d d=%s w=%s m=%s",
+			a.config().CornerRadius, a.config().UIDensity, a.config().PanelWidthMode, a.config().MotionStyle)
+	}
+
+	// Verify colored tray icon renderer produces a valid PNG for non-Kaki themes.
+	pngBytes := renderColoredTrayPNG(trayTemplatePNG, core.BuiltinThemes()[1].Light.Grad)
+	if len(pngBytes) < 100 {
+		t.Fatalf("renderColoredTrayPNG returned unexpectedly short PNG: %d bytes", len(pngBytes))
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("appearance studio untracked signal reads: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("appearance studio static effects: %v", se)
 	}
 }

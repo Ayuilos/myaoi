@@ -122,6 +122,27 @@ type DraftFlowReq struct {
 	Source  core.SourceContext `json:"source,omitempty"`
 }
 
+type ThemeMutateReq struct {
+	Update        *core.AppearanceUpdate `json:"update,omitempty"`
+	SaveTheme     *core.CustomTheme      `json:"saveTheme,omitempty"`
+	ActivateSaved bool                   `json:"activateSaved,omitempty"`
+	DeleteThemeID string                 `json:"deleteThemeID,omitempty"`
+}
+
+type DraftThemeReq struct {
+	Prompt string             `json:"prompt"`
+	Apply  bool               `json:"apply,omitempty"`
+	SaveAs string             `json:"saveAs,omitempty"`
+	Source core.SourceContext `json:"source,omitempty"`
+}
+
+type DraftThemeResp struct {
+	Draft   core.ThemeDraft         `json:"draft"`
+	Applied bool                    `json:"applied,omitempty"`
+	SavedID string                  `json:"savedID,omitempty"`
+	State   core.ExternalThemeState `json:"state"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

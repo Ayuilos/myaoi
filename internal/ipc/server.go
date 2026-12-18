@@ -110,6 +110,9 @@ func (s *Server) Start() error {
 	mux.HandleFunc("GET /v1/history", s.handleHistory)
 	mux.HandleFunc("GET /v1/layout", s.handleGetLayout)
 	mux.HandleFunc("POST /v1/layout", s.handleUpdateLayout)
+	mux.HandleFunc("GET /v1/theme", s.handleGetTheme)
+	mux.HandleFunc("POST /v1/theme", s.handleUpdateTheme)
+	mux.HandleFunc("POST /v1/theme/draft", s.handleDraftTheme)
 	mux.HandleFunc("POST /v1/desktop/open", s.handleDesktopOpen)
 	mux.HandleFunc("POST /v1/desktop/capture", s.handleDesktopCapture)
 
@@ -768,6 +771,164 @@ func (s *Server) handleUpdateLayout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, layout)
+}
+
+func (s *Server) handleGetTheme(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusNotImplemented, errors.New("当前内核不支持主题配置查询"))
+		return
+	}
+	writeJSON(w, http.StatusOK, ext.ExternalGetTheme())
+}
+
+func (s *Server) handleUpdateTheme(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusForbidden, core.ErrExternalLayoutDisabled)
+		return
+	}
+	var req ThemeMutateReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var (
+		state core.ExternalThemeState
+		err   error
+	)
+	switch {
+	case strings.TrimSpace(req.DeleteThemeID) != "":
+		state, err = ext.ExternalDeleteCustomTheme(req.DeleteThemeID)
+	case req.SaveTheme != nil:
+		state, err = ext.ExternalSaveCustomTheme(*req.SaveTheme, req.ActivateSaved)
+		if err == nil && req.Update != nil {
+			state, err = ext.ExternalUpdateTheme(*req.Update)
+		}
+	case req.Update != nil:
+		state, err = ext.ExternalUpdateTheme(*req.Update)
+	default:
+		state = ext.ExternalGetTheme()
+	}
+	if err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, core.ErrExternalLayoutDisabled) {
+			code = http.StatusForbidden
+		}
+		writeErr(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+func (s *Server) handleDraftTheme(w http.ResponseWriter, r *http.Request) {
+	ext, ok := s.extWS()
+	if !ok {
+		writeErr(w, http.StatusForbidden, core.ErrExternalLayoutDisabled)
+		return
+	}
+	var req DraftThemeReq
+	if err := decodeBody(w, r, maxJSONBodyBytes, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap := s.ws.Snapshot()
+	if !snap.Config.ExternalAllowLayout {
+		writeErr(w, http.StatusForbidden, core.ErrExternalLayoutDisabled)
+		return
+	}
+	if err := checkProviderAllowed(snap.Config, "", snap.Config.TemplateProvider); err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	release, err := s.acquire(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	defer release()
+
+	req.Source.Origin = core.OriginExternal
+	if strings.TrimSpace(req.Source.AppName) == "" {
+		req.Source.AppName = "CLI / MCP"
+	}
+	draft, err := s.ws.DraftThemeWithSource(r.Context(), req.Prompt, req.Source)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+
+	resp := DraftThemeResp{
+		Draft: draft,
+		State: ext.ExternalGetTheme(),
+	}
+	saveName := strings.TrimSpace(req.SaveAs)
+	if saveName != "" || req.Apply {
+		themeToSave := draft.Theme
+		if saveName != "" {
+			themeToSave.Name = saveName
+		}
+		if saveName != "" {
+			state, serr := ext.ExternalSaveCustomTheme(themeToSave, req.Apply)
+			if serr != nil {
+				writeErr(w, http.StatusBadRequest, serr)
+				return
+			}
+			resp.State = state
+			if len(state.CustomThemes) > 0 {
+				resp.SavedID = state.CustomThemes[len(state.CustomThemes)-1].ID
+				for _, ct := range state.CustomThemes {
+					if ct.Name == themeToSave.Name {
+						resp.SavedID = ct.ID
+					}
+				}
+			}
+		}
+		if req.Apply {
+			upd := core.AppearanceUpdate{}
+			if saveName == "" {
+				accent := draft.Theme.Light.Accent
+				upd.CustomAccent = &accent
+			}
+			if draft.Mode != "" {
+				if idx, valid := core.ParseThemeMode(draft.Mode); valid {
+					upd.Theme = &idx
+				}
+			}
+			if draft.GlassMaterial != "" {
+				gm := draft.GlassMaterial
+				upd.GlassMaterial = &gm
+			}
+			if draft.GlassFrost != "" {
+				gf := draft.GlassFrost
+				upd.GlassFrost = &gf
+			}
+			if draft.CornerRadius > 0 {
+				cr := draft.CornerRadius
+				upd.CornerRadius = &cr
+			}
+			if draft.UIDensity != "" {
+				ud := draft.UIDensity
+				upd.UIDensity = &ud
+			}
+			if draft.FontFamily != "" {
+				ff := draft.FontFamily
+				upd.FontFamily = &ff
+			}
+			if draft.MotionStyle != "" {
+				ms := draft.MotionStyle
+				upd.MotionStyle = &ms
+			}
+			state, uerr := ext.ExternalUpdateTheme(upd)
+			if uerr != nil {
+				writeErr(w, http.StatusBadRequest, uerr)
+				return
+			}
+			resp.State = state
+			resp.Applied = true
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {

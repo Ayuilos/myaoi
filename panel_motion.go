@@ -2,8 +2,11 @@ package main
 
 import (
 	"math"
+	"sync"
+	"sync/atomic"
 	"time"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -16,30 +19,59 @@ const (
 	tailCursorPeriod    = 1150 * time.Millisecond
 )
 
-// Hoisted constant gradients avoid per-frame []ui.GradientStop allocations.
+// globalMotionStyle mirrors the active Config.MotionStyle for painters that
+// don't hold a direct panel pointer (e.g. Dynamic Island). Panel painters also
+// subscribe to p.motionStyle via ui.Effect so live changes repaint immediately.
+var globalMotionStyle atomic.Value
+
+func init() {
+	globalMotionStyle.Store(core.MotionStyleSilk)
+}
+
+func setGlobalMotionStyle(mode string) {
+	globalMotionStyle.Store(core.NormalizeMotionStyle(mode))
+}
+
+func currentMotionStyle() string {
+	if v, ok := globalMotionStyle.Load().(string); ok && v != "" {
+		return v
+	}
+	return core.MotionStyleSilk
+}
+
+type silkGradKey struct {
+	accent s.Color
+	dark   bool
+}
+
+type silkGradBundle struct {
+	track      ui.LinearGradient
+	bar        ui.LinearGradient
+	barStill   ui.LinearGradient
+	sweep      ui.LinearGradient
+	sweepGlass ui.LinearGradient
+}
+
 var (
-	silkTrackGradLight      = buildSilkTrackGradient(false)
-	silkTrackGradDark       = buildSilkTrackGradient(true)
-	silkBarGradLight        = ui.LinearGradient{Angle: 90, Stops: silkRailStops(false, 1)}
-	silkBarGradDark         = ui.LinearGradient{Angle: 90, Stops: silkRailStops(true, 1)}
-	silkBarGradLightStill   = ui.LinearGradient{Angle: 90, Stops: silkRailStops(false, 0.72)}
-	silkBarGradDarkStill    = ui.LinearGradient{Angle: 90, Stops: silkRailStops(true, 0.72)}
-	ttftSweepGradLight      = buildTTFTSweepGradient(kakiPersimmon.Alpha(0.18))
-	ttftSweepGradDark       = buildTTFTSweepGradient(kakiApricot.Alpha(0.20))
-	ttftSweepGradLightGlass = buildTTFTSweepGradient(kakiPersimmon.Alpha(0.26))
-	ttftSweepGradDarkGlass  = buildTTFTSweepGradient(kakiApricot.Alpha(0.26))
+	silkGradMu    sync.RWMutex
+	silkGradCache = map[silkGradKey]silkGradBundle{}
 )
 
-func buildSilkTrackGradient(dark bool) ui.LinearGradient {
-	trackCol, _, _ := silkRailColors(dark)
-	return ui.LinearGradient{
-		Angle: 90,
-		Stops: []ui.GradientStop{
-			{Color: trackCol.Alpha(0), At: 0},
-			{Color: trackCol, At: 0.20},
-			{Color: trackCol, At: 0.80},
-			{Color: trackCol.Alpha(0), At: 1},
-		},
+func silkRailColorsFor(accent s.Color, dark bool) (track, edge, peak s.Color) {
+	if dark {
+		return accent.Alpha(0.16), accent.Alpha(0.22), accent.Mix(s.RGB(255, 255, 255), 0.28).Alpha(0.96)
+	}
+	return accent.Alpha(0.14), accent.Alpha(0.18), accent.Alpha(0.92)
+}
+
+func silkRailStopsFor(accent s.Color, dark bool, alphaScale float32) []ui.GradientStop {
+	_, edge, peak := silkRailColorsFor(accent, dark)
+	return []ui.GradientStop{
+		{Color: edge.Alpha(0), At: 0},
+		{Color: scaleColorAlpha(edge, alphaScale), At: 0.22},
+		{Color: scaleColorAlpha(peak, alphaScale), At: 0.50},
+		{Color: scaleColorAlpha(edge, alphaScale), At: 0.78},
+		{Color: edge.Alpha(0), At: 1},
 	}
 }
 
@@ -52,6 +84,53 @@ func buildTTFTSweepGradient(peak s.Color) ui.LinearGradient {
 			{Color: peak.Alpha(0), At: 1},
 		},
 	}
+}
+
+func silkGradientsFor(accent s.Color, dark bool) silkGradBundle {
+	key := silkGradKey{accent: accent, dark: dark}
+	silkGradMu.RLock()
+	b, ok := silkGradCache[key]
+	silkGradMu.RUnlock()
+	if ok {
+		return b
+	}
+	trackCol, _, _ := silkRailColorsFor(accent, dark)
+	sweepAlpha := float32(0.18)
+	if dark {
+		sweepAlpha = 0.20
+	}
+	b = silkGradBundle{
+		track: ui.LinearGradient{
+			Angle: 90,
+			Stops: []ui.GradientStop{
+				{Color: trackCol.Alpha(0), At: 0},
+				{Color: trackCol, At: 0.20},
+				{Color: trackCol, At: 0.80},
+				{Color: trackCol.Alpha(0), At: 1},
+			},
+		},
+		bar:        ui.LinearGradient{Angle: 90, Stops: silkRailStopsFor(accent, dark, 1)},
+		barStill:   ui.LinearGradient{Angle: 90, Stops: silkRailStopsFor(accent, dark, 0.72)},
+		sweep:      buildTTFTSweepGradient(accent.Alpha(sweepAlpha)),
+		sweepGlass: buildTTFTSweepGradient(accent.Alpha(0.26)),
+	}
+	silkGradMu.Lock()
+	if len(silkGradCache) > 32 {
+		clear(silkGradCache)
+	}
+	silkGradCache[key] = b
+	silkGradMu.Unlock()
+	return b
+}
+
+// silkRailStops builds a strictly monotonic single-peak 5-stop bell gradient
+// peaking at 0.50 so the light bar never optically splits into two peaks.
+func silkRailStops(dark bool, alphaScale float32) []ui.GradientStop {
+	accent := kakiPersimmon
+	if dark {
+		accent = kakiApricot
+	}
+	return silkRailStopsFor(accent, dark, alphaScale)
 }
 
 // panelRailPlacement describes where the global top silk-light rail and the
@@ -115,101 +194,101 @@ func scaleColorAlpha(c s.Color, scale float32) s.Color {
 	return c.Alpha(min(max(scale, 0), 1))
 }
 
-func silkRailColors(dark bool) (track, edge, peak s.Color) {
-	if dark {
-		return kakiApricot.Alpha(0.16), kakiApricot.Alpha(0.22), s.Hex("#F8B882").Alpha(0.96)
-	}
-	return kakiPersimmon.Alpha(0.14), kakiPersimmon.Alpha(0.18), kakiPersimmon.Alpha(0.92)
-}
-
-// silkRailStops builds a strictly monotonic single-peak 5-stop bell gradient
-// peaking at 0.50 so the light bar never optically splits into two peaks.
-func silkRailStops(dark bool, alphaScale float32) []ui.GradientStop {
-	_, edge, peak := silkRailColors(dark)
-	return []ui.GradientStop{
-		{Color: edge.Alpha(0), At: 0},
-		{Color: scaleColorAlpha(edge, alphaScale), At: 0.22},
-		{Color: scaleColorAlpha(peak, alphaScale), At: 0.50},
-		{Color: scaleColorAlpha(edge, alphaScale), At: 0.78},
-		{Color: edge.Alpha(0), At: 1},
-	}
-}
-
-func paintSilkRail(pt *ui.Painter, trackRect ui.Rect, barWidthFrac float32, reverse bool, epoch time.Time) {
+func paintSilkRailWithStyle(pt *ui.Painter, trackRect ui.Rect, barWidthFrac float32, reverse bool, epoch time.Time, motionStyle string) {
 	if trackRect.W <= 4 || trackRect.H <= 0 {
 		return
 	}
-	dark := pt.Theme().Dark
+	mode := core.NormalizeMotionStyle(motionStyle)
+	if mode == core.MotionStyleOff {
+		return
+	}
+	th := pt.Theme()
+	grads := silkGradientsFor(th.Accent, th.Dark)
 	radius := trackRect.H / 2
 
-	trackGrad := silkTrackGradLight
-	if dark {
-		trackGrad = silkTrackGradDark
-	}
-	pt.FillGradient(trackRect, trackGrad, radius)
+	pt.FillGradient(trackRect, grads.track, radius)
 
 	barW := min(max(trackRect.W*barWidthFrac, 18), trackRect.W)
 	pt.Clip(trackRect, radius, func() {
-		if pt.ReduceMotion() {
-			barGrad := silkBarGradLightStill
-			if dark {
-				barGrad = silkBarGradDarkStill
-			}
+		if pt.ReduceMotion() || mode == core.MotionStyleMinimal {
 			barX := trackRect.X + (trackRect.W-barW)/2
-			pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, barGrad, radius)
+			pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, grads.barStill, radius)
 			return
-		}
-		barGrad := silkBarGradLight
-		if dark {
-			barGrad = silkBarGradDark
 		}
 		u := silkRailPhase(pt.Now().Sub(epoch), silkRailPeriod, reverse)
 		barX := trackRect.X - 0.06*trackRect.W + u*(trackRect.W-barW+0.12*trackRect.W)
-		pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, barGrad, radius)
+		pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, grads.bar, radius)
 		pt.AnimationFrameRate(60)
 	})
 }
 
-func attachSilkRailOver(el ui.Element, activeFn func() bool, rectFn func(ui.Rect) ui.Rect, barWidthFrac float32, reverse bool, epoch time.Time) {
+func paintSilkRail(pt *ui.Painter, trackRect ui.Rect, barWidthFrac float32, reverse bool, epoch time.Time) {
+	paintSilkRailWithStyle(pt, trackRect, barWidthFrac, reverse, epoch, currentMotionStyle())
+}
+
+func attachSilkRailOver(el ui.Element, activeFn func() bool, rectFn func(ui.Rect) ui.Rect, barWidthFrac float32, reverse bool, epoch time.Time, motionFn func() string) {
 	active := false
+	motion := core.MotionStyleSilk
 	ui.Effect(func() {
 		active = activeFn()
+		if motionFn != nil {
+			motion = motionFn()
+		}
 		el.Repaint()
 	})
 	el.DrawOver(func(pt *ui.Painter, r ui.Rect) {
 		if !active {
 			return
 		}
-		paintSilkRail(pt, rectFn(r), barWidthFrac, reverse, epoch)
+		paintSilkRailWithStyle(pt, rectFn(r), barWidthFrac, reverse, epoch, motion)
 	})
 }
 
 // chipSilkRailBox reserves a constant 2px underline slot directly beneath a
 // branch chip so running -> done transitions cause zero layout shift.
-func chipSilkRailBox(activeFn func() bool, epoch time.Time) {
+func chipSilkRailBox(activeFn func() bool, epoch time.Time, motionFn func() string) {
 	var boxEl ui.Element
 	ui.Box().Ref(&boxEl).Style(s.Height(2), s.Margin(0, 8, 0, 8), s.NoShrink(true))
 	active := false
+	motion := core.MotionStyleSilk
 	ui.Effect(func() {
 		active = activeFn()
+		if motionFn != nil {
+			motion = motionFn()
+		}
 		boxEl.Repaint()
 	})
 	boxEl.Draw(func(pt *ui.Painter, r ui.Rect) {
 		if !active {
 			return
 		}
-		paintSilkRail(pt, r, 0.46, true, epoch)
+		paintSilkRailWithStyle(pt, r, 0.46, true, epoch, motion)
 	})
 }
 
 // liveDotView paints a 6px accent core with a calm expanding 1.9s ripple ring
-// while mounted (and freezes to a soft static halo under ReduceMotion).
-func liveDotView(epoch time.Time) {
-	ui.Box().Style(s.Width(12), s.Height(12), s.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
+// while mounted (and freezes to a soft static halo under ReduceMotion/minimal/off).
+func liveDotView(epoch time.Time, motionFn func() string) {
+	var boxEl ui.Element
+	ui.Box().Ref(&boxEl).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+	motion := core.MotionStyleSilk
+	if motionFn != nil {
+		ui.Effect(func() {
+			motion = motionFn()
+			boxEl.Repaint()
+		})
+	}
+	boxEl.Draw(func(pt *ui.Painter, r ui.Rect) {
 		cx := r.X + r.W/2
 		cy := r.Y + r.H/2
 		accent := pt.Theme().Accent
-		if pt.ReduceMotion() {
+		mode := core.NormalizeMotionStyle(motion)
+		if mode == core.MotionStyleOff {
+			const coreD float32 = 6
+			pt.Fill(ui.Rect{X: cx - coreD/2, Y: cy - coreD/2, W: coreD, H: coreD}, accent, coreD/2)
+			return
+		}
+		if pt.ReduceMotion() || mode == core.MotionStyleMinimal {
 			const haloD float32 = 9
 			pt.Fill(ui.Rect{X: cx - haloD/2, Y: cy - haloD/2, W: haloD, H: haloD}, accent.Alpha(0.24), haloD/2)
 			const coreD float32 = 6
@@ -237,7 +316,7 @@ func liveDotView(epoch time.Time) {
 // shimmerStatusView renders the status text node (preserving accessibility and
 // exact layout metrics) and paints a smooth per-rune highlight sweep over it
 // while busy and motion is allowed.
-func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time) {
+func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time, motionFn func() string) {
 	c := ui.Current()
 	ts := c.TextSystem()
 	statusShimmerAttr := s.Of(s.FontSize(11), s.FontWeight(s.Medium), s.SingleLine(true))
@@ -245,7 +324,11 @@ func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time
 	ui.Text(textFn).Ref(&statusEl).Style(s.Dynamic(func() s.Attr {
 		busy := busyFn()
 		rm := c.Preferences().ReduceMotion
-		if busy && !rm {
+		mode := core.MotionStyleSilk
+		if motionFn != nil {
+			mode = core.NormalizeMotionStyle(motionFn())
+		}
+		if busy && !rm && mode == core.MotionStyleSilk {
 			return s.Of(hint, s.FontWeight(s.Medium), s.TextColor(s.Transparent), s.Grow(1), s.SingleLine(true))
 		}
 		if busy {
@@ -256,9 +339,13 @@ func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time
 
 	active := false
 	label := ""
+	motion := core.MotionStyleSilk
 	ui.Effect(func() {
 		active = busyFn()
 		label = textFn()
+		if motionFn != nil {
+			motion = core.NormalizeMotionStyle(motionFn())
+		}
 		statusEl.Repaint()
 	})
 
@@ -268,7 +355,7 @@ func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time
 	cachedFont := ""
 	var cachedGen uint64
 	statusEl.DrawOver(func(pt *ui.Painter, r ui.Rect) {
-		if !active || label == "" || pt.ReduceMotion() || r.W <= 0 {
+		if !active || label == "" || pt.ReduceMotion() || motion != core.MotionStyleSilk || r.W <= 0 {
 			return
 		}
 		font := pt.Theme().Font
@@ -302,11 +389,11 @@ func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time
 		t := float32(rem / float64(statusShimmerPeriod))
 		pos := -0.35 + 1.70*t
 
-		base := s.Hex("#7E665E")
-		hi := s.Hex("#C85C3C")
-		if pt.Theme().Dark {
-			base = s.Hex("#9E887D")
-			hi = s.Hex("#FFD4B0")
+		th := pt.Theme()
+		base := th.TextMuted
+		hi := th.Accent
+		if th.Dark {
+			hi = th.Accent.Mix(s.RGB(255, 255, 255), 0.35)
 		}
 		pt.Clip(r, 0, func() {
 			pt.TextColored(lay, r.X, r.Y, base, func(idx int) (s.Color, bool) {
@@ -326,16 +413,22 @@ func shimmerStatusView(textFn func() string, busyFn func() bool, epoch time.Time
 
 // ttftSkeletonView paints a compact 2-line (28 DIP tall, matching
 // panelResultMinContentH) shimmer placeholder while waiting for TTFT.
-func ttftSkeletonView(epoch time.Time, glassFn func() bool) {
+func ttftSkeletonView(epoch time.Time, glassFn func() bool, motionFn func() string) {
 	ui.Column().Style(s.Width(s.Fill), s.Padding(1, 0), s.Gap(6)).Children(func() {
 		for _, frac := range []float32{0.74, 0.46} {
 			widthFrac := frac
 			var boxEl ui.Element
 			ui.Box().Ref(&boxEl).Style(s.Width(s.Fill), s.Height(10))
 			glass := false
-			if glassFn != nil {
+			motion := core.MotionStyleSilk
+			if glassFn != nil || motionFn != nil {
 				ui.Effect(func() {
-					glass = glassFn()
+					if glassFn != nil {
+						glass = glassFn()
+					}
+					if motionFn != nil {
+						motion = core.NormalizeMotionStyle(motionFn())
+					}
 					boxEl.Repaint()
 				})
 			}
@@ -356,19 +449,13 @@ func ttftSkeletonView(epoch time.Time, glassFn func() bool) {
 					baseAlpha = 0.16
 				}
 				pt.Fill(bar, th.TextMuted.Alpha(baseAlpha), radius)
-				if pt.ReduceMotion() {
+				if pt.ReduceMotion() || motion != core.MotionStyleSilk {
 					return
 				}
-				var sweepGrad ui.LinearGradient
-				switch {
-				case dark && glass:
-					sweepGrad = ttftSweepGradDarkGlass
-				case dark:
-					sweepGrad = ttftSweepGradDark
-				case glass:
-					sweepGrad = ttftSweepGradLightGlass
-				default:
-					sweepGrad = ttftSweepGradLight
+				grads := silkGradientsFor(th.Accent, dark)
+				sweepGrad := grads.sweep
+				if glass {
+					sweepGrad = grads.sweepGlass
 				}
 				rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(ttftSkeletonPeriod))
 				if rem < 0 {
@@ -432,8 +519,9 @@ func streamingResultText(textFn func() string, fs float32, streaming bool, epoch
 		if ch <= 0 {
 			return
 		}
+		mode := currentMotionStyle()
 		alpha := float32(0.65)
-		if !pt.ReduceMotion() {
+		if !pt.ReduceMotion() && mode == core.MotionStyleSilk {
 			rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(tailCursorPeriod))
 			if rem < 0 {
 				rem += float64(tailCursorPeriod)

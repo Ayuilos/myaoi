@@ -110,51 +110,138 @@ var (
 )
 
 // panelGlassRootStyle returns the root background/rim attribute for the panel
-// window based on native vibrancy, accessibility Reduce Transparency, and
-// macOS 26 Liquid Glass availability.
+// window based on native vibrancy, accessibility Reduce Transparency,
+// macOS 26 Liquid Glass availability, and card frosting density.
 func panelGlassRootStyle(vibrant, reduceTransparency, nativeGlass bool) s.Attr {
-	return panelGlassRootStyleForOS(runtime.GOOS, vibrant, reduceTransparency, nativeGlass)
+	return panelGlassRootStyleWithFrost(runtime.GOOS, vibrant, reduceTransparency, nativeGlass, core.GlassFrostBalanced)
+}
+
+func panelGlassAlphasForOS(goos, frost string) (surface, border float32) {
+	return panelGlassAlphasForMaterial(goos, core.GlassMaterialFrosted, frost)
+}
+
+func panelGlassAlphasForMaterial(goos, material, frost string) (surface, border float32) {
+	if goos != "windows" && core.NormalizeGlassMaterial(material) == core.GlassMaterialClear {
+		switch core.NormalizeGlassFrost(frost) {
+		case core.GlassFrostClear:
+			return 0.54, 0.66
+		case core.GlassFrostDense:
+			return 0.78, 0.86
+		default:
+			return 0.66, 0.76
+		}
+	}
+	switch core.NormalizeGlassFrost(frost) {
+	case core.GlassFrostClear:
+		if goos == "windows" {
+			return 0.24, 0.46
+		}
+		return 0.30, 0.52
+	case core.GlassFrostDense:
+		if goos == "windows" {
+			return 0.62, 0.78
+		}
+		return 0.72, 0.84
+	default:
+		if goos == "windows" {
+			return 0.38, 0.58
+		}
+		return 0.48, 0.68
+	}
+}
+
+func clearGlassRootVeilAlphas(frost string) (light, dark float32) {
+	switch core.NormalizeGlassFrost(frost) {
+	case core.GlassFrostClear:
+		return 0.50, 0.56
+	case core.GlassFrostDense:
+		return 0.72, 0.76
+	default:
+		return 0.60, 0.66
+	}
+}
+
+func panelCardRadius(r int) float32 {
+	switch core.NormalizeCornerRadius(r) {
+	case 4:
+		return 6
+	case 12:
+		return 14
+	default:
+		return 10
+	}
 }
 
 func panelGlassSurfaceAlphaForOS(goos string) float32 {
-	if goos == "windows" {
-		return 0.38
-	}
-	return 0.48
+	surf, _ := panelGlassAlphasForOS(goos, core.GlassFrostBalanced)
+	return surf
 }
 
 func panelGlassBorderAlphaForOS(goos string) float32 {
-	if goos == "windows" {
-		return 0.58
-	}
-	return 0.68
+	_, brd := panelGlassAlphasForOS(goos, core.GlassFrostBalanced)
+	return brd
 }
 
 func panelGlassRootStyleForOS(goos string, vibrant, reduceTransparency, nativeGlass bool) s.Attr {
+	return panelGlassRootStyleWithFrost(goos, vibrant, reduceTransparency, nativeGlass, core.GlassFrostBalanced)
+}
+
+func panelGlassRootStyleWithFrost(goos string, vibrant, reduceTransparency, nativeGlass bool, frost string) s.Attr {
+	return panelGlassRootStyleForMaterial(goos, vibrant, reduceTransparency, nativeGlass, core.GlassMaterialFrosted, frost)
+}
+
+func panelGlassRootStyleForMaterial(goos string, vibrant, reduceTransparency, nativeGlass bool, material, frost string) s.Attr {
 	if !vibrant || reduceTransparency {
 		return s.Attr{}
 	}
+	isClear := core.NormalizeGlassMaterial(material) == core.GlassMaterialClear
 	if nativeGlass {
-		// macOS 26 NSGlassEffectView draws frosted Liquid Glass with
-		// panelVibrancyTint and a native specular rim; leave the root clear so
+		if isClear {
+			// macOS 26 NSGlassEffectViewStyleClear omits Apple's internal frosted
+			// scattering layer, so over extreme black/white pages bare dark/light
+			// ink would lose legibility. Add a calibrated Porter-Duff contrast
+			// veil (no opaque border) so text stays WCAG AA/AAA legible while
+			// preserving Liquid Glass refraction and the native specular rim.
+			la, da := clearGlassRootVeilAlphas(frost)
+			return s.Of(
+				s.Background(s.LightDark(s.Palette.Background.Alpha(la), s.Palette.Background.Alpha(da))),
+				s.Radius(16),
+			)
+		}
+		// macOS 26 NSGlassEffectViewStyleRegular draws frosted Liquid Glass with
+		// panelVibrancyTintFor and a native specular rim; leave the root clear so
 		// no flat wash dulls the refraction or highlights.
 		return s.Background(s.Transparent)
 	}
+	frostScale := float32(1.0)
+	switch core.NormalizeGlassFrost(frost) {
+	case core.GlassFrostClear:
+		frostScale = 0.65
+	case core.GlassFrostDense:
+		frostScale = 1.45
+	}
 	if goos == "windows" {
-		// Windows 11 Desktop Acrylic (DWMSBT_TRANSIENTWINDOW) already draws its
-		// native border and 8 DIP corners, but raw dark Acrylic sits brighter
-		// and more transparent than Myaoi's warm Kaki dark palette; add a
-		// calibrated wash (14% light / 26% dark) to restore depth while keeping
-		// the blurred backdrop clearly visible.
 		return s.Of(
-			s.Background(s.LightDark(s.Palette.Background.Alpha(0.14), s.Palette.Background.Alpha(0.26))),
+			s.Background(s.LightDark(s.Palette.Background.Alpha(min(0.14*frostScale, 0.65)), s.Palette.Background.Alpha(min(0.26*frostScale, 0.72)))),
 			s.Radius(8),
 		)
 	}
-	// Pre-macOS 26 NSVisualEffectView: apply a light warm Kaki wash + hairline
+	if isClear {
+		// Pre-macOS 26 maps VibrancyGlassClear to dark NSVisualEffectMaterialHUDWindow;
+		// apply a stronger light-mode wash so dark ink remains crisp.
+		la := min(max(0.68*frostScale, 0.54), 0.84)
+		da := min(max(0.52*frostScale, 0.42), 0.78)
+		return s.Of(
+			s.Background(s.LightDark(s.Palette.Background.Alpha(la), s.Palette.Background.Alpha(da))),
+			s.Radius(16),
+			s.BorderWidth(1),
+			s.BorderColor(s.LightDark(s.RGBA(255, 255, 255, 0.55), s.RGBA(255, 240, 228, 0.14))),
+		)
+	}
+	// Pre-macOS 26 NSVisualEffectView: apply a light wash + hairline
 	// glass rim so the blurred backdrop reads clearly.
 	return s.Of(
-		s.Background(s.LightDark(s.Palette.Background.Alpha(0.24), s.Palette.Background.Alpha(0.32))),
+		s.Background(s.LightDark(s.Palette.Background.Alpha(min(0.24*frostScale, 0.70)), s.Palette.Background.Alpha(min(0.32*frostScale, 0.76)))),
 		s.Radius(16),
 		s.BorderWidth(1),
 		s.BorderColor(s.LightDark(s.RGBA(255, 255, 255, 0.55), s.RGBA(255, 240, 228, 0.14))),
@@ -270,6 +357,7 @@ type output struct {
 	label         string
 	text          string
 	flowID        string
+	stopped       bool
 	maskedCount   int
 	maskedItems   []core.PrivacyMaskItem
 	maskedInput   string
@@ -358,6 +446,7 @@ type panel struct {
 	busy     *ui.Signal[bool]
 	runKey   *ui.Signal[string]
 	hereBusy *ui.Memo[bool]
+	hereStopped *ui.Memo[bool]
 	// fromSelection says the input is the selection of another app, which
 	// the result can replace.
 	fromSelection *ui.Signal[bool]
@@ -378,6 +467,10 @@ type panel struct {
 	inspectStep       *ui.Signal[string]
 	providerLabel     *ui.Signal[string]
 	fontSize          *ui.Signal[int]
+	glassMaterial     *ui.Signal[string]
+	glassFrost        *ui.Signal[string]
+	cornerRadius      *ui.Signal[int]
+	motionStyle       *ui.Signal[string]
 	ocrKeys           *ui.Signal[string]
 	ocrShortcutFlowID *ui.Signal[string]
 
@@ -458,6 +551,10 @@ func newPanel(cfg config) *panel {
 		inspectStep:       ui.NewSignal(""),
 		providerLabel:     ui.NewSignal(""),
 		fontSize:          ui.NewSignal(cfg.FontSize),
+		glassMaterial:     ui.NewSignal(core.NormalizeGlassMaterial(cfg.GlassMaterial)),
+		glassFrost:        ui.NewSignal(core.NormalizeGlassFrost(cfg.GlassFrost)),
+		cornerRadius:      ui.NewSignal(core.NormalizeCornerRadius(cfg.CornerRadius)),
+		motionStyle:       ui.NewSignal(core.NormalizeMotionStyle(cfg.MotionStyle)),
 		ocrKeys:           ui.NewSignal(keysText(cfg.OCRShortcut)),
 		ocrShortcutFlowID: ui.NewSignal(cfg.OCRShortcutFlowID),
 		historyOpen:       ui.NewSignal(false),
@@ -494,6 +591,12 @@ func (p *panel) sync(a *app, snap core.Snapshot) {
 	p.targetLangs.Set(cfg.AllTargetLanguages())
 	p.target.Set(cfg.TargetLang)
 	p.fontSize.Set(cfg.FontSize)
+	p.glassMaterial.Set(core.NormalizeGlassMaterial(cfg.GlassMaterial))
+	p.glassFrost.Set(core.NormalizeGlassFrost(cfg.GlassFrost))
+	p.cornerRadius.Set(core.NormalizeCornerRadius(cfg.CornerRadius))
+	motion := core.NormalizeMotionStyle(cfg.MotionStyle)
+	p.motionStyle.Set(motion)
+	setGlobalMotionStyle(motion)
 	p.ocrKeys.Set(keysText(cfg.OCRShortcut))
 	p.ocrShortcutFlowID.Set(cfg.OCRShortcutFlowID)
 	ocrID := cfg.OCRFlowID
@@ -1383,13 +1486,13 @@ func (a *app) panelView() {
 		}
 		return ""
 	}
-	applyTheme(a.config().Theme)
+	applyConfigTheme(a.config())
 	vibrant := c.Vibrancy()
 	p.glassActive = func() bool {
 		return vibrant.Get() && !c.Preferences().ReduceTransparency
 	}
 	c.Root().Style(s.Dynamic(func() s.Attr {
-		return panelGlassRootStyle(vibrant.Get(), c.Preferences().ReduceTransparency, c.NativeGlassSupported())
+		return panelGlassRootStyleForMaterial(runtime.GOOS, vibrant.Get(), c.Preferences().ReduceTransparency, c.NativeGlassSupported(), p.glassMaterial.Get(), p.glassFrost.Get())
 	}))
 	p.result = ui.NewMemo(func() string {
 		o := p.outputs.Get()[p.key()]
@@ -1403,6 +1506,9 @@ func (a *app) panelView() {
 	})
 	p.hereBusy = ui.NewMemo(func() bool {
 		return p.busy.Get() && p.runKey.Get() == p.key()
+	})
+	p.hereStopped = ui.NewMemo(func() bool {
+		return !p.hereBusy.Get() && p.outputs.Get()[p.key()].stopped
 	})
 	p.resultLabel = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].label })
 	p.maskedCount = ui.NewMemo(func() int { return p.outputs.Get()[p.key()].maskedCount })
@@ -1495,6 +1601,15 @@ func (a *app) panelView() {
 		p.syncHeight()
 	})
 	ui.Shortcut(0, ui.KeyEscape, a.escape)
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		if p.historyOpen.Peek() || p.listShownPeek() || p.busy.Peek() {
+			return
+		}
+		if strings.TrimSpace(p.input.Peek()) == "" && len(p.lastImage) == 0 {
+			return
+		}
+		a.regenerate()
+	})
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings(tabGeneral, "") })
 	ui.Shortcut(ui.Cmd, ui.KeyY, a.toggleQuickHistory)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyY, func() {
@@ -1605,7 +1720,7 @@ func (a *app) panelView() {
 				return computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Footer
 			}, func(r ui.Rect) ui.Rect {
 				return ui.Rect{X: r.X + 14, Y: r.Y, W: max(r.W-28, 0), H: max(r.H, 1.5)}
-			}, 0.32, true, p.motionEpoch)
+			}, 0.32, true, p.motionEpoch, p.motionStyle.Get)
 			dividerSize := dividerEl.Size()
 			ui.Effect(func() {
 				m.dividerH = dividerSize.Get().Height
@@ -1619,7 +1734,7 @@ func (a *app) panelView() {
 		return computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get()).Top
 	}, func(r ui.Rect) ui.Rect {
 		return ui.Rect{X: r.X + 16, Y: r.Y, W: max(r.W-32, 0), H: 2}
-	}, 0.34, false, p.motionEpoch)
+	}, 0.34, false, p.motionEpoch, p.motionStyle.Get)
 }
 
 func scrollOverflowStrength(x, maxX float32) (left, right float32) {
@@ -1665,10 +1780,12 @@ func compactTargetLangLabel(lang string) string {
 func targetLangPicker(p *panel) {
 	sel := ui.SelectBase(p.target)
 	sel.Trigger.Label(locales.PanelTargetLang).Value(p.target).Tooltip(p.target).Style(s.Dynamic(func() s.Attr {
+		r := float32(core.NormalizeCornerRadius(p.cornerRadius.Get()))
 		if p.glassActive != nil && p.glassActive() {
-			return langTriggerGlass
+			sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+			return s.Of(langTrigger, s.Radius(r), s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
 		}
-		return langTrigger
+		return s.Of(langTrigger, s.Radius(r))
 	})).Children(func() {
 		ui.Text(func() string {
 			return compactTargetLangLabel(p.target.Get())
@@ -1772,7 +1889,7 @@ func (a *app) headerView() {
 	var headerEl, slotWrapEl, slotStripEl ui.Element
 	var curX, curMaxX, leftFade, rightFade float32
 	ui.Row().Ref(&headerEl).Style(header).Children(func() {
-		ui.Image(mascot()).Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Margin(0, 4, 0, 0))
+		ui.Icon(iconBrandMark).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent), s.NoShrink(true), s.Margin(0, 4, 0, 0))
 		// Horizontally scrollable functional slot strip so 1..9 slots never
 		// push right-hand controls (target language & Settings) off-screen.
 		ui.Row().Ref(&slotWrapEl).Style(s.Grow(1), s.Width(0), s.Align(s.Center)).DrawOver(func(pt *ui.Painter, r ui.Rect) {
@@ -2139,10 +2256,12 @@ func (a *app) workView() {
 			// The input, a card above the result once there is one.
 			ui.Show(func() bool { return working() && !p.sourceOpen.Get() }, func() {
 				ui.Column().Style(s.Dynamic(func() s.Attr {
+					r := panelCardRadius(p.cornerRadius.Get())
 					if p.glassActive != nil && p.glassActive() {
-						return sourceCardGlass
+						sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+						return s.Of(sourceCard, s.Radius(r), s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
 					}
-					return sourceCard
+					return s.Of(sourceCard, s.Radius(r))
 				})).Children(func() {
 					ui.Row().Style(cardHead).Children(func() {
 						ui.Text(a.sourceTitle).Style(cardTitle)
@@ -2289,14 +2408,14 @@ func (a *app) resultView() {
 	var resultTopEl ui.Element
 	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
 		ui.Row().Style(resultHead).Children(func() {
-			ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch) })
+			ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch, p.motionStyle.Get) })
 			ui.Text(p.resultLabel).Style(resultLabel)
 			shimmerStatusView(func() string {
 				if p.busy.Get() && !p.hereBusy.Get() {
 					return ""
 				}
 				return p.status.Get()
-			}, p.hereBusy.Get, p.motionEpoch)
+			}, p.hereBusy.Get, p.motionEpoch, p.motionStyle.Get)
 			ui.Show(func() bool {
 				return !p.hereBusy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
 			}, func() {
@@ -2357,6 +2476,11 @@ func (a *app) resultView() {
 			})
 			ui.Show(p.hereBusy, func() {
 				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
+			})
+			ui.Show(p.hereStopped, func() {
+				ui.Button(func() string {
+					return locales.PanelStoppedActionHint(ui.ShortcutText(ui.Cmd, ui.KeyR))
+				}).Style(linkButton, s.NoShrink(true)).OnClick(a.regenerate)
 			})
 		})
 		ui.Show(func() bool {
@@ -2525,10 +2649,12 @@ func (a *app) stepProgressView() {
 		return ok
 	}, func() {
 		ui.Column().Style(s.Dynamic(func() s.Attr {
+			r := panelCardRadius(p.cornerRadius.Get())
 			if p.glassActive != nil && p.glassActive() {
-				return inspectCardGlass
+				sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+				return s.Of(inspectCard, s.Radius(r), s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
 			}
-			return inspectCard
+			return s.Of(inspectCard, s.Radius(r))
 		})).Children(func() {
 			ui.Row().Style(cardHead).Children(func() {
 				ui.Text(func() string {
@@ -2581,6 +2707,7 @@ type resultBodyKind uint8
 const (
 	resultBodyEllipsis resultBodyKind = iota
 	resultBodyTTFT
+	resultBodyStopped
 	resultBodyText
 	resultBodyMaskedInput
 	resultBodyPrivacyRestored
@@ -2610,6 +2737,9 @@ func (a *app) singleResultView() {
 					if busy {
 						return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 					}
+					if p.hereStopped.Get() {
+						return resultBodyKey{kind: resultBodyStopped, fontSize: fsIdx}
+					}
 					return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 				}
 				if !busy && len(p.maskedItems.Get()) > 0 {
@@ -2624,7 +2754,11 @@ func (a *app) singleResultView() {
 						renderRedactedRichText(strings.TrimSpace(p.maskedInput.Get()), fs)
 					})
 				case resultBodyTTFT:
-					ttftSkeletonView(p.motionEpoch, p.glassActive)
+					ttftSkeletonView(p.motionEpoch, p.glassActive, p.motionStyle.Get)
+				case resultBodyStopped:
+					ui.Text(func() string {
+						return locales.PanelStoppedEmptyBody(ui.ShortcutText(ui.Cmd, ui.KeyR))
+					}).Style(s.FontSize(fs), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 				case resultBodyPrivacyRestored:
 					ui.Dynamic(func() {
 						renderRestoredPrivacyText(p.result.Get(), p.maskedItems.Get(), fs)
@@ -2682,7 +2816,7 @@ func (a *app) parallelResultView() {
 						pl := computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
 						b, _, ok := p.branchAt(stepID)
 						return pl.TabChips && ok && b.status == "running"
-					}, p.motionEpoch)
+					}, p.motionEpoch, p.motionStyle.Get)
 				})
 			})
 		})
@@ -2739,23 +2873,23 @@ func (a *app) parallelSplitView() {
 				_, i, ok := p.branchAt(stepID)
 				active := ok && i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0))
 				glass := p.glassActive != nil && p.glassActive()
-				if active {
-					if glass {
-						return branchCardOnGlass
-					}
-					return branchCardOn
-				}
+				r := panelCardRadius(p.cornerRadius.Get())
+				base := s.Of(branchCard, s.Radius(r))
 				if glass {
-					return branchCardGlass
+					sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+					base = s.Of(base, s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
 				}
-				return branchCard
+				if active {
+					return s.Of(base, s.BorderColor(s.Palette.Accent), s.BorderWidth(2))
+				}
+				return base
 			})).Children(func() {
 				ui.Row().Ref(&headEl).Style(branchHead).Children(func() {
 					ui.Show(func() bool {
 						busy := p.hereBusy.Get()
 						b, _, ok := p.branchAt(stepID)
 						return busy && ok && b.status == "running"
-					}, func() { liveDotView(p.motionEpoch) })
+					}, func() { liveDotView(p.motionEpoch, p.motionStyle.Get) })
 					ui.Button(func() string {
 						b, i, ok := p.branchAt(stepID)
 						if !ok {
@@ -2831,6 +2965,9 @@ func (a *app) parallelSplitView() {
 							if branchRunning {
 								return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 							}
+							if p.hereStopped.Get() {
+								return resultBodyKey{kind: resultBodyStopped, fontSize: fsIdx}
+							}
 							return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 						}, func(k resultBodyKey) {
 							fs := resultFontSizes[k.fontSize]
@@ -2846,7 +2983,11 @@ func (a *app) parallelSplitView() {
 							case resultBodySkipped:
 								ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
 							case resultBodyTTFT:
-								ttftSkeletonView(p.motionEpoch, p.glassActive)
+								ttftSkeletonView(p.motionEpoch, p.glassActive, p.motionStyle.Get)
+							case resultBodyStopped:
+								ui.Text(func() string {
+									return locales.PanelStoppedEmptyBody(ui.ShortcutText(ui.Cmd, ui.KeyR))
+								}).Style(s.FontSize(fs), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 							default:
 								ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
 							}
@@ -2860,7 +3001,7 @@ func (a *app) parallelSplitView() {
 				return pl.SplitCards && ok && b.status == "running"
 			}, func(r ui.Rect) ui.Rect {
 				return ui.Rect{X: r.X + 12, Y: r.Y + r.H - 4, W: max(r.W-24, 0), H: 2}
-			}, 0.42, true, p.motionEpoch)
+			}, 0.42, true, p.motionEpoch, p.motionStyle.Get)
 			if p.measure != nil {
 				headSize := headEl.Size()
 				innerSize := innerEl.Size()
@@ -2924,6 +3065,9 @@ func (a *app) parallelTabsView() {
 				if branchRunning {
 					return resultBodyKey{kind: resultBodyTTFT, fontSize: fsIdx}
 				}
+				if p.hereStopped.Get() {
+					return resultBodyKey{kind: resultBodyStopped, fontSize: fsIdx}
+				}
 				return resultBodyKey{kind: resultBodyEllipsis, fontSize: fsIdx}
 			}, func(k resultBodyKey) {
 				fs := resultFontSizes[k.fontSize]
@@ -2939,7 +3083,11 @@ func (a *app) parallelTabsView() {
 				case resultBodySkipped:
 					ui.Text(locales.PanelStepSkippedShort()).Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
 				case resultBodyTTFT:
-					ttftSkeletonView(p.motionEpoch, p.glassActive)
+					ttftSkeletonView(p.motionEpoch, p.glassActive, p.motionStyle.Get)
+				case resultBodyStopped:
+					ui.Text(func() string {
+						return locales.PanelStoppedEmptyBody(ui.ShortcutText(ui.Cmd, ui.KeyR))
+					}).Style(s.FontSize(fs), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 				default:
 					ui.Text("…").Selectable().Style(s.FontSize(fs), s.LineHeight(1.5))
 				}
@@ -3111,6 +3259,8 @@ func (a *app) footerView() {
 					)
 				case p.busy.Get():
 					return locales.PanelFooterBusy(p.providerLabel.Get())
+				case p.hereStopped.Get():
+					return locales.PanelFooterStopped(p.providerLabel.Get(), ui.ShortcutText(ui.Cmd, ui.KeyR))
 				case len(p.branchIDs.Get()) > 1:
 					return locales.PanelFooterBranches(p.providerLabel.Get())
 				case p.result.Get() != "":
@@ -3157,9 +3307,6 @@ func (a *app) footerView() {
 			replaceLabel := func() string {
 				return locales.PanelReplaceShortcut(ui.ShortcutText(ui.Cmd, ui.KeyEnter))
 			}
-			regenLabel := func() string {
-				return locales.PanelRegenerateShortcut(ui.ShortcutText(ui.Cmd, ui.KeyR))
-			}
 			ui.Button("").Label(copyLabel).Style(s.Dynamic(func() s.Attr {
 				if p.copied.Get() {
 					return s.Of(copiedStyle, s.Gap(5))
@@ -3188,9 +3335,22 @@ func (a *app) footerView() {
 					ui.Text(replaceLabel).Style(s.NoWrap(true), s.MaxLines(1))
 				}).OnClick(a.replaceSource)
 			})
+		})
+		ui.Show(func() bool {
+			return !p.listShown() && !p.hereBusy.Get() && (p.result.Get() != "" || p.hereStopped.Get() || p.err.Get() != "")
+		}, func() {
+			regenLabel := func() string {
+				if (p.hereStopped.Get() || (p.err.Get() != "" && p.result.Get() == "")) && !cmdHeld(c) {
+					return locales.PanelRerunEnterShortcut()
+				}
+				return locales.PanelRegenerateShortcut(ui.ShortcutText(ui.Cmd, ui.KeyR))
+			}
 			ui.Button("").Label(regenLabel).Style(s.Dynamic(func() s.Attr {
 				if cmdHeld(c) {
 					return s.Of(kbdBtnLit, s.Gap(5))
+				}
+				if (p.hereStopped.Get() || p.err.Get() != "") && p.result.Get() == "" {
+					return s.Of(s.FontSize(12), s.Gap(5), s.BorderColor(s.Palette.Accent.Alpha(0.65)), s.TextColor(s.Palette.Accent))
 				}
 				return s.Of(s.FontSize(12), s.Gap(5))
 			})).Children(func() {
@@ -3771,12 +3931,20 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 			switch {
 			case errors.Is(err, context.Canceled):
 				clearRunningStatuses("")
+				p.updateOutput(activeKey, func(o output) output {
+					o.stopped = true
+					return o
+				})
 				p.status.Set(locales.PanelStatusStopped())
 				if a.island != nil {
 					a.island.onRunStopped(gen)
 				}
 			case err != nil:
 				clearRunningStatuses("error")
+				p.updateOutput(activeKey, func(o output) output {
+					o.stopped = false
+					return o
+				})
 				p.status.Set("")
 				var uiErr string
 				if errors.Is(err, core.ErrEmptyOCR) {
@@ -3805,6 +3973,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				}
 				p.sessionFor(sl).lastOutputText = finalOut
 				p.updateOutput(activeKey, func(o output) output {
+					o.stopped = false
 					o.text = res.FinalText
 					if len(res.Steps) > 0 {
 						o.steps = stepViewsFromResults(res.Steps)
@@ -4275,7 +4444,8 @@ func (a *app) quickHistoryView() {
 						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.Dynamic(func() s.Attr {
 							bg := s.Palette.Surface
 							if p.glassActive != nil && p.glassActive() {
-								bg = s.Palette.Surface.Alpha(panelGlassSurfaceAlphaForOS(runtime.GOOS))
+								sa, _ := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+								bg = s.Palette.Surface.Alpha(sa)
 							}
 							return s.Of(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
 						}))

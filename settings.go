@@ -166,6 +166,31 @@ type settingsState struct {
 	privAllowSynced          string
 	syncingPrivacy           bool
 	ocrEngine, theme, fontSz *ui.Signal[int]
+	appearanceSubTab         *ui.Signal[int]
+	themePreset              *ui.Signal[string]
+	customThemes             *ui.Signal[[]core.CustomTheme]
+	customAccentHex          *ui.Signal[string]
+	customThemeName          *ui.Signal[string]
+	themeNotice              *ui.Signal[string]
+	themeNoticeErr           *ui.Signal[bool]
+	aiThemePrompt            *ui.Signal[string]
+	aiThemeBusy              *ui.Signal[bool]
+	aiThemeStatus            *ui.Signal[string]
+	aiThemeStatusErr         *ui.Signal[bool]
+	aiThemeDraft             *ui.Signal[*core.ThemeDraft]
+	aiThemeRevertSnap        *core.Config
+	aiThemeCancel            context.CancelFunc
+	glassMatIdx              *ui.Signal[int]
+	glassFrostIdx            *ui.Signal[int]
+	winOpacity               *ui.Signal[float64]
+	fontFamIdx               *ui.Signal[int]
+	customFontFam            *ui.Signal[string]
+	radiusIdx                *ui.Signal[int]
+	densityIdx               *ui.Signal[int]
+	panelWidthIdx            *ui.Signal[int]
+	motionIdx                *ui.Signal[int]
+	trayStyleIdx             *ui.Signal[int]
+	syncingAppearance        bool
 	diMode                   *ui.Signal[int]
 	diAlwaysShow             *ui.Signal[bool]
 	diEnabled                *ui.Signal[bool]
@@ -351,6 +376,38 @@ func newSettingsState(a *app) *settingsState {
 		privAllowSynced:  strings.Join(cfg.PrivacyMaskSettings().Allow, ", "),
 		ocrEngine:        ui.NewSignal(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI]),
 		theme:            ui.NewSignal(cfg.Theme), fontSz: ui.NewSignal(cfg.FontSize),
+		appearanceSubTab: ui.NewSignal(map[bool]int{true: 2, false: 0}[job.Busy]),
+		themePreset:      ui.NewSignal(cfg.ThemePreset),
+		customThemes:     ui.NewSignalFunc(append([]core.CustomTheme(nil), cfg.CustomThemes...), slices.Equal),
+		customAccentHex:  ui.NewSignal(func() string {
+			if cfg.CustomAccent != "" {
+				return cfg.CustomAccent
+			}
+			return core.ResolveActiveTheme(cfg).Light.Accent
+		}()),
+		customThemeName:  ui.NewSignal(""),
+		themeNotice:      ui.NewSignal(""),
+		themeNoticeErr:   ui.NewSignal(false),
+		aiThemePrompt:    ui.NewSignal(""),
+		aiThemeBusy:      ui.NewSignal(false),
+		aiThemeStatus:    ui.NewSignal(""),
+		aiThemeStatusErr: ui.NewSignal(false),
+		aiThemeDraft:     ui.NewSignal[*core.ThemeDraft](nil),
+		glassMatIdx:      ui.NewSignal(glassMaterialIndex(runtime.GOOS, cfg.GlassMaterial)),
+		glassFrostIdx:    ui.NewSignal(glassFrostIndex(cfg.GlassFrost)),
+		winOpacity:       ui.NewSignal(core.NormalizeWindowOpacity(cfg.WindowOpacity)),
+		fontFamIdx:       ui.NewSignal(fontFamilyIndex(cfg.FontFamily)),
+		customFontFam:    ui.NewSignal(func() string {
+			if fontFamilyIndex(cfg.FontFamily) == 3 {
+				return cfg.FontFamily
+			}
+			return ""
+		}()),
+		radiusIdx:        ui.NewSignal(cornerRadiusIndex(cfg.CornerRadius)),
+		densityIdx:       ui.NewSignal(uiDensityIndex(cfg.UIDensity)),
+		panelWidthIdx:    ui.NewSignal(panelWidthIndex(cfg.PanelWidthMode)),
+		motionIdx:        ui.NewSignal(motionStyleIndex(cfg.MotionStyle)),
+		trayStyleIdx:     ui.NewSignal(trayStyleIndex(cfg.TrayIconStyle)),
 		diMode:           ui.NewSignal(dynamicIslandModeIndex(cfg.DynamicIslandMode)),
 		diAlwaysShow:     ui.NewSignal(cfg.DynamicIslandAlwaysShow),
 		diEnabled:        ui.NewSignal(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff),
@@ -513,6 +570,9 @@ func (a *app) showSettingsWith(tab int, id string) {
 		if st.tryCancel != nil {
 			st.tryCancel()
 		}
+		if st.aiThemeCancel != nil {
+			st.aiThemeCancel()
+		}
 		a.settingsWin, a.settings = nil, nil
 		if a.panelBeforeSettings {
 			a.panelBeforeSettings = false
@@ -530,7 +590,7 @@ func (a *app) settingsView() {
 	c := ui.Current()
 	st.post = c.Post
 	st.openURL = c.OpenURL
-	applyTheme(a.config().Theme)
+	applyConfigTheme(a.config())
 	if runtime.GOOS == "darwin" {
 		refresh := func() {
 			st.axGranted.Set(a.desk.trusted())
@@ -672,6 +732,9 @@ func (a *app) settingsView() {
 				}).Style(sideBgTaskCard).OnClick(func() {
 					if tab, _, _, _ := st.otherTabActiveTask(); tab >= 0 {
 						st.tab.Set(tab)
+						if tab == tabAppearance && st.appearanceSubTab != nil {
+							st.appearanceSubTab.Set(2)
+						}
 					}
 				}).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(5)).Children(func() {
@@ -1879,320 +1942,6 @@ func (a *app) saveExternalPermissions(st *settingsState) {
 	_ = a.kernel.SetExternalPermissions(want)
 }
 
-func (a *app) appearanceTab(st *settingsState) {
-	c := ui.Current()
-	packTags := ui.NewMemoFunc(func() []string {
-		pks := st.userLocalePacks.Get()
-		out := make([]string, len(pks))
-		for i, pk := range pks {
-			out[i] = pk.Tag
-		}
-		return out
-	}, slices.Equal)
-
-	ui.Text(locales.AppearanceTitle).Style(pageTitle)
-
-	// Interface Language section
-	ui.Text(locales.AppearanceLangSection).Style(sectionTitle)
-	ui.Column().Style(group).Children(func() {
-		settingRowView(locales.AppearanceLangFollowSystem, locales.AppearanceLangFollowSystemNote, func() {
-			ui.Show(func() bool { return st.uiChosenLocale.Get() == "" }, func() {
-				ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
-			}, func() {
-				ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " system" }).Style(smallButton).OnClick(func() {
-					a.applyLocale(st, "")
-				})
-			})
-		})
-		for _, tag := range []string{"zh-Hans", "zh-Hant", "en"} {
-			tag := tag
-			autonym := i18n.Autonym(tag)
-			if autonym == "" {
-				autonym = tag
-			}
-			ui.Divider()
-			ui.Row().Style(settingRow).Children(func() {
-				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Grow(1)).Children(func() {
-					ui.Text(autonym)
-					ui.Text(tag).Style(badge)
-					ui.Text(locales.AppearanceLangBuiltin).Style(badge)
-				})
-				ui.Show(func() bool { return st.uiChosenLocale.Get() == tag }, func() {
-					ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
-				}, func() {
-					ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " " + tag }).Style(smallButton).OnClick(func() {
-						a.applyLocale(st, tag)
-					})
-				})
-			})
-		}
-		ui.For(packTags, func(tag string) string { return tag }, func(tag string) {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-				ui.Divider()
-				ui.Row().Style(settingRow).Children(func() {
-					ui.Column().Style(rowLabel).Children(func() {
-						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-							ui.Text(func() string {
-								if pk, ok := st.packByTag(tag); ok {
-									return pk.Name
-								}
-								return tag
-							})
-							ui.Text(tag).Style(badge)
-							ui.Text(locales.AppearanceLangAIBadge).Style(badge)
-							ui.Show(func() bool {
-								pk, ok := st.packByTag(tag)
-								return ok && pk.NeedsRestart
-							}, func() {
-								ui.Text(locales.AppearanceLangRestartBadge).Style(badgeWarning)
-							})
-						})
-						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-							ui.Text(func() string {
-								if pk, ok := st.packByTag(tag); ok {
-									return locales.AppearanceLangCoverage(pk.Translated, pk.Total)
-								}
-								return ""
-							}).Style(caption)
-							ui.Show(func() bool {
-								pk, ok := st.packByTag(tag)
-								return ok && pk.Missing > 0
-							}, func() {
-								ui.Text(func() string {
-									if pk, ok := st.packByTag(tag); ok {
-										return locales.AppearanceLangMissing(pk.Missing)
-									}
-									return ""
-								}).Style(badgeWarning)
-							})
-						})
-					})
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Show(func() bool {
-							pk, ok := st.packByTag(tag)
-							return ok && pk.Loaded
-						}, func() {
-							ui.Show(func() bool { return st.uiChosenLocale.Get() == tag }, func() {
-								ui.Text(locales.AppearanceLangActive).Style(badgeAccent)
-							}, func() {
-								ui.Button(locales.AppearanceLangUse).Label(func() string { return locales.AppearanceLangUse() + " " + tag }).Style(smallButton).OnClick(func() {
-									a.applyLocale(st, tag)
-								})
-							})
-						})
-						ui.Show(func() bool {
-							pk, ok := st.packByTag(tag)
-							return ok && pk.NeedsRestart
-						}, func() {
-							ui.Button(locales.AppearanceRestartNowBtn).Label(func() string { return locales.AppearanceRestartNowBtn() + " " + tag }).Style(primaryBtnStyle).OnClick(func() {
-								if a.relaunch != nil {
-									a.relaunch()
-								}
-							})
-						})
-						ui.Show(func() bool {
-							pk, ok := st.packByTag(tag)
-							return ok && pk.Missing > 0
-						}, func() {
-							ui.Button(locales.AppearanceLangFillMissing).Label(func() string { return locales.AppearanceLangFillMissing() + " " + tag }).Style(smallButton).Disabled(st.aiLocaleBusy).OnClick(func() {
-								a.startGenerateLocalePack(st, tag, true)
-							})
-						})
-						ui.Button(locales.AppearanceLangRegenerate).Label(func() string { return locales.AppearanceLangRegenerate() + " " + tag }).Style(smallButton).Disabled(st.aiLocaleBusy).OnClick(func() {
-							a.startGenerateLocalePack(st, tag, false)
-						})
-						ui.Button(locales.AppearanceLangDelete).Label(func() string { return locales.AppearanceLangDelete() + " " + tag }).Style(dangerBtnText).Disabled(st.aiLocaleBusy).OnClick(func() {
-							a.deleteLocalePack(st, tag)
-						})
-					})
-				})
-			})
-		})
-	})
-
-	// Actionable restart banner whenever any updated language pack requires relaunch.
-	ui.Show(func() bool {
-		if st.restartBannerDismissed.Get() {
-			return false
-		}
-		for _, pk := range st.userLocalePacks.Get() {
-			if pk.NeedsRestart {
-				return true
-			}
-		}
-		return false
-	}, func() {
-		ui.Row().Style(cautionGroup, s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Text(func() string { return locales.AppearanceRestartBannerPrompt(appName()) }).Style(caption, s.TextColor(s.Palette.Text), s.Grow(1))
-			ui.Button(locales.AppearanceRestartLaterBtn).Style(smallButton).OnClick(func() {
-				st.restartBannerDismissed.Set(true)
-			})
-			ui.PrimaryButton(locales.AppearanceRestartNowBtn).Style(smallButton).OnClick(func() {
-				if a.relaunch != nil {
-					a.relaunch()
-				}
-			})
-		})
-	})
-
-	// AI Interface Language Generator section
-	ui.Text(locales.AppearanceAIGenSection).Style(sectionTitle)
-	ui.Column().Style(group).Children(func() {
-		ui.Text(locales.AppearanceAIGenNote).Style(caption)
-		ui.Row().Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
-			for _, pr := range localePresets {
-				pr := pr
-				ui.Button(pr.Label).Style(chip).Disabled(st.aiLocaleBusy).OnClick(func() {
-					st.aiLocaleInput.Set(pr.Tag)
-				})
-			}
-		})
-		ui.Row().Style(settingRow).Children(func() {
-			ui.TextInput(st.aiLocaleInput).Placeholder(locales.AppearanceAIGenPlaceholder).
-				OnSubmit(func() { a.startGenerateLocaleFromInput(st) }).
-				Label(locales.AppearanceAIGenInputLabel).Disabled(st.aiLocaleBusy).Style(s.Grow(1))
-			ui.Show(st.aiLocaleBusy, func() {
-				ui.Button(locales.AppearanceAIGenCancel).Style(smallButton).OnClick(func() {
-					a.cancelLocaleJob()
-				})
-			}, func() {
-				ui.PrimaryButton(locales.AppearanceAIGenStart).Style(smallButton).OnClick(func() {
-					a.startGenerateLocaleFromInput(st)
-				})
-			})
-		})
-		ui.Show(st.aiLocaleBusy, func() {
-			ui.Row().Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(5), s.Radius(999), s.Background(s.Palette.Border), s.Gap(0)).Children(func() {
-				ui.Box().Style(s.Dynamic(func() s.Attr {
-					pct := st.aiLocaleProgress.Get()
-					if pct < 0.04 {
-						pct = 0.04
-					}
-					if pct > 1 {
-						pct = 1
-					}
-					return s.Of(s.Height(5), s.Radius(999), s.Background(s.Palette.Accent), s.Grow(pct))
-				}))
-				ui.Box().Style(s.Dynamic(func() s.Attr {
-					pct := st.aiLocaleProgress.Get()
-					if pct < 0.04 {
-						pct = 0.04
-					}
-					rem := 1 - pct
-					if rem < 0 {
-						rem = 0
-					}
-					return s.Of(s.Height(5), s.Grow(rem))
-				}))
-			})
-		})
-		ui.Show(func() bool { return st.aiLocaleStatus.Get() != "" }, func() {
-			ui.Text(st.aiLocaleStatus).Style(caption, s.TextColor(func() s.Color {
-				if st.aiLocaleStatusErr.Get() {
-					return s.Palette.Danger
-				}
-				return s.Palette.TextMuted
-			}))
-		})
-	})
-
-	// Visual appearance section
-	ui.Text(locales.AppearanceVisualSection).Style(sectionTitle)
-	ui.Column().Style(group).Children(func() {
-		settingRowView(locales.AppearanceTheme, "", func() {
-			ui.Dynamic(func() {
-				_ = c.Locale()
-				ui.Segmented(st.theme, localizedThemeLabels()...).Label(locales.AppearanceTheme)
-			})
-		})
-		settingRowView(locales.AppearanceFontSize, locales.AppearanceFontSizeNote, func() {
-			ui.Dynamic(func() {
-				_ = c.Locale()
-				ui.Segmented(st.fontSz, localizedFontSizeLabels()...).Label(locales.AppearanceFontSize)
-			})
-		})
-	})
-	ui.Watch(st.theme.Get, func(v, _ int) {
-		if v != a.config().Theme {
-			_ = a.kernel.SetAppearance(v, a.config().FontSize)
-			applyTheme(v)
-		}
-	})
-	ui.Watch(st.fontSz.Get, func(v, _ int) {
-		if v != a.config().FontSize {
-			_ = a.kernel.SetAppearance(a.config().Theme, v)
-		}
-	})
-
-	if runtime.GOOS == "darwin" {
-		ui.Text(locales.AppearanceDynamicIslandSection).Style(sectionTitle)
-		ui.Column().Style(group).Children(func() {
-			settingRowView(locales.AppearanceDynamicIslandMode, locales.AppearanceDynamicIslandModeNote, func() {
-				ui.Dynamic(func() {
-					_ = c.Locale()
-					ui.Segmented(st.diMode, localizedDynamicIslandModeLabels()...).Label(locales.AppearanceDynamicIslandMode)
-				})
-			})
-			ui.Show(func() bool { return st.diMode.Get() != 3 }, func() {
-				settingRowView(locales.AppearanceDynamicIslandAlwaysShow, locales.AppearanceDynamicIslandAlwaysShowNote, func() {
-					ui.Switch(st.diAlwaysShow, "").Label(locales.AppearanceDynamicIslandAlwaysShow)
-				})
-			})
-		})
-		ui.Watch(st.diMode.Get, func(v, _ int) {
-			nextMode := dynamicIslandModeForIndex(v)
-			cfg := a.config()
-			if nextMode != core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) {
-				if err := a.kernel.SetDynamicIsland(nextMode, cfg.DynamicIslandAlwaysShow); err != nil {
-					st.diMode.Set(dynamicIslandModeIndex(cfg.DynamicIslandMode))
-				}
-			}
-		})
-		ui.Watch(st.diAlwaysShow.Get, func(v, _ bool) {
-			cfg := a.config()
-			if v != cfg.DynamicIslandAlwaysShow {
-				if err := a.kernel.SetDynamicIsland(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode), v); err != nil {
-					st.diAlwaysShow.Set(cfg.DynamicIslandAlwaysShow)
-				}
-			}
-		})
-	} else if runtime.GOOS == "windows" {
-		ui.Text(locales.AppearanceDynamicIslandSection).Style(sectionTitle)
-		ui.Column().Style(group).Children(func() {
-			settingRowView(locales.AppearanceDynamicIslandEnable, locales.AppearanceDynamicIslandEnableNote, func() {
-				ui.Switch(st.diEnabled, "").Label(locales.AppearanceDynamicIslandEnable)
-			})
-			ui.Show(st.diEnabled.Get, func() {
-				settingRowView(locales.AppearanceDynamicIslandAlwaysShow, locales.AppearanceDynamicIslandAlwaysShowNote, func() {
-					ui.Switch(st.diAlwaysShow, "").Label(locales.AppearanceDynamicIslandAlwaysShow)
-				})
-			})
-		})
-		ui.Watch(st.diEnabled.Get, func(v, _ bool) {
-			cfg := a.config()
-			curOn := core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff
-			if v == curOn {
-				return
-			}
-			mode := core.DynamicIslandModeOff
-			if v {
-				mode = core.DynamicIslandModeAuto
-			}
-			if err := a.kernel.SetDynamicIsland(mode, cfg.DynamicIslandAlwaysShow); err != nil {
-				st.diEnabled.Set(curOn)
-			}
-		})
-		ui.Watch(st.diAlwaysShow.Get, func(v, _ bool) {
-			cfg := a.config()
-			if v != cfg.DynamicIslandAlwaysShow {
-				if err := a.kernel.SetDynamicIsland(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode), v); err != nil {
-					st.diAlwaysShow.Set(cfg.DynamicIslandAlwaysShow)
-				}
-			}
-		})
-	}
-}
-
 func dynamicIslandModeIndex(mode string) int {
 	switch core.NormalizeDynamicIslandMode(mode) {
 	case core.DynamicIslandModeFloating:
@@ -2847,9 +2596,7 @@ func (a *app) deleteLocalePack(st *settingsState, tag string) {
 
 func (a *app) aboutTab(st *settingsState) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 0, 6, 0)).Children(func() {
-		ui.Box().Style(s.Width(112), s.Height(112), s.Radius(26), s.Background(kakiWineDeep), s.BorderWidth(1), s.BorderColor(kakiCream.Alpha(0.18)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Image(mascot()).Style(s.Width(82), s.Height(82))
-		})
+		ui.Image(mascot()).Style(s.Width(108), s.Height(108))
 		ui.Text(appName).Style(s.FontSize(22), s.FontWeight(s.Bold))
 		ui.Text("Myaoi · Myaoi by Miffan").Style(caption, s.FontSize(12))
 		ui.Text(locales.AppTagline).Style(s.FontSize(13), s.Margin(4, 0, 0, 0))
@@ -2985,8 +2732,53 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 		}
 	}
 	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])
+	st.syncingAppearance = true
 	st.theme.Set(cfg.Theme)
 	st.fontSz.Set(cfg.FontSize)
+	if st.themePreset != nil {
+		st.themePreset.Set(cfg.ThemePreset)
+	}
+	if st.customThemes != nil {
+		st.customThemes.Set(append([]core.CustomTheme(nil), cfg.CustomThemes...))
+	}
+	if st.customAccentHex != nil {
+		if cfg.CustomAccent != "" {
+			st.customAccentHex.Set(cfg.CustomAccent)
+		} else {
+			st.customAccentHex.Set(core.ResolveActiveTheme(cfg).Light.Accent)
+		}
+	}
+	if st.glassMatIdx != nil {
+		st.glassMatIdx.Set(glassMaterialIndex(runtime.GOOS, cfg.GlassMaterial))
+	}
+	if st.glassFrostIdx != nil {
+		st.glassFrostIdx.Set(glassFrostIndex(cfg.GlassFrost))
+	}
+	if st.winOpacity != nil {
+		st.winOpacity.Set(core.NormalizeWindowOpacity(cfg.WindowOpacity))
+	}
+	if st.fontFamIdx != nil {
+		idx := fontFamilyIndex(cfg.FontFamily)
+		st.fontFamIdx.Set(idx)
+		if idx == 3 && st.customFontFam != nil {
+			st.customFontFam.Set(cfg.FontFamily)
+		}
+	}
+	if st.radiusIdx != nil {
+		st.radiusIdx.Set(cornerRadiusIndex(cfg.CornerRadius))
+	}
+	if st.densityIdx != nil {
+		st.densityIdx.Set(uiDensityIndex(cfg.UIDensity))
+	}
+	if st.panelWidthIdx != nil {
+		st.panelWidthIdx.Set(panelWidthIndex(cfg.PanelWidthMode))
+	}
+	if st.motionIdx != nil {
+		st.motionIdx.Set(motionStyleIndex(cfg.MotionStyle))
+	}
+	if st.trayStyleIdx != nil {
+		st.trayStyleIdx.Set(trayStyleIndex(cfg.TrayIconStyle))
+	}
 	if st.diMode != nil {
 		st.diMode.Set(dynamicIslandModeIndex(cfg.DynamicIslandMode))
 	}
@@ -2996,6 +2788,7 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	if st.diEnabled != nil {
 		st.diEnabled.Set(core.NormalizeDynamicIslandMode(cfg.DynamicIslandMode) != core.DynamicIslandModeOff)
 	}
+	st.syncingAppearance = false
 	if st.betaUpdates != nil {
 		st.betaUpdates.Set(cfg.BetaUpdates)
 	}

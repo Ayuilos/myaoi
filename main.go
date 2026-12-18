@@ -123,7 +123,9 @@ type app struct {
 	setLocale       func(string)
 	relaunch        func()
 	pickAppPaths    func(parent *mygo.Window) []string
+	lastPanelWidth  int
 	lastPanelHeight int
+	lastTrayIconKey string
 	setPanelHeight  func(int)
 	checkUpdates    func()
 	autoChecks      func() bool
@@ -325,7 +327,11 @@ func (a *app) coreChanged(snap core.Snapshot) {
 			latest := a.kernel.Snapshot()
 			a.applyPanelSnapshot(latest)
 			if sw := a.settingsWin; sw != nil && !sw.IsDestroyed() {
-				sw.Update(func() { a.applySettingsSnapshot(a.kernel.Snapshot()) })
+				sw.Update(func() {
+					sSnap := a.kernel.Snapshot()
+					a.applySettingsSnapshot(sSnap)
+					applyConfigTheme(sSnap.Config)
+				})
 			}
 			if hw, hs := a.historyWin, a.history; hw != nil && !hw.IsDestroyed() && hs != nil {
 				hw.Update(func() {
@@ -334,7 +340,7 @@ func (a *app) coreChanged(snap core.Snapshot) {
 					}
 				})
 			}
-			a.syncWindowThemes(latest.Config.Theme)
+			a.syncWindowThemes(latest.Config)
 		})
 		return
 	}
@@ -366,10 +372,10 @@ func (a *app) coreChanged(snap core.Snapshot) {
 
 // syncWindowThemes applies an appearance change inside every real window.
 // Unlike the headless tester paths, a window update has a ui.Context, so
-// applyTheme is safe there; a window closed before the update runs is left
-// alone.
-func (a *app) syncWindowThemes(theme int) {
-	mygo.Theme.SetSource(themeSourceFor(theme))
+// applyConfigTheme is safe there; a window closed before the update runs is
+// left alone.
+func (a *app) syncWindowThemes(cfg core.Config) {
+	mygo.Theme.SetSource(themeSourceFor(cfg.Theme))
 	wins := []*mygo.Window{a.panelWin, a.settingsWin, a.historyWin, a.onboardWin}
 	if a.trigger != nil && a.trigger.win != nil {
 		wins = append(wins, a.trigger.win)
@@ -378,7 +384,7 @@ func (a *app) syncWindowThemes(theme int) {
 		wins = append(wins, a.captureHUD.hudWin, a.captureHUD.frameWin)
 	}
 	if a.island != nil && a.island.win != nil {
-		wins = append(wins, a.island.win)
+		a.island.syncTheme(cfg)
 	}
 	for _, w := range wins {
 		if w == nil {
@@ -387,7 +393,48 @@ func (a *app) syncWindowThemes(theme int) {
 		w := w
 		w.Update(func() {
 			if !w.IsDestroyed() {
-				applyTheme(theme)
+				applyConfigTheme(cfg)
+			}
+		})
+	}
+}
+
+// syncPanelWindowChrome hot-swaps native glass material, Liquid Glass tint,
+// window opacity, and panel width on the live panel & capture HUD windows.
+func (a *app) syncPanelWindowChrome(cfg core.Config) {
+	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
+		a.panelWin.SetVibrancy(panelVibrancyFor(runtime.GOOS, cfg.GlassMaterial))
+		_ = a.panelWin.SetVibrancyTint(panelVibrancyTintFor(cfg))
+		a.panelWin.SetOpacity(core.NormalizeWindowOpacity(cfg.WindowOpacity))
+		wantW := panelWidthForMode(cfg.PanelWidthMode)
+		if wantW != a.lastPanelWidth {
+			oldW := a.lastPanelWidth
+			if oldW <= 0 {
+				oldW = panelWidth
+			}
+			a.lastPanelWidth = wantW
+			h := a.lastPanelHeight
+			if h <= 0 {
+				h = panelHeightCompact
+			}
+			a.panelWin.SetSize(wantW, h)
+			if a.panelWin.IsVisible() {
+				b := a.panelWin.Bounds()
+				a.panelWin.SetPosition(b.X+(oldW-wantW)/2, b.Y)
+			}
+		}
+	}
+	if a.captureHUD != nil && a.captureHUD.hudWin != nil && !a.captureHUD.hudWin.IsDestroyed() {
+		if runtime.GOOS != "windows" {
+			a.captureHUD.hudWin.SetVibrancy(panelVibrancyFor(runtime.GOOS, cfg.GlassMaterial))
+			_ = a.captureHUD.hudWin.SetVibrancyTint(panelVibrancyTintFor(cfg))
+		}
+		mat := core.NormalizeGlassMaterial(cfg.GlassMaterial)
+		frost := core.NormalizeGlassFrost(cfg.GlassFrost)
+		a.captureHUD.hudWin.Update(func() {
+			if !a.captureHUD.hudWin.IsDestroyed() {
+				a.captureHUD.glassMaterial.Set(mat)
+				a.captureHUD.glassFrost.Set(frost)
 			}
 		})
 	}
@@ -401,7 +448,9 @@ func (a *app) applyPanelSnapshot(snap core.Snapshot) {
 	}
 	if a.island != nil {
 		a.island.syncConfig(snap.Config.DynamicIslandMode, snap.Config.DynamicIslandAlwaysShow)
+		a.island.syncTheme(snap.Config)
 	}
+	a.syncPanelWindowChrome(snap.Config)
 	a.setUpMouse()
 	a.updateTray()
 	a.syncIPCServer()
@@ -679,15 +728,17 @@ func (a *app) applySettingsSnapshot(snap core.Snapshot) {
 // applyPanelHeight resizes the panel window vertically while keeping its
 // top-left corner anchored (Spotlight-style downward expansion).
 func (a *app) applyPanelHeight(h int) {
-	if h <= 0 || h == a.lastPanelHeight {
+	w := panelWidthForMode(a.config().PanelWidthMode)
+	if h <= 0 || (h == a.lastPanelHeight && w == a.lastPanelWidth) {
 		return
 	}
+	a.lastPanelWidth = w
 	a.lastPanelHeight = h
 	if a.setPanelHeight != nil {
 		a.setPanelHeight(h)
 	}
 	if a.panelWin != nil && !a.panelWin.IsDestroyed() {
-		a.panelWin.SetSize(panelWidth, h)
+		a.panelWin.SetSize(w, h)
 	}
 }
 
@@ -698,7 +749,7 @@ func (a *app) positionPanel() {
 	a.lastPanelDisplay = d
 	w, _ := a.panelWin.Size()
 	if w <= 0 {
-		w = panelWidth
+		w = panelWidthForMode(a.config().PanelWidthMode)
 	}
 	y := d.WorkArea.Y + max(56, (d.WorkArea.Height-panelHeight)/4)
 	a.panelWin.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, y)
@@ -1218,23 +1269,27 @@ func (a *app) registerShortcuts() (errs []string) {
 }
 
 func (a *app) ready() {
-	mygo.Theme.SetSource(themeSourceFor(a.config().Theme))
+	cfg := a.config()
+	mygo.Theme.SetSource(themeSourceFor(cfg.Theme))
+	initW := panelWidthForMode(cfg.PanelWidthMode)
 	a.panelWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:         appName(),
 		Panel:         true,
 		Hidden:        true,
 		Frameless:     true,
 		Transparent:   true,
-		Vibrancy:      mygo.VibrancyGlass,
-		VibrancyTint:  panelVibrancyTint,
+		Vibrancy:      panelVibrancyFor(runtime.GOOS, cfg.GlassMaterial),
+		VibrancyTint:  panelVibrancyTintFor(cfg),
 		CornerRadius:  16,
-		Width:         panelWidth,
+		Width:         initW,
 		Height:        panelHeightCompact,
 		DisableResize: true,
 		Content:       ui.View(a.panelView),
 	})
 	a.panelWin.SetActiveAppearance(true)
+	a.panelWin.SetOpacity(core.NormalizeWindowOpacity(cfg.WindowOpacity))
 	a.panelWinAtomic.Store(a.panelWin)
+	a.lastPanelWidth = initW
 	a.lastPanelHeight = panelHeightCompact
 	a.panelWin.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
@@ -1401,25 +1456,40 @@ func (a *app) trayMenu() *mygo.Menu {
 	})
 }
 
-func (a *app) setUpTray() {
-	icon := trayColorPNG
-	isTemplate := runtime.GOOS == "darwin"
-	if isTemplate {
-		icon = trayTemplatePNG
+func (a *app) desiredTrayIcon(cfg core.Config) (icon []byte, isTemplate bool, cacheKey string) {
+	if runtime.GOOS == "darwin" && core.NormalizeTrayIconStyle(cfg.TrayIconStyle) != core.TrayIconColor {
+		return trayTemplatePNG, true, "template"
 	}
+	active := core.ResolveActiveTheme(cfg)
+	grad := active.Light.Grad
+	key := "color:" + grad[0] + ":" + grad[1] + ":" + grad[2]
+	if active.ID == core.ThemePresetKaki && cfg.CustomAccent == "" {
+		return trayColorPNG, false, key
+	}
+	return renderColoredTrayPNG(trayTemplatePNG, grad), false, key
+}
+
+func (a *app) setUpTray() {
+	icon, isTemplate, key := a.desiredTrayIcon(a.config())
 	var err error
 	a.tray, err = mygo.NewTray(mygo.TrayOptions{Icon: icon, IconIsTemplate: isTemplate, ToolTip: appName()})
 	if err != nil {
 		log.Print("no tray icon: ", err)
 		return
 	}
+	a.lastTrayIconKey = key
 	a.tray.SetMenu(a.trayMenu())
 }
 
 func (a *app) updateTray() {
-	if a.tray != nil {
-		a.tray.SetMenu(a.trayMenu())
+	if a.tray == nil {
+		return
 	}
+	if icon, isTemplate, key := a.desiredTrayIcon(a.config()); key != a.lastTrayIconKey {
+		a.lastTrayIconKey = key
+		_ = a.tray.SetIcon(icon, isTemplate)
+	}
+	a.tray.SetMenu(a.trayMenu())
 }
 
 func runMCPCommand(args []string) int {

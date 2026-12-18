@@ -288,9 +288,21 @@ type Config struct {
 	Blocklist                   []string    `json:"blocklist"`
 	OCREngine                   string      `json:"ocrEngine"`
 	OCRProtocol                 string      `json:"ocrProtocol,omitempty"`
-	Theme                       int         `json:"theme"`
-	FontSize                    int         `json:"fontSize"`
-	DynamicIslandMode           string      `json:"dynamicIslandMode,omitempty"`
+	Theme                       int           `json:"theme"`
+	FontSize                    int           `json:"fontSize"`
+	ThemePreset                 string        `json:"themePreset,omitempty"`
+	CustomAccent                string        `json:"customAccent,omitempty"`
+	CustomThemes                []CustomTheme `json:"customThemes,omitempty"`
+	GlassMaterial               string        `json:"glassMaterial,omitempty"`
+	GlassFrost                  string        `json:"glassFrost,omitempty"`
+	WindowOpacity               float64       `json:"windowOpacity,omitempty"`
+	CornerRadius                int           `json:"cornerRadius,omitempty"`
+	UIDensity                   string        `json:"uiDensity,omitempty"`
+	FontFamily                  string        `json:"fontFamily,omitempty"`
+	PanelWidthMode              string        `json:"panelWidthMode,omitempty"`
+	MotionStyle                 string        `json:"motionStyle,omitempty"`
+	TrayIconStyle               string        `json:"trayIconStyle,omitempty"`
+	DynamicIslandMode           string        `json:"dynamicIslandMode,omitempty"`
 	DynamicIslandAlwaysShow     bool        `json:"dynamicIslandAlwaysShow,omitempty"`
 	Templates                   []Template  `json:"templates"`
 	Flows                       []Flow      `json:"flows,omitempty"`
@@ -438,6 +450,16 @@ func DefaultConfig() Config {
 		OCRProtocol:          string(OCRProtocolAuto),
 		Theme:                2,
 		FontSize:             1,
+		ThemePreset:          ThemePresetKaki,
+		GlassMaterial:        GlassMaterialFrosted,
+		GlassFrost:           GlassFrostBalanced,
+		WindowOpacity:        DefaultWindowOpacity,
+		CornerRadius:         DefaultCornerRadius,
+		UIDensity:            UIDensityStandard,
+		FontFamily:           FontFamilySans,
+		PanelWidthMode:       PanelWidthStandard,
+		MotionStyle:          MotionStyleSilk,
+		TrayIconStyle:        TrayIconTemplate,
 		DynamicIslandMode:    DynamicIslandModeAuto,
 		Templates:            []Template{},
 		Flows:                []Flow{},
@@ -601,6 +623,7 @@ func (c *Config) sanitize() {
 	if c.FontSize < 0 || c.FontSize >= len(FontSizeLabels) {
 		c.FontSize = defaults.FontSize
 	}
+	c.sanitizeAppearance()
 	c.DynamicIslandMode = NormalizeDynamicIslandMode(c.DynamicIslandMode)
 	if c.OCREngine != OCRSystem && c.OCREngine != OCRAI {
 		c.OCREngine = OCRSystem
@@ -656,6 +679,59 @@ func (c *Config) sanitize() {
 	} else {
 		c.ExternalHistoryMode = mode
 	}
+}
+
+func (c *Config) sanitizeAppearance() {
+	if len(c.CustomThemes) > 0 {
+		seen := make(map[string]bool, len(c.CustomThemes))
+		clean := make([]CustomTheme, 0, min(len(c.CustomThemes), maxCustomThemes))
+		for _, raw := range c.CustomThemes {
+			ct, ok := sanitizeCustomTheme(raw)
+			if !ok {
+				continue
+			}
+			if seen[ct.ID] {
+				continue
+			}
+			seen[ct.ID] = true
+			clean = append(clean, ct)
+			if len(clean) >= maxCustomThemes {
+				break
+			}
+		}
+		c.CustomThemes = clean
+	}
+	if hex, ok := NormalizeHexColor(c.CustomAccent); ok {
+		c.CustomAccent = hex
+	} else {
+		c.CustomAccent = ""
+	}
+	preset := strings.TrimSpace(c.ThemePreset)
+	switch {
+	case preset == "":
+		c.ThemePreset = ThemePresetKaki
+	case strings.EqualFold(preset, ThemePresetCustom):
+		if c.CustomAccent != "" {
+			c.ThemePreset = ThemePresetCustom
+		} else {
+			c.ThemePreset = ThemePresetKaki
+		}
+	case IsBuiltinThemeID(preset):
+		c.ThemePreset = strings.ToLower(preset)
+	case slices.ContainsFunc(c.CustomThemes, func(t CustomTheme) bool { return t.ID == preset }):
+		c.ThemePreset = preset
+	default:
+		c.ThemePreset = ThemePresetKaki
+	}
+	c.GlassMaterial = NormalizeGlassMaterial(c.GlassMaterial)
+	c.GlassFrost = NormalizeGlassFrost(c.GlassFrost)
+	c.WindowOpacity = NormalizeWindowOpacity(c.WindowOpacity)
+	c.CornerRadius = NormalizeCornerRadius(c.CornerRadius)
+	c.UIDensity = NormalizeUIDensity(c.UIDensity)
+	c.FontFamily = NormalizeFontFamily(c.FontFamily)
+	c.PanelWidthMode = NormalizePanelWidthMode(c.PanelWidthMode)
+	c.MotionStyle = NormalizeMotionStyle(c.MotionStyle)
+	c.TrayIconStyle = NormalizeTrayIconStyle(c.TrayIconStyle)
 }
 
 func (c *Config) sanitizeSceneProviders() {
@@ -728,6 +804,7 @@ func copyConfig(c Config) Config {
 	c.CustomTargetLanguages = append([]string(nil), c.CustomTargetLanguages...)
 	c.Blocklist = append([]string(nil), c.Blocklist...)
 	c.Templates = append([]Template(nil), c.Templates...)
+	c.CustomThemes = append([]CustomTheme(nil), c.CustomThemes...)
 	c.Flows = copyFlows(c.Flows)
 	c.PanelSlots = copyPanelSlots(c.PanelSlots)
 	c.ExternalProviders = append([]string(nil), c.ExternalProviders...)

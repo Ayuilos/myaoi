@@ -559,7 +559,7 @@ func (a *app) historyView(st *historyState) {
 	c := ui.Current()
 	st.post = c.Post
 	st.clip = c.Clipboard()
-	applyTheme(a.config().Theme)
+	applyConfigTheme(a.config())
 
 	ui.Watch(st.query.Get, func(_, _ string) { st.refresh(a) })
 	ui.Watch(st.filter.Get, func(_, _ string) { st.refresh(a) })

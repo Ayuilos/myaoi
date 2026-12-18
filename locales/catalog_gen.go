@@ -1062,6 +1062,18 @@ func (msgs Messages) PanelFooterBusy(provider string) string {
 	return Catalog.Format(msgs.locale, "panelFooterBusy", map[string]any{"provider": provider})
 }
 
+// PanelFooterStopped says "{provider} · ↵ or {key} Rerun · Esc Close"
+// in the language the app shows.
+func PanelFooterStopped(provider string, key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelFooterStopped(provider, key) })
+}
+
+// PanelFooterStopped says "{provider} · ↵ or {key} Rerun · Esc Close"
+// in the language of msgs.
+func (msgs Messages) PanelFooterStopped(provider string, key string) string {
+	return Catalog.Format(msgs.locale, "panelFooterStopped", map[string]any{"provider": provider, "key": key})
+}
+
 // PanelFooterBranches says "{provider} · ←/→ Switch Branch"
 // in the language the app shows.
 func PanelFooterBranches(provider string) string {
@@ -1132,6 +1144,42 @@ func PanelRegenerateShortcut(key string) string {
 // in the language of msgs.
 func (msgs Messages) PanelRegenerateShortcut(key string) string {
 	return Catalog.Format(msgs.locale, "panelRegenerateShortcut", map[string]any{"key": key})
+}
+
+// PanelRerunEnterShortcut says "Rerun ↵"
+// in the language the app shows.
+func PanelRerunEnterShortcut() string {
+	return i18n.Say(func(l string) string { return In(l).PanelRerunEnterShortcut() })
+}
+
+// PanelRerunEnterShortcut says "Rerun ↵"
+// in the language of msgs.
+func (msgs Messages) PanelRerunEnterShortcut() string {
+	return Catalog.Format(msgs.locale, "panelRerunEnterShortcut", nil)
+}
+
+// PanelStoppedActionHint says "Press ↵ or {key} to rerun"
+// in the language the app shows.
+func PanelStoppedActionHint(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStoppedActionHint(key) })
+}
+
+// PanelStoppedActionHint says "Press ↵ or {key} to rerun"
+// in the language of msgs.
+func (msgs Messages) PanelStoppedActionHint(key string) string {
+	return Catalog.Format(msgs.locale, "panelStoppedActionHint", map[string]any{"key": key})
+}
+
+// PanelStoppedEmptyBody says "Generation stopped. Press ↵ or {key} to restart."
+// in the language the app shows.
+func PanelStoppedEmptyBody(key string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelStoppedEmptyBody(key) })
+}
+
+// PanelStoppedEmptyBody says "Generation stopped. Press ↵ or {key} to restart."
+// in the language of msgs.
+func (msgs Messages) PanelStoppedEmptyBody(key string) string {
+	return Catalog.Format(msgs.locale, "panelStoppedEmptyBody", map[string]any{"key": key})
 }
 
 // PanelKeyEdit says "{key} Edit"
@@ -12150,4 +12198,1084 @@ func IslandHintAutoHide(sec string) string {
 // in the language of msgs.
 func (msgs Messages) IslandHintAutoHide(sec string) string {
 	return Catalog.Format(msgs.locale, "islandHintAutoHide", map[string]any{"sec": sec})
+}
+
+// AppearanceSubTabTheme says "Theme & Glass"
+// in the language the app shows.
+func AppearanceSubTabTheme() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSubTabTheme() })
+}
+
+// AppearanceSubTabTheme says "Theme & Glass"
+// in the language of msgs.
+func (msgs Messages) AppearanceSubTabTheme() string {
+	return Catalog.Format(msgs.locale, "appearanceSubTabTheme", nil)
+}
+
+// AppearanceSubTabTypo says "Typography & Motion"
+// in the language the app shows.
+func AppearanceSubTabTypo() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSubTabTypo() })
+}
+
+// AppearanceSubTabTypo says "Typography & Motion"
+// in the language of msgs.
+func (msgs Messages) AppearanceSubTabTypo() string {
+	return Catalog.Format(msgs.locale, "appearanceSubTabTypo", nil)
+}
+
+// AppearanceSubTabLang says "Interface Language"
+// in the language the app shows.
+func AppearanceSubTabLang() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSubTabLang() })
+}
+
+// AppearanceSubTabLang says "Interface Language"
+// in the language of msgs.
+func (msgs Messages) AppearanceSubTabLang() string {
+	return Catalog.Format(msgs.locale, "appearanceSubTabLang", nil)
+}
+
+// AppearanceThemePaletteSection says "Theme Palette & Presets"
+// in the language the app shows.
+func AppearanceThemePaletteSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceThemePaletteSection() })
+}
+
+// AppearanceThemePaletteSection says "Theme Palette & Presets"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemePaletteSection() string {
+	return Catalog.Format(msgs.locale, "appearanceThemePaletteSection", nil)
+}
+
+// AppearancePresetKakiName says "Kaki"
+// in the language the app shows.
+func AppearancePresetKakiName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetKakiName() })
+}
+
+// AppearancePresetKakiName says "Kaki"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetKakiName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetKakiName", nil)
+}
+
+// AppearancePresetKakiSub says "Warm paper"
+// in the language the app shows.
+func AppearancePresetKakiSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetKakiSub() })
+}
+
+// AppearancePresetKakiSub says "Warm paper"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetKakiSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetKakiSub", nil)
+}
+
+// AppearancePresetCeruleanName says "Cerulean"
+// in the language the app shows.
+func AppearancePresetCeruleanName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetCeruleanName() })
+}
+
+// AppearancePresetCeruleanName says "Cerulean"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetCeruleanName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetCeruleanName", nil)
+}
+
+// AppearancePresetCeruleanSub says "Airy sky"
+// in the language the app shows.
+func AppearancePresetCeruleanSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetCeruleanSub() })
+}
+
+// AppearancePresetCeruleanSub says "Airy sky"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetCeruleanSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetCeruleanSub", nil)
+}
+
+// AppearancePresetMatchaName says "Matcha"
+// in the language the app shows.
+func AppearancePresetMatchaName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetMatchaName() })
+}
+
+// AppearancePresetMatchaName says "Matcha"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetMatchaName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetMatchaName", nil)
+}
+
+// AppearancePresetMatchaSub says "Calm pine"
+// in the language the app shows.
+func AppearancePresetMatchaSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetMatchaSub() })
+}
+
+// AppearancePresetMatchaSub says "Calm pine"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetMatchaSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetMatchaSub", nil)
+}
+
+// AppearancePresetObsidianName says "Obsidian"
+// in the language the app shows.
+func AppearancePresetObsidianName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetObsidianName() })
+}
+
+// AppearancePresetObsidianName says "Obsidian"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetObsidianName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetObsidianName", nil)
+}
+
+// AppearancePresetObsidianSub says "Swiss mono"
+// in the language the app shows.
+func AppearancePresetObsidianSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetObsidianSub() })
+}
+
+// AppearancePresetObsidianSub says "Swiss mono"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetObsidianSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetObsidianSub", nil)
+}
+
+// AppearancePresetNordName says "Nord"
+// in the language the app shows.
+func AppearancePresetNordName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetNordName() })
+}
+
+// AppearancePresetNordName says "Nord"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetNordName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetNordName", nil)
+}
+
+// AppearancePresetNordSub says "Arctic slate"
+// in the language the app shows.
+func AppearancePresetNordSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetNordSub() })
+}
+
+// AppearancePresetNordSub says "Arctic slate"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetNordSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetNordSub", nil)
+}
+
+// AppearancePresetRoseName says "Rose"
+// in the language the app shows.
+func AppearancePresetRoseName() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetRoseName() })
+}
+
+// AppearancePresetRoseName says "Rose"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetRoseName() string {
+	return Catalog.Format(msgs.locale, "appearancePresetRoseName", nil)
+}
+
+// AppearancePresetRoseSub says "Dusty dusk"
+// in the language the app shows.
+func AppearancePresetRoseSub() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePresetRoseSub() })
+}
+
+// AppearancePresetRoseSub says "Dusty dusk"
+// in the language of msgs.
+func (msgs Messages) AppearancePresetRoseSub() string {
+	return Catalog.Format(msgs.locale, "appearancePresetRoseSub", nil)
+}
+
+// AppearanceCustomBadge says "Custom"
+// in the language the app shows.
+func AppearanceCustomBadge() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceCustomBadge() })
+}
+
+// AppearanceCustomBadge says "Custom"
+// in the language of msgs.
+func (msgs Messages) AppearanceCustomBadge() string {
+	return Catalog.Format(msgs.locale, "appearanceCustomBadge", nil)
+}
+
+// AppearanceCustomAccentLabel says "Custom accent"
+// in the language the app shows.
+func AppearanceCustomAccentLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceCustomAccentLabel() })
+}
+
+// AppearanceCustomAccentLabel says "Custom accent"
+// in the language of msgs.
+func (msgs Messages) AppearanceCustomAccentLabel() string {
+	return Catalog.Format(msgs.locale, "appearanceCustomAccentLabel", nil)
+}
+
+// AppearanceCustomAccentPlaceholder says "#BC5638"
+// in the language the app shows.
+func AppearanceCustomAccentPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceCustomAccentPlaceholder() })
+}
+
+// AppearanceCustomAccentPlaceholder says "#BC5638"
+// in the language of msgs.
+func (msgs Messages) AppearanceCustomAccentPlaceholder() string {
+	return Catalog.Format(msgs.locale, "appearanceCustomAccentPlaceholder", nil)
+}
+
+// AppearanceApplyAccentBtn says "Apply"
+// in the language the app shows.
+func AppearanceApplyAccentBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceApplyAccentBtn() })
+}
+
+// AppearanceApplyAccentBtn says "Apply"
+// in the language of msgs.
+func (msgs Messages) AppearanceApplyAccentBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceApplyAccentBtn", nil)
+}
+
+// AppearanceSaveThemeNamePlaceholder says "Theme name (optional)"
+// in the language the app shows.
+func AppearanceSaveThemeNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSaveThemeNamePlaceholder() })
+}
+
+// AppearanceSaveThemeNamePlaceholder says "Theme name (optional)"
+// in the language of msgs.
+func (msgs Messages) AppearanceSaveThemeNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "appearanceSaveThemeNamePlaceholder", nil)
+}
+
+// AppearanceSaveThemeBtn says "Save as Theme"
+// in the language the app shows.
+func AppearanceSaveThemeBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSaveThemeBtn() })
+}
+
+// AppearanceSaveThemeBtn says "Save as Theme"
+// in the language of msgs.
+func (msgs Messages) AppearanceSaveThemeBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceSaveThemeBtn", nil)
+}
+
+// AppearanceThemeSavedNotice says "Saved custom theme \"{name}\""
+// in the language the app shows.
+func AppearanceThemeSavedNotice(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceThemeSavedNotice(name) })
+}
+
+// AppearanceThemeSavedNotice says "Saved custom theme \"{name}\""
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeSavedNotice(name string) string {
+	return Catalog.Format(msgs.locale, "appearanceThemeSavedNotice", map[string]any{"name": name})
+}
+
+// AppearanceDeleteThemeLabel says "Delete theme {name}"
+// in the language the app shows.
+func AppearanceDeleteThemeLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDeleteThemeLabel(name) })
+}
+
+// AppearanceDeleteThemeLabel says "Delete theme {name}"
+// in the language of msgs.
+func (msgs Messages) AppearanceDeleteThemeLabel(name string) string {
+	return Catalog.Format(msgs.locale, "appearanceDeleteThemeLabel", map[string]any{"name": name})
+}
+
+// AppearanceAIComposerSection says "AI Theme Studio"
+// in the language the app shows.
+func AppearanceAIComposerSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIComposerSection() })
+}
+
+// AppearanceAIComposerSection says "AI Theme Studio"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIComposerSection() string {
+	return Catalog.Format(msgs.locale, "appearanceAIComposerSection", nil)
+}
+
+// AppearanceAIComposerNote says "Describe a mood or reading vibe to generate paired Light & Dark palettes with contrast protection plus glass & typogr…"
+// in the language the app shows.
+func AppearanceAIComposerNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIComposerNote() })
+}
+
+// AppearanceAIComposerNote says "Describe a mood or reading vibe to generate paired Light & Dark palettes with contrast protection plus glass & typogr…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIComposerNote() string {
+	return Catalog.Format(msgs.locale, "appearanceAIComposerNote", nil)
+}
+
+// AppearanceAIChipForest says "Night Forest"
+// in the language the app shows.
+func AppearanceAIChipForest() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipForest() })
+}
+
+// AppearanceAIChipForest says "Night Forest"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipForest() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipForest", nil)
+}
+
+// AppearanceAIChipForestPrompt says "Deep forest green for late-night reading, calm serif typography, subtle glow"
+// in the language the app shows.
+func AppearanceAIChipForestPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipForestPrompt() })
+}
+
+// AppearanceAIChipForestPrompt says "Deep forest green for late-night reading, calm serif typography, subtle glow"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipForestPrompt() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipForestPrompt", nil)
+}
+
+// AppearanceAIChipEink says "E-Ink Paper"
+// in the language the app shows.
+func AppearanceAIChipEink() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipEink() })
+}
+
+// AppearanceAIChipEink says "E-Ink Paper"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipEink() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipEink", nil)
+}
+
+// AppearanceAIChipEinkPrompt says "Minimalist monochrome e-ink paper feel, solid backdrop, crisp 4px corners, no motion"
+// in the language the app shows.
+func AppearanceAIChipEinkPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipEinkPrompt() })
+}
+
+// AppearanceAIChipEinkPrompt says "Minimalist monochrome e-ink paper feel, solid backdrop, crisp 4px corners, no motion"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipEinkPrompt() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipEinkPrompt", nil)
+}
+
+// AppearanceAIChipGlass says "Liquid Mint Glass"
+// in the language the app shows.
+func AppearanceAIChipGlass() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipGlass() })
+}
+
+// AppearanceAIChipGlass says "Liquid Mint Glass"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipGlass() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipGlass", nil)
+}
+
+// AppearanceAIChipGlassPrompt says "Airy cyber mint clear liquid glass, monospace font, soft 12px corners, silk motion"
+// in the language the app shows.
+func AppearanceAIChipGlassPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipGlassPrompt() })
+}
+
+// AppearanceAIChipGlassPrompt says "Airy cyber mint clear liquid glass, monospace font, soft 12px corners, silk motion"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipGlassPrompt() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipGlassPrompt", nil)
+}
+
+// AppearanceAIChipKyoto says "Kyoto Dusk"
+// in the language the app shows.
+func AppearanceAIChipKyoto() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipKyoto() })
+}
+
+// AppearanceAIChipKyoto says "Kyoto Dusk"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipKyoto() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipKyoto", nil)
+}
+
+// AppearanceAIChipKyotoPrompt says "Warm Kyoto sunset terracotta, frosted glass, serif reading font, rounded 12px corners"
+// in the language the app shows.
+func AppearanceAIChipKyotoPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIChipKyotoPrompt() })
+}
+
+// AppearanceAIChipKyotoPrompt says "Warm Kyoto sunset terracotta, frosted glass, serif reading font, rounded 12px corners"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIChipKyotoPrompt() string {
+	return Catalog.Format(msgs.locale, "appearanceAIChipKyotoPrompt", nil)
+}
+
+// AppearanceAIPromptPlaceholder says "Describe the mood, e.g. quiet morning mist with translucent glass…"
+// in the language the app shows.
+func AppearanceAIPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIPromptPlaceholder() })
+}
+
+// AppearanceAIPromptPlaceholder says "Describe the mood, e.g. quiet morning mist with translucent glass…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "appearanceAIPromptPlaceholder", nil)
+}
+
+// AppearanceAIGenerateBtn says "Generate"
+// in the language the app shows.
+func AppearanceAIGenerateBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIGenerateBtn() })
+}
+
+// AppearanceAIGenerateBtn says "Generate"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIGenerateBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceAIGenerateBtn", nil)
+}
+
+// AppearanceAICancelBtn says "Cancel"
+// in the language the app shows.
+func AppearanceAICancelBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAICancelBtn() })
+}
+
+// AppearanceAICancelBtn says "Cancel"
+// in the language of msgs.
+func (msgs Messages) AppearanceAICancelBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceAICancelBtn", nil)
+}
+
+// AppearanceAIDraftingStatus says "Designing your theme with AI…"
+// in the language the app shows.
+func AppearanceAIDraftingStatus() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIDraftingStatus() })
+}
+
+// AppearanceAIDraftingStatus says "Designing your theme with AI…"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIDraftingStatus() string {
+	return Catalog.Format(msgs.locale, "appearanceAIDraftingStatus", nil)
+}
+
+// AppearanceAIAppliedStatus says "Previewing AI theme \"{name}\""
+// in the language the app shows.
+func AppearanceAIAppliedStatus(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIAppliedStatus(name) })
+}
+
+// AppearanceAIAppliedStatus says "Previewing AI theme \"{name}\""
+// in the language of msgs.
+func (msgs Messages) AppearanceAIAppliedStatus(name string) string {
+	return Catalog.Format(msgs.locale, "appearanceAIAppliedStatus", map[string]any{"name": name})
+}
+
+// AppearanceAIRevertBtn says "Revert"
+// in the language the app shows.
+func AppearanceAIRevertBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIRevertBtn() })
+}
+
+// AppearanceAIRevertBtn says "Revert"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIRevertBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceAIRevertBtn", nil)
+}
+
+// AppearanceAIRevertedStatus says "Reverted to previous appearance"
+// in the language the app shows.
+func AppearanceAIRevertedStatus() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAIRevertedStatus() })
+}
+
+// AppearanceAIRevertedStatus says "Reverted to previous appearance"
+// in the language of msgs.
+func (msgs Messages) AppearanceAIRevertedStatus() string {
+	return Catalog.Format(msgs.locale, "appearanceAIRevertedStatus", nil)
+}
+
+// AppearanceAISaveBtn says "Save Theme"
+// in the language the app shows.
+func AppearanceAISaveBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceAISaveBtn() })
+}
+
+// AppearanceAISaveBtn says "Save Theme"
+// in the language of msgs.
+func (msgs Messages) AppearanceAISaveBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceAISaveBtn", nil)
+}
+
+// AppearanceGlassSection says "Frosted Glass & Translucency"
+// in the language the app shows.
+func AppearanceGlassSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassSection() })
+}
+
+// AppearanceGlassSection says "Frosted Glass & Translucency"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassSection() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassSection", nil)
+}
+
+// AppearanceGlassMaterial says "Window backdrop material"
+// in the language the app shows.
+func AppearanceGlassMaterial() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassMaterial() })
+}
+
+// AppearanceGlassMaterial says "Window backdrop material"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassMaterial() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassMaterial", nil)
+}
+
+// AppearanceGlassMaterialNote says "Switches live between native macOS Liquid Glass / frosted / solid, or Windows 11 Acrylic / Mica / solid."
+// in the language the app shows.
+func AppearanceGlassMaterialNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassMaterialNote() })
+}
+
+// AppearanceGlassMaterialNote says "Switches live between native macOS Liquid Glass / frosted / solid, or Windows 11 Acrylic / Mica / solid."
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassMaterialNote() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassMaterialNote", nil)
+}
+
+// AppearanceGlassFrosted says "Frosted"
+// in the language the app shows.
+func AppearanceGlassFrosted() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassFrosted() })
+}
+
+// AppearanceGlassFrosted says "Frosted"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassFrosted() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassFrosted", nil)
+}
+
+// AppearanceGlassClear says "Clear Glass"
+// in the language the app shows.
+func AppearanceGlassClear() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassClear() })
+}
+
+// AppearanceGlassClear says "Clear Glass"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassClear() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassClear", nil)
+}
+
+// AppearanceGlassSolid says "Solid"
+// in the language the app shows.
+func AppearanceGlassSolid() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassSolid() })
+}
+
+// AppearanceGlassSolid says "Solid"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassSolid() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassSolid", nil)
+}
+
+// AppearanceGlassAcrylic says "Acrylic"
+// in the language the app shows.
+func AppearanceGlassAcrylic() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassAcrylic() })
+}
+
+// AppearanceGlassAcrylic says "Acrylic"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassAcrylic() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassAcrylic", nil)
+}
+
+// AppearanceGlassMica says "Mica"
+// in the language the app shows.
+func AppearanceGlassMica() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassMica() })
+}
+
+// AppearanceGlassMica says "Mica"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassMica() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassMica", nil)
+}
+
+// AppearanceGlassFrost says "Card frosting density"
+// in the language the app shows.
+func AppearanceGlassFrost() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassFrost() })
+}
+
+// AppearanceGlassFrost says "Card frosting density"
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassFrost() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassFrost", nil)
+}
+
+// AppearanceGlassFrostNote says "Adjusts translucency of source & branch cards over the glass backdrop."
+// in the language the app shows.
+func AppearanceGlassFrostNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGlassFrostNote() })
+}
+
+// AppearanceGlassFrostNote says "Adjusts translucency of source & branch cards over the glass backdrop."
+// in the language of msgs.
+func (msgs Messages) AppearanceGlassFrostNote() string {
+	return Catalog.Format(msgs.locale, "appearanceGlassFrostNote", nil)
+}
+
+// AppearanceFrostClear says "Light"
+// in the language the app shows.
+func AppearanceFrostClear() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFrostClear() })
+}
+
+// AppearanceFrostClear says "Light"
+// in the language of msgs.
+func (msgs Messages) AppearanceFrostClear() string {
+	return Catalog.Format(msgs.locale, "appearanceFrostClear", nil)
+}
+
+// AppearanceFrostBalanced says "Balanced"
+// in the language the app shows.
+func AppearanceFrostBalanced() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFrostBalanced() })
+}
+
+// AppearanceFrostBalanced says "Balanced"
+// in the language of msgs.
+func (msgs Messages) AppearanceFrostBalanced() string {
+	return Catalog.Format(msgs.locale, "appearanceFrostBalanced", nil)
+}
+
+// AppearanceFrostDense says "Dense"
+// in the language the app shows.
+func AppearanceFrostDense() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFrostDense() })
+}
+
+// AppearanceFrostDense says "Dense"
+// in the language of msgs.
+func (msgs Messages) AppearanceFrostDense() string {
+	return Catalog.Format(msgs.locale, "appearanceFrostDense", nil)
+}
+
+// AppearanceWindowOpacity says "Window opacity"
+// in the language the app shows.
+func AppearanceWindowOpacity() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceWindowOpacity() })
+}
+
+// AppearanceWindowOpacity says "Window opacity"
+// in the language of msgs.
+func (msgs Messages) AppearanceWindowOpacity() string {
+	return Catalog.Format(msgs.locale, "appearanceWindowOpacity", nil)
+}
+
+// AppearanceWindowOpacityNote says "Applies on all platforms, including Linux environments without native vibrancy."
+// in the language the app shows.
+func AppearanceWindowOpacityNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceWindowOpacityNote() })
+}
+
+// AppearanceWindowOpacityNote says "Applies on all platforms, including Linux environments without native vibrancy."
+// in the language of msgs.
+func (msgs Messages) AppearanceWindowOpacityNote() string {
+	return Catalog.Format(msgs.locale, "appearanceWindowOpacityNote", nil)
+}
+
+// AppearanceTypographySection says "Typography & Reading"
+// in the language the app shows.
+func AppearanceTypographySection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTypographySection() })
+}
+
+// AppearanceTypographySection says "Typography & Reading"
+// in the language of msgs.
+func (msgs Messages) AppearanceTypographySection() string {
+	return Catalog.Format(msgs.locale, "appearanceTypographySection", nil)
+}
+
+// AppearanceFontFamily says "Interface & reading font"
+// in the language the app shows.
+func AppearanceFontFamily() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontFamily() })
+}
+
+// AppearanceFontFamily says "Interface & reading font"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontFamily() string {
+	return Catalog.Format(msgs.locale, "appearanceFontFamily", nil)
+}
+
+// AppearanceFontFamilyNote says "Use serif for long-form reading or monospace for code & technical notes."
+// in the language the app shows.
+func AppearanceFontFamilyNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontFamilyNote() })
+}
+
+// AppearanceFontFamilyNote says "Use serif for long-form reading or monospace for code & technical notes."
+// in the language of msgs.
+func (msgs Messages) AppearanceFontFamilyNote() string {
+	return Catalog.Format(msgs.locale, "appearanceFontFamilyNote", nil)
+}
+
+// AppearanceFontSans says "Sans"
+// in the language the app shows.
+func AppearanceFontSans() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontSans() })
+}
+
+// AppearanceFontSans says "Sans"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontSans() string {
+	return Catalog.Format(msgs.locale, "appearanceFontSans", nil)
+}
+
+// AppearanceFontSerif says "Serif"
+// in the language the app shows.
+func AppearanceFontSerif() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontSerif() })
+}
+
+// AppearanceFontSerif says "Serif"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontSerif() string {
+	return Catalog.Format(msgs.locale, "appearanceFontSerif", nil)
+}
+
+// AppearanceFontMono says "Mono"
+// in the language the app shows.
+func AppearanceFontMono() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontMono() })
+}
+
+// AppearanceFontMono says "Mono"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontMono() string {
+	return Catalog.Format(msgs.locale, "appearanceFontMono", nil)
+}
+
+// AppearanceFontCustom says "Custom"
+// in the language the app shows.
+func AppearanceFontCustom() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontCustom() })
+}
+
+// AppearanceFontCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontCustom() string {
+	return Catalog.Format(msgs.locale, "appearanceFontCustom", nil)
+}
+
+// AppearanceFontCustomPlaceholder says "Installed font family, e.g. Georgia or Menlo"
+// in the language the app shows.
+func AppearanceFontCustomPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontCustomPlaceholder() })
+}
+
+// AppearanceFontCustomPlaceholder says "Installed font family, e.g. Georgia or Menlo"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontCustomPlaceholder() string {
+	return Catalog.Format(msgs.locale, "appearanceFontCustomPlaceholder", nil)
+}
+
+// AppearanceFontCustomApplyBtn says "Apply Font"
+// in the language the app shows.
+func AppearanceFontCustomApplyBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceFontCustomApplyBtn() })
+}
+
+// AppearanceFontCustomApplyBtn says "Apply Font"
+// in the language of msgs.
+func (msgs Messages) AppearanceFontCustomApplyBtn() string {
+	return Catalog.Format(msgs.locale, "appearanceFontCustomApplyBtn", nil)
+}
+
+// AppearanceGeometrySection says "Geometry, Density & Panel Width"
+// in the language the app shows.
+func AppearanceGeometrySection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceGeometrySection() })
+}
+
+// AppearanceGeometrySection says "Geometry, Density & Panel Width"
+// in the language of msgs.
+func (msgs Messages) AppearanceGeometrySection() string {
+	return Catalog.Format(msgs.locale, "appearanceGeometrySection", nil)
+}
+
+// AppearanceCornerRadius says "Corner radius"
+// in the language the app shows.
+func AppearanceCornerRadius() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceCornerRadius() })
+}
+
+// AppearanceCornerRadius says "Corner radius"
+// in the language of msgs.
+func (msgs Messages) AppearanceCornerRadius() string {
+	return Catalog.Format(msgs.locale, "appearanceCornerRadius", nil)
+}
+
+// AppearanceRadiusSharp says "Sharp 4px"
+// in the language the app shows.
+func AppearanceRadiusSharp() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRadiusSharp() })
+}
+
+// AppearanceRadiusSharp says "Sharp 4px"
+// in the language of msgs.
+func (msgs Messages) AppearanceRadiusSharp() string {
+	return Catalog.Format(msgs.locale, "appearanceRadiusSharp", nil)
+}
+
+// AppearanceRadiusBalanced says "Balanced 8px"
+// in the language the app shows.
+func AppearanceRadiusBalanced() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRadiusBalanced() })
+}
+
+// AppearanceRadiusBalanced says "Balanced 8px"
+// in the language of msgs.
+func (msgs Messages) AppearanceRadiusBalanced() string {
+	return Catalog.Format(msgs.locale, "appearanceRadiusBalanced", nil)
+}
+
+// AppearanceRadiusSoft says "Soft 12px"
+// in the language the app shows.
+func AppearanceRadiusSoft() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceRadiusSoft() })
+}
+
+// AppearanceRadiusSoft says "Soft 12px"
+// in the language of msgs.
+func (msgs Messages) AppearanceRadiusSoft() string {
+	return Catalog.Format(msgs.locale, "appearanceRadiusSoft", nil)
+}
+
+// AppearanceUIDensity says "UI spacing density"
+// in the language the app shows.
+func AppearanceUIDensity() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceUIDensity() })
+}
+
+// AppearanceUIDensity says "UI spacing density"
+// in the language of msgs.
+func (msgs Messages) AppearanceUIDensity() string {
+	return Catalog.Format(msgs.locale, "appearanceUIDensity", nil)
+}
+
+// AppearanceDensityCompact says "Compact"
+// in the language the app shows.
+func AppearanceDensityCompact() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDensityCompact() })
+}
+
+// AppearanceDensityCompact says "Compact"
+// in the language of msgs.
+func (msgs Messages) AppearanceDensityCompact() string {
+	return Catalog.Format(msgs.locale, "appearanceDensityCompact", nil)
+}
+
+// AppearanceDensityStandard says "Standard"
+// in the language the app shows.
+func AppearanceDensityStandard() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDensityStandard() })
+}
+
+// AppearanceDensityStandard says "Standard"
+// in the language of msgs.
+func (msgs Messages) AppearanceDensityStandard() string {
+	return Catalog.Format(msgs.locale, "appearanceDensityStandard", nil)
+}
+
+// AppearanceDensityRoomy says "Roomy"
+// in the language the app shows.
+func AppearanceDensityRoomy() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDensityRoomy() })
+}
+
+// AppearanceDensityRoomy says "Roomy"
+// in the language of msgs.
+func (msgs Messages) AppearanceDensityRoomy() string {
+	return Catalog.Format(msgs.locale, "appearanceDensityRoomy", nil)
+}
+
+// AppearancePanelWidth says "Main panel width"
+// in the language the app shows.
+func AppearancePanelWidth() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePanelWidth() })
+}
+
+// AppearancePanelWidth says "Main panel width"
+// in the language of msgs.
+func (msgs Messages) AppearancePanelWidth() string {
+	return Catalog.Format(msgs.locale, "appearancePanelWidth", nil)
+}
+
+// AppearancePanelWidthNote says "Wide mode gives parallel split comparisons and long articles extra breathing room."
+// in the language the app shows.
+func AppearancePanelWidthNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearancePanelWidthNote() })
+}
+
+// AppearancePanelWidthNote says "Wide mode gives parallel split comparisons and long articles extra breathing room."
+// in the language of msgs.
+func (msgs Messages) AppearancePanelWidthNote() string {
+	return Catalog.Format(msgs.locale, "appearancePanelWidthNote", nil)
+}
+
+// AppearanceWidthCompact says "Compact"
+// in the language the app shows.
+func AppearanceWidthCompact() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceWidthCompact() })
+}
+
+// AppearanceWidthCompact says "Compact"
+// in the language of msgs.
+func (msgs Messages) AppearanceWidthCompact() string {
+	return Catalog.Format(msgs.locale, "appearanceWidthCompact", nil)
+}
+
+// AppearanceWidthStandard says "Standard"
+// in the language the app shows.
+func AppearanceWidthStandard() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceWidthStandard() })
+}
+
+// AppearanceWidthStandard says "Standard"
+// in the language of msgs.
+func (msgs Messages) AppearanceWidthStandard() string {
+	return Catalog.Format(msgs.locale, "appearanceWidthStandard", nil)
+}
+
+// AppearanceWidthWide says "Wide"
+// in the language the app shows.
+func AppearanceWidthWide() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceWidthWide() })
+}
+
+// AppearanceWidthWide says "Wide"
+// in the language of msgs.
+func (msgs Messages) AppearanceWidthWide() string {
+	return Catalog.Format(msgs.locale, "appearanceWidthWide", nil)
+}
+
+// AppearanceMotionDesktopSection says "Motion & Desktop Chrome"
+// in the language the app shows.
+func AppearanceMotionDesktopSection() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionDesktopSection() })
+}
+
+// AppearanceMotionDesktopSection says "Motion & Desktop Chrome"
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionDesktopSection() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionDesktopSection", nil)
+}
+
+// AppearanceMotionStyle says "Silk-light streaming motion"
+// in the language the app shows.
+func AppearanceMotionStyle() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionStyle() })
+}
+
+// AppearanceMotionStyle says "Silk-light streaming motion"
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionStyle() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionStyle", nil)
+}
+
+// AppearanceMotionStyleNote says "Streaming rails and glow automatically tint to your active theme accent."
+// in the language the app shows.
+func AppearanceMotionStyleNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionStyleNote() })
+}
+
+// AppearanceMotionStyleNote says "Streaming rails and glow automatically tint to your active theme accent."
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionStyleNote() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionStyleNote", nil)
+}
+
+// AppearanceMotionSilk says "Silk Light"
+// in the language the app shows.
+func AppearanceMotionSilk() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionSilk() })
+}
+
+// AppearanceMotionSilk says "Silk Light"
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionSilk() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionSilk", nil)
+}
+
+// AppearanceMotionMinimal says "Minimal"
+// in the language the app shows.
+func AppearanceMotionMinimal() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionMinimal() })
+}
+
+// AppearanceMotionMinimal says "Minimal"
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionMinimal() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionMinimal", nil)
+}
+
+// AppearanceMotionOff says "Off"
+// in the language the app shows.
+func AppearanceMotionOff() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceMotionOff() })
+}
+
+// AppearanceMotionOff says "Off"
+// in the language of msgs.
+func (msgs Messages) AppearanceMotionOff() string {
+	return Catalog.Format(msgs.locale, "appearanceMotionOff", nil)
+}
+
+// AppearanceTrayIconStyle says "Menu-bar tray icon"
+// in the language the app shows.
+func AppearanceTrayIconStyle() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTrayIconStyle() })
+}
+
+// AppearanceTrayIconStyle says "Menu-bar tray icon"
+// in the language of msgs.
+func (msgs Messages) AppearanceTrayIconStyle() string {
+	return Catalog.Format(msgs.locale, "appearanceTrayIconStyle", nil)
+}
+
+// AppearanceTrayIconStyleNote says "Choose between macOS monochrome template icon or a theme-tinted color badge."
+// in the language the app shows.
+func AppearanceTrayIconStyleNote() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTrayIconStyleNote() })
+}
+
+// AppearanceTrayIconStyleNote says "Choose between macOS monochrome template icon or a theme-tinted color badge."
+// in the language of msgs.
+func (msgs Messages) AppearanceTrayIconStyleNote() string {
+	return Catalog.Format(msgs.locale, "appearanceTrayIconStyleNote", nil)
+}
+
+// AppearanceTrayTemplate says "Monochrome"
+// in the language the app shows.
+func AppearanceTrayTemplate() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTrayTemplate() })
+}
+
+// AppearanceTrayTemplate says "Monochrome"
+// in the language of msgs.
+func (msgs Messages) AppearanceTrayTemplate() string {
+	return Catalog.Format(msgs.locale, "appearanceTrayTemplate", nil)
+}
+
+// AppearanceTrayColor says "Theme Color"
+// in the language the app shows.
+func AppearanceTrayColor() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTrayColor() })
+}
+
+// AppearanceTrayColor says "Theme Color"
+// in the language of msgs.
+func (msgs Messages) AppearanceTrayColor() string {
+	return Catalog.Format(msgs.locale, "appearanceTrayColor", nil)
 }

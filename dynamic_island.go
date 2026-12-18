@@ -66,12 +66,12 @@ var (
 		s.FontWeight(s.Bold),
 		s.MinHeight(0),
 		s.NoShrink(true),
-		s.Background(kakiApricot),
+		s.Background(s.Palette.Accent),
 		s.BorderColor(s.Transparent),
-		s.TextColor(kakiDarkInk),
+		s.TextColor(s.Palette.AccentText),
 		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Hex("#F5A068"))),
-		s.Pressed(s.Background(s.Hex("#DC7A3D"))),
+		s.Hover(s.Background(s.Palette.AccentHover)),
+		s.Pressed(s.Background(s.Palette.AccentPressed)),
 	)
 	islandCopiedBtn = s.Of(
 		islandPrimaryBtn,
@@ -1493,18 +1493,23 @@ func paintIslandSilkRailDark(pt *ui.Painter, trackRect ui.Rect, epoch time.Time)
 	if trackRect.W <= 4 || trackRect.H <= 0 {
 		return
 	}
+	mode := currentMotionStyle()
+	if mode == core.MotionStyleOff {
+		return
+	}
+	grads := silkGradientsFor(pt.Theme().Accent, true)
 	radius := trackRect.H / 2
-	pt.FillGradient(trackRect, silkTrackGradDark, radius)
+	pt.FillGradient(trackRect, grads.track, radius)
 	barW := min(max(trackRect.W*0.42, 18), trackRect.W)
 	pt.Clip(trackRect, radius, func() {
-		if pt.ReduceMotion() {
+		if pt.ReduceMotion() || mode == core.MotionStyleMinimal {
 			barX := trackRect.X + (trackRect.W-barW)/2
-			pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, silkBarGradDarkStill, radius)
+			pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, grads.barStill, radius)
 			return
 		}
 		u := silkRailPhase(pt.Now().Sub(epoch), silkRailPeriod, false)
 		barX := trackRect.X - 0.08*trackRect.W + u*(trackRect.W-barW+0.16*trackRect.W)
-		pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, silkBarGradDark, radius)
+		pt.FillGradient(ui.Rect{X: barX, Y: trackRect.Y, W: barW, H: trackRect.H}, grads.bar, radius)
 		pt.AnimationFrameRate(60)
 	})
 }
@@ -1540,7 +1545,12 @@ func islandMascotAuraView(epoch time.Time, size float32) {
 			cy := r.Y + r.H/2
 			alpha := float32(0.32)
 			rad := size * 0.62
-			if !pt.ReduceMotion() {
+			accent := pt.Theme().Accent
+			mode := currentMotionStyle()
+			if mode == core.MotionStyleOff {
+				return
+			}
+			if !pt.ReduceMotion() && mode == core.MotionStyleSilk {
 				const period = 2100 * time.Millisecond
 				rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(period))
 				if rem < 0 {
@@ -1551,9 +1561,9 @@ func islandMascotAuraView(epoch time.Time, size float32) {
 				rad = size * (0.54 + 0.12*p)
 				pt.AnimationFrameRate(60)
 			}
-			pt.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: rad * 2, H: rad * 2}, kakiApricot.Alpha(alpha), rad)
+			pt.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: rad * 2, H: rad * 2}, accent.Alpha(alpha), rad)
 		}).Children(func() {
-		ui.Image(mascot()).Style(s.Width(size), s.Height(size))
+		ui.Icon(iconBrandMark).Style(s.Width(size), s.Height(size), s.TextColor(s.RGB(255, 255, 255)))
 	})
 }
 
@@ -1561,9 +1571,13 @@ func islandLiveDotView(epoch time.Time) {
 	ui.Box().Style(s.Width(10), s.Height(10), s.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
 		cx := r.X + r.W/2
 		cy := r.Y + r.H/2
-		if pt.ReduceMotion() {
-			pt.Fill(ui.Rect{X: cx - 4, Y: cy - 4, W: 8, H: 8}, kakiApricot.Alpha(0.28), 4)
-			pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, kakiApricot, 2.5)
+		accent := pt.Theme().Accent
+		mode := currentMotionStyle()
+		if pt.ReduceMotion() || mode != core.MotionStyleSilk {
+			if mode != core.MotionStyleOff {
+				pt.Fill(ui.Rect{X: cx - 4, Y: cy - 4, W: 8, H: 8}, accent.Alpha(0.28), 4)
+			}
+			pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, accent, 2.5)
 			return
 		}
 		rem := math.Mod(float64(pt.Now().Sub(epoch)), float64(liveDotPeriod))
@@ -1575,9 +1589,10 @@ func islandLiveDotView(epoch time.Time) {
 			u := t / 0.72
 			e := 1 - (1-u)*(1-u)
 			d := 5.0 + 5.5*e
-			pt.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, islandTagGold.Alpha(0.45*(1-e)), d/2)
+			halo := accent.Mix(s.RGB(255, 255, 255), 0.25)
+			pt.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, halo.Alpha(0.45*(1-e)), d/2)
 		}
-		pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, kakiApricot, 2.5)
+		pt.Fill(ui.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, accent, 2.5)
 		pt.AnimationFrameRate(60)
 	})
 }
@@ -1590,10 +1605,12 @@ func islandSilkWaveView(epoch time.Time) {
 		phases := [3]float64{0, 0.28, 0.56}
 		startX := r.X + (r.W-(barW*3+gap*2))/2
 		cy := r.Y + r.H/2
+		barCol := pt.Theme().Accent.Mix(s.RGB(255, 255, 255), 0.25)
+		animate := !pt.ReduceMotion() && currentMotionStyle() == core.MotionStyleSilk
 		for i := range 3 {
 			h := baseH[i]
 			alpha := float32(0.88)
-			if !pt.ReduceMotion() {
+			if animate {
 				const period = 1250 * time.Millisecond
 				t := math.Mod(float64(pt.Now().Sub(epoch))/float64(period)+phases[i], 1.0)
 				wave := float32(0.5 * (1 - math.Cos(2*math.Pi*t)))
@@ -1601,16 +1618,36 @@ func islandSilkWaveView(epoch time.Time) {
 				alpha = 0.62 + 0.38*wave
 			}
 			x := startX + float32(i)*(barW+gap)
-			pt.Fill(ui.Rect{X: x, Y: cy - h/2, W: barW, H: h}, islandTagGold.Alpha(alpha), 1)
+			pt.Fill(ui.Rect{X: x, Y: cy - h/2, W: barW, H: h}, barCol.Alpha(alpha), 1)
 		}
-		if !pt.ReduceMotion() {
+		if animate {
 			pt.AnimationFrameRate(60)
 		}
 	})
 }
 
+func (di *dynamicIsland) syncTheme(cfg core.Config) {
+	setGlobalMotionStyle(cfg.MotionStyle)
+	if w := di.winAtomic.Load(); w != nil && !w.IsDestroyed() {
+		darkCfg := cfg
+		darkCfg.Theme = 1
+		w.Update(func() {
+			if !w.IsDestroyed() {
+				applyConfigTheme(darkCfg)
+			}
+		})
+	}
+}
+
 func (di *dynamicIsland) view() {
 	c := ui.Current()
+	if di.a != nil {
+		darkCfg := di.a.config()
+		darkCfg.Theme = 1
+		applyConfigTheme(darkCfg)
+	} else {
+		applyTheme(1)
+	}
 	c.Root().Style(s.Background(s.Transparent))
 
 	// Content fades in shortly after the pill starts morphing so text never
@@ -1971,7 +2008,7 @@ func (di *dynamicIsland) expandedRunningView() {
 								case "done":
 									return s.Of(base, s.Background(islandEmeraldSoft), s.TextColor(islandEmerald))
 								case "running":
-									return s.Of(base, s.Background(kakiApricot.Alpha(0.22)), s.TextColor(islandTagGold))
+									return s.Of(base, s.Background(s.Palette.Accent.Alpha(0.22)), s.TextColor(s.Palette.Accent))
 								case "error":
 									return s.Of(base, s.Background(islandCoralSoft), s.TextColor(islandCoralText))
 								default:

@@ -266,12 +266,20 @@ func (s *Server) handleResourcesList(ctx context.Context) map[string]any {
 		})
 	}
 	if perms.AllowLayout {
-		resources = append(resources, map[string]any{
-			"uri":         "myaoi://layout",
-			"name":        "Workspace Layout & Languages",
-			"description": "Current Myaoi panel top-bar tabs (1-9), default OCR flow, shortcut flow targets, and target languages",
-			"mimeType":    "application/json",
-		})
+		resources = append(resources,
+			map[string]any{
+				"uri":         "myaoi://layout",
+				"name":        "Workspace Layout & Languages",
+				"description": "Current Myaoi panel top-bar tabs (1-9), default OCR flow, shortcut flow targets, and target languages",
+				"mimeType":    "application/json",
+			},
+			map[string]any{
+				"uri":         "myaoi://theme",
+				"name":        "Appearance & Theme Settings",
+				"description": "Current Myaoi theme palette, glass material, frosting density, window opacity, typography, radius, density, panel width, motion style, tray icon style, built-in presets, and saved custom themes",
+				"mimeType":    "application/json",
+			},
+		)
 	}
 	return map[string]any{"resources": resources}
 }
@@ -296,6 +304,8 @@ func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage
 		payload, err = s.client.History(ctx, core.HistoryQuery{Limit: 20}, false)
 	case "myaoi://layout":
 		payload, err = s.client.GetLayout(ctx)
+	case "myaoi://theme":
+		payload, err = s.client.GetTheme(ctx)
 	default:
 		return nil, fmt.Errorf("unknown resource URI: %s", p.URI)
 	}
@@ -696,6 +706,32 @@ func (s *Server) handleToolsList(ctx context.Context) map[string]any {
 				},
 			},
 			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		}, map[string]any{
+			"name":        "myaoi_configure_theme",
+			"description": "Configure Myaoi visual theme, frosted glass material, frosting density, opacity, corner radius, UI density, font family/size, panel width, silk-light motion, tray icon style, delete a custom theme, or draft/apply a cohesive theme from a natural-language prompt via AI.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"mode":            map[string]any{"type": "string", "enum": []string{"light", "dark", "system"}, "description": "Color appearance mode"},
+					"preset":          map[string]any{"type": "string", "description": "Built-in preset ID (kaki|cerulean|matcha|obsidian|nord|rose) or saved custom theme ID"},
+					"accent":          map[string]any{"type": "string", "description": "Custom accent hex color (#RRGGBB); derives full WCAG AA light & dark palettes"},
+					"glass_material":  map[string]any{"type": "string", "enum": []string{"frosted", "clear", "solid", "acrylic", "mica"}, "description": "Window backdrop glass material"},
+					"glass_frost":     map[string]any{"type": "string", "enum": []string{"clear", "balanced", "dense"}, "description": "Card frosting surface opacity density"},
+					"window_opacity":  map[string]any{"type": "number", "description": "Overall window opacity (0.75 to 1.00)"},
+					"corner_radius":   map[string]any{"type": "integer", "enum": []int{4, 8, 12}, "description": "Control & card corner radius scale"},
+					"ui_density":      map[string]any{"type": "string", "enum": []string{"compact", "standard", "roomy"}, "description": "UI spacing density"},
+					"font_family":     map[string]any{"type": "string", "description": "Font family preset (sans|serif|mono) or installed system font family name"},
+					"font_size":       map[string]any{"type": "integer", "description": "Result text font size in px (14, 16, or 18) or index (0, 1, 2)"},
+					"panel_width":     map[string]any{"type": "string", "enum": []string{"compact", "standard", "wide"}, "description": "Main panel width preset"},
+					"motion_style":    map[string]any{"type": "string", "enum": []string{"silk", "minimal", "off"}, "description": "Streaming silk-light animation style"},
+					"tray_icon_style": map[string]any{"type": "string", "enum": []string{"template", "color"}, "description": "macOS menu-bar tray icon style"},
+					"delete_theme_id": map[string]any{"type": "string", "description": "Delete a saved custom theme by ID"},
+					"prompt":          map[string]any{"type": "string", "description": "Natural-language vibe prompt to draft a theme via AI Theme Composer"},
+					"apply":           map[string]any{"type": "boolean", "description": "When prompt is set, immediately apply the AI-drafted theme & ergonomic recommendations"},
+					"save_as":         map[string]any{"type": "string", "description": "When prompt is set, save the AI-drafted theme under this display name"},
+				},
+			},
+			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true},
 		})
 	}
 	if perms.AllowDesktop && desktopAvail {
@@ -967,6 +1003,91 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 			return toolTextResult(err.Error(), true), nil
 		}
 		data, _ := json.MarshalIndent(updated, "", "  ")
+		return toolTextResult(string(data), false), nil
+
+	case "myaoi_configure_theme":
+		var a struct {
+			Mode          *string  `json:"mode"`
+			Preset        *string  `json:"preset"`
+			Accent        *string  `json:"accent"`
+			GlassMaterial *string  `json:"glass_material"`
+			GlassFrost    *string  `json:"glass_frost"`
+			WindowOpacity *float64 `json:"window_opacity"`
+			CornerRadius  *int     `json:"corner_radius"`
+			UIDensity     *string  `json:"ui_density"`
+			FontFamily    *string  `json:"font_family"`
+			FontSize      *int     `json:"font_size"`
+			PanelWidth    *string  `json:"panel_width"`
+			MotionStyle   *string  `json:"motion_style"`
+			TrayIconStyle *string  `json:"tray_icon_style"`
+			DeleteThemeID string   `json:"delete_theme_id"`
+			Prompt        string   `json:"prompt"`
+			Apply         bool     `json:"apply"`
+			SaveAs        string   `json:"save_as"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil {
+			return toolTextResult("invalid arguments", true), nil
+		}
+		if strings.TrimSpace(a.Prompt) != "" {
+			resp, err := s.client.DraftTheme(ctx, ipc.DraftThemeReq{
+				Prompt: a.Prompt,
+				Apply:  a.Apply,
+				SaveAs: a.SaveAs,
+			})
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return nil, err
+				}
+				return toolTextResult(err.Error(), true), nil
+			}
+			data, _ := json.MarshalIndent(resp, "", "  ")
+			return toolTextResult(string(data), false), nil
+		}
+		if strings.TrimSpace(a.DeleteThemeID) != "" {
+			st, err := s.client.MutateTheme(ctx, ipc.ThemeMutateReq{DeleteThemeID: a.DeleteThemeID})
+			if err != nil {
+				return toolTextResult(err.Error(), true), nil
+			}
+			data, _ := json.MarshalIndent(st, "", "  ")
+			return toolTextResult(string(data), false), nil
+		}
+		upd := core.AppearanceUpdate{
+			ThemePreset:    a.Preset,
+			CustomAccent:   a.Accent,
+			GlassMaterial:  a.GlassMaterial,
+			GlassFrost:     a.GlassFrost,
+			WindowOpacity:  a.WindowOpacity,
+			CornerRadius:   a.CornerRadius,
+			UIDensity:      a.UIDensity,
+			FontFamily:     a.FontFamily,
+			PanelWidthMode: a.PanelWidth,
+			MotionStyle:    a.MotionStyle,
+			TrayIconStyle:  a.TrayIconStyle,
+		}
+		if a.Mode != nil {
+			idx, ok := core.ParseThemeMode(*a.Mode)
+			if !ok {
+				return toolTextResult("mode must be light, dark, or system", true), nil
+			}
+			upd.Theme = &idx
+		}
+		if a.FontSize != nil {
+			fs := *a.FontSize
+			switch fs {
+			case 14:
+				fs = 0
+			case 16:
+				fs = 1
+			case 18:
+				fs = 2
+			}
+			upd.FontSize = &fs
+		}
+		st, err := s.client.MutateTheme(ctx, ipc.ThemeMutateReq{Update: &upd})
+		if err != nil {
+			return toolTextResult(err.Error(), true), nil
+		}
+		data, _ := json.MarshalIndent(st, "", "  ")
 		return toolTextResult(string(data), false), nil
 
 	case "myaoi_desktop_action":

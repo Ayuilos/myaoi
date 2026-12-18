@@ -60,6 +60,13 @@ myaoi cli history --query "transformer" --app "Preview" --json
 myaoi cli layout show --json
 myaoi cli layout set --pin-flow builtin.parallel_summary --input clipboard --target-lang "简体中文"
 
+# Opt-in: inspect, configure, or AI-draft visual themes, frosted glass, typography & motion
+myaoi cli theme list --json
+myaoi cli theme show --json
+myaoi cli theme set --preset cerulean --mode dark --glass clear --frost clear --opacity 0.94 --radius 12 --font serif --motion minimal
+myaoi cli theme draft --apply --save "深夜森林" "深夜森林护眼绿，柔和衬线阅读，极简微光"
+myaoi cli theme delete custom.my-theme
+
 # Opt-in: open/populate the main panel or launch interactive region screenshot capture
 myaoi cli desktop open --flow builtin.translate "draft text for review"
 myaoi cli desktop capture --run-flow --show-panel --json
@@ -81,6 +88,6 @@ Register `myaoi mcp` as a stdio MCP server (optional `--socket /path/to/myaoi.so
 ```
 
 Capabilities exposed over MCP (extended items appear dynamically only when enabled in Settings › Advanced):
-- **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows` (+ opt-in `myaoi://history`, `myaoi://layout`)
+- **Resources**: `myaoi://status`, `myaoi://blocks`, `myaoi://flows` (+ opt-in `myaoi://history`, `myaoi://layout`, `myaoi://theme`)
 - **Prompts**: all safe text flows & templates (rendered for direct host LLM execution with zero double-hop cost)
-- **Tools**: 5 base tools — `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow` (+ opt-in `myaoi_search_history`, `myaoi_update_layout`, `myaoi_desktop_action`)
+- **Tools**: 5 base tools — `myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` (`flow_id` or inline `flow` JSON dry-run, with `notifications/progress`), `myaoi_compose_flow`, `myaoi_save_flow` (+ opt-in `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, `myaoi_desktop_action`)

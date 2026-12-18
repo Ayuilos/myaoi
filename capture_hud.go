@@ -93,18 +93,26 @@ var (
 // capture is active, so screenshot OCR feels unmistakably like Myaoi without
 // sacrificing native multi-monitor / HiDPI capture speed.
 type captureHUD struct {
-	a            *app
-	hudWin       *mygo.Window
-	frameWin     *mygo.Window
-	activeFlowID *ui.Signal[string]
-	flows        *ui.Signal[[]core.Flow]
+	a             *app
+	hudWin        *mygo.Window
+	frameWin      *mygo.Window
+	activeFlowID  *ui.Signal[string]
+	flows         *ui.Signal[[]core.Flow]
+	glassMaterial *ui.Signal[string]
+	glassFrost    *ui.Signal[string]
 }
 
 func newCaptureHUD(a *app) *captureHUD {
+	cfg := core.DefaultConfig()
+	if a != nil {
+		cfg = a.config()
+	}
 	return &captureHUD{
-		a:            a,
-		activeFlowID: ui.NewSignal(""),
-		flows:        ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
+		a:             a,
+		activeFlowID:  ui.NewSignal(""),
+		flows:         ui.NewSignalFunc[[]core.Flow](nil, flowsEqual),
+		glassMaterial: ui.NewSignal(core.NormalizeGlassMaterial(cfg.GlassMaterial)),
+		glassFrost:    ui.NewSignal(core.NormalizeGlassFrost(cfg.GlassFrost)),
 	}
 }
 
@@ -132,7 +140,7 @@ func (h *captureHUD) ensureWindows() {
 		// On Windows 11, DisableFocus: true (WS_EX_NOACTIVATE) keeps DWM Acrylic
 		// in an inactive opaque base with fixed 8 DIP corners, conflicting with
 		// the 23px pill silhouette. Use Myaoi's opaque Kaki pill there instead.
-		vib := mygo.VibrancyGlass
+		vib := panelVibrancyFor(runtime.GOOS, h.a.config().GlassMaterial)
 		if runtime.GOOS == "windows" {
 			vib = ""
 		}
@@ -143,7 +151,7 @@ func (h *captureHUD) ensureWindows() {
 			Frameless:         true,
 			Transparent:       true,
 			Vibrancy:          vib,
-			VibrancyTint:      panelVibrancyTint,
+			VibrancyTint:      panelVibrancyTintFor(h.a.config()),
 			DisableFocus:      true,
 			AlwaysOnTop:       true,
 			IgnoreMouseEvents: true,
@@ -174,9 +182,12 @@ func (h *captureHUD) show(activeFlowID string, flows []core.Flow) {
 		h.frameWin.ShowInactive()
 		return
 	}
+	cfg := h.a.config()
 	h.hudWin.Update(func() {
 		h.activeFlowID.Set(activeFlowID)
 		h.flows.Set(copied)
+		h.glassMaterial.Set(core.NormalizeGlassMaterial(cfg.GlassMaterial))
+		h.glassFrost.Set(core.NormalizeGlassFrost(cfg.GlassFrost))
 	})
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
 	if d.WorkArea.Width > 0 && d.WorkArea.Height > 0 {
@@ -206,7 +217,7 @@ func (h *captureHUD) hide() {
 
 func (h *captureHUD) hudView() {
 	c := ui.Current()
-	applyTheme(h.a.config().Theme)
+	applyConfigTheme(h.a.config())
 	c.Root().Style(s.Background(s.Transparent))
 	h.hudPillView(c.Vibrancy(), true)
 }
@@ -222,6 +233,10 @@ func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
 		s.Dynamic(func() s.Attr {
 			if vibrant.Get() && !c.Preferences().ReduceTransparency && fill {
 				if c.NativeGlassSupported() {
+					if core.NormalizeGlassMaterial(h.glassMaterial.Get()) == core.GlassMaterialClear {
+						la, da := clearGlassRootVeilAlphas(h.glassFrost.Get())
+						return s.Background(s.LightDark(s.Palette.Background.Alpha(la), s.Palette.Background.Alpha(da)))
+					}
 					return s.Background(s.Transparent)
 				}
 				return s.Background(s.LightDark(s.Palette.Background.Alpha(0.30), s.Palette.Background.Alpha(0.40)))
@@ -240,7 +255,7 @@ func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
 		// Left: Myaoi book-cat brand anchor + drag status.
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Box().Style(captureHUDMascotBox).Children(func() {
-				ui.Image(mascot()).Style(s.Width(18), s.Height(18))
+				ui.Icon(iconBrandMark).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent))
 			})
 			ui.Text(func() string { return locales.CaptureHUDTitle(appName()) }).Style(captureHUDTitle)
 			ui.Row().Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
@@ -283,7 +298,7 @@ func (h *captureHUD) hudPillView(vibrant ui.Reader[bool], fill bool) {
 
 func (h *captureHUD) frameView() {
 	c := ui.Current()
-	applyTheme(h.a.config().Theme)
+	applyConfigTheme(h.a.config())
 	c.Root().Style(s.Background(s.Transparent))
 	vibrant := c.Vibrancy()
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(6), s.Background(s.Transparent)).Children(func() {

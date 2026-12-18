@@ -227,6 +227,24 @@ func (c *Client) UpdateLayout(ctx context.Context, req core.ExternalLayoutUpdate
 	return out, err
 }
 
+func (c *Client) GetTheme(ctx context.Context) (core.ExternalThemeState, error) {
+	var out core.ExternalThemeState
+	err := c.doJSON(ctx, http.MethodGet, "/v1/theme", nil, &out)
+	return out, err
+}
+
+func (c *Client) MutateTheme(ctx context.Context, req ThemeMutateReq) (core.ExternalThemeState, error) {
+	var out core.ExternalThemeState
+	err := c.doJSON(ctx, http.MethodPost, "/v1/theme", req, &out)
+	return out, err
+}
+
+func (c *Client) DraftTheme(ctx context.Context, req DraftThemeReq) (DraftThemeResp, error) {
+	var out DraftThemeResp
+	err := c.doJSON(ctx, http.MethodPost, "/v1/theme/draft", req, &out)
+	return out, err
+}
+
 func (c *Client) DesktopOpen(ctx context.Context, req DesktopOpenReq) (DesktopOpenResp, error) {
 	var out DesktopOpenResp
 	err := c.doJSON(ctx, http.MethodPost, "/v1/desktop/open", req, &out)

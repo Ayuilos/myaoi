@@ -682,18 +682,6 @@ var (
 		s.Align(s.Center),
 		s.Gap(10),
 	)
-	obHeroIcon = s.Of(
-		s.Width(64),
-		s.Height(64),
-		s.Radius(22),
-		s.Background(s.Palette.Accent.Alpha(0.10)),
-		s.BorderColor(s.Palette.Accent.Alpha(0.18)),
-		s.BorderWidth(1),
-		s.TextColor(s.Palette.Accent),
-		s.Align(s.Center),
-		s.Justify(s.Center),
-		cardShadow,
-	)
 	obTitle       = s.Of(s.FontSize(25), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.TextAlign(s.Center))
 	obHeroCaption = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(520))
 	obButtons     = s.Of(
@@ -963,7 +951,9 @@ var (
 func (a *app) onboardingView(o *onboarding) {
 	c := ui.Current()
 	o.post, o.openURL = c.Post, c.OpenURL
-	applyTheme(o.theme.Peek())
+	cfg := a.config()
+	cfg.Theme = o.theme.Peek()
+	applyConfigTheme(cfg)
 
 	// Permissions change in System Settings: poll while the guide is open.
 	refresh := func() {
@@ -1022,8 +1012,10 @@ func (a *app) onboardingView(o *onboarding) {
 		if v == prev {
 			return
 		}
-		applyTheme(v)
-		_ = a.kernel.SetAppearance(v, a.config().FontSize)
+		cfg := a.config()
+		cfg.Theme = v
+		applyConfigTheme(cfg)
+		_ = a.kernel.SetAppearance(v, cfg.FontSize)
 	})
 
 	ui.Column().Style(obPage).Children(func() {
@@ -1166,9 +1158,7 @@ func (a *app) welcomeStep(o *onboarding) {
 	c := ui.Current()
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(24), s.Padding(4, 32, 0, 32)).Children(func() {
 		ui.Column().Style(obHero).Children(func() {
-			ui.Box().Style(obHeroIcon, s.Width(72), s.Height(72), s.Radius(24)).Children(func() {
-				ui.Image(mascot()).Style(s.Width(50), s.Height(50))
-			})
+			ui.Image(mascot()).Style(s.Width(72), s.Height(72))
 			onboardingHeroText(func() string { return locales.OnboardWelcomeTitle(appName()) }, locales.OnboardHelloSubtitle)
 		})
 

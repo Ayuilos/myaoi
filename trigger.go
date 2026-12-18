@@ -153,11 +153,11 @@ func (t *trigger) open() {
 }
 
 func (t *trigger) view() {
-	applyTheme(t.a.config().Theme)
+	applyConfigTheme(t.a.config())
 	ui.Current().Root().Style(s.Background(s.Transparent))
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(triggerSize/2), s.Background(s.Palette.Background),
 		s.BorderColor(s.Palette.Accent.Alpha(0.5)), s.BorderWidth(1), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
 		Label(locales.TriggerOpen(appName())).OnClick(t.open).Children(func() {
-		ui.Image(mascot()).Style(s.Width(20), s.Height(20))
+		ui.Icon(iconBrandMark).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
 	})
 }

@@ -21,7 +21,7 @@ import (
 // GUI shell launches normally.
 func IsSubcommand(arg string) bool {
 	switch arg {
-	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "flow", "flows", "history", "layout", "desktop", "version", "help", "-h", "--help":
+	case "cli", "mcp", "status", "blocks", "translate", "rewrite", "ocr", "flow", "flows", "history", "layout", "theme", "desktop", "version", "help", "-h", "--help":
 		return true
 	default:
 		return false
@@ -66,6 +66,8 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		err = cmdHistory(ctx, rest, stdout, stderr)
 	case "layout":
 		err = cmdLayout(ctx, rest, stdin, stdout, stderr)
+	case "theme":
+		err = cmdTheme(ctx, rest, stdin, stdout, stderr)
 	case "desktop":
 		err = cmdDesktop(ctx, rest, stdin, stdout, stderr)
 	default:
@@ -101,6 +103,11 @@ func printHelp(w io.Writer) {
   myaoi cli history [list] [--query text] [--filter kind] [--app name] [--app-id id] [--limit 20] [--markdown] [--json]
   myaoi cli layout show [--json]
   myaoi cli layout set [--target-lang lang] [--add-lang lang] [--remove-lang lang] [--ocr-flow id] [--panel-shortcut-flow id|default] [--ocr-shortcut-flow id|default] [--pin-flow id [--slot-name name] [--input kind]] [--unpin-slot slot-id] [--slots-file file.json|-] [--json]
+  myaoi cli theme list|show [--json]
+  myaoi cli theme set [--mode light|dark|system] [--preset id] [--accent "#RRGGBB"] [--glass frosted|clear|solid|acrylic|mica] [--frost clear|balanced|dense] [--opacity 0.75..1.0] [--radius 4|8|12] [--density compact|standard|roomy] [--font sans|serif|mono|<family>] [--font-size 14|16|18] [--panel-width compact|standard|wide] [--motion silk|minimal|off] [--tray template|color] [--json]
+  myaoi cli theme draft [--apply] [--save "名称"] [--json] <自然语言描述>
+  myaoi cli theme save [--activate] [--json] [theme.json|-]
+  myaoi cli theme delete <custom-id> [--json]
   myaoi cli desktop open [--flow id] [--slot id] [--to lang] [--run] [--json] [text|-]
   myaoi cli desktop capture [--flow id] [--run-flow] [--show-panel] [--to lang] [--json]
   myaoi mcp [--socket path]
@@ -916,5 +923,273 @@ func cmdDesktopCapture(ctx context.Context, args []string, stdout, stderr io.Wri
 		return nil
 	}
 	fmt.Fprintln(stdout, resp.OCRText)
+	return nil
+}
+
+func cmdTheme(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return cmdThemeShow(ctx, nil, stdout, stderr)
+	}
+	sub := args[0]
+	rest := args[1:]
+	switch sub {
+	case "list", "ls":
+		return cmdThemeList(ctx, rest, stdout, stderr)
+	case "show", "get":
+		return cmdThemeShow(ctx, rest, stdout, stderr)
+	case "set":
+		return cmdThemeSet(ctx, rest, stdout, stderr)
+	case "draft":
+		return cmdThemeDraft(ctx, rest, stdin, stdout, stderr)
+	case "save":
+		return cmdThemeSave(ctx, rest, stdin, stdout, stderr)
+	case "delete", "rm":
+		return cmdThemeDelete(ctx, rest, stdout, stderr)
+	default:
+		if strings.HasPrefix(sub, "-") {
+			return cmdThemeShow(ctx, args, stdout, stderr)
+		}
+		return fmt.Errorf("未知 theme 子命令：%s（支持 list / show / set / draft / save / delete）", sub)
+	}
+}
+
+func cmdThemeList(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme list", stderr)
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).GetTheme(ctx)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, map[string]any{
+			"activePreset":  st.Preset,
+			"customAccent":  st.CustomAccent,
+			"builtinThemes": st.BuiltinThemes,
+			"customThemes":  st.CustomThemes,
+		})
+	}
+	fmt.Fprintln(stdout, "内置预置主题：")
+	for _, t := range st.BuiltinThemes {
+		mark := " "
+		if st.Preset == t.ID {
+			mark = "*"
+		}
+		fmt.Fprintf(stdout, " %s %-10s %s (%s / %s)\n", mark, t.ID, t.Name, t.Light.Accent, t.Dark.Accent)
+	}
+	if len(st.CustomThemes) > 0 {
+		fmt.Fprintln(stdout, "自定义主题：")
+		for _, t := range st.CustomThemes {
+			mark := " "
+			if st.Preset == t.ID {
+				mark = "*"
+			}
+			fmt.Fprintf(stdout, " %s %-18s %s (%s / %s)\n", mark, t.ID, t.Name, t.Light.Accent, t.Dark.Accent)
+		}
+	}
+	return nil
+}
+
+func cmdThemeShow(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme show", stderr)
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).GetTheme(ctx)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, st)
+	}
+	fmt.Fprintf(stdout, "主题：%s (%s) · 模式：%s\n", st.ActiveTheme.Name, st.Preset, st.Mode)
+	if st.CustomAccent != "" {
+		fmt.Fprintf(stdout, "自定义主色：%s\n", st.CustomAccent)
+	}
+	fmt.Fprintf(stdout, "毛玻璃：%s · 磨砂浓度：%s · 不透明度：%.0f%%\n", st.GlassMaterial, st.GlassFrost, st.WindowOpacity*100)
+	fmt.Fprintf(stdout, "排版：字体=%s 字号=%dpx · 圆角=%dpx · 密度=%s · 面板宽度=%s\n", st.FontFamily, st.FontSizePx, st.CornerRadius, st.UIDensity, st.PanelWidthMode)
+	fmt.Fprintf(stdout, "动效：%s · 托盘样式：%s\n", st.MotionStyle, st.TrayIconStyle)
+	return nil
+}
+
+func cmdThemeSet(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme set", stderr)
+	mode := fs.String("mode", "", "明暗模式：light | dark | system")
+	preset := fs.String("preset", "", "预置或自定义主题 ID")
+	accent := fs.String("accent", "", "自定义主色 #RRGGBB")
+	glass := fs.String("glass", "", "窗口材质：frosted | clear | solid | acrylic | mica")
+	frost := fs.String("frost", "", "卡片磨砂浓度：clear | balanced | dense")
+	opacity := fs.Float64("opacity", -1, "窗口整体不透明度（0.75-1.00）")
+	radius := fs.Int("radius", -1, "控件与卡片圆角（4 | 8 | 12）")
+	density := fs.String("density", "", "界面密度：compact | standard | roomy")
+	font := fs.String("font", "", "字体：sans | serif | mono | 本机字体名")
+	fontSize := fs.String("font-size", "", "译文字号：14 | 16 | 18 | small | medium | large")
+	panelWidth := fs.String("panel-width", "", "主面板宽度：compact | standard | wide")
+	motion := fs.String("motion", "", "丝光动效：silk | minimal | off")
+	tray := fs.String("tray", "", "macOS 托盘图标：template | color")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+
+	upd := core.AppearanceUpdate{}
+	if strings.TrimSpace(*mode) != "" {
+		idx, ok := core.ParseThemeMode(*mode)
+		if !ok {
+			return fmt.Errorf("无效明暗模式 %q（支持 light / dark / system）", *mode)
+		}
+		upd.Theme = &idx
+	}
+	if strings.TrimSpace(*preset) != "" {
+		v := strings.TrimSpace(*preset)
+		upd.ThemePreset = &v
+	}
+	if strings.TrimSpace(*accent) != "" {
+		v := strings.TrimSpace(*accent)
+		upd.CustomAccent = &v
+	}
+	if strings.TrimSpace(*glass) != "" {
+		v := strings.TrimSpace(*glass)
+		upd.GlassMaterial = &v
+	}
+	if strings.TrimSpace(*frost) != "" {
+		v := strings.TrimSpace(*frost)
+		upd.GlassFrost = &v
+	}
+	if *opacity >= 0 {
+		v := *opacity
+		upd.WindowOpacity = &v
+	}
+	if *radius > 0 {
+		v := *radius
+		upd.CornerRadius = &v
+	}
+	if strings.TrimSpace(*density) != "" {
+		v := strings.TrimSpace(*density)
+		upd.UIDensity = &v
+	}
+	if strings.TrimSpace(*font) != "" {
+		v := strings.TrimSpace(*font)
+		upd.FontFamily = &v
+	}
+	if strings.TrimSpace(*fontSize) != "" {
+		var fsIdx int
+		switch strings.ToLower(strings.TrimSpace(*fontSize)) {
+		case "0", "14", "small", "sm":
+			fsIdx = 0
+		case "1", "16", "medium", "md":
+			fsIdx = 1
+		case "2", "18", "large", "lg":
+			fsIdx = 2
+		default:
+			return fmt.Errorf("无效字号 %q（支持 14 / 16 / 18）", *fontSize)
+		}
+		upd.FontSize = &fsIdx
+	}
+	if strings.TrimSpace(*panelWidth) != "" {
+		v := strings.TrimSpace(*panelWidth)
+		upd.PanelWidthMode = &v
+	}
+	if strings.TrimSpace(*motion) != "" {
+		v := strings.TrimSpace(*motion)
+		upd.MotionStyle = &v
+	}
+	if strings.TrimSpace(*tray) != "" {
+		v := strings.TrimSpace(*tray)
+		upd.TrayIconStyle = &v
+	}
+
+	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).MutateTheme(ctx, ipc.ThemeMutateReq{Update: &upd})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, st)
+	}
+	fmt.Fprintf(stdout, "已更新主题：%s (%s) · 模式=%s · 材质=%s/%s · 不透明度=%.0f%%\n",
+		st.ActiveTheme.Name, st.Preset, st.Mode, st.GlassMaterial, st.GlassFrost, st.WindowOpacity*100)
+	return nil
+}
+
+func cmdThemeDraft(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme draft", stderr)
+	apply := fs.Bool("apply", false, "生成后立即应用主题与材质建议")
+	saveAs := fs.String("save", "", "生成后保存为指定名称的自定义主题")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	prompt, err := readTextArgOrStdin(fs.Args(), stdin)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(prompt) == "" {
+		return errors.New("请提供主题风格描述")
+	}
+	resp, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).DraftTheme(ctx, ipc.DraftThemeReq{
+		Prompt: prompt,
+		Apply:  *apply,
+		SaveAs: *saveAs,
+	})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, resp)
+	}
+	fmt.Fprintf(stdout, "AI 主题草稿：%s（浅色主色 %s / 深色主色 %s）\n", resp.Draft.Name, resp.Draft.Theme.Light.Accent, resp.Draft.Theme.Dark.Accent)
+	if resp.SavedID != "" {
+		fmt.Fprintf(stdout, "已保存自定义主题 ID：%s\n", resp.SavedID)
+	}
+	if resp.Applied {
+		fmt.Fprintln(stdout, "已立即应用到运行中的喵译窗口")
+	}
+	return nil
+}
+
+func cmdThemeSave(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme save", stderr)
+	activate := fs.Bool("activate", false, "保存后立即切换到该主题")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	raw, err := readJSONArgOrStdin(fs.Args(), stdin)
+	if err != nil {
+		return err
+	}
+	var ct core.CustomTheme
+	if err := json.Unmarshal(raw, &ct); err != nil {
+		return fmt.Errorf("解析主题 JSON 失败：%w", err)
+	}
+	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).MutateTheme(ctx, ipc.ThemeMutateReq{
+		SaveTheme:     &ct,
+		ActivateSaved: *activate,
+	})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, st)
+	}
+	fmt.Fprintf(stdout, "已保存自定义主题：%s\n", ct.Name)
+	return nil
+}
+
+func cmdThemeDelete(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs, sock, asJSON := newFlagSet("theme delete", stderr)
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() == 0 {
+		return errors.New("请指定要删除的自定义主题 ID")
+	}
+	id := strings.TrimSpace(fs.Arg(0))
+	st, err := ipc.NewClient(ipc.ResolveSocketPath(*sock)).MutateTheme(ctx, ipc.ThemeMutateReq{DeleteThemeID: id})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(stdout, st)
+	}
+	fmt.Fprintf(stdout, "已删除自定义主题：%s（当前生效：%s）\n", id, st.Preset)
 	return nil
 }
