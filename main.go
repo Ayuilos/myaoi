@@ -1091,7 +1091,16 @@ func (a *app) toggleSpeakTarget(target, text string) {
 }
 
 func (a *app) toggleSpeakResult() {
-	if a.panel == nil || a.panel.listShownPeek() {
+	if a.panel == nil {
+		return
+	}
+	if a.panel.historyOpen.Peek() {
+		if e, ok := a.selectedQuickHistoryPeek(); ok {
+			a.toggleSpeakTarget("qhist:out:"+e.ID, speakableHistoryText(e.OutputText))
+		}
+		return
+	}
+	if a.panel.listShownPeek() {
 		return
 	}
 	if a.tts != nil && isFlowSpeakTarget(a.tts.activeTarget()) {
@@ -1109,7 +1118,16 @@ func (a *app) toggleSpeakResult() {
 }
 
 func (a *app) toggleSpeakSource() {
-	if a.panel == nil || a.panel.listShownPeek() {
+	if a.panel == nil {
+		return
+	}
+	if a.panel.historyOpen.Peek() {
+		if e, ok := a.selectedQuickHistoryPeek(); ok {
+			a.toggleSpeakTarget("qhist:src:"+e.ID, speakableHistoryText(e.InputText))
+		}
+		return
+	}
+	if a.panel.listShownPeek() {
 		return
 	}
 	a.toggleSpeakTarget("source", a.panel.input.Peek())

@@ -4401,6 +4401,10 @@ func (a *app) escape() {
 	sl, ok := p.activeSlotPeek()
 	switch {
 	case p.historyOpen.Peek():
+		if a.isSpeaking() {
+			a.stopTTS()
+			return
+		}
 		p.historyOpen.Set(false)
 		p.focus()
 	case a.isRunningFinalSpeakOnly():
@@ -4561,7 +4565,17 @@ func (a *app) quickHistoryKey(k ui.TextKey) bool {
 			}
 		}
 		return true
+	case k.Key == ui.KeyS && k.Mods == ui.Cmd:
+		a.toggleSpeakResult()
+		return true
+	case k.Key == ui.KeyS && k.Mods == (ui.Cmd|ui.Shift):
+		a.toggleSpeakSource()
+		return true
 	case k.Key == ui.KeyEscape:
+		if a.isSpeaking() {
+			a.stopTTS()
+			return true
+		}
 		p.historyOpen.Set(false)
 		p.focus()
 		return true
@@ -4736,6 +4750,9 @@ func (a *app) quickHistoryView() {
 								ui.Text(locales.HistoryRowMaskedBadge(strconv.Itoa(cur.MaskedCount))).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(privacyTeal), s.NoWrap(true))
 							})
 						}
+						outTarget := "qhist:out:" + cur.ID
+						outText := speakableHistoryText(cur.OutputText)
+						a.speakButtonView(outTarget, func() string { return outText }, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
 						ui.Button("").Label(locales.HistoryActionStar).Style(linkButton).Children(func() {
 							if cur.Starred {
 								btnIcon(iconStarFilled)
@@ -4748,14 +4765,19 @@ func (a *app) quickHistoryView() {
 						})
 					})
 					if src := formatRedactedPreview(firstLine(cur.InputText)); src != "" {
-						ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.Dynamic(func() s.Attr {
+						srcTarget := "qhist:src:" + cur.ID
+						srcText := speakableHistoryText(cur.InputText)
+						ui.Row().Style(s.Dynamic(func() s.Attr {
 							bg := s.Palette.Surface
 							if p.glassActive != nil && p.glassActive() {
 								sa, _ := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
 								bg = s.Palette.Surface.Alpha(sa)
 							}
-							return s.Of(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
-						}))
+							return s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Padding(4, 8), s.Radius(6), s.Background(bg), s.Width(s.Fill))
+						})).Children(func() {
+							ui.Text(locales.PanelHistorySourcePrefix(src)).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+							a.speakButtonView(srcTarget, func() string { return srcText }, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
+						})
 					}
 					fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
 					ui.ScrollView().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
@@ -4776,7 +4798,20 @@ func (a *app) quickHistoryView() {
 		ui.Divider()
 		// Quick History Footer
 		ui.Row().Style(footer).Children(func() {
-			ui.Text(locales.PanelHistoryHint).Style(hint, s.Grow(1), s.SingleLine(true))
+			ui.Text(func() string {
+				if errMsg := strings.TrimSpace(p.err.Get()); errMsg != "" {
+					return errMsg
+				}
+				if stMsg := strings.TrimSpace(p.status.Get()); stMsg != "" {
+					return stMsg
+				}
+				return locales.PanelHistoryHint()
+			}).Style(s.Dynamic(func() s.Attr {
+				if strings.TrimSpace(p.err.Get()) != "" {
+					return s.Of(hint, s.TextColor(s.Palette.Danger), s.Grow(1), s.SingleLine(true))
+				}
+				return s.Of(hint, s.Grow(1), s.SingleLine(true))
+			}))
 			ui.Button(func() string {
 				return locales.PanelHistoryOpenFull(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyY))
 			}).Style(linkButton, s.NoShrink(true)).OnClick(func() {

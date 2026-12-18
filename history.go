@@ -122,6 +122,14 @@ func formatRedactedPreview(text string) string {
 	return b.String()
 }
 
+// speakableHistoryText returns history text ready for TTS playback. Unredacted
+// entries are returned byte-for-byte unchanged to guarantee SHA-256 hits
+// against the local AI TTS audio cache; redacted placeholders are formatted
+// into natural localized labels.
+func speakableHistoryText(raw string) string {
+	return formatRedactedPreview(raw)
+}
+
 func renderRedactedRichText(text string, fontSize float32) {
 	if !core.ContainsRedactedPlaceholder(text) {
 		ui.Text(text).Selectable().Style(s.FontSize(fontSize), s.LineHeight(1.6))
@@ -287,6 +295,10 @@ type historyState struct {
 	paused              *ui.Signal[bool]
 	confirmDeleteID     *ui.Signal[string]
 	toast               *ui.Signal[string]
+	speakingTarget      *ui.Signal[string]
+	speakingPhase       *ui.Signal[string]
+	motionStyle         *ui.Signal[string]
+	motionEpoch         time.Time
 	post                func(func())
 	clip                ui.Clipboard
 
@@ -296,6 +308,11 @@ type historyState struct {
 
 func newHistoryState(a *app) *historyState {
 	cfg := a.config()
+	var initTarget, initPhase string
+	if a.tts != nil {
+		initTarget = a.tts.activeTarget()
+		initPhase = a.tts.activePhase()
+	}
 	st := &historyState{
 		query:               ui.NewSignal(""),
 		filter:              ui.NewSignal("all"),
@@ -311,6 +328,10 @@ func newHistoryState(a *app) *historyState {
 		paused:              ui.NewSignal(cfg.HistoryPaused),
 		confirmDeleteID:     ui.NewSignal(""),
 		toast:               ui.NewSignal(""),
+		speakingTarget:      ui.NewSignal(initTarget),
+		speakingPhase:       ui.NewSignal(initPhase),
+		motionStyle:         ui.NewSignal(core.NormalizeMotionStyle(cfg.MotionStyle)),
+		motionEpoch:         time.Now(),
 		imgCache:            map[string]*ui.Bitmap{},
 	}
 	st.refresh(a)
@@ -324,7 +345,11 @@ func (st *historyState) refresh(a *app) {
 	})
 	st.entries.Set(items)
 	st.stats.Set(a.kernel.HistoryStats())
-	st.paused.Set(a.config().HistoryPaused)
+	cfg := a.config()
+	st.paused.Set(cfg.HistoryPaused)
+	if st.motionStyle != nil {
+		st.motionStyle.Set(core.NormalizeMotionStyle(cfg.MotionStyle))
+	}
 	sel := st.selectedID.Peek()
 	if sel == "" || !slices.ContainsFunc(items, func(e core.HistoryEntry) bool { return e.ID == sel }) {
 		if len(items) > 0 {
@@ -396,6 +421,34 @@ func (st *historyState) showToast(msg string) {
 	})
 }
 
+func (a *app) onHistory(fn func(*historyState)) {
+	if a == nil || fn == nil {
+		return
+	}
+	if pw := a.panelWinAtomic.Load(); pw != nil {
+		if pw.IsDestroyed() {
+			return
+		}
+		pw.Update(func() {
+			if hw := a.historyWin; hw != nil && !hw.IsDestroyed() {
+				hw.Update(func() {
+					if a.history != nil && a.historyWin == hw && !hw.IsDestroyed() {
+						fn(a.history)
+					}
+				})
+			}
+		})
+		return
+	}
+	if st := a.history; st != nil && st.post != nil {
+		st.post(func() {
+			if a.history == st {
+				fn(st)
+			}
+		})
+	}
+}
+
 func (a *app) showHistory() {
 	if a.historyWin != nil && !a.historyWin.IsDestroyed() {
 		a.historyWin.Focus()
@@ -424,6 +477,9 @@ func (a *app) showHistory() {
 	})
 	win.OnClose(func(*mygo.CloseEvent) {
 		unsub()
+		if a.tts != nil && strings.HasPrefix(a.tts.activeTarget(), "hist-win:") {
+			a.stopTTS()
+		}
 		if a.historyWin == win {
 			a.historyWin = nil
 			a.history = nil
@@ -555,6 +611,117 @@ func historyFinalStageBranches(steps []core.HistoryStep) []core.HistoryStep {
 	return out
 }
 
+func (a *app) toggleHistoryWinSpeakOutput(st *historyState) {
+	if st == nil || a.tts == nil {
+		return
+	}
+	if cur := a.tts.activeTarget(); strings.HasPrefix(cur, "hist-win:") && !strings.HasPrefix(cur, "hist-win:src:") {
+		a.stopTTS()
+		return
+	}
+	e, ok := st.selectedEntryPeek()
+	if !ok {
+		return
+	}
+	if st.detailTab.Peek() == 1 && len(e.Steps) > 0 {
+		selIdx := min(max(st.selectedStepIdx.Peek(), 0), len(e.Steps)-1)
+		if step := e.Steps[selIdx]; strings.TrimSpace(step.OutputText) != "" {
+			target := fmt.Sprintf("hist-win:step:%s:%d:%s", e.ID, selIdx, step.StepID)
+			a.toggleSpeakTarget(target, speakableHistoryText(step.OutputText))
+			return
+		}
+	}
+	a.toggleSpeakTarget("hist-win:out:"+e.ID, speakableHistoryText(e.OutputText))
+}
+
+func (a *app) toggleHistoryWinSpeakSource(st *historyState) {
+	if st == nil || a.tts == nil {
+		return
+	}
+	e, ok := st.selectedEntryPeek()
+	if !ok {
+		return
+	}
+	a.toggleSpeakTarget("hist-win:src:"+e.ID, speakableHistoryText(e.InputText))
+}
+
+func (a *app) historySpeakButton(st *historyState, targetID, rawText, shortcutHint string, isSource bool, idleBase s.Attr) {
+	c := ui.Current()
+	text := speakableHistoryText(rawText)
+	isSpeaking := func() bool {
+		return targetID != "" && st.speakingTarget != nil && st.speakingTarget.Get() == targetID
+	}
+	visible := func() bool {
+		return isSpeaking() || strings.TrimSpace(text) != ""
+	}
+	ui.Show(visible, func() {
+		ui.Button("").Label(func() string {
+			if isSpeaking() {
+				return locales.PanelStopSpeak()
+			}
+			if isSource {
+				if shortcutHint != "" {
+					return locales.PanelSpeakSourceKey(shortcutHint)
+				}
+				return locales.PanelSpeakSource()
+			}
+			if shortcutHint != "" {
+				return locales.PanelSpeakResultKey(shortcutHint)
+			}
+			return locales.PanelSpeakResult()
+		}).Style(s.Dynamic(func() s.Attr {
+			if isSpeaking() {
+				return s.Of(
+					linkButton,
+					s.Gap(5),
+					s.NoShrink(true),
+					s.Padding(3, 9),
+					s.Radius(999),
+					s.Background(s.Palette.Accent.Alpha(0.14)),
+					s.BorderWidth(1),
+					s.BorderColor(s.Palette.Accent.Alpha(0.35)),
+					s.TextColor(s.Palette.Accent),
+					s.Hover(s.Background(s.Palette.Accent.Alpha(0.22))),
+				)
+			}
+			return s.Of(idleBase, s.Gap(4), s.NoShrink(true))
+		})).Children(func() {
+			ui.Show(isSpeaking, func() {
+				ui.Show(func() bool { return st.speakingPhase != nil && st.speakingPhase.Get() == ttsPhaseSynthesizing }, func() {
+					liveDotView(st.motionEpoch, st.motionStyle.Get)
+				}, func() {
+					panelSoundWaveView(st.motionEpoch, st.motionStyle.Get)
+				})
+				ui.Text(func() string {
+					if st.speakingPhase != nil && st.speakingPhase.Get() == ttsPhaseSynthesizing {
+						return locales.PanelSynthesizingSpeech()
+					}
+					return locales.PanelSpeaking()
+				}).Style(s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1))
+				ui.Icon(iconStopSquare).Style(s.Width(10), s.Height(10), s.NoShrink(true))
+			}, func() {
+				ui.Icon(iconVolume).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(func() string {
+					_ = c.Locale()
+					if isSource {
+						return locales.PanelSpeakSource()
+					}
+					return locales.PanelSpeakResult()
+				}).Style(s.NoWrap(true), s.MaxLines(1))
+			})
+		}).OnClick(func() {
+			if targetID != "" && st.speakingTarget != nil && st.speakingTarget.Peek() == targetID {
+				a.stopTTS()
+				return
+			}
+			a.toggleSpeakTarget(targetID, text)
+		})
+		ui.Show(func() bool { return cmdHeld(c) && shortcutHint != "" && !isSpeaking() }, func() {
+			ui.Text(shortcutHint).Style(kbdBadge)
+		})
+	})
+}
+
 func (a *app) historyView(st *historyState) {
 	c := ui.Current()
 	st.post = c.Post
@@ -567,6 +734,17 @@ func (a *app) historyView(st *historyState) {
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
 		if a.historyWin != nil && !a.historyWin.IsDestroyed() {
 			a.historyWin.Close()
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyS, func() { a.toggleHistoryWinSpeakOutput(st) })
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyS, func() { a.toggleHistoryWinSpeakSource(st) })
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if a.tts != nil && strings.HasPrefix(a.tts.activeTarget(), "hist-win:") {
+			a.stopTTS()
+			return
+		}
+		if st.confirmDeleteID.Peek() != "" {
+			st.confirmDeleteID.Set("")
 		}
 	})
 
@@ -918,6 +1096,7 @@ func (a *app) historyDetailPaneView(st *historyState) {
 							})
 						}
 						if strings.TrimSpace(e.OutputText) != "" {
+							a.historySpeakButton(st, "hist-win:out:"+e.ID, e.OutputText, ui.ShortcutText(ui.Cmd, ui.KeyS), false, smallButton)
 							ui.PrimaryButton("").Label(locales.HistoryActionCopy).Style(smallButton, s.Gap(5)).Children(func() {
 								btnIcon(iconCopy)
 								ui.Text(locales.HistoryActionCopy).Style(s.NoWrap(true), s.MaxLines(1))
@@ -1036,6 +1215,7 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 		ui.Column().Style(histDetailCard).Children(func() {
 			ui.Row().Style(cardHead).Children(func() {
 				ui.Text(srcTitle).Style(cardTitle)
+				a.historySpeakButton(st, "hist-win:src:"+e.ID, e.InputText, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true, linkButton)
 				ui.Button(func() string {
 					if srcOpen {
 						return locales.PanelCollapse()
@@ -1064,13 +1244,13 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 		if len(branches) == 2 {
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(12), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				for i, br := range branches {
-					a.historyBranchCardView(st, i, br, true, showRaw)
+					a.historyBranchCardView(st, e.ID, i, br, true, showRaw)
 				}
 			})
 		} else {
 			ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
 				for i, br := range branches {
-					a.historyBranchCardView(st, i, br, false, showRaw)
+					a.historyBranchCardView(st, e.ID, i, br, false, showRaw)
 				}
 			})
 		}
@@ -1080,6 +1260,9 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 	ui.Column().Style(histDetailCard).Children(func() {
 		ui.Row().Style(cardHead).Children(func() {
 			ui.Text(locales.HistorySectionOutput()).Style(cardTitle)
+			if strings.TrimSpace(e.OutputText) != "" {
+				a.historySpeakButton(st, "hist-win:out:"+e.ID, e.OutputText, "", false, linkButton)
+			}
 		})
 		if e.ErrText != "" && strings.TrimSpace(e.OutputText) == "" {
 			ui.Text(e.ErrText).Selectable().Style(branchErrNotice)
@@ -1091,7 +1274,7 @@ func (a *app) historyResultTabView(st *historyState, e core.HistoryEntry, imgOpe
 	})
 }
 
-func (a *app) historyBranchCardView(st *historyState, idx int, br core.HistoryStep, split, showRaw bool) {
+func (a *app) historyBranchCardView(st *historyState, entryID string, idx int, br core.HistoryStep, split, showRaw bool) {
 	cardSt := histDetailCard
 	if split {
 		cardSt = s.Of(histDetailCard, s.Grow(1), s.Width(0))
@@ -1104,6 +1287,7 @@ func (a *app) historyBranchCardView(st *historyState, idx int, br core.HistorySt
 		ui.Row().Style(cardHead).Children(func() {
 			ui.Text(stepNumberBadge(idx)+" "+name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true))
 			if strings.TrimSpace(br.OutputText) != "" {
+				a.historySpeakButton(st, "hist-win:branch:"+entryID+":"+br.StepID, br.OutputText, "", false, linkButton)
 				ui.Button("").Label(locales.PanelCopyBranch).Style(linkButton, s.Gap(4)).Children(func() {
 					btnIcon(iconCopy)
 					ui.Text(locales.PanelCopyBranch).Style(s.NoWrap(true), s.MaxLines(1))
@@ -1251,6 +1435,7 @@ func (a *app) historyTraceTabView(st *historyState, e core.HistoryEntry, rawSelI
 			}
 			ui.Spacer()
 			if strings.TrimSpace(step.OutputText) != "" {
+				a.historySpeakButton(st, fmt.Sprintf("hist-win:step:%s:%d:%s", e.ID, selIdx, step.StepID), step.OutputText, "", false, smallButton)
 				ui.Button("").Label(locales.HistoryTraceCopyStep).Style(smallButton, s.Gap(4)).Children(func() {
 					btnIcon(iconCopy)
 					ui.Text(locales.HistoryTraceCopyStep).Style(s.NoWrap(true), s.MaxLines(1))

@@ -384,3 +384,165 @@ func TestSplitRestoredPrivacySpans(t *testing.T) {
 		t.Fatal("expected matched=false when no original value appears in output")
 	}
 }
+
+func TestHistoryWorkbenchAndQuickHistoryTTSReplay(t *testing.T) {
+	// Verify speakableHistoryText keeps unredacted text byte-for-byte identical
+	// (preserving exact SHA-256 TTS cache hits) and cleans redacted placeholders.
+	if got := speakableHistoryText("Hello world"); got != "Hello world" {
+		t.Fatalf("unredacted speakableHistoryText = %q", got)
+	}
+	if got := speakableHistoryText("Mail {{EMAIL_1}}"); strings.Contains(got, "{{EMAIL_1}}") {
+		t.Fatalf("redacted placeholder not cleaned for speech: %q", got)
+	}
+
+	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	seedHistoryEntries(t, h)
+
+	ft := &fakePlatformTTS{
+		voices:    []systemVoiceInfo{{ID: "com.apple.voice.zh", Name: "Tingting", Language: "zh-CN"}},
+		startedCh: make(chan struct{}, 8),
+		blockCh:   make(chan struct{}),
+	}
+	h.a.tts = newTTSController(h.a, ft)
+	defer close(ft.blockCh)
+
+	// Part A: Standalone History & Logs Workbench (historyView)
+	st := newHistoryState(h.a)
+	h.a.history = st
+	htt := ui.NewTester(func() { h.a.historyView(st) }, historyWidth, historyHeight)
+	defer htt.Close()
+	htt.Frame()
+
+	sel, ok := st.selectedEntryPeek()
+	if !ok {
+		t.Fatal("expected an initial selected history entry")
+	}
+
+	// Speak output via ⌘S handler
+	h.a.toggleHistoryWinSpeakOutput(st)
+	<-ft.startedCh
+	htt.Frame()
+	wantOutTarget := "hist-win:out:" + sel.ID
+	if got := st.speakingTarget.Peek(); got != wantOutTarget {
+		t.Fatalf("workbench speakingTarget = %q, want %q", got, wantOutTarget)
+	}
+	ft.mu.Lock()
+	lastSpoken := ft.spoken[len(ft.spoken)-1]
+	ft.mu.Unlock()
+	if lastSpoken != sel.OutputText {
+		t.Fatalf("workbench spoken output = %q, want %q", lastSpoken, sel.OutputText)
+	}
+
+	// Second toggle stops playback cleanly
+	h.a.toggleHistoryWinSpeakOutput(st)
+	htt.Frame()
+	if h.a.tts.isSpeaking() || st.speakingTarget.Peek() != "" {
+		t.Fatalf("expected workbench speech stopped, speaking=%v target=%q", h.a.tts.isSpeaking(), st.speakingTarget.Peek())
+	}
+
+	// Speak source via ⌘⇧S handler
+	h.a.toggleHistoryWinSpeakSource(st)
+	<-ft.startedCh
+	htt.Frame()
+	if got := st.speakingTarget.Peek(); got != "hist-win:src:"+sel.ID {
+		t.Fatalf("workbench source speakingTarget = %q", got)
+	}
+	ft.mu.Lock()
+	lastSpoken = ft.spoken[len(ft.spoken)-1]
+	ft.mu.Unlock()
+	if lastSpoken != sel.InputText {
+		t.Fatalf("workbench spoken source = %q, want %q", lastSpoken, sel.InputText)
+	}
+	h.a.stopTTS()
+	htt.Frame()
+
+	// Switch to Trace & Steps tab and speak selected step output
+	st.detailTab.Set(1)
+	htt.Frame()
+	h.a.toggleHistoryWinSpeakOutput(st)
+	<-ft.startedCh
+	htt.Frame()
+	if !strings.HasPrefix(st.speakingTarget.Peek(), "hist-win:step:"+sel.ID+":") {
+		t.Fatalf("expected trace step target, got %q", st.speakingTarget.Peek())
+	}
+	h.a.stopTTS()
+	htt.Frame()
+
+	if u := htt.Untracked(); len(u) > 0 {
+		t.Errorf("historyView untracked reads: %q", u)
+	}
+	if e := htt.StaticEffects(); len(e) > 0 {
+		t.Errorf("historyView static effects: %q", e)
+	}
+	if w := htt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("historyView owned writes: %q", w)
+	}
+
+	// Part B: Inline Quick History inside main panelView
+	// Activate the Pipelines library slot (listShown == true) and set unrelated
+	// panel result text to verify Quick History shortcuts take precedence.
+	for _, sl := range h.a.panel.slots.Peek() {
+		if sl.Kind == core.SlotKindLibrary {
+			h.a.panel.activateSlotState(sl.ID, false)
+			break
+		}
+	}
+	h.a.panel.result.Set("unrelated hidden panel result")
+	h.a.toggleQuickHistory()
+	h.tt.Frame()
+
+	qsel, ok := h.a.selectedQuickHistoryPeek()
+	if !ok {
+		t.Fatal("expected selected quick history item")
+	}
+
+	h.a.toggleSpeakResult()
+	<-ft.startedCh
+	h.tt.Frame()
+	if got := h.a.panel.speakingTarget.Peek(); got != "qhist:out:"+qsel.ID {
+		t.Fatalf("quick history speakingTarget = %q, want %q", got, "qhist:out:"+qsel.ID)
+	}
+	ft.mu.Lock()
+	lastSpoken = ft.spoken[len(ft.spoken)-1]
+	ft.mu.Unlock()
+	if lastSpoken != qsel.OutputText {
+		t.Fatalf("quick history spoken = %q, want %q", lastSpoken, qsel.OutputText)
+	}
+
+	// 1st Esc stops TTS while keeping Quick History open
+	h.a.escape()
+	h.tt.Frame()
+	if h.a.tts.isSpeaking() || h.a.panel.speakingTarget.Peek() != "" {
+		t.Fatalf("1st Esc in Quick History should stop TTS, speaking=%v target=%q", h.a.tts.isSpeaking(), h.a.panel.speakingTarget.Peek())
+	}
+	if !h.a.panel.historyOpen.Peek() {
+		t.Fatal("1st Esc while speaking should keep Quick History open")
+	}
+
+	// Speak source in Quick History
+	h.a.toggleSpeakSource()
+	<-ft.startedCh
+	h.tt.Frame()
+	if got := h.a.panel.speakingTarget.Peek(); got != "qhist:src:"+qsel.ID {
+		t.Fatalf("quick history source speakingTarget = %q", got)
+	}
+	h.a.stopTTS()
+	h.tt.Frame()
+
+	if u := h.tt.Untracked(); len(u) > 0 {
+		t.Errorf("panelView (quick history) untracked reads: %q", u)
+	}
+	if e := h.tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("panelView (quick history) static effects: %q", e)
+	}
+	if w := h.tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("panelView (quick history) owned writes: %q", w)
+	}
+
+	// 2nd Esc closes Quick History cleanly
+	h.a.escape()
+	h.tt.Frame()
+	if h.a.panel.historyOpen.Peek() {
+		t.Fatal("2nd Esc should close Quick History")
+	}
+}

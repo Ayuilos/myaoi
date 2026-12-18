@@ -127,6 +127,14 @@ func (tc *ttsController) stop() {
 				st.ttsPreviewing.Set(false)
 			}
 		})
+		tc.a.onHistory(func(st *historyState) {
+			if st.speakingTarget != nil {
+				st.speakingTarget.Set("")
+			}
+			if st.speakingPhase != nil {
+				st.speakingPhase.Set("")
+			}
+		})
 	}
 }
 
@@ -223,6 +231,14 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 			st.ttsPreviewing.Set(target == "settings-preview")
 		}
 	})
+	tc.a.onHistory(func(st *historyState) {
+		if st.speakingTarget != nil {
+			st.speakingTarget.Set(target)
+		}
+		if st.speakingPhase != nil {
+			st.speakingPhase.Set(initialPhase)
+		}
+	})
 
 	runErrCh := make(chan error, 1)
 	go func() {
@@ -264,6 +280,17 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 				tc.a.onSettings(func(st *settingsState) {
 					st.refreshTTSCacheStats(tc.a)
 				})
+				tc.a.onHistory(func(st *historyState) {
+					tc.mu.Lock()
+					same := tc.gen == gen && tc.active
+					tc.mu.Unlock()
+					if !same {
+						return
+					}
+					if st.speakingPhase != nil && st.speakingTarget != nil && st.speakingTarget.Peek() == target {
+						st.speakingPhase.Set(ttsPhasePlaying)
+					}
+				})
 				err = tc.plat.playAudio(ctx, res.Audio, res.Format, rate)
 			}
 		} else {
@@ -293,7 +320,7 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 				if tc.a.island != nil {
 					tc.a.island.finishSpeaking(gen)
 				}
-				if finalErr != nil && !errors.Is(finalErr, context.Canceled) && ctx.Err() == nil && target != "external" && tc.a.panel != nil {
+				if finalErr != nil && !errors.Is(finalErr, context.Canceled) && ctx.Err() == nil && target != "external" && target != "settings-preview" && !strings.HasPrefix(target, "hist-win:") && tc.a.panel != nil {
 					tc.a.panel.err.Set(localizeCoreError(finalErr))
 				}
 			})
@@ -302,6 +329,17 @@ func (tc *ttsController) start(parentCtx context.Context, opts speakOptions) err
 					st.ttsPreviewing.Set(false)
 				}
 				st.refreshTTSCacheStats(tc.a)
+			})
+			tc.a.onHistory(func(st *historyState) {
+				if st.speakingTarget != nil && st.speakingTarget.Peek() == target {
+					st.speakingTarget.Set("")
+					if st.speakingPhase != nil {
+						st.speakingPhase.Set("")
+					}
+				}
+				if finalErr != nil && !errors.Is(finalErr, context.Canceled) && ctx.Err() == nil && strings.HasPrefix(target, "hist-win:") {
+					st.showToast(localizeCoreError(finalErr))
+				}
 			})
 		}
 		runErrCh <- err
