@@ -2,7 +2,7 @@ import { render, screen } from "@solidjs/testing-library"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 import { App } from "../App"
-import { DOWNLOAD_TARGETS, DOWNLOADS, RELEASE_TAG } from "../lib/downloads"
+import { DOWNLOAD_TARGETS, DOWNLOADS, RELEASE_TAG, SHOWCASE_TAG } from "../lib/downloads"
 import { navigateHome } from "../lib/router"
 import {
   setFreezeOpen,
@@ -296,5 +296,24 @@ describe("Myaoi website interactive flows", () => {
     expect(soundBtn.getAttribute("aria-pressed")).toBe("false")
     await user.click(soundBtn)
     expect(screen.getByRole("button", { name: "Mute" }).getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("keeps footer and hero version labels synced with RELEASE_VERSION", async () => {
+    const user = userEvent.setup()
+    render(() => <App />)
+
+    const checkFooterSync = () => {
+      const footer = document.querySelector("footer.site-footer")
+      expect(footer).toBeTruthy()
+      const posterTag = footer?.querySelector(".mp-foot span")?.textContent
+      const colophonKicker = footer?.querySelector(".footer-finale-copy .chapter-kicker")?.textContent
+      expect(posterTag).toBe(SHOWCASE_TAG)
+      expect(colophonKicker).toContain(SHOWCASE_TAG)
+      expect(document.body.textContent).not.toContain("v0.3.0")
+    }
+
+    checkFooterSync()
+    await user.click(screen.getByRole("button", { name: "切换界面语言" }))
+    checkFooterSync()
   })
 })

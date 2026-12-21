@@ -1,5 +1,5 @@
 import type { DownloadTargetId } from "./downloads"
-import { RELEASE_TAG } from "./downloads"
+import { RELEASE_TAG, SHOWCASE_TAG } from "./downloads"
 import type { DesktopOs } from "./platform"
 import { shortcutsForOs } from "./platform"
 import type { MaskKind } from "./privacyMask"
@@ -488,9 +488,9 @@ function buildZhCopy(os: DesktopOs): Copy {
   footerMacSub: "Apple Silicon 与 Intel · .dmg",
   footerWinSub: "x64 与 ARM64 · 安装包",
   footerLinuxSub: ".deb · .rpm · tar.gz",
-  heroEyebrow: "Myaoi /v0.3.0 · 单线新标识与液态外观工坊",
-  heroExploreStudio: "探索 v0.3.0 外观工坊 ›",
-  studioKicker: "v0.3.0 全新特性 · 摆脱单一主题色绑定",
+  heroEyebrow: `Myaoi ${SHOWCASE_TAG} · 单线新标识与液态外观工坊`,
+  heroExploreStudio: "探索外观工坊 ›",
+  studioKicker: "外观工坊 · 摆脱单一主题色绑定",
   studioTitle: "自由定制你的桌面气息。",
   studioDesc:
     "内置 6 套经过 WCAG AA 对比度校验的明暗双色预置、原生液态毛玻璃与纯色实底实时热切换、书卷衬线与等宽阅读字体；更支持用一句话让 AI 为你配出一整套主题。",
@@ -516,7 +516,7 @@ function buildZhCopy(os: DesktopOs): Copy {
   studioWcagNotice: "WCAG AA 对比度护航已生效",
   studioCopyCli: "复制命令",
   posterFootSummary: "单线新标 · 液态外观工坊 · CLI/MCP",
-  colophonKicker: "/v0.3.0 · 全平台正式支持",
+  colophonKicker: `${SHOWCASE_TAG} · 全平台正式支持`,
   colophonTitle: "现在就装进你的桌面。",
   colophonDesc:
     "个人与企业日常办公免费使用，自带 Ed25519 签名验证增量更新。零账号强迫，支持 BYOK 与本机 Ollama / LM Studio。",
@@ -799,9 +799,9 @@ function buildEnCopy(os: DesktopOs): Copy {
   footerMacSub: "Apple Silicon & Intel · .dmg",
   footerWinSub: "x64 & ARM64 · Installer",
   footerLinuxSub: ".deb · .rpm · tar.gz",
-  heroEyebrow: "Myaoi /v0.3.0 · Monoline Identity & Liquid Glass Studio",
-  heroExploreStudio: "Explore v0.3.0 Theme Studio ›",
-  studioKicker: "New in v0.3.0 · Unbound from a single brand color",
+  heroEyebrow: `Myaoi ${SHOWCASE_TAG} · Monoline Identity & Liquid Glass Studio`,
+  heroExploreStudio: "Explore Theme Studio ›",
+  studioKicker: "Theme Studio · Unbound from a single brand color",
   studioTitle: "Your desktop. Your atmosphere.",
   studioDesc:
     "6 WCAG AA paired Light & Dark presets, live native Liquid Glass / Frosted / Solid backdrops, Serif and Monospace reading fonts, and an AI Theme Studio that composes full palettes from plain language.",
@@ -827,7 +827,7 @@ function buildEnCopy(os: DesktopOs): Copy {
   studioWcagNotice: "WCAG AA contrast guard active",
   studioCopyCli: "Copy CLI",
   posterFootSummary: "Monoline Mark · Liquid Glass · CLI/MCP",
-  colophonKicker: "/v0.3.0 · macOS, Windows & Linux",
+  colophonKicker: `${SHOWCASE_TAG} · macOS, Windows & Linux`,
   colophonTitle: "Ready on your desktop.",
   colophonDesc:
     "Free for personal and workplace use with Ed25519-signed delta updates. Zero account lock-in — bring your own API key or local Ollama / LM Studio runtime.",
