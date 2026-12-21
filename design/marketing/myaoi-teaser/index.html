@@ -113,7 +113,7 @@ function drawBookCat(c, x, y, size, color, opts = {}) {
 }
 
 // Squircle badge with Book-Cat V1 inside, dead-centered at (x, y)
-function drawBadge(c, x, y, boxSize, bgSpec, markColor = '#FFFFFF', border = null, shadow = null) {
+function drawBadge(c, x, y, boxSize, bgSpec, markColor = '#FFFFFF', border = null, shadow = null, exactMarkSize = null) {
   const half = boxSize / 2;
   const rx = boxSize * 0.24;
   c.save();
@@ -144,7 +144,11 @@ function drawBadge(c, x, y, boxSize, bgSpec, markColor = '#FFFFFF', border = nul
     c.lineWidth = Math.max(1.5, boxSize * 0.016);
     c.stroke();
   }
-  drawBookCat(c, x, y, boxSize * 0.64, markColor, { strokeWidth: 92 });
+  if (exactMarkSize !== null) {
+    drawBookCat(c, x, y, exactMarkSize, markColor, { strokeWidth: 88 });
+  } else {
+    drawBookCat(c, x, y, boxSize * 0.62, markColor, { strokeWidth: 92 });
+  }
   c.restore();
 }
 
@@ -340,9 +344,9 @@ function drawCapabilityColumn(c, W, H, cx, cy, markSize, highlightIdx) {
   c.fillRect(0, 0, W, H);
 
   const isPortrait = H > W;
-  const stepY = isPortrait ? 92 : 84;
-  const fontSize = isPortrait ? 46 : 48;
-  const textX = cx - markSize * 0.42;
+  const stepY = isPortrait ? 108 : 102;
+  const fontSize = isPortrait ? 54 : 58;
+  const textX = cx - 38;
 
   c.save();
   c.textAlign = 'left';
@@ -351,7 +355,7 @@ function drawCapabilityColumn(c, W, H, cx, cy, markSize, highlightIdx) {
   // Top 4 items above Book-Cat
   for (let i = 0; i < T.capsTop.length; i++) {
     const dist = T.capsTop.length - i; // 4, 3, 2, 1
-    const y = cy - dist * stepY - 12;
+    const y = cy - dist * stepY - 6;
     const isNear = dist === 1;
     const alpha = isNear ? 0.96 : clamp(0.82 - (dist - 1) * 0.20, 0.24, 0.85);
     c.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
@@ -365,7 +369,7 @@ function drawCapabilityColumn(c, W, H, cx, cy, markSize, highlightIdx) {
   // Bottom 4 items below Book-Cat
   for (let i = 0; i < T.capsBot.length; i++) {
     const dist = i + 1; // 1, 2, 3, 4
-    const y = cy + dist * stepY + 12;
+    const y = cy + dist * stepY + 6;
     const isHi = i === highlightIdx;
     const alpha = isHi ? 1.0 : clamp(0.86 - Math.abs(i - highlightIdx) * 0.22, 0.24, 0.86);
     c.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
@@ -377,39 +381,40 @@ function drawCapabilityColumn(c, W, H, cx, cy, markSize, highlightIdx) {
 
 // Dynamic Island pure-black notch pill helper
 function drawDynamicIsland(c, cx, topY, text, p) {
-  const pillW = 390;
-  const pillH = 54;
+  const isPortrait = H > W;
+  const pillW = isPortrait ? 500 : 480;
+  const pillH = isPortrait ? 68 : 64;
   const x = cx - pillW / 2;
   c.save();
   c.shadowColor = 'rgba(0, 0, 0, 0.36)';
-  c.shadowBlur = 24;
-  c.shadowOffsetY = 8;
-  rrect(c, x, topY, pillW, pillH, 27);
+  c.shadowBlur = 28;
+  c.shadowOffsetY = 10;
+  rrect(c, x, topY, pillW, pillH, pillH / 2);
   c.fillStyle = '#07080A';
   c.fill();
   c.shadowColor = 'transparent';
   c.strokeStyle = 'rgba(255,255,255,0.12)';
-  c.lineWidth = 1;
+  c.lineWidth = 1.5;
   c.stroke();
 
-  drawBookCat(c, x + 34, topY + pillH / 2, 26, '#FFFFFF', { strokeWidth: 96 });
+  drawBookCat(c, x + 44, topY + pillH / 2, 34, '#FFFFFF', { strokeWidth: 94 });
 
   c.fillStyle = 'rgba(255,255,255,0.92)';
-  c.font = `600 17px ${SANS}`;
+  c.font = `600 ${isPortrait ? 21 : 20}px ${SANS}`;
   c.textAlign = 'left';
   c.textBaseline = 'middle';
-  c.fillText(text, x + 62, topY + pillH / 2);
+  c.fillText(text, x + 80, topY + pillH / 2);
 
   // Silk-light progress rail along bottom edge of island
-  const railW = pillW - 44;
-  const railX = x + 22;
-  const railY = topY + pillH - 4;
+  const railW = pillW - 56;
+  const railX = x + 28;
+  const railY = topY + pillH - 5;
   const g = c.createLinearGradient(railX, railY, railX + railW, railY);
   g.addColorStop(0, 'rgba(108,180,238,0.15)');
   g.addColorStop(clamp(0.25 + p * 0.55, 0.1, 0.9), '#6CB4EE');
   g.addColorStop(1, 'rgba(241,143,80,0.45)');
   c.fillStyle = g;
-  rrect(c, railX, railY, railW, 2.5, 2);
+  rrect(c, railX, railY, railW, 3, 2);
   c.fill();
   c.restore();
 }
@@ -425,7 +430,7 @@ function renderFrame(t) {
   const cx = W / 2;
   const cy = H / 2;
   const isPortrait = H > W;
-  const markSize = isPortrait ? 82 : 86;
+  const markSize = 76;
   const { cut, local, p } = findCut(t);
 
   ctx.clearRect(0, 0, W, H);
@@ -436,37 +441,43 @@ function renderFrame(t) {
       ctx.fillStyle = COLORS.light;
       ctx.fillRect(0, 0, W, H);
 
-      // Architectural hairline crosshair guides centered on (cx, cy)
-      const box = 122;
+      // Architectural hairline crosshair guides & outer rounded keyline frame centered on (cx, cy)
+      const box = 148;
+      const outer = 172;
       ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(cx - box / 2, 0); ctx.lineTo(cx - box / 2, H);
-      ctx.moveTo(cx + box / 2, 0); ctx.lineTo(cx + box / 2, H);
-      ctx.moveTo(0, cy - box / 2); ctx.lineTo(W, cy - box / 2);
-      ctx.moveTo(0, cy + box / 2); ctx.lineTo(W, cy + box / 2);
+      ctx.moveTo(cx - outer / 2, 0); ctx.lineTo(cx - outer / 2, H);
+      ctx.moveTo(cx + outer / 2, 0); ctx.lineTo(cx + outer / 2, H);
+      ctx.moveTo(0, cy - outer / 2); ctx.lineTo(W, cy - outer / 2);
+      ctx.moveTo(0, cy + outer / 2); ctx.lineTo(W, cy + outer / 2);
       ctx.stroke();
 
-      // Center Cerulean squircle badge with pure-white Book-Cat V1
+      rrect(ctx, cx - outer / 2, cy - outer / 2, outer, outer, 44);
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.10)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Center Cerulean squircle badge with pure-white Book-Cat V1 (53.5% airy icon fill)
       drawBadge(ctx, cx, cy, box, ['#3B86C8', '#2265A4'], '#FFFFFF', 'rgba(255,255,255,0.28)', {
-        color: 'rgba(46, 119, 184, 0.28)', blur: 28, y: 10,
-      });
+        color: 'rgba(46, 119, 184, 0.28)', blur: 34, y: 12,
+      }, markSize);
 
       // Left brand wordmark
       ctx.fillStyle = COLORS.ink;
-      ctx.font = `700 ${isPortrait ? 40 : 46}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 46 : 54}px ${SANS}`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.brandShort, cx - box / 2 - 28, cy);
+      ctx.fillText(T.brandShort, cx - outer / 2 - 30, cy);
 
       // Right 3-line stack
       ctx.textAlign = 'left';
-      const stackSize = isPortrait ? 24 : 26;
-      const stackStep = isPortrait ? 32 : 34;
+      const stackSize = isPortrait ? 27 : 30;
+      const stackStep = isPortrait ? 38 : 42;
       for (let i = 0; i < T.crosshairStack.length; i++) {
         ctx.fillStyle = i === 0 ? COLORS.ink : 'rgba(20, 18, 16, 0.44)';
         ctx.font = `${i === 0 ? 700 : 500} ${stackSize}px ${SANS}`;
-        ctx.fillText(T.crosshairStack[i], cx + box / 2 + 28, cy + (i - 1) * stackStep);
+        ctx.fillText(T.crosshairStack[i], cx + outer / 2 + 30, cy + (i - 1) * stackStep);
       }
       break;
     }
@@ -483,45 +494,45 @@ function renderFrame(t) {
       ctx.fillStyle = COLORS.white;
       ctx.fillRect(0, 0, W, H);
 
-      const pillH = 92;
-      const pillX = cx - 48;
-      const pillRight = Math.min(cx + (isPortrait ? 470 : 560), W - 48);
+      const pillH = isPortrait ? 152 : 164;
+      const pillX = cx - (isPortrait ? 86 : 94);
+      const pillRight = isPortrait ? (W - 36) : (cx + 810);
       const pillW = pillRight - pillX;
 
       ctx.save();
       ctx.shadowColor = 'rgba(20, 28, 42, 0.08)';
-      ctx.shadowBlur = 32;
-      ctx.shadowOffsetY = 8;
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 12;
       rrect(ctx, pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(20, 18, 16, 0.14)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Book-Cat locked dead-center at (cx, cy) inside left cap of pill
-      drawBookCat(ctx, cx, cy, 56, COLORS.cerulean);
+      // Book-Cat locked dead-center at (cx, cy) inside macro pill left cap
+      drawBookCat(ctx, cx, cy, markSize, COLORS.cerulean);
 
-      // Placeholder text
+      // Placeholder text scaled to macro pill
       ctx.fillStyle = 'rgba(20, 18, 16, 0.44)';
-      ctx.font = `500 ${isPortrait ? 26 : 30}px ${SANS}`;
+      ctx.font = `500 ${isPortrait ? 34 : 42}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.inputPlaceholder, cx + 48, cy + 1);
+      ctx.fillText(T.inputPlaceholder, cx + (isPortrait ? 82 : 94), cy + 1);
 
-      // Right circular Cerulean action button
-      const btnR = 30;
-      const btnX = pillX + pillW - btnR - 16;
+      // Right circular Cerulean action button proportionally larger than icon
+      const btnR = isPortrait ? 52 : 58;
+      const btnX = pillX + pillW - btnR - (isPortrait ? 20 : 24);
       ctx.beginPath();
       ctx.arc(btnX, cy, btnR, 0, Math.PI * 2);
       ctx.fillStyle = COLORS.cerulean;
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 28px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 36 : 40}px ${SANS}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('↵', btnX, cy + 1);
+      ctx.fillText('↵', btnX, cy + 2);
       ctx.restore();
       break;
     }
@@ -530,34 +541,35 @@ function renderFrame(t) {
       ctx.fillStyle = COLORS.light;
       ctx.fillRect(0, 0, W, H);
 
-      const s = isPortrait ? 0.84 : 1.0;
-      const ph = 72 * s;
-      const fs = Math.round(26 * s);
-      const gap = 16 * s;
+      const ph = isPortrait ? 96 : 112;
+      const rx = isPortrait ? 22 : 24;
+      const fs = isPortrait ? 29 : 34;
+      const gap = isPortrait ? 14 : 18;
+      const clearX = isPortrait ? 64 : 74;
 
-      // Active left pill [Translate] right of [Rewrite]
-      const w2 = (LANG === 'zh' ? 120 : 176) * s;
-      const w1 = (LANG === 'zh' ? 114 : 154) * s;
-      const x2 = cx - 64 * s - w2;
+      // Active left pill [Translate] right of [Rewrite] — always taller than the 65.6px Book-Cat
+      const w2 = LANG === 'zh' ? (isPortrait ? 138 : 168) : (isPortrait ? 184 : 228);
+      const w1 = LANG === 'zh' ? (isPortrait ? 134 : 160) : (isPortrait ? 162 : 204);
+      const x2 = cx - clearX - w2;
       const x1 = x2 - gap - w1;
-      drawPill(ctx, x1, cy - ph / 2, w1, ph, '#E7EAF0', T.modePills.left1, '#2C313A', fs, { rx: 16 * s });
+      drawPill(ctx, x1, cy - ph / 2, w1, ph, '#E7EAF0', T.modePills.left1, '#2C313A', fs, { rx });
       drawPill(ctx, x2, cy - ph / 2, w2, ph, COLORS.cerulean, T.modePills.left2, '#FFFFFF', fs, {
-        rx: 16 * s, shadow: 'rgba(46,119,184,0.28)', blur: 18,
+        rx, shadow: 'rgba(46,119,184,0.28)', blur: 22,
       });
 
       // Dead-center Cerulean Book-Cat
-      drawBookCat(ctx, cx, cy, markSize * s, COLORS.cerulean);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.cerulean);
 
       // Right brand + [OCR] pill
       ctx.fillStyle = COLORS.ink;
-      ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 46 : 54}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const brandX = cx + 62 * s;
+      const brandX = cx + (isPortrait ? 62 : 72);
       ctx.fillText(T.brandShort, brandX, cy);
       const bw = ctx.measureText(T.brandShort).width;
-      const w3 = (LANG === 'zh' ? 114 : 124) * s;
-      drawPill(ctx, brandX + bw + 20 * s, cy - ph / 2, w3, ph, '#E7EAF0', T.modePills.right, '#2C313A', fs, { rx: 16 * s });
+      const w3 = LANG === 'zh' ? (isPortrait ? 134 : 160) : (isPortrait ? 132 : 164);
+      drawPill(ctx, brandX + bw + (isPortrait ? 18 : 24), cy - ph / 2, w3, ph, '#E7EAF0', T.modePills.right, '#2C313A', fs, { rx });
       break;
     }
 
@@ -566,19 +578,19 @@ function renderFrame(t) {
       ctx.fillRect(0, 0, W, H);
       drawBookCat(ctx, cx, cy, markSize, COLORS.white);
       ctx.fillStyle = COLORS.white;
-      ctx.font = `700 ${isPortrait ? 56 : 62}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 62 : 68}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.brand, cx + 62, cy + 2);
+      ctx.fillText(T.brand, cx + 66, cy + 2);
       break;
     }
 
     case '06_hotkey_bar': {
       drawSkyGradient(ctx, W, H, -0.04);
-      const tile = isPortrait ? 70 : 78;
-      const gap = 12;
-      const pad = 14;
-      const keys = ['⌥', 'M', '⇧', '⌘↵'];
+      const keys = isPortrait ? ['⌥M', '⇧', '⌘↵'] : ['⌥', 'M', '⇧', '⌘↵'];
+      const tile = isPortrait ? 128 : 140;
+      const gap = isPortrait ? 14 : 16;
+      const pad = isPortrait ? 16 : 18;
       const barRight = cx + tile / 2 + pad;
       const barLeft = cx - tile / 2 - keys.length * (tile + gap) - pad;
       const barW = barRight - barLeft;
@@ -586,25 +598,26 @@ function renderFrame(t) {
 
       ctx.save();
       ctx.shadowColor = 'rgba(4, 12, 28, 0.44)';
-      ctx.shadowBlur = 34;
-      ctx.shadowOffsetY = 14;
-      rrect(ctx, barLeft, cy - barH / 2, barW, barH, 22);
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 16;
+      rrect(ctx, barLeft, cy - barH / 2, barW, barH, 30);
       ctx.fillStyle = 'rgba(16, 20, 28, 0.90)';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
       for (let i = 0; i < keys.length; i++) {
         const kx = barLeft + pad + i * (tile + gap);
-        drawPill(ctx, kx, cy - tile / 2, tile, tile, '#232833', keys[i], '#F5F5F7', keys[i].length > 1 ? 22 : 28, {
-          rx: 14, border: 'rgba(255,255,255,0.12)', mono: true,
+        const keyFs = keys[i].length > 1 ? (isPortrait ? 32 : 34) : (isPortrait ? 40 : 44);
+        drawPill(ctx, kx, cy - tile / 2, tile, tile, '#232833', keys[i], '#F5F5F7', keyFs, {
+          rx: 24, border: 'rgba(255,255,255,0.12)', mono: true,
         });
       }
 
       // Active Cerulean Book-Cat tile centered dead-on (cx, cy)
-      drawBadge(ctx, cx, cy, tile, ['#3D8CE0', '#2368B0'], '#FFFFFF', 'rgba(255,255,255,0.34)');
+      drawBadge(ctx, cx, cy, tile, ['#3D8CE0', '#2368B0'], '#FFFFFF', 'rgba(255,255,255,0.34)', null, markSize);
       ctx.restore();
       break;
     }
@@ -657,15 +670,13 @@ function renderFrame(t) {
       ctx.fillStyle = st.bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Tiny crisp punch scale on entry frame
-      const punch = 1 + (1 - easeOutCubic(p * 3)) * 0.03;
-      drawBookCat(ctx, cx, cy, markSize * punch, st.fg);
+      drawBookCat(ctx, cx, cy, markSize, st.fg);
 
       ctx.fillStyle = st.fg;
-      ctx.font = `700 ${isPortrait ? 60 : 68}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 64 : 72}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.verbs[idx], cx + 64, cy + 2);
+      ctx.fillText(T.verbs[idx], cx + 66, cy + 2);
       break;
     }
 
@@ -720,7 +731,7 @@ function renderFrame(t) {
       ctx.fillRect(0, 0, W, H);
 
       // Subtle concentric orbit ring
-      const R = isPortrait ? 235 : 255;
+      const R = isPortrait ? 296 : 326;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -730,7 +741,7 @@ function renderFrame(t) {
       // 6 official Myaoi theme badges orbiting center monoline Book-Cat
       const angleBase = -Math.PI / 2 + p * 0.24;
       const enter = easeOutBack(clamp(p * 2.2));
-      const badgeSz = isPortrait ? 90 : 96;
+      const badgeSz = isPortrait ? 116 : 122;
 
       for (let i = 0; i < THEMES.length; i++) {
         const th = THEMES[i];
@@ -765,31 +776,31 @@ function renderFrame(t) {
       }
 
       // Pure-black Dynamic Island / TTS Soundwave Capsule centered dead-on (cx, cy)
-      const capW = isPortrait ? 860 : 920;
-      const capH = 152;
+      const capW = isPortrait ? 948 : 1080;
+      const capH = 176;
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 44;
-      ctx.shadowOffsetY = 14;
+      ctx.shadowBlur = 48;
+      ctx.shadowOffsetY = 16;
       rrect(ctx, cx - capW / 2, cy - capH / 2, capW, capH, capH / 2);
       ctx.fillStyle = '#07090D';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(108, 180, 238, 0.34)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       // Symmetric 60fps soundwave bars flanking the center-locked Book-Cat
       const barsPerSide = 14;
-      const barGap = isPortrait ? 20 : 22;
-      const barW = 7;
+      const barGap = isPortrait ? 24 : 28;
+      const barW = 8;
       for (let side = -1; side <= 1; side += 2) {
         for (let i = 0; i < barsPerSide; i++) {
           const dist = i / barsPerSide;
-          const bx = cx + side * (78 + i * barGap);
+          const bx = cx + side * (94 + i * barGap);
           const env = Math.sin((1 - dist) * Math.PI * 0.85) * 0.8 + 0.2;
           const wave = Math.abs(Math.sin(t * 22.0 + i * 0.65 + (side > 0 ? 0.5 : 0))) * 0.72 + 0.28;
-          const bh = Math.max(12, 86 * env * wave);
+          const bh = Math.max(14, 102 * env * wave);
           const barGrad = ctx.createLinearGradient(bx, cy - bh / 2, bx, cy + bh / 2);
           barGrad.addColorStop(0, '#6CB4EE');
           barGrad.addColorStop(0.5, '#FFFFFF');
@@ -801,21 +812,21 @@ function renderFrame(t) {
       }
 
       // Center Book-Cat V1 glowing cleanly inside capsule
-      drawBookCat(ctx, cx, cy, markSize * 0.92, COLORS.white, {
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
         shadowColor: 'rgba(108, 180, 238, 0.55)', shadowBlur: 18,
       });
 
       // Top & bottom crisp TTS metadata pills
-      const topPillW = isPortrait ? 390 : 420;
-      drawPill(ctx, cx - topPillW / 2, cy - capH / 2 - 78, topPillW, 50, 'rgba(46, 119, 184, 0.24)', T.ttsHeader, '#EAF4FF', 22, {
+      const topPillW = isPortrait ? 440 : 480;
+      drawPill(ctx, cx - topPillW / 2, cy - capH / 2 - 92, topPillW, 58, 'rgba(46, 119, 184, 0.24)', T.ttsHeader, '#EAF4FF', 25, {
         border: 'rgba(108, 180, 238, 0.40)', weight: 700,
       });
 
       ctx.fillStyle = 'rgba(235, 244, 255, 0.68)';
-      ctx.font = `500 ${isPortrait ? 22 : 24}px ${SANS}`;
+      ctx.font = `500 ${isPortrait ? 25 : 28}px ${SANS}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.ttsSub, cx, cy + capH / 2 + 54);
+      ctx.fillText(T.ttsSub, cx, cy + capH / 2 + 64);
       ctx.restore();
       break;
     }
@@ -824,10 +835,10 @@ function renderFrame(t) {
       ctx.fillStyle = '#111319';
       ctx.fillRect(0, 0, W, H);
 
-      const rowStep = isPortrait ? 132 : 124;
-      const cardH = 104;
-      const cardX = cx - 54;
-      const cardW = isPortrait ? Math.min(548, W - cardX - 36) : 640;
+      const rowStep = isPortrait ? 184 : 188;
+      const cardH = 160;
+      const cardX = cx - 88;
+      const cardW = isPortrait ? (W - cardX - 38) : 880;
 
       for (let i = 0; i < T.themeStack.length; i++) {
         const item = T.themeStack[i];
@@ -837,35 +848,35 @@ function renderFrame(t) {
         if (isActive) {
           ctx.save();
           ctx.shadowColor = 'rgba(46, 119, 184, 0.24)';
-          ctx.shadowBlur = 32;
-          rrect(ctx, cardX, ry - cardH / 2, cardW, cardH, 22);
+          ctx.shadowBlur = 36;
+          rrect(ctx, cardX, ry - cardH / 2, cardW, cardH, 32);
           ctx.fillStyle = 'rgba(34, 46, 66, 0.88)';
           ctx.fill();
           ctx.shadowColor = 'transparent';
           ctx.strokeStyle = 'rgba(108, 180, 238, 0.42)';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 2;
           ctx.stroke();
           ctx.restore();
         }
 
-        // Badge column locked dead-on x = cx!
+        // Badge column locked dead-on x = cx! Sibling badges scaled up to 92px to match 76px center mark weight
         if (isActive) {
-          drawBookCat(ctx, cx, cy, markSize * 0.82, COLORS.white, {
+          drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
             shadowColor: 'rgba(108, 180, 238, 0.45)', shadowBlur: 16,
           });
         } else {
-          drawBadge(ctx, cx, ry, 54, item.color, '#FFFFFF', 'rgba(255,255,255,0.16)');
+          drawBadge(ctx, cx, ry, 92, item.color, '#FFFFFF', 'rgba(255,255,255,0.18)');
         }
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isActive ? '#FFFFFF' : 'rgba(245, 245, 247, 0.56)';
-        ctx.font = `${isActive ? 700 : 600} ${isPortrait ? 26 : 29}px ${SANS}`;
-        ctx.fillText(item.title, cx + 56, ry - 15);
+        ctx.font = `${isActive ? 700 : 600} ${isPortrait ? 35 : 42}px ${SANS}`;
+        ctx.fillText(item.title, cx + 86, ry - 21);
 
         ctx.fillStyle = isActive ? '#9DD0FA' : 'rgba(245, 245, 247, 0.34)';
-        ctx.font = `500 ${isPortrait ? 18 : 20}px ${SANS}`;
-        ctx.fillText(item.sub, cx + 56, ry + 18);
+        ctx.font = `500 ${isPortrait ? 21 : 27}px ${SANS}`;
+        ctx.fillText(item.sub, cx + 86, ry + 23);
       }
       break;
     }
@@ -875,10 +886,10 @@ function renderFrame(t) {
       ctx.fillRect(0, 0, W, H);
       drawBookCat(ctx, cx, cy, markSize, COLORS.white);
       ctx.fillStyle = COLORS.white;
-      ctx.font = `700 ${isPortrait ? 48 : 58}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 54 : 66}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.perfBadge, cx + 62, cy + 2);
+      ctx.fillText(T.perfBadge, cx + 66, cy + 2);
       break;
     }
 
@@ -888,125 +899,135 @@ function renderFrame(t) {
       ctx.fillRect(0, 0, W, H);
 
       // Subtle soft Cerulean ambient wash behind panel
-      const glow = ctx.createRadialGradient(cx, cy + 120, 60, cx, cy + 120, 620);
+      const glow = ctx.createRadialGradient(cx, cy + 160, 80, cx, cy + 160, 760);
       glow.addColorStop(0, 'rgba(46, 119, 184, 0.16)');
       glow.addColorStop(1, 'rgba(233, 239, 247, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // Native borderless Liquid Glass Spotlight panel (NO smartphone bezel)
-      const pw = isPortrait ? 956 : 1120;
-      const ph = isPortrait ? 464 : 448;
+      // Native borderless Liquid Glass Spotlight panel at ~1.42x macro scale around 76px Book-Cat
+      const pw = isPortrait ? 1008 : 1520;
+      const ph = isPortrait ? 604 : 578;
       const px = cx - pw / 2;
-      const py = cy - 48; // Header row aligns Book-Cat dead-on (cx, cy)
+      const py = cy - 66; // 132px topbar aligns Book-Cat dead-on (cx, cy)
 
       ctx.save();
       ctx.shadowColor = 'rgba(15, 28, 48, 0.18)';
-      ctx.shadowBlur = 54;
-      ctx.shadowOffsetY = 22;
-      rrect(ctx, px, py, pw, ph, 26);
+      ctx.shadowBlur = 64;
+      ctx.shadowOffsetY = 26;
+      rrect(ctx, px, py, pw, ph, 34);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(46, 119, 184, 0.22)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       // Top header bar (Book-Cat centered dead-on (cx, cy))
-      const tabFs = isPortrait ? 20 : 21;
-      const tabH = 40;
+      const tabFs = isPortrait ? 25 : 28;
+      const tabH = isPortrait ? 54 : 58;
+      const tabGap = isPortrait ? 12 : 14;
+      const padX = isPortrait ? 34 : 42;
       const leftTabs = [T.splitTabs[0], T.splitTabs[1]];
       const rightTabs = [T.splitTabs[2], T.splitTabs[3]];
-      let lx = px + 28;
+      let lx = px + (isPortrait ? 28 : 38);
       for (let i = 0; i < leftTabs.length; i++) {
-        const tw = (LANG === 'zh' ? (i === 1 ? 124 : 84) : (i === 1 ? 120 : 126));
+        const tw = LANG === 'zh'
+          ? (i === 1 ? (isPortrait ? 164 : 182) : (isPortrait ? 114 : 126))
+          : (i === 1 ? (isPortrait ? 156 : 174) : (isPortrait ? 164 : 184));
         const active = i === 1;
-        drawPill(ctx, lx, cy - tabH / 2, tw, tabH, active ? COLORS.cerulean : '#EDF1F6', leftTabs[i], active ? '#FFFFFF' : '#4E5664', tabFs, { rx: 12 });
-        lx += tw + 10;
+        drawPill(ctx, lx, cy - tabH / 2, tw, tabH, active ? COLORS.cerulean : '#EDF1F6', leftTabs[i], active ? '#FFFFFF' : '#4E5664', tabFs, { rx: 16 });
+        lx += tw + tabGap;
       }
 
       // Center Book-Cat V1 mark in panel topbar dead-on (cx, cy)
-      drawBookCat(ctx, cx, cy, 56, COLORS.cerulean);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.cerulean);
 
-      let rx = cx + 56;
+      let rx = cx + (isPortrait ? 64 : 76);
       for (let i = 0; i < rightTabs.length; i++) {
-        const tw = LANG === 'zh' ? 84 : (i === 0 ? 108 : 82);
-        drawPill(ctx, rx, cy - tabH / 2, tw, tabH, '#EDF1F6', rightTabs[i], '#4E5664', tabFs, { rx: 12 });
-        rx += tw + 10;
+        const tw = LANG === 'zh'
+          ? (isPortrait ? 114 : 126)
+          : (i === 0 ? (isPortrait ? 146 : 164) : (isPortrait ? 112 : 126));
+        drawPill(ctx, rx, cy - tabH / 2, tw, tabH, '#EDF1F6', rightTabs[i], '#4E5664', tabFs, { rx: 16 });
+        rx += tw + tabGap;
       }
       // Shortcut keycap ⌥M on top right
-      drawPill(ctx, px + pw - 96, cy - 19, 68, 38, '#141210', '⌥M', '#F5F5F7', 18, { rx: 10, mono: true });
+      const keyW = isPortrait ? 86 : 96;
+      const keyH = isPortrait ? 50 : 54;
+      drawPill(ctx, px + pw - keyW - (isPortrait ? 28 : 38), cy - keyH / 2, keyW, keyH, '#141210', '⌥M', '#F5F5F7', isPortrait ? 23 : 25, { rx: 14, mono: true });
 
       // Divider
       ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(px + 24, py + 94);
-      ctx.lineTo(px + pw - 24, py + 94);
+      ctx.moveTo(px + 32, py + 132);
+      ctx.lineTo(px + pw - 32, py + 132);
       ctx.stroke();
 
       // Source row
       ctx.fillStyle = '#5E6673';
-      ctx.font = `500 ${isPortrait ? 20 : 22}px ${SANS}`;
+      ctx.font = `500 ${isPortrait ? 25 : 29}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.splitSource, px + 32, py + 128);
+      ctx.fillText(T.splitSource, px + padX, py + 174);
 
       // Side-by-side 2-column parallel split cards
-      const colTop = py + 162;
-      const colH = 204;
-      const colGap = 18;
-      const colW = (pw - 64 - colGap) / 2;
+      const colTop = py + 214;
+      const colH = isPortrait ? 284 : 268;
+      const colGap = 24;
+      const colW = (pw - padX * 2 - colGap) / 2;
 
       // Column A: Translation
-      rrect(ctx, px + 32, colTop, colW, colH, 16);
+      rrect(ctx, px + padX, colTop, colW, colH, 22);
       ctx.fillStyle = '#F6F9FC';
       ctx.fill();
       ctx.strokeStyle = 'rgba(46, 119, 184, 0.18)';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       ctx.fillStyle = COLORS.cerulean;
-      ctx.font = `700 15px ${MONO}`;
-      ctx.fillText(T.splitColA, px + 52, colTop + 30);
+      ctx.font = `700 ${isPortrait ? 18 : 20}px ${MONO}`;
+      ctx.fillText(T.splitColA, px + padX + 26, colTop + 38);
 
       ctx.fillStyle = COLORS.ink;
-      ctx.font = `600 ${isPortrait ? 23 : 25}px ${SANS}`;
-      const lineA1 = T.splitBodyA.slice(0, 16);
-      const lineA2 = T.splitBodyA.slice(16);
-      ctx.fillText(lineA1, px + 52, colTop + 82);
-      ctx.fillText(lineA2, px + 52, colTop + 122);
+      ctx.font = `600 ${isPortrait ? 27 : 32}px ${SANS}`;
+      const splitAt = isPortrait ? 14 : 16;
+      const lineA1 = T.splitBodyA.slice(0, splitAt);
+      const lineA2 = T.splitBodyA.slice(splitAt);
+      ctx.fillText(lineA1, px + padX + 26, colTop + 104);
+      ctx.fillText(lineA2, px + padX + 26, colTop + 152);
 
       // Live streaming silk cursor
       ctx.fillStyle = COLORS.cerulean;
-      ctx.fillRect(px + 52 + ctx.measureText(lineA2).width + 6, colTop + 108, 3, 26);
+      ctx.fillRect(px + padX + 26 + ctx.measureText(lineA2).width + 8, colTop + 136, 4, 32);
 
       // Column B: Key Points
-      const colBX = px + 32 + colW + colGap;
-      rrect(ctx, colBX, colTop, colW, colH, 16);
+      const colBX = px + padX + colW + colGap;
+      rrect(ctx, colBX, colTop, colW, colH, 22);
       ctx.fillStyle = '#F6F9FC';
       ctx.fill();
       ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
       ctx.stroke();
 
       ctx.fillStyle = '#5E6673';
-      ctx.font = `700 15px ${MONO}`;
-      ctx.fillText(T.splitColB, colBX + 20, colTop + 30);
+      ctx.font = `700 ${isPortrait ? 18 : 20}px ${MONO}`;
+      ctx.fillText(T.splitColB, colBX + 26, colTop + 38);
 
       ctx.fillStyle = COLORS.ink;
-      ctx.font = `500 ${isPortrait ? 20 : 22}px ${SANS}`;
+      ctx.font = `500 ${isPortrait ? 24 : 28}px ${SANS}`;
       for (let i = 0; i < T.splitBullets.length; i++) {
-        ctx.fillText(`•  ${T.splitBullets[i]}`, colBX + 20, colTop + 76 + i * 38);
+        ctx.fillText(`•  ${T.splitBullets[i]}`, colBX + 26, colTop + 98 + i * 50);
       }
 
       // Footer bar with ⌘↵ Replace button
-      const footY = py + ph - 44;
+      const footY = py + ph - 50;
       ctx.fillStyle = '#6E7684';
-      ctx.font = `500 18px ${MONO}`;
-      ctx.fillText(T.splitFooterHint, px + 34, footY);
+      ctx.font = `500 ${isPortrait ? 22 : 24}px ${MONO}`;
+      ctx.fillText(T.splitFooterHint, px + padX, footY);
 
-      const repW = LANG === 'zh' ? 186 : 178;
-      drawPill(ctx, px + pw - repW - 32, footY - 22, repW, 44, COLORS.cerulean, T.splitReplaceBtn, '#FFFFFF', 19, {
-        rx: 12, shadow: 'rgba(46,119,184,0.32)', blur: 14,
+      const repW = LANG === 'zh' ? (isPortrait ? 236 : 256) : (isPortrait ? 224 : 244);
+      drawPill(ctx, px + pw - repW - padX, footY - 29, repW, 58, COLORS.cerulean, T.splitReplaceBtn, '#FFFFFF', isPortrait ? 24 : 26, {
+        rx: 16, shadow: 'rgba(46,119,184,0.32)', blur: 18,
       });
       ctx.restore();
       break;
@@ -1019,38 +1040,41 @@ function renderFrame(t) {
       ctx.fillStyle = 'rgba(8, 16, 30, 0.56)';
       ctx.fillRect(0, 0, W, H);
 
-      // Top pure-black macOS Dynamic Island
-      drawDynamicIsland(ctx, cx, isPortrait ? 86 : 36, T.islandStatus, p);
+      // Top pure-black macOS Dynamic Island scaled to macro zoom
+      drawDynamicIsland(ctx, cx, isPortrait ? 72 : 22, T.islandStatus, p);
 
-      // Bright cut-out capture region above center HUD
-      const boxW = isPortrait ? 860 : 940;
-      const boxH = 260;
+      const hudW = isPortrait ? 996 : 1220;
+      const hudH = 132;
+
+      // Bright cut-out capture region aligned cleanly above macro OCR HUD
+      const boxW = hudW;
+      const boxH = isPortrait ? 304 : 282;
       const bx = cx - boxW / 2;
-      const by = cy - boxH - 44;
+      const by = cy - hudH / 2 - 26 - boxH;
 
       ctx.save();
-      rrect(ctx, bx, by, boxW, boxH, 14);
+      rrect(ctx, bx, by, boxW, boxH, 18);
       ctx.fillStyle = '#F7FAFE';
       ctx.fill();
 
       // Captured slide/document snippet inside bright cutout
       ctx.fillStyle = COLORS.cerulean;
-      ctx.font = `700 18px ${MONO}`;
+      ctx.font = `700 ${isPortrait ? 20 : 22}px ${MONO}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('SCREEN CAPTURE · RETINA 2X', bx + 32, by + 46);
+      ctx.fillText('SCREEN CAPTURE · RETINA 2X', bx + 40, by + 54);
 
       ctx.fillStyle = COLORS.ink;
-      ctx.font = `700 ${isPortrait ? 32 : 36}px ${SANS}`;
-      ctx.fillText(T.ocrSample, bx + 32, by + 118);
+      ctx.font = `700 ${isPortrait ? 37 : 44}px ${SANS}`;
+      ctx.fillText(T.ocrSample, bx + 40, by + 132);
 
       ctx.fillStyle = '#526074';
-      ctx.font = `500 22px ${SANS}`;
-      ctx.fillText(T.ocrSub, bx + 32, by + 178);
+      ctx.font = `500 ${isPortrait ? 24 : 28}px ${SANS}`;
+      ctx.fillText(T.ocrSub, bx + 40, by + 204);
 
-      // Crisp selection border + 8 resize handles
+      // Crisp selection border + 8 Retina resize handles
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.strokeRect(bx, by, boxW, boxH);
 
       const handles = [
@@ -1061,56 +1085,44 @@ function renderFrame(t) {
       for (const [hx, hy] of handles) {
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = COLORS.cerulean;
-        ctx.lineWidth = 2;
-        ctx.fillRect(hx - 6, hy - 6, 12, 12);
-        ctx.strokeRect(hx - 6, hy - 6, 12, 12);
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(hx - 8, hy - 8, 16, 16);
+        ctx.strokeRect(hx - 8, hy - 8, 16, 16);
       }
 
       // Dimension pill tag
-      drawPill(ctx, bx, by - 44, 134, 34, '#0D1117', T.ocrDim, '#FFFFFF', 16, { rx: 8, mono: true });
+      drawPill(ctx, bx, by - 52, 172, 42, '#0D1117', T.ocrDim, '#FFFFFF', 21, { rx: 10, mono: true });
 
-      // Notch-safe dark OCR HUD bar locked dead-on (cx, cy)
-      const hudW = isPortrait ? 840 : 880;
-      const hudH = 88;
+      // Notch-safe dark OCR HUD bar locked dead-on (cx, cy) at macro scale
       ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-      ctx.shadowBlur = 32;
-      ctx.shadowOffsetY = 12;
-      rrect(ctx, cx - hudW / 2, cy - hudH / 2, hudW, hudH, 24);
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 14;
+      rrect(ctx, cx - hudW / 2, cy - hudH / 2, hudW, hudH, 34);
       ctx.fillStyle = 'rgba(15, 19, 27, 0.94)';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      drawPill(ctx, cx - hudW / 2 + 20, cy - 22, 86, 44, '#232936', '⌥⇧M', '#FFFFFF', 19, { rx: 11, mono: true });
+      drawPill(ctx, cx - hudW / 2 + 26, cy - 34, isPortrait ? 116 : 124, 68, '#232936', '⌥⇧M', '#FFFFFF', isPortrait ? 24 : 26, { rx: 18, mono: true });
       ctx.fillStyle = 'rgba(245,245,247,0.88)';
-      ctx.font = `600 ${isPortrait ? 20 : 22}px ${SANS}`;
+      ctx.font = `600 ${isPortrait ? 25 : 30}px ${SANS}`;
       ctx.textAlign = 'left';
-      ctx.fillText(T.ocrHudMode, cx - hudW / 2 + 124, cy + 1);
+      ctx.fillText(T.ocrHudMode, cx - hudW / 2 + (isPortrait ? 160 : 174), cy + 1);
 
       // White Book-Cat V1 locked dead-on (cx, cy)
-      drawBookCat(ctx, cx, cy, 58, COLORS.white);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
 
-      const actW = LANG === 'zh' ? 210 : 190;
-      drawPill(ctx, cx + hudW / 2 - actW - 20, cy - 24, actW, 48, COLORS.cerulean, T.ocrHudBtn, '#FFFFFF', 20, { rx: 14 });
+      const actW = LANG === 'zh' ? (isPortrait ? 256 : 280) : (isPortrait ? 232 : 254);
+      drawPill(ctx, cx + hudW / 2 - actW - 26, cy - 36, actW, 72, COLORS.cerulean, T.ocrHudBtn, '#FFFFFF', isPortrait ? 25 : 27, { rx: 20 });
       ctx.restore();
       break;
     }
 
     case '23_breather': {
       drawSkyGradient(ctx, W, H, Math.sin(p * Math.PI) * 0.03);
-      // One subtle, tasteful geometric ear-perk & open-book spring breathe (strictly monoline, zero eyes)
-      const pulse = Math.sin(p * Math.PI);
-      const earLift = pulse * 26;
-      const bookOpen = pulse * 18;
-      const scX = 1 + pulse * 0.035;
-      const scY = 1 - pulse * 0.015;
-      drawBookCat(ctx, cx, cy, markSize * 1.04, COLORS.white, {
-        earLift,
-        bookOpen,
-        scaleX: scX,
-        scaleY: scY,
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
         shadowColor: 'rgba(10, 32, 72, 0.24)',
         shadowBlur: 28,
       });
@@ -1130,90 +1142,94 @@ function renderFrame(t) {
       ctx.fillRect(0, 0, W, H);
 
       // Subtle Kaki-Sage radial glow behind dark privacy panel
-      const pg = ctx.createRadialGradient(cx, cy + 120, 40, cx, cy + 120, 560);
+      const pg = ctx.createRadialGradient(cx, cy + 160, 60, cx, cy + 160, 700);
       pg.addColorStop(0, 'rgba(46, 111, 94, 0.22)');
       pg.addColorStop(1, 'rgba(9, 11, 15, 0)');
       ctx.fillStyle = pg;
       ctx.fillRect(0, 0, W, H);
 
-      const pw = isPortrait ? 948 : 1060;
-      const ph = 428;
+      const pw = isPortrait ? 1008 : 1480;
+      const ph = 564;
       const px = cx - pw / 2;
-      const py = cy - 48; // Header row places Book-Cat dead-on (cx, cy)
+      const py = cy - 66; // 132px header row places Book-Cat dead-on (cx, cy)
+      const padX = isPortrait ? 36 : 44;
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-      ctx.shadowBlur = 54;
-      ctx.shadowOffsetY = 20;
-      rrect(ctx, px, py, pw, ph, 26);
+      ctx.shadowBlur = 64;
+      ctx.shadowOffsetY = 24;
+      rrect(ctx, px, py, pw, ph, 34);
       ctx.fillStyle = '#141821';
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(124, 194, 174, 0.28)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       // Header: title on left, Book-Cat dead-on (cx, cy), sage shield pill on right
       ctx.fillStyle = '#F5F5F7';
-      ctx.font = `700 ${isPortrait ? 23 : 25}px ${SANS}`;
+      ctx.font = `700 ${isPortrait ? 29 : 34}px ${SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(T.privacyTitle, px + 34, cy);
+      ctx.fillText(T.privacyTitle, px + padX, cy);
 
-      drawBookCat(ctx, cx, cy, 56, COLORS.sageLight);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.sageLight);
 
-      const badgeW = isPortrait ? 330 : 380;
-      drawPill(ctx, px + pw - badgeW - 28, cy - 21, badgeW, 42, COLORS.sageBg, T.privacyBadge, '#C2EBDF', isPortrait ? 15 : 16, {
-        rx: 21, border: COLORS.sageBorder, weight: 700,
+      const badgeW = isPortrait ? 396 : 496;
+      const badgeH = isPortrait ? 58 : 64;
+      drawPill(ctx, px + pw - badgeW - (isPortrait ? 32 : 42), cy - badgeH / 2, badgeW, badgeH, COLORS.sageBg, T.privacyBadge, '#C2EBDF', isPortrait ? 18 : 22, {
+        rx: badgeH / 2, border: COLORS.sageBorder, weight: 700,
       });
 
       // Divider
       ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(px + 24, py + 94);
-      ctx.lineTo(px + pw - 24, py + 94);
+      ctx.moveTo(px + 32, py + 132);
+      ctx.lineTo(px + pw - 32, py + 132);
       ctx.stroke();
 
       // Subtitle
       ctx.fillStyle = 'rgba(245, 245, 247, 0.56)';
-      ctx.font = `500 ${isPortrait ? 19 : 20}px ${SANS}`;
-      ctx.fillText(T.privacySub, px + 34, py + 130);
+      ctx.font = `500 ${isPortrait ? 22 : 26}px ${SANS}`;
+      ctx.fillText(T.privacySub, px + padX, py + 174);
 
       // Masked code/text stream surface
-      rrect(ctx, px + 32, py + 162, pw - 64, 224, 18);
+      rrect(ctx, px + padX, py + 212, pw - padX * 2, 308, 24);
       ctx.fillStyle = '#0D1017';
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      const lineFs = isPortrait ? 23 : 26;
+      const lineFs = isPortrait ? 28 : 33;
+      const chipH = isPortrait ? 50 : 56;
       for (let i = 0; i < T.privacyLines.length; i++) {
         const ln = T.privacyLines[i];
-        const ly = py + 216 + i * 62;
-        let curX = px + 56;
+        const ly = py + 276 + i * 86;
+        let curX = px + padX + 32;
 
         ctx.font = `500 ${lineFs}px ${SANS}`;
         ctx.fillStyle = 'rgba(245,245,247,0.88)';
         ctx.fillText(ln.pre, curX, ly);
-        curX += ctx.measureText(ln.pre).width + 6;
+        curX += ctx.measureText(ln.pre).width + 8;
 
         // Kaki-Sage protected placeholder chip with dashed underline
         ctx.font = `700 ${lineFs - 2}px ${MONO}`;
-        const chipW = ctx.measureText(ln.chip).width + 26;
-        drawPill(ctx, curX, ly - 21, chipW, 42, COLORS.sageBg, ln.chip, '#B9EBD9', lineFs - 2, {
-          rx: 10, border: COLORS.sageBorder, mono: true,
+        const chipW = ctx.measureText(ln.chip).width + 34;
+        drawPill(ctx, curX, ly - chipH / 2, chipW, chipH, COLORS.sageBg, ln.chip, '#B9EBD9', lineFs - 2, {
+          rx: 13, border: COLORS.sageBorder, mono: true,
         });
         ctx.save();
-        ctx.setLineDash([5, 4]);
+        ctx.setLineDash([6, 5]);
         ctx.strokeStyle = COLORS.sageLight;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(curX + 6, ly + 23);
-        ctx.lineTo(curX + chipW - 6, ly + 23);
+        ctx.moveTo(curX + 8, ly + chipH / 2 + 4);
+        ctx.lineTo(curX + chipW - 8, ly + chipH / 2 + 4);
         ctx.stroke();
         ctx.restore();
-        curX += chipW + 10;
+        curX += chipW + 12;
 
         ctx.font = `500 ${lineFs}px ${SANS}`;
         ctx.fillStyle = 'rgba(245,245,247,0.72)';
@@ -1237,31 +1253,31 @@ function renderFrame(t) {
       }
 
       // Soft Cerulean glow centered behind badge
-      const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 340);
+      const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 380);
       cg.addColorStop(0, 'rgba(46, 119, 184, 0.24)');
       cg.addColorStop(1, 'rgba(15, 17, 23, 0)');
       ctx.fillStyle = cg;
       ctx.fillRect(0, 0, W, H);
 
-      // Smoked-glass squircle badge locked dead-on (cx, cy)
-      drawBadge(ctx, cx, cy, 108, ['#242A36', '#14171E'], '#FFFFFF', 'rgba(255,255,255,0.22)', {
-        color: 'rgba(46, 119, 184, 0.26)', blur: 36, y: 12,
-      });
+      // Smoked-glass squircle badge locked dead-on (cx, cy) at 148px airy fill
+      drawBadge(ctx, cx, cy, 148, ['#242A36', '#14171E'], '#FFFFFF', 'rgba(255,255,255,0.22)', {
+        color: 'rgba(46, 119, 184, 0.26)', blur: 42, y: 14,
+      }, markSize);
 
       // Centered editorial title & 2-line positioning below badge
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 ${isPortrait ? 50 : 56}px ${SANS}`;
-      ctx.fillText(T.brand, cx, cy + 102);
+      ctx.font = `700 ${isPortrait ? 56 : 64}px ${SANS}`;
+      ctx.fillText(T.brand, cx, cy + 132);
 
       ctx.fillStyle = 'rgba(245, 245, 247, 0.78)';
-      ctx.font = `500 ${isPortrait ? 26 : 30}px ${SANS}`;
-      ctx.fillText(T.taglineL1, cx, cy + 164);
+      ctx.font = `500 ${isPortrait ? 29 : 35}px ${SANS}`;
+      ctx.fillText(T.taglineL1, cx, cy + 200);
 
       ctx.fillStyle = 'rgba(245, 245, 247, 0.48)';
-      ctx.font = `500 ${isPortrait ? 22 : 25}px ${SANS}`;
-      ctx.fillText(T.taglineL2, cx, cy + 208);
+      ctx.font = `500 ${isPortrait ? 24 : 28}px ${SANS}`;
+      ctx.fillText(T.taglineL2, cx, cy + 248);
       break;
     }
 
@@ -1356,14 +1372,11 @@ function renderFrame(t) {
       const gap = 28;
       const totalW = markSize + gap + textW;
 
-      // Book-Cat glides from exact cx to left of centered lockup
+      // Book-Cat glides from exact cx to left of centered lockup at strictly invariant size
       const targetMarkX = cx - totalW / 2 + markSize / 2;
       const markX = cx + (targetMarkX - cx) * slideP;
-      const popScale = t >= popTime && t < popTime + 0.16
-        ? 1 + Math.sin(((t - popTime) / 0.16) * Math.PI) * 0.08
-        : 1;
 
-      drawBookCat(ctx, markX, cy, markSize * popScale, COLORS.white);
+      drawBookCat(ctx, markX, cy, markSize, COLORS.white);
 
       // Wordmark reveals cleanly out from behind Book-Cat
       if (maskP > 0.001) {

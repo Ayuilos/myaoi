@@ -6,6 +6,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 LIB=${LIB:-/Users/chenxiansheng/lemo-opuscar}
+# macOS headless Chromium page.screenshot() contends on GPU compositor readback above 2 browsers (4+ is slower and times out).
+WORKERS=${WORKERS:-2}
 export LIB
 export LEMO_COLOR=bt709
 
@@ -24,8 +26,13 @@ render_variant() {
   raw="$HERE/out/raw-${lang}-${ratio}.mp4"
   final="$HERE/myaoi-teaser-${lang}-${ratio}.mp4"
 
-  echo "==> Rendering ${lang} ${ratio} (${size} @ 60fps)..."
-  (cd "$LIB" && node core/render/video.mjs "$HERE" --fps 60 --workers 2 --q "lang=${lang}" --size "$size" --out "$raw")
+  if [ "${RESUME:-0}" = "1" ] && [ -s "$final" ] && [ "$final" -nt "$HERE/index.html" ] && [ "$final" -nt "$HERE/timeline.mjs" ] && [ "$final" -nt "$HERE/mix.py" ]; then
+    echo "==> Up-to-date, skipping ${final}"
+    return 0
+  fi
+
+  echo "==> Rendering ${lang} ${ratio} (${size} @ 60fps, workers=${WORKERS})..."
+  (cd "$LIB" && node core/render/video.mjs "$HERE" --fps 60 --workers "$WORKERS" --q "lang=${lang}" --size "$size" --out "$raw")
   echo "==> Muxing ${final} (-14 LUFS, grain=0, bt709)..."
   (cd "$LIB" && LEMO_COLOR=bt709 sh core/render/mux.sh "$raw" "$HERE/out/mix.wav" "$final" 60 0)
 }
