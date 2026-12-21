@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Myaoi (喵译) v0.3.1 — Center-Locked Teaser Film</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0C0D10;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { DUR, COLORS, THEMES, COPY, findCut } from './timeline.mjs';
+
+const params = new URLSearchParams(location.search);
+const LANG = params.get('lang') === 'zh' ? 'zh' : 'en';
+const T = COPY[LANG];
+
+const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif';
+const MONO = '"SF Mono", "JetBrains Mono", Menlo, Monaco, ui-monospace, monospace';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W = window.innerWidth || 1920;
+let H = window.innerHeight || 1080;
+canvas.width = W;
+canvas.height = H;
+
+const skyImg = new Image();
+skyImg.src = './assets/cerulean-sky.jpg';
+
+// Deterministic hash [0, 1) — zero Math.random(), zero Date.now()
+function hash(n) {
+  let x = (n ^ 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+function clamp(v, lo = 0, hi = 1) { return Math.max(lo, Math.min(hi, v)); }
+function easeOutCubic(x) { const t = clamp(x); return 1 - Math.pow(1 - t, 3); }
+function easeOutBack(x, s = 1.35) {
+  const t = clamp(x) - 1;
+  return 1 + (s + 1) * t * t * t + s * t * t;
+}
+function easeInOutCubic(x) {
+  const t = clamp(x);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+// Rounded rectangle path helper
+function rrect(c, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
+}
+
+// Exact Book-Cat V1 single continuous closed monoline stroke (brand/mascot/myaoi-mascot-transparent.svg)
+// Strictly NO eyes, mouth, or facial features. Centered mathematically at (512, 512) -> (x, y).
+function drawBookCat(c, x, y, size, color, opts = {}) {
+  const earLift = opts.earLift || 0;      // SVG units, subtle perk on breather
+  const bookOpen = opts.bookOpen || 0;    // SVG units, subtle spine breathe
+  const strokeWidth = opts.strokeWidth || 88;
+  const scale = size / 760;
+
+  c.save();
+  c.translate(x, y);
+  if (opts.scaleX || opts.scaleY) {
+    c.scale(opts.scaleX || 1, opts.scaleY || 1);
+  }
+  c.scale(scale, scale);
+  c.translate(-512, -512);
+
+  if (opts.shadowColor) {
+    c.shadowColor = opts.shadowColor;
+    c.shadowBlur = opts.shadowBlur || 24;
+    c.shadowOffsetY = opts.shadowOffsetY || 6;
+  }
+
+  c.beginPath();
+  c.moveTo(228, 228 - earLift);
+  c.bezierCurveTo(336, 272 - earLift * 0.4, 428, 348, 512, 444 + bookOpen * 0.4);
+  c.bezierCurveTo(596, 348, 688, 272 - earLift * 0.4, 796, 228 - earLift);
+  c.bezierCurveTo(858 + bookOpen * 0.5, 386, 864 + bookOpen * 0.6, 562, 828 + bookOpen * 0.3, 718);
+  c.bezierCurveTo(728, 672 + bookOpen * 0.3, 606, 688 + bookOpen * 0.4, 512, 796 + bookOpen);
+  c.bezierCurveTo(418, 688 + bookOpen * 0.4, 296, 672 + bookOpen * 0.3, 196 - bookOpen * 0.3, 718);
+  c.bezierCurveTo(160 - bookOpen * 0.6, 562, 166 - bookOpen * 0.5, 386, 228, 228 - earLift);
+  c.closePath();
+
+  c.strokeStyle = color;
+  c.lineWidth = strokeWidth;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.stroke();
+  c.restore();
+}
+
+// Squircle badge with Book-Cat V1 inside, dead-centered at (x, y)
+function drawBadge(c, x, y, boxSize, bgSpec, markColor = '#FFFFFF', border = null, shadow = null) {
+  const half = boxSize / 2;
+  const rx = boxSize * 0.24;
+  c.save();
+  if (shadow) {
+    c.shadowColor = shadow.color;
+    c.shadowBlur = shadow.blur;
+    c.shadowOffsetY = shadow.y || 8;
+  }
+  rrect(c, x - half, y - half, boxSize, boxSize, rx);
+  if (Array.isArray(bgSpec)) {
+    const g = c.createLinearGradient(x - half, y - half, x + half, y + half);
+    if (bgSpec.length === 3) {
+      g.addColorStop(0, bgSpec[0]);
+      g.addColorStop(0.54, bgSpec[1]);
+      g.addColorStop(1, bgSpec[2]);
+    } else {
+      g.addColorStop(0, bgSpec[0]);
+      g.addColorStop(1, bgSpec[1]);
+    }
+    c.fillStyle = g;
+  } else {
+    c.fillStyle = bgSpec;
+  }
+  c.fill();
+  c.shadowColor = 'transparent';
+  if (border) {
+    c.strokeStyle = border;
+    c.lineWidth = Math.max(1.5, boxSize * 0.016);
+    c.stroke();
+  }
+  drawBookCat(c, x, y, boxSize * 0.64, markColor, { strokeWidth: 92 });
+  c.restore();
+}
+
+function drawSkyGradient(c, W, H, shift = 0) {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0.00, '#040B1B');
+  g.addColorStop(clamp(0.28 + shift, 0.1, 0.5), '#0C3B82');
+  g.addColorStop(clamp(0.60 + shift, 0.4, 0.78), '#2E77B8');
+  g.addColorStop(0.84, '#B9D9F4');
+  g.addColorStop(1.00, '#F5F7FA');
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+}
+
+function drawPill(c, x, y, w, h, fill, text, textColor, fontSize, opts = {}) {
+  c.save();
+  if (opts.shadow) {
+    c.shadowColor = opts.shadow;
+    c.shadowBlur = opts.blur || 16;
+    c.shadowOffsetY = opts.shadowY || 4;
+  }
+  rrect(c, x, y, w, h, opts.rx !== undefined ? opts.rx : h / 2);
+  c.fillStyle = fill;
+  c.fill();
+  c.shadowColor = 'transparent';
+  if (opts.border) {
+    c.strokeStyle = opts.border;
+    c.lineWidth = opts.borderWidth || 1.5;
+    c.stroke();
+  }
+  if (text) {
+    c.fillStyle = textColor;
+    c.font = `${opts.weight || 600} ${fontSize}px ${opts.mono ? MONO : SANS}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, x + w / 2, y + h / 2 + 1);
+  }
+  c.restore();
+}
+
+// Procedural ASCII / Halftone matrix texture (Cut 07 & Cut 14) — fast canvas geometry + sparse glyphs
+function drawMatrixField(c, W, H, phase, bright = false) {
+  c.fillStyle = bright ? '#1D68C4' : '#164F94';
+  c.fillRect(0, 0, W, H);
+
+  const cell = 24;
+  const cols = Math.ceil(W / cell);
+  const rows = Math.ceil(H / cell);
+  const stepPhase = Math.floor(phase * 10);
+
+  for (let r = 0; r < rows; r++) {
+    const bandWave = Math.sin(r * 0.30 + phase * 3.1) * 0.5 + 0.5;
+    const y = r * cell + cell / 2;
+    const dy = y - H / 2;
+    for (let col = 0; col < cols; col++) {
+      const colWave = Math.sin(col * 0.18 - phase * 2.4) * 0.5 + 0.5;
+      const v = hash(r * 197 + col * 31 + stepPhase * 997);
+      const intensity = bandWave * 0.55 + colWave * 0.45;
+      if (intensity + v * 0.42 < 0.64) continue;
+
+      const x = col * cell + cell / 2;
+      const dx = x - W / 2;
+      if (dx * dx + dy * dy < 72 * 72) continue;
+
+      const alpha = clamp((intensity - 0.25) * (bright ? 0.88 : 0.66), 0.10, 0.92);
+      c.fillStyle = bright
+        ? `rgba(235, 246, 255, ${alpha.toFixed(2)})`
+        : `rgba(170, 214, 255, ${alpha.toFixed(2)})`;
+
+      // Crisp micro-blocks & cross-ticks (50x faster than thousands of CoreText fillText calls)
+      if (v > 0.72) {
+        c.fillRect(x - 5, y - 1.5, 10, 3);
+        c.fillRect(x - 1.5, y - 5, 3, 10);
+      } else if (v > 0.40) {
+        c.fillRect(x - 4, y - 4, 8, 8);
+      } else {
+        c.fillRect(x - 2, y - 2, 4, 4);
+      }
+    }
+  }
+}
+
+// Bayer 4x4 ordered-dither pixel sky (Cut 24) — fast ImageData blit with bold open Cerulean center
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+let bayerCanvas = null;
+let bayerCtx = null;
+
+function drawBayerPixelSky(c, W, H, p) {
+  const px = 8;
+  const cols = Math.ceil(W / px);
+  const rows = Math.ceil(H / px);
+  if (!bayerCanvas || bayerCanvas.width !== cols || bayerCanvas.height !== rows) {
+    bayerCanvas = document.createElement('canvas');
+    bayerCanvas.width = cols;
+    bayerCanvas.height = rows;
+    bayerCtx = bayerCanvas.getContext('2d');
+  }
+  const imgData = bayerCtx.createImageData(cols, rows);
+  const data = imgData.data;
+  const drift = p * 5.0;
+
+  for (let r = 0; r < rows; r++) {
+    const ny = r / rows;
+    const dy = ny - 0.5;
+    for (let col = 0; col < cols; col++) {
+      const nx = col / cols;
+      const dx = nx - 0.5;
+      // Distinct puffy cumulus clusters framing a clean deep-Cerulean center pocket behind the white Book-Cat
+      const w1 = Math.sin(nx * 6.4 + drift * 0.10) * Math.cos(ny * 5.0 - 0.5);
+      const w2 = Math.sin(nx * 12.2 - ny * 7.8 + drift * 0.16) * 0.50;
+      const w3 = Math.cos(nx * 20.0 + ny * 15.0) * 0.22;
+      const centerClear = Math.exp(-(dx * dx * 18 + dy * dy * 14)) * 0.52;
+      const density = (w1 * 0.52 + w2 * 0.34 + w3 * 0.18) * 0.55 + 0.44 - centerClear;
+
+      const threshold = (BAYER4[r & 3][col & 3] + 0.5) / 16;
+      let R = 28, G = 100, B = 186; // Bold Cerulean sky base
+      if (density > threshold + 0.18) {
+        if (density > threshold + 0.38) {
+          R = 247; G = 251; B = 255; // Crisp sunlit cloud highlight
+        } else {
+          R = 202; G = 228; B = 250; // Soft sky cloud edge
+        }
+      } else if (density > threshold - 0.04) {
+        R = 72; G = 148; B = 216;
+      }
+
+      const off = (r * cols + col) * 4;
+      data[off] = R;
+      data[off + 1] = G;
+      data[off + 2] = B;
+      data[off + 3] = 255;
+    }
+  }
+  bayerCtx.putImageData(imgData, 0, 0);
+
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.drawImage(bayerCanvas, 0, 0, cols * px, rows * px);
+
+  // Signature Kaki persimmon pixel sparks echoing the v0.3.0 release poster
+  const sparks = [
+    [0.22, 0.28, 2], [0.76, 0.24, 2], [0.82, 0.64, 2], [0.18, 0.68, 2],
+    [0.66, 0.36, 1], [0.33, 0.22, 1],
+  ];
+  c.fillStyle = '#F18F50';
+  for (const [sx, sy, mult] of sparks) {
+    c.fillRect(Math.round((sx * W) / px) * px, Math.round((sy * H) / px) * px, px * mult, px * mult);
+  }
+  c.restore();
+}
+
+// Cropped giant typography (Cut 08 & Cut 27)
+function drawCroppedMarquee(c, W, H, p, animated = false) {
+  c.fillStyle = COLORS.cerulean;
+  c.fillRect(0, 0, W, H);
+
+  const isPortrait = H > W;
+  const fontSize = isPortrait ? 235 : 270;
+  c.save();
+  c.fillStyle = '#0D1017';
+  c.font = `900 ${fontSize}px ${SANS}`;
+  c.textBaseline = 'middle';
+  c.textAlign = 'left';
+
+  const shift = animated ? p * 340 : 120;
+  const topStr = T.marqueeTop + T.marqueeTop;
+  const botStr = T.marqueeBot + T.marqueeBot;
+
+  const topY = isPortrait ? H * 0.06 : H * 0.055;
+  const botY = isPortrait ? H * 0.94 : H * 0.945;
+
+  c.fillText(topStr, -260 - shift, topY);
+  c.fillText(botStr, -540 + shift * 0.85, botY);
+
+  if (isPortrait) {
+    // Extra subtle faint mid-upper / mid-lower cropped echo for tall 9:16 composition
+    c.fillStyle = 'rgba(13, 16, 23, 0.14)';
+    c.fillText(topStr, -120 + shift * 0.6, H * 0.24);
+    c.fillText(botStr, -360 - shift * 0.6, H * 0.76);
+  }
+  c.restore();
+}
+
+// Vertical capability stack (Cut 16 & Cut 29)
+function drawCapabilityColumn(c, W, H, cx, cy, markSize, highlightIdx) {
+  c.fillStyle = COLORS.cerulean;
+  c.fillRect(0, 0, W, H);
+
+  const isPortrait = H > W;
+  const stepY = isPortrait ? 92 : 84;
+  const fontSize = isPortrait ? 46 : 48;
+  const textX = cx - markSize * 0.42;
+
+  c.save();
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+
+  // Top 4 items above Book-Cat
+  for (let i = 0; i < T.capsTop.length; i++) {
+    const dist = T.capsTop.length - i; // 4, 3, 2, 1
+    const y = cy - dist * stepY - 12;
+    const isNear = dist === 1;
+    const alpha = isNear ? 0.96 : clamp(0.82 - (dist - 1) * 0.20, 0.24, 0.85);
+    c.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    c.font = `${isNear ? 700 : 500} ${fontSize}px ${SANS}`;
+    c.fillText(T.capsTop[i], textX, y);
+  }
+
+  // Center Book-Cat locked dead-center at (cx, cy)
+  drawBookCat(c, cx, cy, markSize, COLORS.white);
+
+  // Bottom 4 items below Book-Cat
+  for (let i = 0; i < T.capsBot.length; i++) {
+    const dist = i + 1; // 1, 2, 3, 4
+    const y = cy + dist * stepY + 12;
+    const isHi = i === highlightIdx;
+    const alpha = isHi ? 1.0 : clamp(0.86 - Math.abs(i - highlightIdx) * 0.22, 0.24, 0.86);
+    c.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    c.font = `${isHi ? 700 : 500} ${fontSize}px ${SANS}`;
+    c.fillText(T.capsBot[i], textX, y);
+  }
+  c.restore();
+}
+
+// Dynamic Island pure-black notch pill helper
+function drawDynamicIsland(c, cx, topY, text, p) {
+  const pillW = 390;
+  const pillH = 54;
+  const x = cx - pillW / 2;
+  c.save();
+  c.shadowColor = 'rgba(0, 0, 0, 0.36)';
+  c.shadowBlur = 24;
+  c.shadowOffsetY = 8;
+  rrect(c, x, topY, pillW, pillH, 27);
+  c.fillStyle = '#07080A';
+  c.fill();
+  c.shadowColor = 'transparent';
+  c.strokeStyle = 'rgba(255,255,255,0.12)';
+  c.lineWidth = 1;
+  c.stroke();
+
+  drawBookCat(c, x + 34, topY + pillH / 2, 26, '#FFFFFF', { strokeWidth: 96 });
+
+  c.fillStyle = 'rgba(255,255,255,0.92)';
+  c.font = `600 17px ${SANS}`;
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.fillText(text, x + 62, topY + pillH / 2);
+
+  // Silk-light progress rail along bottom edge of island
+  const railW = pillW - 44;
+  const railX = x + 22;
+  const railY = topY + pillH - 4;
+  const g = c.createLinearGradient(railX, railY, railX + railW, railY);
+  g.addColorStop(0, 'rgba(108,180,238,0.15)');
+  g.addColorStop(clamp(0.25 + p * 0.55, 0.1, 0.9), '#6CB4EE');
+  g.addColorStop(1, 'rgba(241,143,80,0.45)');
+  c.fillStyle = g;
+  rrect(c, railX, railY, railW, 2.5, 2);
+  c.fill();
+  c.restore();
+}
+
+function renderFrame(t) {
+  W = window.innerWidth || 1920;
+  H = window.innerHeight || 1080;
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+
+  const cx = W / 2;
+  const cy = H / 2;
+  const isPortrait = H > W;
+  const markSize = isPortrait ? 82 : 86;
+  const { cut, local, p } = findCut(t);
+
+  ctx.clearRect(0, 0, W, H);
+
+  switch (cut.id) {
+    // ── ACT I: 9-CUT RAPID PERCUSSIVE FLASH BURST ─────────────────────────────
+    case '01_crosshair': {
+      ctx.fillStyle = COLORS.light;
+      ctx.fillRect(0, 0, W, H);
+
+      // Architectural hairline crosshair guides centered on (cx, cy)
+      const box = 122;
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - box / 2, 0); ctx.lineTo(cx - box / 2, H);
+      ctx.moveTo(cx + box / 2, 0); ctx.lineTo(cx + box / 2, H);
+      ctx.moveTo(0, cy - box / 2); ctx.lineTo(W, cy - box / 2);
+      ctx.moveTo(0, cy + box / 2); ctx.lineTo(W, cy + box / 2);
+      ctx.stroke();
+
+      // Center Cerulean squircle badge with pure-white Book-Cat V1
+      drawBadge(ctx, cx, cy, box, ['#3B86C8', '#2265A4'], '#FFFFFF', 'rgba(255,255,255,0.28)', {
+        color: 'rgba(46, 119, 184, 0.28)', blur: 28, y: 10,
+      });
+
+      // Left brand wordmark
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = `700 ${isPortrait ? 40 : 46}px ${SANS}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.brandShort, cx - box / 2 - 28, cy);
+
+      // Right 3-line stack
+      ctx.textAlign = 'left';
+      const stackSize = isPortrait ? 24 : 26;
+      const stackStep = isPortrait ? 32 : 34;
+      for (let i = 0; i < T.crosshairStack.length; i++) {
+        ctx.fillStyle = i === 0 ? COLORS.ink : 'rgba(20, 18, 16, 0.44)';
+        ctx.font = `${i === 0 ? 700 : 500} ${stackSize}px ${SANS}`;
+        ctx.fillText(T.crosshairStack[i], cx + box / 2 + 28, cy + (i - 1) * stackStep);
+      }
+      break;
+    }
+
+    case '02_gradient': {
+      drawSkyGradient(ctx, W, H, 0);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(10, 30, 70, 0.22)', shadowBlur: 24,
+      });
+      break;
+    }
+
+    case '03_pill_input': {
+      ctx.fillStyle = COLORS.white;
+      ctx.fillRect(0, 0, W, H);
+
+      const pillH = 92;
+      const pillX = cx - 48;
+      const pillRight = Math.min(cx + (isPortrait ? 470 : 560), W - 48);
+      const pillW = pillRight - pillX;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(20, 28, 42, 0.08)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 8;
+      rrect(ctx, pillX, cy - pillH / 2, pillW, pillH, pillH / 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Book-Cat locked dead-center at (cx, cy) inside left cap of pill
+      drawBookCat(ctx, cx, cy, 56, COLORS.cerulean);
+
+      // Placeholder text
+      ctx.fillStyle = 'rgba(20, 18, 16, 0.44)';
+      ctx.font = `500 ${isPortrait ? 26 : 30}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.inputPlaceholder, cx + 48, cy + 1);
+
+      // Right circular Cerulean action button
+      const btnR = 30;
+      const btnX = pillX + pillW - btnR - 16;
+      ctx.beginPath();
+      ctx.arc(btnX, cy, btnR, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.cerulean;
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 28px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('↵', btnX, cy + 1);
+      ctx.restore();
+      break;
+    }
+
+    case '04_mode_pills': {
+      ctx.fillStyle = COLORS.light;
+      ctx.fillRect(0, 0, W, H);
+
+      const s = isPortrait ? 0.84 : 1.0;
+      const ph = 72 * s;
+      const fs = Math.round(26 * s);
+      const gap = 16 * s;
+
+      // Active left pill [Translate] right of [Rewrite]
+      const w2 = (LANG === 'zh' ? 120 : 176) * s;
+      const w1 = (LANG === 'zh' ? 114 : 154) * s;
+      const x2 = cx - 64 * s - w2;
+      const x1 = x2 - gap - w1;
+      drawPill(ctx, x1, cy - ph / 2, w1, ph, '#E7EAF0', T.modePills.left1, '#2C313A', fs, { rx: 16 * s });
+      drawPill(ctx, x2, cy - ph / 2, w2, ph, COLORS.cerulean, T.modePills.left2, '#FFFFFF', fs, {
+        rx: 16 * s, shadow: 'rgba(46,119,184,0.28)', blur: 18,
+      });
+
+      // Dead-center Cerulean Book-Cat
+      drawBookCat(ctx, cx, cy, markSize * s, COLORS.cerulean);
+
+      // Right brand + [OCR] pill
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const brandX = cx + 62 * s;
+      ctx.fillText(T.brandShort, brandX, cy);
+      const bw = ctx.measureText(T.brandShort).width;
+      const w3 = (LANG === 'zh' ? 114 : 124) * s;
+      drawPill(ctx, brandX + bw + 20 * s, cy - ph / 2, w3, ph, '#E7EAF0', T.modePills.right, '#2C313A', fs, { rx: 16 * s });
+      break;
+    }
+
+    case '05_dark_mark': {
+      ctx.fillStyle = COLORS.inkDark;
+      ctx.fillRect(0, 0, W, H);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      ctx.fillStyle = COLORS.white;
+      ctx.font = `700 ${isPortrait ? 56 : 62}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.brand, cx + 62, cy + 2);
+      break;
+    }
+
+    case '06_hotkey_bar': {
+      drawSkyGradient(ctx, W, H, -0.04);
+      const tile = isPortrait ? 70 : 78;
+      const gap = 12;
+      const pad = 14;
+      const keys = ['⌥', 'M', '⇧', '⌘↵'];
+      const barRight = cx + tile / 2 + pad;
+      const barLeft = cx - tile / 2 - keys.length * (tile + gap) - pad;
+      const barW = barRight - barLeft;
+      const barH = tile + pad * 2;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(4, 12, 28, 0.44)';
+      ctx.shadowBlur = 34;
+      ctx.shadowOffsetY = 14;
+      rrect(ctx, barLeft, cy - barH / 2, barW, barH, 22);
+      ctx.fillStyle = 'rgba(16, 20, 28, 0.90)';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      for (let i = 0; i < keys.length; i++) {
+        const kx = barLeft + pad + i * (tile + gap);
+        drawPill(ctx, kx, cy - tile / 2, tile, tile, '#232833', keys[i], '#F5F5F7', keys[i].length > 1 ? 22 : 28, {
+          rx: 14, border: 'rgba(255,255,255,0.12)', mono: true,
+        });
+      }
+
+      // Active Cerulean Book-Cat tile centered dead-on (cx, cy)
+      drawBadge(ctx, cx, cy, tile, ['#3D8CE0', '#2368B0'], '#FFFFFF', 'rgba(255,255,255,0.34)');
+      ctx.restore();
+      break;
+    }
+
+    case '07_ascii_grid': {
+      drawMatrixField(ctx, W, H, 0.4, false);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(5, 20, 50, 0.45)', shadowBlur: 18,
+      });
+      break;
+    }
+
+    case '08_giant_type': {
+      drawCroppedMarquee(ctx, W, H, 0.1, false);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      break;
+    }
+
+    case '09_scanlines': {
+      ctx.fillStyle = '#090B0F';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 2;
+      const spacing = 14;
+      for (let y = -40; y < H + 40; y += spacing) {
+        const normY = (y - cy) / (H / 2);
+        const curve = normY * 42;
+        ctx.beginPath();
+        ctx.moveTo(0, y + curve);
+        ctx.quadraticCurveTo(cx, y - curve * 0.45, W, y + curve);
+        ctx.stroke();
+      }
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      break;
+    }
+
+    // ── ACT II: 4-BEAT CORE VERB STACCATO ─────────────────────────────────────
+    case '10_verb_1':
+    case '11_verb_2':
+    case '12_verb_3':
+    case '13_verb_4': {
+      const idx = parseInt(cut.id.slice(0, 2), 10) - 10; // 0..3
+      const styles = [
+        { bg: COLORS.cerulean, fg: COLORS.white },
+        { bg: COLORS.ink, fg: COLORS.white },
+        { bg: COLORS.light, fg: COLORS.ink },
+        { bg: COLORS.cerulean, fg: COLORS.white },
+      ];
+      const st = styles[idx];
+      ctx.fillStyle = st.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Tiny crisp punch scale on entry frame
+      const punch = 1 + (1 - easeOutCubic(p * 3)) * 0.03;
+      drawBookCat(ctx, cx, cy, markSize * punch, st.fg);
+
+      ctx.fillStyle = st.fg;
+      ctx.font = `700 ${isPortrait ? 60 : 68}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.verbs[idx], cx + 64, cy + 2);
+      break;
+    }
+
+    // ── ACT III: TEXTURE, ART PLATE, 6 THEMES, v0.3.1 FLAGSHIP CARDS ──────────
+    case '14_matrix_pulse': {
+      drawMatrixField(ctx, W, H, 1.2 + p * 0.7, true);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(10, 35, 80, 0.45)', shadowBlur: 20,
+      });
+      break;
+    }
+
+    case '15_sky_art': {
+      ctx.fillStyle = '#1D5B9A';
+      ctx.fillRect(0, 0, W, H);
+      if (skyImg.complete && skyImg.naturalWidth > 0) {
+        const zoom = 1.0 + p * 0.035;
+        const imgAspect = skyImg.naturalWidth / skyImg.naturalHeight;
+        const viewAspect = W / H;
+        let dw, dh;
+        if (viewAspect > imgAspect) {
+          dw = W * zoom;
+          dh = (W / imgAspect) * zoom;
+        } else {
+          dh = H * zoom;
+          dw = (H * imgAspect) * zoom;
+        }
+        const dx = (W - dw) / 2;
+        const dy = (H - dh) * (isPortrait ? 0.56 : 0.62);
+        ctx.drawImage(skyImg, dx, dy, dw, dh);
+      }
+      // Subtle atmospheric vignette so white Book-Cat pops cleanly
+      const vg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(W, H) * 0.65);
+      vg.addColorStop(0, 'rgba(12, 34, 68, 0.24)');
+      vg.addColorStop(1, 'rgba(8, 22, 46, 0.46)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(8, 22, 46, 0.50)', shadowBlur: 26,
+      });
+      break;
+    }
+
+    case '16_cap_col_1': {
+      drawCapabilityColumn(ctx, W, H, cx, cy, markSize, 0);
+      break;
+    }
+
+    case '17_six_themes': {
+      ctx.fillStyle = '#0D0F14';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle concentric orbit ring
+      const R = isPortrait ? 235 : 255;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6 official Myaoi theme badges orbiting center monoline Book-Cat
+      const angleBase = -Math.PI / 2 + p * 0.24;
+      const enter = easeOutBack(clamp(p * 2.2));
+      const badgeSz = isPortrait ? 90 : 96;
+
+      for (let i = 0; i < THEMES.length; i++) {
+        const th = THEMES[i];
+        const a = angleBase + (i * Math.PI * 2) / THEMES.length;
+        const bx = cx + Math.cos(a) * R * (0.90 + 0.10 * enter);
+        const by = cy + Math.sin(a) * R * (0.90 + 0.10 * enter);
+        drawBadge(ctx, bx, by, badgeSz, th.grad, th.fg, th.border, {
+          color: 'rgba(0,0,0,0.45)', blur: 24, y: 8,
+        });
+      }
+
+      // Center pure-white monoline Book-Cat V1
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      break;
+    }
+
+    case '18_tts_wave': {
+      // Deep acoustic midnight backdrop with subtle horizontal wave grid
+      const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(W, H) * 0.65);
+      bg.addColorStop(0, '#13243B');
+      bg.addColorStop(1, '#080D16');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle acoustic frequency rings
+      for (let k = 1; k <= 3; k++) {
+        ctx.strokeStyle = `rgba(108, 180, 238, ${(0.14 - k * 0.035).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 130 + k * 78 + p * 18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Pure-black Dynamic Island / TTS Soundwave Capsule centered dead-on (cx, cy)
+      const capW = isPortrait ? 860 : 920;
+      const capH = 152;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 44;
+      ctx.shadowOffsetY = 14;
+      rrect(ctx, cx - capW / 2, cy - capH / 2, capW, capH, capH / 2);
+      ctx.fillStyle = '#07090D';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(108, 180, 238, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Symmetric 60fps soundwave bars flanking the center-locked Book-Cat
+      const barsPerSide = 14;
+      const barGap = isPortrait ? 20 : 22;
+      const barW = 7;
+      for (let side = -1; side <= 1; side += 2) {
+        for (let i = 0; i < barsPerSide; i++) {
+          const dist = i / barsPerSide;
+          const bx = cx + side * (78 + i * barGap);
+          const env = Math.sin((1 - dist) * Math.PI * 0.85) * 0.8 + 0.2;
+          const wave = Math.abs(Math.sin(t * 22.0 + i * 0.65 + (side > 0 ? 0.5 : 0))) * 0.72 + 0.28;
+          const bh = Math.max(12, 86 * env * wave);
+          const barGrad = ctx.createLinearGradient(bx, cy - bh / 2, bx, cy + bh / 2);
+          barGrad.addColorStop(0, '#6CB4EE');
+          barGrad.addColorStop(0.5, '#FFFFFF');
+          barGrad.addColorStop(1, '#2E77B8');
+          ctx.fillStyle = barGrad;
+          rrect(ctx, bx - barW / 2, cy - bh / 2, barW, bh, 4);
+          ctx.fill();
+        }
+      }
+
+      // Center Book-Cat V1 glowing cleanly inside capsule
+      drawBookCat(ctx, cx, cy, markSize * 0.92, COLORS.white, {
+        shadowColor: 'rgba(108, 180, 238, 0.55)', shadowBlur: 18,
+      });
+
+      // Top & bottom crisp TTS metadata pills
+      const topPillW = isPortrait ? 390 : 420;
+      drawPill(ctx, cx - topPillW / 2, cy - capH / 2 - 78, topPillW, 50, 'rgba(46, 119, 184, 0.24)', T.ttsHeader, '#EAF4FF', 22, {
+        border: 'rgba(108, 180, 238, 0.40)', weight: 700,
+      });
+
+      ctx.fillStyle = 'rgba(235, 244, 255, 0.68)';
+      ctx.font = `500 ${isPortrait ? 22 : 24}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.ttsSub, cx, cy + capH / 2 + 54);
+      ctx.restore();
+      break;
+    }
+
+    case '19_theme_stack': {
+      ctx.fillStyle = '#111319';
+      ctx.fillRect(0, 0, W, H);
+
+      const rowStep = isPortrait ? 132 : 124;
+      const cardH = 104;
+      const cardX = cx - 54;
+      const cardW = isPortrait ? Math.min(548, W - cardX - 36) : 640;
+
+      for (let i = 0; i < T.themeStack.length; i++) {
+        const item = T.themeStack[i];
+        const ry = cy + (i - 2) * rowStep;
+        const isActive = Boolean(item.active);
+
+        if (isActive) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(46, 119, 184, 0.24)';
+          ctx.shadowBlur = 32;
+          rrect(ctx, cardX, ry - cardH / 2, cardW, cardH, 22);
+          ctx.fillStyle = 'rgba(34, 46, 66, 0.88)';
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = 'rgba(108, 180, 238, 0.42)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Badge column locked dead-on x = cx!
+        if (isActive) {
+          drawBookCat(ctx, cx, cy, markSize * 0.82, COLORS.white, {
+            shadowColor: 'rgba(108, 180, 238, 0.45)', shadowBlur: 16,
+          });
+        } else {
+          drawBadge(ctx, cx, ry, 54, item.color, '#FFFFFF', 'rgba(255,255,255,0.16)');
+        }
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = isActive ? '#FFFFFF' : 'rgba(245, 245, 247, 0.56)';
+        ctx.font = `${isActive ? 700 : 600} ${isPortrait ? 26 : 29}px ${SANS}`;
+        ctx.fillText(item.title, cx + 56, ry - 15);
+
+        ctx.fillStyle = isActive ? '#9DD0FA' : 'rgba(245, 245, 247, 0.34)';
+        ctx.font = `500 ${isPortrait ? 18 : 20}px ${SANS}`;
+        ctx.fillText(item.sub, cx + 56, ry + 18);
+      }
+      break;
+    }
+
+    case '20_native_perf': {
+      ctx.fillStyle = COLORS.cerulean;
+      ctx.fillRect(0, 0, W, H);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      ctx.fillStyle = COLORS.white;
+      ctx.font = `700 ${isPortrait ? 48 : 58}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.perfBadge, cx + 62, cy + 2);
+      break;
+    }
+
+    // ── ACT IV: 3 NATIVE DESKTOP HERO CLOSE-UPS + BREATHER + BAYER SKY ────────
+    case '21_desktop_split': {
+      ctx.fillStyle = COLORS.coolBg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle soft Cerulean ambient wash behind panel
+      const glow = ctx.createRadialGradient(cx, cy + 120, 60, cx, cy + 120, 620);
+      glow.addColorStop(0, 'rgba(46, 119, 184, 0.16)');
+      glow.addColorStop(1, 'rgba(233, 239, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      // Native borderless Liquid Glass Spotlight panel (NO smartphone bezel)
+      const pw = isPortrait ? 956 : 1120;
+      const ph = isPortrait ? 464 : 448;
+      const px = cx - pw / 2;
+      const py = cy - 48; // Header row aligns Book-Cat dead-on (cx, cy)
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 28, 48, 0.18)';
+      ctx.shadowBlur = 54;
+      ctx.shadowOffsetY = 22;
+      rrect(ctx, px, py, pw, ph, 26);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(46, 119, 184, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Top header bar (Book-Cat centered dead-on (cx, cy))
+      const tabFs = isPortrait ? 20 : 21;
+      const tabH = 40;
+      const leftTabs = [T.splitTabs[0], T.splitTabs[1]];
+      const rightTabs = [T.splitTabs[2], T.splitTabs[3]];
+      let lx = px + 28;
+      for (let i = 0; i < leftTabs.length; i++) {
+        const tw = (LANG === 'zh' ? (i === 1 ? 124 : 84) : (i === 1 ? 120 : 126));
+        const active = i === 1;
+        drawPill(ctx, lx, cy - tabH / 2, tw, tabH, active ? COLORS.cerulean : '#EDF1F6', leftTabs[i], active ? '#FFFFFF' : '#4E5664', tabFs, { rx: 12 });
+        lx += tw + 10;
+      }
+
+      // Center Book-Cat V1 mark in panel topbar dead-on (cx, cy)
+      drawBookCat(ctx, cx, cy, 56, COLORS.cerulean);
+
+      let rx = cx + 56;
+      for (let i = 0; i < rightTabs.length; i++) {
+        const tw = LANG === 'zh' ? 84 : (i === 0 ? 108 : 82);
+        drawPill(ctx, rx, cy - tabH / 2, tw, tabH, '#EDF1F6', rightTabs[i], '#4E5664', tabFs, { rx: 12 });
+        rx += tw + 10;
+      }
+      // Shortcut keycap ⌥M on top right
+      drawPill(ctx, px + pw - 96, cy - 19, 68, 38, '#141210', '⌥M', '#F5F5F7', 18, { rx: 10, mono: true });
+
+      // Divider
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 24, py + 94);
+      ctx.lineTo(px + pw - 24, py + 94);
+      ctx.stroke();
+
+      // Source row
+      ctx.fillStyle = '#5E6673';
+      ctx.font = `500 ${isPortrait ? 20 : 22}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.splitSource, px + 32, py + 128);
+
+      // Side-by-side 2-column parallel split cards
+      const colTop = py + 162;
+      const colH = 204;
+      const colGap = 18;
+      const colW = (pw - 64 - colGap) / 2;
+
+      // Column A: Translation
+      rrect(ctx, px + 32, colTop, colW, colH, 16);
+      ctx.fillStyle = '#F6F9FC';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(46, 119, 184, 0.18)';
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.cerulean;
+      ctx.font = `700 15px ${MONO}`;
+      ctx.fillText(T.splitColA, px + 52, colTop + 30);
+
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = `600 ${isPortrait ? 23 : 25}px ${SANS}`;
+      const lineA1 = T.splitBodyA.slice(0, 16);
+      const lineA2 = T.splitBodyA.slice(16);
+      ctx.fillText(lineA1, px + 52, colTop + 82);
+      ctx.fillText(lineA2, px + 52, colTop + 122);
+
+      // Live streaming silk cursor
+      ctx.fillStyle = COLORS.cerulean;
+      ctx.fillRect(px + 52 + ctx.measureText(lineA2).width + 6, colTop + 108, 3, 26);
+
+      // Column B: Key Points
+      const colBX = px + 32 + colW + colGap;
+      rrect(ctx, colBX, colTop, colW, colH, 16);
+      ctx.fillStyle = '#F6F9FC';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.08)';
+      ctx.stroke();
+
+      ctx.fillStyle = '#5E6673';
+      ctx.font = `700 15px ${MONO}`;
+      ctx.fillText(T.splitColB, colBX + 20, colTop + 30);
+
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = `500 ${isPortrait ? 20 : 22}px ${SANS}`;
+      for (let i = 0; i < T.splitBullets.length; i++) {
+        ctx.fillText(`•  ${T.splitBullets[i]}`, colBX + 20, colTop + 76 + i * 38);
+      }
+
+      // Footer bar with ⌘↵ Replace button
+      const footY = py + ph - 44;
+      ctx.fillStyle = '#6E7684';
+      ctx.font = `500 18px ${MONO}`;
+      ctx.fillText(T.splitFooterHint, px + 34, footY);
+
+      const repW = LANG === 'zh' ? 186 : 178;
+      drawPill(ctx, px + pw - repW - 32, footY - 22, repW, 44, COLORS.cerulean, T.splitReplaceBtn, '#FFFFFF', 19, {
+        rx: 12, shadow: 'rgba(46,119,184,0.32)', blur: 14,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case '22_desktop_ocr': {
+      // Frozen-screen Cerulean backdrop with dark scrim
+      ctx.fillStyle = '#1D5EA3';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(8, 16, 30, 0.56)';
+      ctx.fillRect(0, 0, W, H);
+
+      // Top pure-black macOS Dynamic Island
+      drawDynamicIsland(ctx, cx, isPortrait ? 86 : 36, T.islandStatus, p);
+
+      // Bright cut-out capture region above center HUD
+      const boxW = isPortrait ? 860 : 940;
+      const boxH = 260;
+      const bx = cx - boxW / 2;
+      const by = cy - boxH - 44;
+
+      ctx.save();
+      rrect(ctx, bx, by, boxW, boxH, 14);
+      ctx.fillStyle = '#F7FAFE';
+      ctx.fill();
+
+      // Captured slide/document snippet inside bright cutout
+      ctx.fillStyle = COLORS.cerulean;
+      ctx.font = `700 18px ${MONO}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SCREEN CAPTURE · RETINA 2X', bx + 32, by + 46);
+
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = `700 ${isPortrait ? 32 : 36}px ${SANS}`;
+      ctx.fillText(T.ocrSample, bx + 32, by + 118);
+
+      ctx.fillStyle = '#526074';
+      ctx.font = `500 22px ${SANS}`;
+      ctx.fillText(T.ocrSub, bx + 32, by + 178);
+
+      // Crisp selection border + 8 resize handles
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      const handles = [
+        [bx, by], [bx + boxW / 2, by], [bx + boxW, by],
+        [bx, by + boxH / 2], [bx + boxW, by + boxH / 2],
+        [bx, by + boxH], [bx + boxW / 2, by + boxH], [bx + boxW, by + boxH],
+      ];
+      for (const [hx, hy] of handles) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = COLORS.cerulean;
+        ctx.lineWidth = 2;
+        ctx.fillRect(hx - 6, hy - 6, 12, 12);
+        ctx.strokeRect(hx - 6, hy - 6, 12, 12);
+      }
+
+      // Dimension pill tag
+      drawPill(ctx, bx, by - 44, 134, 34, '#0D1117', T.ocrDim, '#FFFFFF', 16, { rx: 8, mono: true });
+
+      // Notch-safe dark OCR HUD bar locked dead-on (cx, cy)
+      const hudW = isPortrait ? 840 : 880;
+      const hudH = 88;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 12;
+      rrect(ctx, cx - hudW / 2, cy - hudH / 2, hudW, hudH, 24);
+      ctx.fillStyle = 'rgba(15, 19, 27, 0.94)';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      drawPill(ctx, cx - hudW / 2 + 20, cy - 22, 86, 44, '#232936', '⌥⇧M', '#FFFFFF', 19, { rx: 11, mono: true });
+      ctx.fillStyle = 'rgba(245,245,247,0.88)';
+      ctx.font = `600 ${isPortrait ? 20 : 22}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(T.ocrHudMode, cx - hudW / 2 + 124, cy + 1);
+
+      // White Book-Cat V1 locked dead-on (cx, cy)
+      drawBookCat(ctx, cx, cy, 58, COLORS.white);
+
+      const actW = LANG === 'zh' ? 210 : 190;
+      drawPill(ctx, cx + hudW / 2 - actW - 20, cy - 24, actW, 48, COLORS.cerulean, T.ocrHudBtn, '#FFFFFF', 20, { rx: 14 });
+      ctx.restore();
+      break;
+    }
+
+    case '23_breather': {
+      drawSkyGradient(ctx, W, H, Math.sin(p * Math.PI) * 0.03);
+      // One subtle, tasteful geometric ear-perk & open-book spring breathe (strictly monoline, zero eyes)
+      const pulse = Math.sin(p * Math.PI);
+      const earLift = pulse * 26;
+      const bookOpen = pulse * 18;
+      const scX = 1 + pulse * 0.035;
+      const scY = 1 - pulse * 0.015;
+      drawBookCat(ctx, cx, cy, markSize * 1.04, COLORS.white, {
+        earLift,
+        bookOpen,
+        scaleX: scX,
+        scaleY: scY,
+        shadowColor: 'rgba(10, 32, 72, 0.24)',
+        shadowBlur: 28,
+      });
+      break;
+    }
+
+    case '24_bayer_sky': {
+      drawBayerPixelSky(ctx, W, H, p);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(15, 45, 95, 0.48)', shadowBlur: 20,
+      });
+      break;
+    }
+
+    case '25_desktop_privacy': {
+      ctx.fillStyle = '#090B0F';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle Kaki-Sage radial glow behind dark privacy panel
+      const pg = ctx.createRadialGradient(cx, cy + 120, 40, cx, cy + 120, 560);
+      pg.addColorStop(0, 'rgba(46, 111, 94, 0.22)');
+      pg.addColorStop(1, 'rgba(9, 11, 15, 0)');
+      ctx.fillStyle = pg;
+      ctx.fillRect(0, 0, W, H);
+
+      const pw = isPortrait ? 948 : 1060;
+      const ph = 428;
+      const px = cx - pw / 2;
+      const py = cy - 48; // Header row places Book-Cat dead-on (cx, cy)
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 54;
+      ctx.shadowOffsetY = 20;
+      rrect(ctx, px, py, pw, ph, 26);
+      ctx.fillStyle = '#141821';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(124, 194, 174, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Header: title on left, Book-Cat dead-on (cx, cy), sage shield pill on right
+      ctx.fillStyle = '#F5F5F7';
+      ctx.font = `700 ${isPortrait ? 23 : 25}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(T.privacyTitle, px + 34, cy);
+
+      drawBookCat(ctx, cx, cy, 56, COLORS.sageLight);
+
+      const badgeW = isPortrait ? 330 : 380;
+      drawPill(ctx, px + pw - badgeW - 28, cy - 21, badgeW, 42, COLORS.sageBg, T.privacyBadge, '#C2EBDF', isPortrait ? 15 : 16, {
+        rx: 21, border: COLORS.sageBorder, weight: 700,
+      });
+
+      // Divider
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 24, py + 94);
+      ctx.lineTo(px + pw - 24, py + 94);
+      ctx.stroke();
+
+      // Subtitle
+      ctx.fillStyle = 'rgba(245, 245, 247, 0.56)';
+      ctx.font = `500 ${isPortrait ? 19 : 20}px ${SANS}`;
+      ctx.fillText(T.privacySub, px + 34, py + 130);
+
+      // Masked code/text stream surface
+      rrect(ctx, px + 32, py + 162, pw - 64, 224, 18);
+      ctx.fillStyle = '#0D1017';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.stroke();
+
+      const lineFs = isPortrait ? 23 : 26;
+      for (let i = 0; i < T.privacyLines.length; i++) {
+        const ln = T.privacyLines[i];
+        const ly = py + 216 + i * 62;
+        let curX = px + 56;
+
+        ctx.font = `500 ${lineFs}px ${SANS}`;
+        ctx.fillStyle = 'rgba(245,245,247,0.88)';
+        ctx.fillText(ln.pre, curX, ly);
+        curX += ctx.measureText(ln.pre).width + 6;
+
+        // Kaki-Sage protected placeholder chip with dashed underline
+        ctx.font = `700 ${lineFs - 2}px ${MONO}`;
+        const chipW = ctx.measureText(ln.chip).width + 26;
+        drawPill(ctx, curX, ly - 21, chipW, 42, COLORS.sageBg, ln.chip, '#B9EBD9', lineFs - 2, {
+          rx: 10, border: COLORS.sageBorder, mono: true,
+        });
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = COLORS.sageLight;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(curX + 6, ly + 23);
+        ctx.lineTo(curX + chipW - 6, ly + 23);
+        ctx.stroke();
+        ctx.restore();
+        curX += chipW + 10;
+
+        ctx.font = `500 ${lineFs}px ${SANS}`;
+        ctx.fillStyle = 'rgba(245,245,247,0.72)';
+        ctx.fillText(ln.post, curX, ly);
+      }
+      ctx.restore();
+      break;
+    }
+
+    case '26_dotted_tagline': {
+      ctx.fillStyle = '#0F1117';
+      ctx.fillRect(0, 0, W, H);
+
+      // Micro-dot architectural matrix
+      const sp = 24;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+      for (let y = sp / 2; y < H; y += sp) {
+        for (let x = sp / 2; x < W; x += sp) {
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+
+      // Soft Cerulean glow centered behind badge
+      const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 340);
+      cg.addColorStop(0, 'rgba(46, 119, 184, 0.24)');
+      cg.addColorStop(1, 'rgba(15, 17, 23, 0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Smoked-glass squircle badge locked dead-on (cx, cy)
+      drawBadge(ctx, cx, cy, 108, ['#242A36', '#14171E'], '#FFFFFF', 'rgba(255,255,255,0.22)', {
+        color: 'rgba(46, 119, 184, 0.26)', blur: 36, y: 12,
+      });
+
+      // Centered editorial title & 2-line positioning below badge
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 ${isPortrait ? 50 : 56}px ${SANS}`;
+      ctx.fillText(T.brand, cx, cy + 102);
+
+      ctx.fillStyle = 'rgba(245, 245, 247, 0.78)';
+      ctx.font = `500 ${isPortrait ? 26 : 30}px ${SANS}`;
+      ctx.fillText(T.taglineL1, cx, cy + 164);
+
+      ctx.fillStyle = 'rgba(245, 245, 247, 0.48)';
+      ctx.font = `500 ${isPortrait ? 22 : 25}px ${SANS}`;
+      ctx.fillText(T.taglineL2, cx, cy + 208);
+      break;
+    }
+
+    // ── ACT V: CLIMAX MARQUEE, BILINGUAL+PRIVACY TOKEN MATRIX, CAP FINALE ─────
+    case '27_marquee': {
+      drawCroppedMarquee(ctx, W, H, p, true);
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white);
+      break;
+    }
+
+    case '28_token_matrix': {
+      ctx.fillStyle = '#0C0E13';
+      ctx.fillRect(0, 0, W, H);
+
+      const stepIdx = Math.min(3, Math.floor(p * 4));
+      const tokens = T.tokenSteps[stepIdx];
+      const rows = isPortrait ? 9 : 6;
+      const rowH = H / rows;
+
+      const palette = {
+        blue:  { bg: '#1F6BC2', fg: '#FFFFFF' },
+        dark:  { bg: '#0E1016', fg: 'rgba(245,245,247,0.44)' },
+        slate: { bg: '#2C3340', fg: '#E6EDF7' },
+        sage:  { bg: '#235B4C', fg: '#C8F2E4' },
+      };
+
+      ctx.save();
+      const fontSize = isPortrait ? 38 : 44;
+      ctx.font = `600 ${fontSize}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      let ti = 0;
+      for (let r = 0; r < rows; r++) {
+        let x = -((r * 73 + stepIdx * 110) % 140);
+        const y = r * rowH;
+        while (x < W + 40) {
+          const [label, kind] = tokens[ti % tokens.length];
+          ti++;
+          const st = palette[kind] || palette.dark;
+          const tw = Math.max(150, ctx.measureText(label).width + 64);
+
+          ctx.fillStyle = st.bg;
+          ctx.fillRect(x, y, tw, rowH);
+          ctx.strokeStyle = '#08090C';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, tw, rowH);
+
+          ctx.fillStyle = st.fg;
+          ctx.fillText(label, x + 28, y + rowH / 2 + 2);
+          x += tw;
+        }
+      }
+
+      // Soft dark halo behind Book-Cat so the center anchor pops clearly over bright cells
+      const halo = ctx.createRadialGradient(cx, cy, 18, cx, cy, 98);
+      halo.addColorStop(0, 'rgba(10, 12, 18, 0.72)');
+      halo.addColorStop(1, 'rgba(10, 12, 18, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 98, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawBookCat(ctx, cx, cy, markSize, COLORS.white, {
+        shadowColor: 'rgba(0, 0, 0, 0.65)', shadowBlur: 18,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case '29_cap_col_finale': {
+      // Rapidly step highlight down through bottom v0.3.1 capabilities
+      const hi = Math.min(3, Math.floor(p * 3.8));
+      drawCapabilityColumn(ctx, W, H, cx, cy, markSize, hi);
+      break;
+    }
+
+    // ── ACT VI: SILENCE DROP, TACTILE POP & FINAL BRAND LOCKUP ────────────────
+    case '30_finale_lockup': {
+      ctx.fillStyle = COLORS.inkDark;
+      ctx.fillRect(0, 0, W, H);
+
+      const popTime = 6.000;
+      const revealDur = 0.36;
+      const slideP = t < popTime ? 0 : easeOutBack(clamp((t - popTime) / revealDur), 1.15);
+      const maskP = t < popTime + 0.02 ? 0 : easeOutCubic(clamp((t - (popTime + 0.02)) / 0.36));
+      const subP = t < 6.32 ? 0 : easeInOutCubic(clamp((t - 6.32) / 0.30));
+
+      const titleFs = isPortrait ? (LANG === 'zh' ? 60 : 66) : (LANG === 'zh' ? 66 : 72);
+      ctx.font = `700 ${titleFs}px ${SANS}`;
+      const textW = ctx.measureText(T.brand).width;
+      const gap = 28;
+      const totalW = markSize + gap + textW;
+
+      // Book-Cat glides from exact cx to left of centered lockup
+      const targetMarkX = cx - totalW / 2 + markSize / 2;
+      const markX = cx + (targetMarkX - cx) * slideP;
+      const popScale = t >= popTime && t < popTime + 0.16
+        ? 1 + Math.sin(((t - popTime) / 0.16) * Math.PI) * 0.08
+        : 1;
+
+      drawBookCat(ctx, markX, cy, markSize * popScale, COLORS.white);
+
+      // Wordmark reveals cleanly out from behind Book-Cat
+      if (maskP > 0.001) {
+        const textX = targetMarkX + markSize / 2 + gap;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(textX - 6, cy - titleFs, textW * maskP + 16, titleFs * 2);
+        ctx.clip();
+
+        ctx.fillStyle = COLORS.white;
+        ctx.font = `700 ${titleFs}px ${SANS}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(T.brand, textX - (1 - maskP) * 18, cy + 2);
+        ctx.restore();
+      }
+
+      // Whisper-quiet muted URL & desktop platforms caption underneath
+      if (subP > 0.001) {
+        ctx.save();
+        ctx.globalAlpha = subP * 0.46;
+        ctx.fillStyle = '#F5F5F7';
+        ctx.font = `500 ${isPortrait ? 19 : 21}px ${MONO}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(T.endSub, cx, cy + 82 + (1 - subP) * 8);
+        ctx.restore();
+      }
+      break;
+    }
+  }
+}
+
+window.DUR = DUR;
+window.render = renderFrame;
+
+async function init() {
+  const waits = [document.fonts ? document.fonts.ready : Promise.resolve()];
+  waits.push(new Promise((resolve) => {
+    if (skyImg.complete) return resolve();
+    skyImg.onload = () => resolve();
+    skyImg.onerror = () => resolve();
+  }));
+  await Promise.all(waits);
+  renderFrame(0);
+  window.READY = true;
+}
+
+init();
+</script>
+</body>
+</html>

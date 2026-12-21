@@ -216,6 +216,14 @@ export interface Copy {
   colophonKicker: string
   colophonTitle: string
   colophonDesc: string
+  filmKicker: string
+  filmTitle: string
+  filmDesc: string
+  filmUnmute: string
+  filmMute: string
+  filmPause: string
+  filmPlay: string
+  filmReplay: string
 }
 
 function buildZhCopy(os: DesktopOs): Copy {
@@ -512,6 +520,14 @@ function buildZhCopy(os: DesktopOs): Copy {
   colophonTitle: "现在就装进你的桌面。",
   colophonDesc:
     "个人与企业日常办公免费使用，自带 Ed25519 签名验证增量更新。零账号强迫，支持 BYOK 与本机 Ollama / LM Studio。",
+  filmKicker: "7 秒品牌短片",
+  filmTitle: "一呼即达，声画同频。",
+  filmDesc: `从 ${sc.panel} 划词双栏秒译、冻屏识字、发送前本地脱敏，到 60fps 灵动语音朗读与 AI 主题工坊。`,
+  filmUnmute: "开启声音",
+  filmMute: "静音",
+  filmPause: "暂停",
+  filmPlay: "播放",
+  filmReplay: "重播",
   }
 }
 
@@ -815,6 +831,14 @@ function buildEnCopy(os: DesktopOs): Copy {
   colophonTitle: "Ready on your desktop.",
   colophonDesc:
     "Free for personal and workplace use with Ed25519-signed delta updates. Zero account lock-in — bring your own API key or local Ollama / LM Studio runtime.",
+  filmKicker: "7-Second Brand Film",
+  filmTitle: "One shortcut. Every workflow in motion.",
+  filmDesc: `From ${sc.panel} parallel translation, frozen-screen OCR, and local pre-send masking to 60fps AI speech readout and AI Theme Studio.`,
+  filmUnmute: "Sound On",
+  filmMute: "Mute",
+  filmPause: "Pause",
+  filmPlay: "Play",
+  filmReplay: "Replay",
   }
 }
 

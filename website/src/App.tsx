@@ -14,6 +14,7 @@ import { MobileView } from "./components/MobileView"
 import { PipelineStudioSection } from "./components/PipelineStudioSection"
 import { PrivacyXRaySection } from "./components/PrivacyXRaySection"
 import { SpotlightDialog } from "./components/SpotlightDialog"
+import { TeaserFilmSection } from "./components/TeaserFilmSection"
 import {
   activeSentenceId,
   applyThemeToDom,
@@ -154,6 +155,7 @@ export function App() {
         <Show when={!isMobile()} fallback={<MobileView />}>
           <main class="apple-main">
             <HeroPlayground />
+            <TeaserFilmSection />
             <AppearanceStudioSection />
             <div class="apple-band apple-band-neutral">
               <div class="container bento-grid">

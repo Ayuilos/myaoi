@@ -26,6 +26,14 @@
 ## Feature Overview
 
 <p align="center">
+  <a href="https://myaoi.ayuilos.me/#film">
+    <img src="docs/assets/myaoi-teaser-en.webp" alt="Myaoi v0.3.1 7-second brand teaser — Spotlight translation, frozen-screen OCR, 60fps AI speech readout, local privacy masking, and AI Theme Studio" width="760">
+  </a>
+  <br/>
+  <sub><b>7-Second Brand Film</b> — Watch the 60fps version with sound on <a href="https://myaoi.ayuilos.me/#film">myaoi.ayuilos.me</a>.</sub>
+</p>
+
+<p align="center">
   <img src="design/marketing/myaoi-v030-bento-en.png" alt="Myaoi v0.3.0 Feature Overview — 6 paired themes & Liquid Glass studio, instant selection translation & in-place replace, freeze-screen OCR, local privacy masking, Dynamic Island background progress, <10MB native Go + MyGo build, BYOK & local models, modular pipelines, CLI & MCP" width="760">
 </p>
 

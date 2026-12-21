@@ -26,6 +26,14 @@
 ## 功能一览
 
 <p align="center">
+  <a href="https://myaoi.ayuilos.me/#film">
+    <img src="docs/assets/myaoi-teaser-zh.webp" alt="Myaoi（喵译）v0.3.1 7 秒品牌短片 — 划词双栏秒译、时停识字、AI 语音朗读声波、发送前本地隐私脱敏与 AI 主题工坊" width="760">
+  </a>
+  <br/>
+  <sub><b>7 秒品牌短片</b> — 前往 <a href="https://myaoi.ayuilos.me/#film">myaoi.ayuilos.me</a> 观看带原创卡点音效的 60fps 完整版。</sub>
+</p>
+
+<p align="center">
   <img src="design/marketing/myaoi-v030-bento-zh.png" alt="Myaoi（喵译）v0.3.0 核心功能总览 — 6 套明暗主题与液态毛玻璃工坊、划词即译、时停识字、原地替换、发送前隐私脱敏、灵动岛后台进度、小于 10MB 原生安装包、自选 AI 与模块化工作流" width="760">
 </p>
 

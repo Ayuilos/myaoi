@@ -264,4 +264,37 @@ describe("Myaoi website interactive flows", () => {
       value: origUa,
     })
   })
+
+  it("renders locale-aware teaser film and supports pause, resume, and sound controls", async () => {
+    const user = userEvent.setup()
+    render(() => <App />)
+
+    const video = document.querySelector("video.teaser-film-video") as HTMLVideoElement | null
+    expect(video).toBeTruthy()
+    expect(video?.getAttribute("src")).toBe("/video/myaoi-teaser-zh.mp4")
+
+    const pauseBtn = screen.getByRole("button", { name: "暂停" })
+    expect(pauseBtn.getAttribute("aria-pressed")).toBe("false")
+    expect(document.querySelector(".teaser-film-paused-badge")).toBeNull()
+
+    await user.click(pauseBtn)
+    expect(screen.getByRole("button", { name: "播放" }).getAttribute("aria-pressed")).toBe("true")
+    expect(document.querySelector(".teaser-film-paused-badge")).toBeTruthy()
+
+    // Switching language while paused preserves paused state
+    await user.click(screen.getByRole("button", { name: "切换界面语言" }))
+    expect(video?.getAttribute("src")).toBe("/video/myaoi-teaser-en.mp4")
+    expect(screen.getByRole("button", { name: "Play" }).getAttribute("aria-pressed")).toBe("true")
+
+    // Clicking the video canvas resumes playback
+    await user.click(video!)
+    expect(screen.getByRole("button", { name: "Pause" }).getAttribute("aria-pressed")).toBe("false")
+    expect(document.querySelector(".teaser-film-paused-badge")).toBeNull()
+
+    // Sound toggle works cleanly
+    const soundBtn = screen.getByRole("button", { name: "Sound On" })
+    expect(soundBtn.getAttribute("aria-pressed")).toBe("false")
+    await user.click(soundBtn)
+    expect(screen.getByRole("button", { name: "Mute" }).getAttribute("aria-pressed")).toBe("true")
+  })
 })

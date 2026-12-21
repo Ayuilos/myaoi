@@ -3954,3 +3954,98 @@ pre {
     gap: 14px;
   }
 }
+
+/* 7-Second Brand Teaser Film */
+.teaser-film-band {
+  padding-top: clamp(3rem, 5vw, 4.5rem);
+  padding-bottom: clamp(3rem, 5vw, 4.5rem);
+}
+
+.teaser-film-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #0c0d10;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
+}
+
+.teaser-film-frame-compact {
+  border-radius: 20px;
+}
+
+.teaser-film-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0c0d10;
+  cursor: pointer;
+}
+
+.teaser-film-paused-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 3px;
+  background: rgba(12, 13, 16, 0.72);
+  color: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.teaser-film-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.teaser-film-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 13, 16, 0.68);
+  color: #f5f5f7;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.teaser-film-btn:hover {
+  background: rgba(20, 24, 32, 0.86);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.teaser-film-btn[aria-pressed="true"] {
+  background: rgba(46, 119, 184, 0.88);
+  border-color: rgba(108, 180, 238, 0.65);
+}
+
+.mobile-teaser-section {
+  margin-top: 1.25rem;
+}

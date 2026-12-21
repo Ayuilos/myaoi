@@ -7,6 +7,7 @@ import type { MobileFeatureId } from "../lib/i18n"
 import { copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
 import { RiceBowlMark } from "./RiceBowlMark"
+import { TeaserFilmPlayer } from "./TeaserFilmSection"
 
 function FeatureIcon(props: { id: MobileFeatureId }) {
   switch (props.id) {
@@ -144,6 +145,10 @@ export function MobileView() {
               </a>
             </p>
           </div>
+        </section>
+
+        <section class="container mobile-teaser-section" aria-label={copy().filmTitle}>
+          <TeaserFilmPlayer compact />
         </section>
 
         <section class="mobile-miffan-section" aria-label={copy().miffanTitle}>
