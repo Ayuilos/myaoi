@@ -17,8 +17,13 @@ import {
   MCP_SNIPPET,
   XATTR_CMD,
 } from "../lib/demoData"
-import { DOWNLOADS, MIFFAN_SITE_URL, SHOWCASE_TAG } from "../lib/downloads"
-import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
+import {
+  DOWNLOADS,
+  MIFFAN_SITE_URL,
+  preferredTargetForOs,
+  SHOWCASE_TAG,
+} from "../lib/downloads"
+import { downloadHref, handleSpaNav, navigateToDownloadForOs } from "../lib/router"
 import { appendTrace, copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
 
@@ -155,8 +160,8 @@ export function SiteFooter() {
             <div class="footer-os-grid">
               <a
                 class="footer-os-card"
-                href={downloadHref("mac-arm64")}
-                onClick={(e) => handleSpaNav(e, () => navigateToDownload("mac-arm64"))}
+                href={downloadHref(preferredTargetForOs("macos"))}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownloadForOs("macos"))}
               >
                 <strong>{copy().footerMac}</strong>
                 <span>{copy().footerMacSub}</span>
@@ -165,8 +170,8 @@ export function SiteFooter() {
 
               <a
                 class="footer-os-card"
-                href={downloadHref("win-amd64")}
-                onClick={(e) => handleSpaNav(e, () => navigateToDownload("win-amd64"))}
+                href={downloadHref(preferredTargetForOs("windows"))}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownloadForOs("windows"))}
               >
                 <strong>{copy().footerWin}</strong>
                 <span>{copy().footerWinSub}</span>
@@ -175,8 +180,8 @@ export function SiteFooter() {
 
               <a
                 class="footer-os-card"
-                href={downloadHref("linux-deb-amd64")}
-                onClick={(e) => handleSpaNav(e, () => navigateToDownload("linux-deb-amd64"))}
+                href={downloadHref(preferredTargetForOs("linux"))}
+                onClick={(e) => handleSpaNav(e, () => navigateToDownloadForOs("linux"))}
               >
                 <strong>{copy().footerLinux}</strong>
                 <span>{copy().footerLinuxSub}</span>

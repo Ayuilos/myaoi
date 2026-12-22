@@ -3,14 +3,20 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { createEffect, For, Show } from "solid-js"
 import { LLMS_TXT, XATTR_CMD } from "../lib/demoData"
 import {
-  defaultTargetForOs,
   DOWNLOAD_TARGETS,
   LINUX_INSTALL_SH_CMD,
   OS_TARGETS,
+  preferredTargetForOs,
   triggerFileDownload,
 } from "../lib/downloads"
-import type { DesktopOs } from "../lib/platform"
-import { downloadTarget, navigateHome, navigateToDownload } from "../lib/router"
+import { isVisitorArchReady, type DesktopOs } from "../lib/platform"
+import {
+  downloadHref,
+  downloadTarget,
+  hasExplicitDownloadTarget,
+  navigateHome,
+  navigateToDownload,
+} from "../lib/router"
 import { copy, toaster } from "../lib/store"
 
 const OS_LIST: DesktopOs[] = ["macos", "windows", "linux"]
@@ -20,8 +26,12 @@ export function DownloadPage() {
   const activeOs = () => activeTarget().os
 
   createEffect(
-    () => downloadTarget(),
+    () => (hasExplicitDownloadTarget() || isVisitorArchReady() ? downloadTarget() : null),
     (targetId) => {
+      if (!targetId) return
+      if (!hasExplicitDownloadTarget() && typeof window !== "undefined") {
+        window.history.replaceState({}, "", downloadHref(targetId))
+      }
       triggerFileDownload(DOWNLOAD_TARGETS[targetId].cf)
     }
   )
@@ -76,7 +86,7 @@ export function DownloadPage() {
           onValueChange={(next) => {
             if (next === "macos" || next === "windows" || next === "linux") {
               if (next !== activeOs()) {
-                navigateToDownload(defaultTargetForOs(next))
+                navigateToDownload(preferredTargetForOs(next))
               }
             }
           }}

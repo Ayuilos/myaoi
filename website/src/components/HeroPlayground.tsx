@@ -3,12 +3,17 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { For, Show } from "solid-js"
 import { heroSentencesForOs, type SlotId } from "../lib/demoData"
 import {
-  defaultTargetForOs,
   DOWNLOAD_TARGETS,
+  preferredTargetForOs,
   type DownloadTargetId,
 } from "../lib/downloads"
-import { detectVisitorOs, shortcutsForOs } from "../lib/platform"
-import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
+import { detectVisitorArch, detectVisitorOs, shortcutsForOs } from "../lib/platform"
+import {
+  downloadHref,
+  handleSpaNav,
+  navigateToDownload,
+  navigateToDownloadForOs,
+} from "../lib/router"
 import {
   activeSentenceId,
   copy,
@@ -31,21 +36,31 @@ export function HeroPlayground() {
   const visitorOs = detectVisitorOs()
   const shortcuts = shortcutsForOs(visitorOs)
   const sentences = heroSentencesForOs(visitorOs)
-  const primaryTarget = defaultTargetForOs(visitorOs)
-  const altTarget: DownloadTargetId =
-    visitorOs === "windows"
-      ? "win-arm64"
-      : visitorOs === "linux"
-        ? "linux-rpm-amd64"
-        : "mac-amd64"
-  const otherOsTarget: DownloadTargetId =
-    visitorOs === "macos" ? "win-amd64" : "mac-arm64"
-  const altLabel = () =>
-    visitorOs === "windows"
-      ? copy().heroWinArm
-      : visitorOs === "linux"
-        ? copy().heroLinuxRpm
-        : copy().heroIntelMac
+  const primaryTarget = () => preferredTargetForOs(visitorOs)
+  const visitorArch = () => detectVisitorArch(visitorOs)
+  const altTarget = (): DownloadTargetId => {
+    if (visitorOs === "windows") {
+      return visitorArch() === "arm64" ? "win-amd64" : "win-arm64"
+    }
+    if (visitorOs === "linux") {
+      if (primaryTarget().startsWith("linux-rpm-")) {
+        return visitorArch() === "arm64" ? "linux-deb-arm64" : "linux-deb-amd64"
+      }
+      return visitorArch() === "arm64" ? "linux-rpm-arm64" : "linux-rpm-amd64"
+    }
+    return visitorArch() === "amd64" ? "mac-arm64" : "mac-amd64"
+  }
+  const otherOsTarget = (): DownloadTargetId =>
+    visitorOs === "macos" ? preferredTargetForOs("windows") : preferredTargetForOs("macos")
+  const altLabel = () => {
+    if (visitorOs === "windows") {
+      return visitorArch() === "arm64" ? copy().heroWinX64 : copy().heroWinArm
+    }
+    if (visitorOs === "linux") {
+      return primaryTarget().startsWith("linux-rpm-") ? copy().heroLinuxDeb : copy().heroLinuxRpm
+    }
+    return visitorArch() === "amd64" ? copy().heroAppleSiliconMac : copy().heroIntelMac
+  }
 
   const isReplaced = () => Boolean(replacedSentenceIds()[activeSentenceId()])
 
@@ -87,8 +102,8 @@ export function HeroPlayground() {
               render={(props) => (
                 <a
                   {...props}
-                  href={downloadHref(primaryTarget)}
-                  onClick={(e) => handleSpaNav(e, () => navigateToDownload(primaryTarget))}
+                  href={downloadHref(primaryTarget())}
+                  onClick={(e) => handleSpaNav(e, () => navigateToDownloadForOs(visitorOs))}
                 />
               )}
             >
@@ -102,23 +117,23 @@ export function HeroPlayground() {
           <div class="download-fallback-row">
             <a
               class="download-alt-link"
-              href={downloadHref(altTarget)}
-              onClick={(e) => handleSpaNav(e, () => navigateToDownload(altTarget))}
+              href={downloadHref(altTarget())}
+              onClick={(e) => handleSpaNav(e, () => navigateToDownload(altTarget()))}
             >
               {altLabel()}
             </a>
             <span aria-hidden="true">·</span>
             <a
               class="download-alt-link"
-              href={downloadHref(otherOsTarget)}
-              onClick={(e) => handleSpaNav(e, () => navigateToDownload(otherOsTarget))}
+              href={downloadHref(otherOsTarget())}
+              onClick={(e) => handleSpaNav(e, () => navigateToDownload(otherOsTarget()))}
             >
               {copy().heroOtherPlatforms(visitorOs)}
             </a>
             <span aria-hidden="true">·</span>
             <a
               class="download-alt-link"
-              href={DOWNLOAD_TARGETS[primaryTarget].github}
+              href={DOWNLOAD_TARGETS[primaryTarget()].github}
               target="_blank"
               rel="noreferrer"
             >

@@ -26,8 +26,11 @@ export interface Copy {
   heroSubtitle: string
   heroCtaForOs: (os: DesktopOs) => string
   heroGithubFallback: string
+  heroAppleSiliconMac: string
   heroIntelMac: string
+  heroWinX64: string
   heroWinArm: string
+  heroLinuxDeb: string
   heroLinuxRpm: string
   heroOtherPlatforms: (os: DesktopOs) => string
   heroMeta: string
@@ -251,8 +254,11 @@ function buildZhCopy(os: DesktopOs): Copy {
         ? `下载 Linux 版 · ${RELEASE_TAG}`
         : `下载 macOS 版 · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub 备用下载",
+  heroAppleSiliconMac: "Apple 芯片版",
   heroIntelMac: "Intel 芯片版",
+  heroWinX64: "64 位 (x64) 版",
   heroWinArm: "ARM64 版",
+  heroLinuxDeb: "DEB / 压缩包",
   heroLinuxRpm: "RPM / 压缩包",
   heroOtherPlatforms: (os) =>
     os === "macos"
@@ -416,13 +422,17 @@ function buildZhCopy(os: DesktopOs): Copy {
       case "win-arm64":
         return "ARM64 安装包 (.exe)"
       case "linux-deb-amd64":
-        return "Ubuntu / Debian (.deb)"
-      case "linux-rpm-amd64":
-        return "Fedora / RHEL (.rpm)"
-      case "linux-tar-amd64":
-        return "通用压缩包 (.tar.gz)"
+        return "Ubuntu / Debian x64 (.deb)"
       case "linux-deb-arm64":
-        return "ARM64 (.deb)"
+        return "Ubuntu / Debian ARM64 (.deb)"
+      case "linux-rpm-amd64":
+        return "Fedora / RHEL x64 (.rpm)"
+      case "linux-rpm-arm64":
+        return "Fedora / RHEL ARM64 (.rpm)"
+      case "linux-tar-amd64":
+        return "通用压缩包 x64 (.tar.gz)"
+      case "linux-tar-arm64":
+        return "通用压缩包 ARM64 (.tar.gz)"
     }
   },
   dlManualPrefix: "如果没有自动开始，",
@@ -487,7 +497,7 @@ function buildZhCopy(os: DesktopOs): Copy {
   navAiManual: "llms.txt",
   footerMacSub: "Apple Silicon 与 Intel · .dmg",
   footerWinSub: "x64 与 ARM64 · 安装包",
-  footerLinuxSub: ".deb · .rpm · tar.gz",
+  footerLinuxSub: "x64 与 ARM64 · .deb / .rpm / tar.gz",
   heroEyebrow: `Myaoi ${SHOWCASE_TAG} · 单线新标识与液态外观工坊`,
   heroExploreStudio: "探索外观工坊 ›",
   studioKicker: "外观工坊 · 摆脱单一主题色绑定",
@@ -556,8 +566,11 @@ function buildEnCopy(os: DesktopOs): Copy {
         ? `Download for Linux · ${RELEASE_TAG}`
         : `Download for macOS · ${RELEASE_TAG}`,
   heroGithubFallback: "GitHub Mirror",
+  heroAppleSiliconMac: "Apple Silicon",
   heroIntelMac: "Intel Mac",
+  heroWinX64: "64-bit (x64)",
   heroWinArm: "ARM64",
+  heroLinuxDeb: "DEB / Tarball",
   heroLinuxRpm: "RPM / Tarball",
   heroOtherPlatforms: (os) =>
     os === "macos"
@@ -724,13 +737,17 @@ function buildEnCopy(os: DesktopOs): Copy {
       case "win-arm64":
         return "ARM64 Installer (.exe)"
       case "linux-deb-amd64":
-        return "Ubuntu / Debian (.deb)"
-      case "linux-rpm-amd64":
-        return "Fedora / RHEL (.rpm)"
-      case "linux-tar-amd64":
-        return "Portable (.tar.gz)"
+        return "Ubuntu / Debian x64 (.deb)"
       case "linux-deb-arm64":
-        return "ARM64 (.deb)"
+        return "Ubuntu / Debian ARM64 (.deb)"
+      case "linux-rpm-amd64":
+        return "Fedora / RHEL x64 (.rpm)"
+      case "linux-rpm-arm64":
+        return "Fedora / RHEL ARM64 (.rpm)"
+      case "linux-tar-amd64":
+        return "Portable x64 (.tar.gz)"
+      case "linux-tar-arm64":
+        return "Portable ARM64 (.tar.gz)"
     }
   },
   dlManualPrefix: "Download didn't start? ",
@@ -798,7 +815,7 @@ function buildEnCopy(os: DesktopOs): Copy {
   navAiManual: "llms.txt",
   footerMacSub: "Apple Silicon & Intel · .dmg",
   footerWinSub: "x64 & ARM64 · Installer",
-  footerLinuxSub: ".deb · .rpm · tar.gz",
+  footerLinuxSub: "x64 & ARM64 · .deb / .rpm / tar.gz",
   heroEyebrow: `Myaoi ${SHOWCASE_TAG} · Monoline Identity & Liquid Glass Studio`,
   heroExploreStudio: "Explore Theme Studio ›",
   studioKicker: "Theme Studio · Unbound from a single brand color",

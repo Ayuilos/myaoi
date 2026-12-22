@@ -1,4 +1,12 @@
-import type { DesktopOs } from "./platform"
+import {
+  detectLinuxPkgFormat,
+  detectVisitorArch,
+  detectVisitorOs,
+  forcedUrlArch,
+  type CpuArch,
+  type DesktopOs,
+  type LinuxPkgFormat,
+} from "./platform"
 
 export const RELEASE_VERSION = "0.3.1"
 export const RELEASE_TAG = `v${RELEASE_VERSION}`
@@ -33,13 +41,16 @@ export type DownloadTargetId =
   | "win-amd64"
   | "win-arm64"
   | "linux-deb-amd64"
-  | "linux-rpm-amd64"
-  | "linux-tar-amd64"
   | "linux-deb-arm64"
+  | "linux-rpm-amd64"
+  | "linux-rpm-arm64"
+  | "linux-tar-amd64"
+  | "linux-tar-arm64"
 
 export interface DownloadTarget {
   id: DownloadTargetId
   os: DesktopOs
+  arch: CpuArch
   filename: string
   cf: string
   github: string
@@ -49,12 +60,14 @@ export interface DownloadTarget {
 function makeTarget(
   id: DownloadTargetId,
   os: DesktopOs,
+  arch: CpuArch,
   filename: string,
   installCmd?: string
 ): DownloadTarget {
   return {
     id,
     os,
+    arch,
     filename,
     cf: cfAssetUrl(filename),
     github: githubAssetUrl(filename),
@@ -63,44 +76,106 @@ function makeTarget(
 }
 
 export const DOWNLOAD_TARGETS: Record<DownloadTargetId, DownloadTarget> = {
-  "mac-arm64": makeTarget("mac-arm64", "macos", `myaoi-${RELEASE_VERSION}-arm64.dmg`),
-  "mac-amd64": makeTarget("mac-amd64", "macos", `myaoi-${RELEASE_VERSION}-amd64.dmg`),
-  "win-amd64": makeTarget("win-amd64", "windows", `myaoi-setup-${RELEASE_VERSION}-amd64.exe`),
-  "win-arm64": makeTarget("win-arm64", "windows", `myaoi-setup-${RELEASE_VERSION}-arm64.exe`),
+  "mac-arm64": makeTarget("mac-arm64", "macos", "arm64", `myaoi-${RELEASE_VERSION}-arm64.dmg`),
+  "mac-amd64": makeTarget("mac-amd64", "macos", "amd64", `myaoi-${RELEASE_VERSION}-amd64.dmg`),
+  "win-amd64": makeTarget(
+    "win-amd64",
+    "windows",
+    "amd64",
+    `myaoi-setup-${RELEASE_VERSION}-amd64.exe`
+  ),
+  "win-arm64": makeTarget(
+    "win-arm64",
+    "windows",
+    "arm64",
+    `myaoi-setup-${RELEASE_VERSION}-arm64.exe`
+  ),
   "linux-deb-amd64": makeTarget(
     "linux-deb-amd64",
     "linux",
+    "amd64",
     `myaoi_${RELEASE_VERSION}_amd64.deb`,
     `sudo apt install ./myaoi_${RELEASE_VERSION}_amd64.deb`
-  ),
-  "linux-rpm-amd64": makeTarget(
-    "linux-rpm-amd64",
-    "linux",
-    `myaoi-${RELEASE_VERSION}-1.x86_64.rpm`,
-    `sudo dnf install ./myaoi-${RELEASE_VERSION}-1.x86_64.rpm`
-  ),
-  "linux-tar-amd64": makeTarget(
-    "linux-tar-amd64",
-    "linux",
-    `myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`,
-    `tar -xzf myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`
   ),
   "linux-deb-arm64": makeTarget(
     "linux-deb-arm64",
     "linux",
+    "arm64",
     `myaoi_${RELEASE_VERSION}_arm64.deb`,
     `sudo apt install ./myaoi_${RELEASE_VERSION}_arm64.deb`
+  ),
+  "linux-rpm-amd64": makeTarget(
+    "linux-rpm-amd64",
+    "linux",
+    "amd64",
+    `myaoi-${RELEASE_VERSION}-1.x86_64.rpm`,
+    `sudo dnf install ./myaoi-${RELEASE_VERSION}-1.x86_64.rpm`
+  ),
+  "linux-rpm-arm64": makeTarget(
+    "linux-rpm-arm64",
+    "linux",
+    "arm64",
+    `myaoi-${RELEASE_VERSION}-1.aarch64.rpm`,
+    `sudo dnf install ./myaoi-${RELEASE_VERSION}-1.aarch64.rpm`
+  ),
+  "linux-tar-amd64": makeTarget(
+    "linux-tar-amd64",
+    "linux",
+    "amd64",
+    `myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`,
+    `tar -xzf myaoi-${RELEASE_VERSION}-linux-amd64.tar.gz`
+  ),
+  "linux-tar-arm64": makeTarget(
+    "linux-tar-arm64",
+    "linux",
+    "arm64",
+    `myaoi-${RELEASE_VERSION}-linux-arm64.tar.gz`,
+    `tar -xzf myaoi-${RELEASE_VERSION}-linux-arm64.tar.gz`
   ),
 }
 
 export const OS_TARGETS: Record<DesktopOs, DownloadTargetId[]> = {
   macos: ["mac-arm64", "mac-amd64"],
   windows: ["win-amd64", "win-arm64"],
-  linux: ["linux-deb-amd64", "linux-rpm-amd64", "linux-tar-amd64", "linux-deb-arm64"],
+  linux: [
+    "linux-deb-amd64",
+    "linux-deb-arm64",
+    "linux-rpm-amd64",
+    "linux-rpm-arm64",
+    "linux-tar-amd64",
+    "linux-tar-arm64",
+  ],
 }
 
-export function defaultTargetForOs(os: DesktopOs): DownloadTargetId {
-  return OS_TARGETS[os][0]
+export function defaultTargetForOs(
+  os: DesktopOs,
+  arch?: CpuArch,
+  linuxFormat: LinuxPkgFormat = "deb"
+): DownloadTargetId {
+  const effectiveArch: CpuArch = arch ?? (os === "macos" ? "arm64" : "amd64")
+  if (os === "macos") {
+    return effectiveArch === "arm64" ? "mac-arm64" : "mac-amd64"
+  }
+  if (os === "windows") {
+    return effectiveArch === "arm64" ? "win-arm64" : "win-amd64"
+  }
+  if (linuxFormat === "rpm") {
+    return effectiveArch === "arm64" ? "linux-rpm-arm64" : "linux-rpm-amd64"
+  }
+  return effectiveArch === "arm64" ? "linux-deb-arm64" : "linux-deb-amd64"
+}
+
+export function preferredTargetForOs(os: DesktopOs): DownloadTargetId {
+  const visitorOs = detectVisitorOs()
+  const forcedArch = forcedUrlArch()
+  const visitorArch = detectVisitorArch(visitorOs)
+  if (forcedArch !== null) {
+    return defaultTargetForOs(os, forcedArch, os === "linux" ? detectLinuxPkgFormat() : "deb")
+  }
+  if (os === visitorOs) {
+    return defaultTargetForOs(os, visitorArch, os === "linux" ? detectLinuxPkgFormat() : "deb")
+  }
+  return defaultTargetForOs(os)
 }
 
 export function isDownloadTargetId(value: string | null): value is DownloadTargetId {
@@ -113,7 +188,11 @@ export const DOWNLOADS = {
   winAmd64: DOWNLOAD_TARGETS["win-amd64"],
   winArm64: DOWNLOAD_TARGETS["win-arm64"],
   linuxDeb: DOWNLOAD_TARGETS["linux-deb-amd64"],
+  linuxDebArm64: DOWNLOAD_TARGETS["linux-deb-arm64"],
   linuxRpm: DOWNLOAD_TARGETS["linux-rpm-amd64"],
+  linuxRpmArm64: DOWNLOAD_TARGETS["linux-rpm-arm64"],
+  linuxTarAmd64: DOWNLOAD_TARGETS["linux-tar-amd64"],
+  linuxTarArm64: DOWNLOAD_TARGETS["linux-tar-arm64"],
   githubReleasesPage: `${GITHUB_RELEASE_BASE}/tag/${RELEASE_TAG}`,
 } as const
 

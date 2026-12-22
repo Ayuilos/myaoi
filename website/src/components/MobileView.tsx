@@ -1,8 +1,14 @@
 import { Button } from "@ui-sdk/solid/button"
 import { For } from "solid-js"
 import { LICENSE_URL, LLMS_TXT } from "../lib/demoData"
-import { DOWNLOADS, MIFFAN_SITE_URL, SITE_URL } from "../lib/downloads"
-import { downloadHref, handleSpaNav, navigateToDownload } from "../lib/router"
+import {
+  DOWNLOADS,
+  MIFFAN_SITE_URL,
+  preferredTargetForOs,
+  SITE_URL,
+} from "../lib/downloads"
+import { detectVisitorOs } from "../lib/platform"
+import { downloadHref, handleSpaNav, navigateToDownloadForOs } from "../lib/router"
 import type { MobileFeatureId } from "../lib/i18n"
 import { copy, toaster } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
@@ -129,8 +135,10 @@ export function MobileView() {
             <p class="mobile-packages-row">
               <a
                 class="download-alt-link"
-                href={downloadHref("mac-arm64")}
-                onClick={(e) => handleSpaNav(e, () => navigateToDownload("mac-arm64"))}
+                href={downloadHref(preferredTargetForOs(detectVisitorOs()))}
+                onClick={(e) =>
+                  handleSpaNav(e, () => navigateToDownloadForOs(detectVisitorOs()))
+                }
               >
                 {copy().mobileDirectDownload}
               </a>

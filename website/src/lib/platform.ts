@@ -1,4 +1,224 @@
+import { createSignal } from "solid-js"
+
 export type DesktopOs = "macos" | "windows" | "linux"
+export type CpuArch = "arm64" | "amd64"
+export type LinuxPkgFormat = "deb" | "rpm"
+
+export interface WebGlProbeInfo {
+  renderer: string
+  hasEtcOrAstc: boolean
+  hasS3tc: boolean
+}
+
+interface UserAgentHighEntropyValues {
+  architecture?: string
+  bitness?: string
+}
+
+interface UserAgentDataLike {
+  platform?: string
+  getHighEntropyValues?: (hints: string[]) => Promise<UserAgentHighEntropyValues>
+}
+
+interface HighEntropyArchState {
+  uaData: UserAgentDataLike | undefined
+  arch: CpuArch | null
+  settled: boolean
+}
+
+// Captured before unit tests override navigator.userAgent so jsdom never calls canvas.getContext.
+const IS_JSDOM_ENV =
+  typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "")
+
+const [highEntropyState, setHighEntropyState] = createSignal<HighEntropyArchState>({
+  uaData: undefined,
+  arch: null,
+  settled: true,
+})
+
+let probedUaData: UserAgentDataLike | undefined
+let cachedWebGlInfo: WebGlProbeInfo | null | undefined
+
+function currentUaData(): UserAgentDataLike | undefined {
+  if (typeof navigator === "undefined") return undefined
+  return (navigator as Navigator & { userAgentData?: UserAgentDataLike }).userAgentData
+}
+
+function ensureHighEntropyProbe(uaData: UserAgentDataLike | undefined) {
+  if (!uaData || typeof uaData.getHighEntropyValues !== "function") {
+    probedUaData = undefined
+    return
+  }
+  if (probedUaData === uaData) return
+  probedUaData = uaData
+
+  let done = false
+  const finish = (arch: CpuArch | null) => {
+    if (done) return
+    done = true
+    if (probedUaData === uaData) {
+      setHighEntropyState({ uaData, arch, settled: true })
+    }
+  }
+
+  const timer = setTimeout(() => finish(null), 150)
+
+  // Chromium UA Reduction freezes Linux/Windows/macOS UAs to x86_64; Client Hints exposes real arch.
+  Promise.resolve(uaData.getHighEntropyValues(["architecture", "bitness"]))
+    .then((hints) => {
+      clearTimeout(timer)
+      const rawArch = (hints?.architecture || "").trim().toLowerCase()
+      if (rawArch.includes("arm") || rawArch.includes("aarch")) {
+        finish("arm64")
+      } else if (rawArch.includes("x86") || rawArch.includes("amd")) {
+        finish("amd64")
+      } else {
+        finish(null)
+      }
+    })
+    .catch(() => {
+      clearTimeout(timer)
+      finish(null)
+    })
+}
+
+ensureHighEntropyProbe(currentUaData())
+
+export function parseArchToken(raw: string | null | undefined): CpuArch | null {
+  if (!raw) return null
+  switch (raw.trim().toLowerCase()) {
+    case "arm64":
+    case "aarch64":
+    case "arm":
+    case "armv8":
+    case "armv8l":
+      return "arm64"
+    case "amd64":
+    case "x86_64":
+    case "x86-64":
+    case "x64":
+    case "x86":
+      return "amd64"
+    default:
+      return null
+  }
+}
+
+export function forcedUrlArch(): CpuArch | null {
+  if (typeof window === "undefined") return null
+  return parseArchToken(new URLSearchParams(window.location.search).get("arch"))
+}
+
+export function isVisitorArchReady(): boolean {
+  const state = highEntropyState()
+  if (forcedUrlArch() !== null) return true
+  const uaData = currentUaData()
+  if (!uaData || typeof uaData.getHighEntropyValues !== "function") return true
+  ensureHighEntropyProbe(uaData)
+  return state.uaData === uaData && state.settled
+}
+
+export function classifyWebGlArch(os: DesktopOs, info: WebGlProbeInfo): CpuArch | null {
+  if (/\bApple M\d/i.test(info.renderer)) return "arm64"
+  if (os === "macos") {
+    if (/\b(?:Intel|AMD|Radeon|NVIDIA|GeForce)\b/i.test(info.renderer)) return "amd64"
+    // Safari masks WebGL renderer to "Apple GPU" on all Macs; only Apple Silicon exposes ETC/ASTC.
+    if (/Apple GPU/i.test(info.renderer)) {
+      if (info.hasEtcOrAstc) return "arm64"
+      if (info.hasS3tc) return "amd64"
+    }
+    return null
+  }
+  if (/\b(?:Adreno|Qualcomm|Mali-G|Panfrost|Panthor|VideoCore|V3D|Tegra)\b/i.test(info.renderer)) {
+    return "arm64"
+  }
+  return null
+}
+
+function readWebGlInfo(): WebGlProbeInfo | null {
+  if (cachedWebGlInfo !== undefined) return cachedWebGlInfo
+  if (IS_JSDOM_ENV || typeof document === "undefined") {
+    cachedWebGlInfo = null
+    return null
+  }
+  try {
+    const canvas = document.createElement("canvas")
+    const gl = (canvas.getContext("webgl") ||
+      canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null
+    if (!gl) {
+      cachedWebGlInfo = null
+      return null
+    }
+    try {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info")
+      const unmasked = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : ""
+      const basic = String(gl.getParameter(gl.RENDERER) || "")
+      const renderer = `${unmasked} ${basic}`.trim()
+      const supported = gl.getSupportedExtensions?.() || []
+      const hasEtcOrAstc =
+        supported.includes("WEBGL_compressed_texture_etc") ||
+        supported.includes("WEBGL_compressed_texture_astc")
+      const hasS3tc =
+        supported.includes("WEBGL_compressed_texture_s3tc") ||
+        supported.includes("WEBGL_compressed_texture_s3tc_srgb")
+      cachedWebGlInfo = { renderer, hasEtcOrAstc, hasS3tc }
+      return cachedWebGlInfo
+    } finally {
+      gl.getExtension("WEBGL_lose_context")?.loseContext()
+    }
+  } catch {
+    cachedWebGlInfo = null
+    return null
+  }
+}
+
+function probeWebGlArch(os: DesktopOs): CpuArch | null {
+  const info = readWebGlInfo()
+  return info ? classifyWebGlArch(os, info) : null
+}
+
+export function detectVisitorArch(os: DesktopOs = detectVisitorOs()): CpuArch {
+  const state = highEntropyState()
+  const forced = forcedUrlArch()
+  if (forced) return forced
+  if (typeof navigator === "undefined") return os === "macos" ? "arm64" : "amd64"
+
+  const uaData = currentUaData()
+  if (uaData && typeof uaData.getHighEntropyValues === "function") {
+    ensureHighEntropyProbe(uaData)
+    if (state.uaData === uaData && state.arch !== null) {
+      return state.arch
+    }
+  }
+
+  const ua = navigator.userAgent || ""
+  const rawPlatform = navigator.platform || ""
+  const uaDataPlatform = uaData?.platform || ""
+  const oscpu = (navigator as Navigator & { oscpu?: string }).oscpu || ""
+  const combined = `${rawPlatform} ${uaDataPlatform} ${oscpu} ${ua}`
+
+  if (/\b(?:aarch64|arm64|armv8[a-z]*)\b/i.test(combined) || /(?:;\s*arm\b|\barm\s*;)/i.test(ua)) {
+    return "arm64"
+  }
+  if (!uaData && os === "linux" && /\b(?:x86_64|x86-64|amd64|i[3-6]86)\b/i.test(combined)) {
+    return "amd64"
+  }
+  if (!uaData) {
+    const webglArch = probeWebGlArch(os)
+    if (webglArch) return webglArch
+  }
+
+  return os === "macos" ? "arm64" : "amd64"
+}
+
+export function detectLinuxPkgFormat(): LinuxPkgFormat {
+  if (typeof navigator === "undefined") return "deb"
+  const ua = navigator.userAgent || ""
+  if (/\b(?:fedora|rhel|centos|red hat|rocky|almalinux|opensuse|suse)\b/i.test(ua)) {
+    return "rpm"
+  }
+  return "deb"
+}
 
 export interface PlatformShortcuts {
   isMac: boolean

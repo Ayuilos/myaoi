@@ -1,13 +1,13 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Toggle } from "@ui-sdk/solid/toggle"
 import { createEffect, createSignal, Show } from "solid-js"
-import { defaultTargetForOs } from "../lib/downloads"
+import { preferredTargetForOs } from "../lib/downloads"
 import { detectVisitorOs } from "../lib/platform"
 import {
   downloadHref,
   handleSpaNav,
   navigateHome,
-  navigateToDownload,
+  navigateToDownloadForOs,
   page,
 } from "../lib/router"
 import {
@@ -26,7 +26,7 @@ const REVEAL_SPAN = 70
 
 export function Header() {
   const visitorOs = detectVisitorOs()
-  const primaryTarget = defaultTargetForOs(visitorOs)
+  const primaryTarget = () => preferredTargetForOs(visitorOs)
   const [chromeOpacity, setChromeOpacity] = createSignal(1)
   const [markTransform, setMarkTransform] = createSignal(DOCKED_TRANSFORM)
   let slotRef: HTMLSpanElement | undefined
@@ -148,8 +148,8 @@ export function Header() {
               render={(props) => (
                 <a
                   {...props}
-                  href={downloadHref(primaryTarget)}
-                  onClick={(e) => handleSpaNav(e, () => navigateToDownload(primaryTarget))}
+                  href={downloadHref(primaryTarget())}
+                  onClick={(e) => handleSpaNav(e, () => navigateToDownloadForOs(visitorOs))}
                 />
               )}
             >

@@ -1,9 +1,10 @@
-import { render, screen } from "@solidjs/testing-library"
+import { render, screen, waitFor } from "@solidjs/testing-library"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "../App"
 import { DOWNLOAD_TARGETS, DOWNLOADS, RELEASE_TAG, SHOWCASE_TAG } from "../lib/downloads"
-import { navigateHome } from "../lib/router"
+import { classifyWebGlArch } from "../lib/platform"
+import { downloadTarget, navigateHome } from "../lib/router"
 import {
   setFreezeOpen,
   setLocale,
@@ -160,7 +161,7 @@ describe("Myaoi website interactive flows", () => {
     expect(screen.getByText(/install\.sh/)).toBeTruthy()
     expect(screen.queryByText(/Cloudflare/i)).toBeNull()
 
-    await user.click(screen.getByRole("button", { name: "Fedora / RHEL (.rpm)" }))
+    await user.click(screen.getByRole("button", { name: "Fedora / RHEL x64 (.rpm)" }))
     expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
       DOWNLOAD_TARGETS["linux-rpm-amd64"].cf
     )
@@ -315,5 +316,301 @@ describe("Myaoi website interactive flows", () => {
     checkFooterSync()
     await user.click(screen.getByRole("button", { name: "切换界面语言" }))
     checkFooterSync()
+  })
+
+  it("auto-detects ARM64 Ubuntu via Firefox UA and exposes all 6 Linux targets", async () => {
+    const origUa = navigator.userAgent
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (X11; Ubuntu; Linux aarch64; rv:133.0) Gecko/20100101 Firefox/133.0",
+    })
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {})
+    try {
+      const user = userEvent.setup()
+      render(() => <App />)
+
+      const primaryCta = screen.getByRole("link", {
+        name: new RegExp(`下载 Linux 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+      })
+      expect(primaryCta.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+
+      const headerDownload = document.querySelector("a.site-download-pill")
+      expect(headerDownload?.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+
+      const githubFallbacks = screen.getAllByRole("link", { name: "GitHub 备用下载" })
+      expect(githubFallbacks[0].getAttribute("href")).toBe(DOWNLOAD_TARGETS["linux-deb-arm64"].github)
+
+      const altRpm = screen.getByRole("link", { name: "RPM / 压缩包" })
+      expect(altRpm.getAttribute("href")).toBe("/download?target=linux-rpm-arm64")
+
+      const footerLinux = document.querySelector('footer a[href*="linux-"]')
+      expect(footerLinux?.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+
+      await user.click(primaryCta)
+      expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+        DOWNLOAD_TARGETS["linux-deb-arm64"].cf
+      )
+      expect(screen.getByText(/sudo apt install \.\/myaoi_.*_arm64\.deb/)).toBeTruthy()
+
+      await user.click(screen.getByRole("button", { name: "Fedora / RHEL ARM64 (.rpm)" }))
+      expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+        DOWNLOAD_TARGETS["linux-rpm-arm64"].cf
+      )
+      expect(screen.getByText(/sudo dnf install \.\/myaoi-.*-1\.aarch64\.rpm/)).toBeTruthy()
+
+      await user.click(screen.getByRole("button", { name: "通用压缩包 ARM64 (.tar.gz)" }))
+      expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+        DOWNLOAD_TARGETS["linux-tar-arm64"].cf
+      )
+      expect(screen.getByText(/tar -xzf myaoi-.*-linux-arm64\.tar\.gz/)).toBeTruthy()
+    } finally {
+      clickSpy.mockRestore()
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+    }
+  })
+
+  it("upgrades reduced Chromium Linux x86_64 UA to ARM64 via Client Hints and avoids premature amd64 downloads", async () => {
+    const origUa = navigator.userAgent
+    const origUaDataDesc = Object.getOwnPropertyDescriptor(navigator, "userAgentData")
+    const clickedHrefs: string[] = []
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        if (this.hasAttribute("download")) {
+          clickedHrefs.push(this.getAttribute("href") || "")
+        }
+      })
+
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    })
+
+    let resolveHomeHints!: (v: { architecture: string; bitness: string }) => void
+    Object.defineProperty(navigator, "userAgentData", {
+      configurable: true,
+      value: {
+        platform: "Linux",
+        getHighEntropyValues: () =>
+          new Promise<{ architecture: string; bitness: string }>((resolve) => {
+            resolveHomeHints = resolve
+          }),
+      },
+    })
+
+    try {
+      const homeView = render(() => <App />)
+      resolveHomeHints({ architecture: "arm", bitness: "64" })
+
+      await waitFor(() => {
+        const primaryCta = screen.getByRole("link", {
+          name: new RegExp(`下载 Linux 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+        })
+        expect(primaryCta.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+      })
+
+      const headerDownload = document.querySelector("a.site-download-pill")
+      expect(headerDownload?.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+      const footerLinux = document.querySelector('footer a[href*="linux-"]')
+      expect(footerLinux?.getAttribute("href")).toBe("/download?target=linux-deb-arm64")
+      homeView.unmount()
+
+      // Direct /download navigation while Client Hints is pending must not trigger an amd64 download first.
+      let resolveDirectHints!: (v: { architecture: string; bitness: string }) => void
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: {
+          platform: "Linux",
+          getHighEntropyValues: () =>
+            new Promise<{ architecture: string; bitness: string }>((resolve) => {
+              resolveDirectHints = resolve
+            }),
+        },
+      })
+
+      window.history.pushState({}, "", "/download")
+      window.dispatchEvent(new PopStateEvent("popstate"))
+      const directView = render(() => <App />)
+
+      expect(clickedHrefs).toEqual([])
+
+      resolveDirectHints({ architecture: "arm", bitness: "64" })
+
+      await waitFor(() => {
+        expect(clickedHrefs).toEqual([DOWNLOAD_TARGETS["linux-deb-arm64"].cf])
+      })
+      expect(window.location.search).toBe("?target=linux-deb-arm64")
+      expect(screen.getByRole("link", { name: "点此手动下载" }).getAttribute("href")).toBe(
+        DOWNLOAD_TARGETS["linux-deb-arm64"].cf
+      )
+      directView.unmount()
+    } finally {
+      clickSpy.mockRestore()
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+      if (origUaDataDesc) {
+        Object.defineProperty(navigator, "userAgentData", origUaDataDesc)
+      } else {
+        delete (navigator as Navigator & { userAgentData?: unknown }).userAgentData
+      }
+      navigateHome()
+    }
+  })
+
+  it("auto-detects Fedora ARM64, Windows ARM64, and Intel Mac with matching alternate links", async () => {
+    const origUa = navigator.userAgent
+    const origUaDataDesc = Object.getOwnPropertyDescriptor(navigator, "userAgentData")
+    try {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: "Mozilla/5.0 (X11; Fedora; Linux aarch64; rv:133.0) Gecko/20100101 Firefox/133.0",
+      })
+      delete (navigator as Navigator & { userAgentData?: unknown }).userAgentData
+      const fedoraView = render(() => <App />)
+      expect(
+        screen
+          .getByRole("link", {
+            name: new RegExp(`下载 Linux 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+          })
+          .getAttribute("href")
+      ).toBe("/download?target=linux-rpm-arm64")
+      expect(screen.getByRole("link", { name: "DEB / 压缩包" }).getAttribute("href")).toBe(
+        "/download?target=linux-deb-arm64"
+      )
+      fedoraView.unmount()
+
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value:
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+      })
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: {
+          platform: "Windows",
+          getHighEntropyValues: async () => ({ architecture: "arm", bitness: "64" }),
+        },
+      })
+      const winArmView = render(() => <App />)
+      await waitFor(() => {
+        expect(
+          screen
+            .getByRole("link", {
+              name: new RegExp(`下载 Windows 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+            })
+            .getAttribute("href")
+        ).toBe("/download?target=win-arm64")
+      })
+      expect(screen.getByRole("link", { name: "64 位 (x64) 版" }).getAttribute("href")).toBe(
+        "/download?target=win-amd64"
+      )
+      winArmView.unmount()
+
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+      })
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: {
+          platform: "macOS",
+          getHighEntropyValues: async () => ({ architecture: "x86", bitness: "64" }),
+        },
+      })
+      const intelMacView = render(() => <App />)
+      await waitFor(() => {
+        expect(
+          screen
+            .getByRole("link", {
+              name: new RegExp(`下载 macOS 版 · ${RELEASE_TAG.replace(/\./g, "\\.")}`),
+            })
+            .getAttribute("href")
+        ).toBe("/download?target=mac-amd64")
+      })
+      expect(screen.getByRole("link", { name: "Apple 芯片版" }).getAttribute("href")).toBe(
+        "/download?target=mac-arm64"
+      )
+      intelMacView.unmount()
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+      if (origUaDataDesc) {
+        Object.defineProperty(navigator, "userAgentData", origUaDataDesc)
+      } else {
+        delete (navigator as Navigator & { userAgentData?: unknown }).userAgentData
+      }
+    }
+  })
+
+  it("classifies Safari and Firefox WebGL GPU info accurately for architecture fallback", () => {
+    expect(
+      classifyWebGlArch("macos", {
+        renderer: "Apple GPU",
+        hasEtcOrAstc: true,
+        hasS3tc: true,
+      })
+    ).toBe("arm64")
+    expect(
+      classifyWebGlArch("macos", {
+        renderer: "Apple GPU",
+        hasEtcOrAstc: false,
+        hasS3tc: true,
+      })
+    ).toBe("amd64")
+    expect(
+      classifyWebGlArch("macos", {
+        renderer: "ANGLE (Intel, Intel(R) Iris(TM) Plus Graphics, OpenGL 4.1)",
+        hasEtcOrAstc: false,
+        hasS3tc: true,
+      })
+    ).toBe("amd64")
+    expect(
+      classifyWebGlArch("macos", {
+        renderer: "Apple M3",
+        hasEtcOrAstc: true,
+        hasS3tc: true,
+      })
+    ).toBe("arm64")
+    expect(
+      classifyWebGlArch("windows", {
+        renderer: "ANGLE (Qualcomm, Adreno (TM) X1-85, Direct3D11)",
+        hasEtcOrAstc: false,
+        hasS3tc: true,
+      })
+    ).toBe("arm64")
+  })
+
+  it("honors ?os=linux&arch=arm64 and ?arch=arm64 query params on /download", () => {
+    const origUa = navigator.userAgent
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+    })
+    try {
+      window.history.pushState({}, "", "/download?os=linux&arch=arm64")
+      window.dispatchEvent(new PopStateEvent("popstate"))
+      expect(downloadTarget()).toBe("linux-deb-arm64")
+
+      window.history.pushState({}, "", "/download?arch=arm64")
+      window.dispatchEvent(new PopStateEvent("popstate"))
+      expect(downloadTarget()).toBe("linux-deb-arm64")
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: origUa,
+      })
+      navigateHome()
+    }
   })
 })
