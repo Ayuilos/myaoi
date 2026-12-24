@@ -2,9 +2,11 @@ export function BookCatMark(props: {
   class?: string
   label?: string
   style?: Record<string, string> | string
+  ref?: (el: SVGSVGElement) => void
 }) {
   return (
     <svg
+      ref={props.ref}
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 1024 1024"
       class={props.class}

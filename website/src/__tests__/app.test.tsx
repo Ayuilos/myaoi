@@ -613,4 +613,113 @@ describe("Myaoi website interactive flows", () => {
       navigateHome()
     }
   })
+
+  it("caches hero/header geometry with zero scroll-time layout reads and smoothly docks the brand mark", () => {
+    let rafQueue: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafQueue.push(cb)
+      return nextRafId++
+    })
+    const cancelRafSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {})
+    const flushRaf = () => {
+      const pending = rafQueue
+      rafQueue = []
+      for (const cb of pending) cb(performance.now())
+    }
+
+    const setScrollY = (y: number) => {
+      Object.defineProperty(window, "scrollY", {
+        configurable: true,
+        writable: true,
+        value: y,
+      })
+    }
+
+    setScrollY(0)
+    const view = render(() => <App />)
+
+    try {
+      const header = document.querySelector("header.site-header") as HTMLElement
+      const slot = document.querySelector(".site-brand-mark-slot") as HTMLElement
+      const anchor = document.getElementById("hero-logo-anchor") as HTMLElement
+      const mark = document.querySelector(".site-brand-mark") as SVGSVGElement
+      const backdrop = document.querySelector(".site-header-backdrop") as HTMLElement
+
+      expect(header).toBeTruthy()
+      expect(slot).toBeTruthy()
+      expect(anchor).toBeTruthy()
+      expect(mark).toBeTruthy()
+      expect(backdrop).toBeTruthy()
+
+      const makeRect = (left: number, top: number, width: number, height: number): DOMRect =>
+        ({
+          left,
+          top,
+          width,
+          height,
+          right: left + width,
+          bottom: top + height,
+          x: left,
+          y: top,
+          toJSON: () => ({}),
+        }) as DOMRect
+
+      const headerRectSpy = vi
+        .spyOn(header, "getBoundingClientRect")
+        .mockImplementation(() => makeRect(0, 0, 1280, 52))
+      const slotRectSpy = vi
+        .spyOn(slot, "getBoundingClientRect")
+        .mockImplementation(() => makeRect(40, 16.5, 21, 19))
+      const anchorRectSpy = vi
+        .spyOn(anchor, "getBoundingClientRect")
+        .mockImplementation(() => makeRect(558, 96 - window.scrollY, 84, 76))
+
+      // Trigger one resize-driven measurement pass to cache geometry.
+      window.dispatchEvent(new Event("resize"))
+      flushRaf()
+
+      expect(mark.style.transform).toBe("translate3d(518.00px, 79.50px, 0) scale(1.0000)")
+      expect(header.dataset.backdrop).toBe("hidden")
+      expect(header.dataset.docked).toBe("false")
+      expect(Number(backdrop.style.opacity)).toBe(0)
+
+      // Clear spies before scrolling: scroll frames must perform ZERO layout reads.
+      headerRectSpy.mockClear()
+      slotRectSpy.mockClear()
+      anchorRectSpy.mockClear()
+
+      // Midpoint scroll (y = 82.5, t = 0.5, smoothstep e = 0.5): smooth diagonal on BOTH X and Y.
+      setScrollY(82.5)
+      window.dispatchEvent(new Event("scroll"))
+      flushRaf()
+      expect(mark.style.transform).toBe("translate3d(259.00px, 39.75px, 0) scale(0.6250)")
+      expect(header.dataset.backdrop).toBe("visible")
+      expect(header.dataset.docked).toBe("false")
+
+      // Docked at y = 165.
+      setScrollY(165)
+      window.dispatchEvent(new Event("scroll"))
+      flushRaf()
+      expect(mark.style.transform).toBe("translate3d(0px, 0px, 0) scale(0.25)")
+      expect(header.dataset.backdrop).toBe("visible")
+      expect(header.dataset.docked).toBe("true")
+      expect(backdrop.style.opacity).toBe("1")
+
+      // Further scrolling past DOCK_RANGE does not even schedule rAF or touch layout.
+      rafSpy.mockClear()
+      setScrollY(600)
+      window.dispatchEvent(new Event("scroll"))
+      expect(rafSpy).not.toHaveBeenCalled()
+
+      expect(headerRectSpy).not.toHaveBeenCalled()
+      expect(slotRectSpy).not.toHaveBeenCalled()
+      expect(anchorRectSpy).not.toHaveBeenCalled()
+    } finally {
+      view.unmount()
+      setScrollY(0)
+      rafSpy.mockRestore()
+      cancelRafSpy.mockRestore()
+    }
+  })
 })
