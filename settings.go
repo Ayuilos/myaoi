@@ -2806,8 +2806,14 @@ func (st *settingsState) sync(a *app, snap core.Snapshot) {
 	}
 	if st.panelSlots != nil {
 		st.panelSlots.Set(append([]core.PanelSlot(nil), cfg.PanelSlots...))
-		if id := st.slotSelected.Peek(); len(cfg.PanelSlots) > 0 && (id == "" || !slices.ContainsFunc(cfg.PanelSlots, func(sl core.PanelSlot) bool { return sl.ID == id })) {
-			st.selectSlot(cfg.PanelSlots[0].ID)
+		if len(cfg.PanelSlots) > 0 {
+			id := st.slotSelected.Peek()
+			idx := slices.IndexFunc(cfg.PanelSlots, func(sl core.PanelSlot) bool { return sl.ID == id })
+			if idx < 0 {
+				st.selectSlot(cfg.PanelSlots[0].ID)
+			} else if id == st.slotLoadedID && st.slotOCRSwap != nil && st.slotOCRSwap.Peek() != cfg.PanelSlots[idx].AllowOCRSwap {
+				st.slotOCRSwap.Set(cfg.PanelSlots[idx].AllowOCRSwap)
+			}
 		}
 	}
 	st.ocrEngine.Set(map[bool]int{true: 1, false: 0}[cfg.OCREngine == ocrAI])

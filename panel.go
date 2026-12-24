@@ -768,6 +768,19 @@ func (p *panel) clearEphemeral() {
 	p.status.Set("")
 }
 
+func (p *panel) slotAllowsOCRSwap(sl core.PanelSlot, reactive bool) bool {
+	if !sl.AllowOCRSwap {
+		return false
+	}
+	var fs []core.Flow
+	if reactive {
+		fs = p.flows.Get()
+	} else {
+		fs = p.flows.Peek()
+	}
+	return core.SlotSupportsOCRSwap(sl, fs)
+}
+
 func (p *panel) effectiveFlowID(sl core.PanelSlot, reactive bool) string {
 	if sl.Kind == core.SlotKindLibrary {
 		if reactive {
@@ -775,7 +788,7 @@ func (p *panel) effectiveFlowID(sl core.PanelSlot, reactive bool) string {
 		}
 		return p.template.Peek()
 	}
-	if sl.AllowOCRSwap {
+	if p.slotAllowsOCRSwap(sl, reactive) {
 		var oid string
 		if reactive {
 			oid = p.ocrFlowID.Get()
@@ -840,7 +853,7 @@ func (p *panel) saveActiveSession() {
 	sess.style = p.style.Peek()
 	sess.custom = p.custom.Peek()
 	sess.template = p.template.Peek()
-	if sl.AllowOCRSwap {
+	if p.slotAllowsOCRSwap(sl, false) {
 		sess.ocrFlowID = p.ocrFlowID.Peek()
 	}
 	sess.activeBranch = p.activeBranch.Peek()
@@ -882,7 +895,7 @@ func (p *panel) loadSessionIntoActive(sl core.PanelSlot, forceRefresh bool) {
 	p.template.Set(sess.template)
 	p.activeBranch.Set(sess.activeBranch)
 	p.inspectStep.Set(sess.inspectStep)
-	if sl.AllowOCRSwap {
+	if p.slotAllowsOCRSwap(sl, false) {
 		oid := sess.ocrFlowID
 		if oid == "" {
 			oid = sl.FlowID
@@ -1059,10 +1072,25 @@ func (p *panel) focus() {
 	}
 }
 
+func (p *panel) slotAcceptsTextSelection(sl core.PanelSlot) bool {
+	if sl.InputSource.Kind != core.InputShared && sl.InputSource.Kind != core.InputSelection {
+		return false
+	}
+	if sl.Kind == core.SlotKindFlow && flowIsImage(p.flows.Peek(), sl.FlowID) {
+		return false
+	}
+	return true
+}
+
 func (p *panel) findSlotForSelection() (core.PanelSlot, int, bool) {
 	sls := p.slots.Peek()
 	for i, sl := range sls {
-		if sl.Kind == core.SlotKindFlow && (sl.InputSource.Kind == core.InputShared || sl.InputSource.Kind == core.InputSelection) {
+		if sl.Kind == core.SlotKindFlow && p.slotAcceptsTextSelection(sl) {
+			return sl, i, true
+		}
+	}
+	for i, sl := range sls {
+		if p.slotAcceptsTextSelection(sl) {
 			return sl, i, true
 		}
 	}
@@ -1200,7 +1228,7 @@ func (p *panel) loadSelection(text string, fromSelection bool) {
 		}
 		cur, ok := p.activeSlotPeek()
 		needsSwitch := !ok ||
-			(cur.InputSource.Kind != core.InputShared && cur.InputSource.Kind != core.InputSelection) ||
+			!p.slotAcceptsTextSelection(cur) ||
 			(cur.Kind == core.SlotKindLibrary && p.template.Peek() == "")
 		if needsSwitch {
 			if target, _, found := p.findSlotForSelection(); found && target.ID != cur.ID {
@@ -2084,7 +2112,7 @@ func (a *app) headerView() {
 					return
 				}
 				p.ocrFlowID.Set(f.ID)
-				if sl, ok := p.activeSlotPeek(); ok && sl.AllowOCRSwap {
+				if sl, ok := p.activeSlotPeek(); ok && p.slotAllowsOCRSwap(sl, false) {
 					p.sessionFor(sl).ocrFlowID = f.ID
 				}
 				_ = a.kernel.SetOCRFlow(f.ID)
@@ -2160,7 +2188,7 @@ func (a *app) ocrControlsView() {
 	ui.Row().Style(ocrBar).Children(func() {
 		ui.Show(func() bool {
 			sl, ok := p.activeSlot()
-			return ok && sl.AllowOCRSwap
+			return ok && p.slotAllowsOCRSwap(sl, true)
 		}, func() {
 			ui.Text(locales.PanelOCRFlowLabel).Style(hint, s.NoShrink(true))
 			ui.Select(p.ocrFlowName, ocrFlowNames).Label(locales.PanelOCRFlowAccessible).Style(s.MinWidth(140), s.MaxWidth(320), s.FontSize(12))

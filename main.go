@@ -563,7 +563,7 @@ func (a *app) OpenPanel(ctx context.Context, req ipc.DesktopOpenReq) (ipc.Deskto
 			if pinned, hasPinned := a.panel.findPinnedSlotForFlow(req.FlowID); hasPinned {
 				a.panel.clearEphemeral()
 				a.panel.activateSlotState(pinned.ID, false)
-				if pinned.AllowOCRSwap && flowIsImage(a.panel.flows.Peek(), req.FlowID) {
+				if a.panel.slotAllowsOCRSwap(pinned, false) && flowIsImage(a.panel.flows.Peek(), req.FlowID) {
 					a.panel.ocrFlowID.Set(req.FlowID)
 					if name := flowNameByID(a.panel.flows.Peek(), req.FlowID); name != "" {
 						a.panel.ocrFlowName.Set(name)
@@ -1329,7 +1329,7 @@ func (a *app) summonPanelDefault(cfg config) {
 			if strings.TrimSpace(text) != "" {
 				// Compare against the selection-accepting slot (not an isolated screenshot tab).
 				cur, ok := a.panel.activeSlotPeek()
-				acceptsSel := ok && (cur.InputSource.Kind == core.InputShared || cur.InputSource.Kind == core.InputSelection)
+				acceptsSel := ok && a.panel.slotAcceptsTextSelection(cur) && !(cur.Kind == core.SlotKindLibrary && a.panel.template.Peek() == "")
 				var existing string
 				if acceptsSel {
 					existing = a.panel.input.Peek()

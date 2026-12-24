@@ -327,7 +327,9 @@ func slotDisplayName(sl core.PanelSlot, flows []core.Flow) string {
 			return locales.ModeRewrite()
 		}
 	case "slot.ocr":
-		return locales.ModeOCR()
+		if sl.InputSource.Kind == core.InputScreenshot || flowIsImage(flows, sl.FlowID) {
+			return locales.ModeOCR()
+		}
 	}
 	switch sl.FlowID {
 	case "builtin.translate":

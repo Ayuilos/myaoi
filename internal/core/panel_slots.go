@@ -286,6 +286,9 @@ func sanitizePanelSlots(slots []PanelSlot, ocrFlowID string, allFlows []Flow) []
 		if sl.InputSource.Kind != InputSlotOutput && sl.InputSource.Kind != InputSlotInput {
 			sl.InputSource.FromSlotID = ""
 		}
+		if !SlotSupportsOCRSwap(*sl, allFlows) {
+			sl.AllowOCRSwap = false
+		}
 	}
 
 	// Second pass: heal dangling or self-referencing FromSlotID.
@@ -367,4 +370,17 @@ func FlowIsImageInput(f Flow) bool {
 		}
 	}
 	return false
+}
+
+// SlotSupportsOCRSwap reports whether sl is an image/screenshot flow slot that
+// can host the inline OCR image-pipeline switcher.
+func SlotSupportsOCRSwap(sl PanelSlot, allFlows []Flow) bool {
+	if sl.Kind != SlotKindFlow {
+		return false
+	}
+	if sl.InputSource.Kind == InputScreenshot {
+		return true
+	}
+	f, ok := flowByIDSlice(allFlows, strings.TrimSpace(sl.FlowID))
+	return ok && FlowIsImageInput(f)
 }

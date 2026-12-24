@@ -183,3 +183,84 @@ func TestBuiltinTranslateRewriteFlowsAndCapabilities(t *testing.T) {
 		t.Fatalf("unexpected rewrite system prompts: %q", gotSystems)
 	}
 }
+
+func TestPanelSlotsSanitizeClearsStaleAllowOCRSwap(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	raw := `{
+		"flows": [{
+			"id": "custom.translate_then_speak",
+			"name": "翻译并朗读",
+			"input": "any",
+			"enabled": true,
+			"stages": [{"id": "s1", "steps": [{"id": "t", "block": "translate"}]}]
+		}],
+		"panelSlots": [
+			{"id": "slot.custom_3", "kind": "flow", "flowID": "custom.translate_then_speak", "inputSource": {"kind": "shared"}},
+			{"id": "slot.rewrite", "kind": "flow", "flowID": "builtin.rewrite", "inputSource": {"kind": "shared"}},
+			{"id": "slot.translate", "kind": "flow", "flowID": "builtin.translate", "inputSource": {"kind": "shared"}, "allowOCRSwap": true},
+			{"id": "slot.custom_1", "kind": "flow", "flowID": "builtin.ocr_translate", "inputSource": {"kind": "screenshot"}, "allowOCRSwap": true},
+			{"id": "slot.custom_2", "kind": "library", "inputSource": {"kind": "shared"}}
+		]
+	}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.PanelSlots) != 5 {
+		t.Fatalf("len(PanelSlots) = %d, want 5", len(loaded.PanelSlots))
+	}
+	if loaded.PanelSlots[2].AllowOCRSwap {
+		t.Fatalf("stale allowOCRSwap on slot.translate was not cleared: %+v", loaded.PanelSlots[2])
+	}
+	if !loaded.PanelSlots[3].AllowOCRSwap {
+		t.Fatalf("valid allowOCRSwap on screenshot slot was cleared: %+v", loaded.PanelSlots[3])
+	}
+
+	c, err := OpenDataDir(dir, newMemorySecrets(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// SetPanelSlots also strips AllowOCRSwap from non-screenshot text slots.
+	slots := copyPanelSlots(loaded.PanelSlots)
+	slots[2].AllowOCRSwap = true
+	if err := c.SetPanelSlots(slots); err != nil {
+		t.Fatalf("SetPanelSlots failed: %v", err)
+	}
+	snap := c.Snapshot()
+	if snap.Config.PanelSlots[2].AllowOCRSwap {
+		t.Fatalf("SetPanelSlots preserved invalid allowOCRSwap on text slot: %+v", snap.Config.PanelSlots[2])
+	}
+	if !snap.Config.PanelSlots[3].AllowOCRSwap {
+		t.Fatalf("SetPanelSlots dropped valid allowOCRSwap on screenshot slot: %+v", snap.Config.PanelSlots[3])
+	}
+
+	// Editing a custom flow from MediaImage to MediaText clears AllowOCRSwap on a non-screenshot slot bound to it.
+	imgFlow, err := c.SaveFlow(Flow{
+		ID: "custom.img_then_text", Name: "识图流", Input: MediaImage, Enabled: true,
+		Stages: []FlowStage{{ID: "s1", Steps: []FlowStep{{ID: "ocr", Block: "ocr"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetPanelSlots([]PanelSlot{
+		{ID: "slot.custom_img", Kind: SlotKindFlow, FlowID: imgFlow.ID, InputSource: SlotInputSource{Kind: InputShared}, AllowOCRSwap: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !c.Snapshot().Config.PanelSlots[0].AllowOCRSwap {
+		t.Fatalf("expected AllowOCRSwap true while bound flow is MediaImage")
+	}
+	if _, err := c.SaveFlow(Flow{
+		ID: imgFlow.ID, Name: "纯文本流", Input: MediaText, Enabled: true,
+		Stages: []FlowStage{{ID: "s1", Steps: []FlowStep{{ID: "t", Block: "translate"}}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if c.Snapshot().Config.PanelSlots[0].AllowOCRSwap {
+		t.Fatalf("SaveFlow changing MediaImage -> MediaText did not clear AllowOCRSwap: %+v", c.Snapshot().Config.PanelSlots[0])
+	}
+}

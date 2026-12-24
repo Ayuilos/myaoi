@@ -459,9 +459,28 @@ func (a *app) panelSlotsTab(st *settingsState) {
 		if idx < 0 || cfg.PanelSlots[idx].Kind != core.SlotKindFlow || cfg.PanelSlots[idx].FlowID == fid {
 			return
 		}
-		a.updatePanelSlot(st, id, func(sl *core.PanelSlot) {
+		rawFlows := a.kernel.Snapshot().Flows
+		oldFlow, hadOld := flowByID(rawFlows, cfg.PanelSlots[idx].FlowID)
+		newFlow, hasNew := flowByID(rawFlows, fid)
+		wasImage := hadOld && core.FlowIsImageInput(oldFlow)
+		nowImage := hasNew && core.FlowIsImageInput(newFlow)
+		var syncedSwap bool
+		ok := a.updatePanelSlot(st, id, func(sl *core.PanelSlot) {
 			sl.FlowID = fid
+			if nowImage && !wasImage && sl.InputSource.Kind != core.InputScreenshot {
+				sl.InputSource = core.SlotInputSource{Kind: core.InputScreenshot}
+			} else if !nowImage && hasNew && newFlow.Input == core.MediaText && sl.InputSource.Kind == core.InputScreenshot {
+				sl.InputSource = core.SlotInputSource{Kind: core.InputShared}
+				sl.AllowOCRSwap = false
+			}
+			if !core.SlotSupportsOCRSwap(*sl, rawFlows) {
+				sl.AllowOCRSwap = false
+			}
+			syncedSwap = sl.AllowOCRSwap
 		})
+		if ok && st.slotSelected.Peek() == id && st.slotOCRSwap.Peek() != syncedSwap {
+			st.slotOCRSwap.Set(syncedSwap)
+		}
 	})
 	ui.Watch(st.slotOCRSwap.Get, func(v, _ bool) {
 		id := st.slotSelected.Peek()
@@ -471,6 +490,10 @@ func (a *app) panelSlotsTab(st *settingsState) {
 		cfg := a.config()
 		idx := slices.IndexFunc(cfg.PanelSlots, func(sl core.PanelSlot) bool { return sl.ID == id })
 		if idx < 0 || cfg.PanelSlots[idx].Kind != core.SlotKindFlow || cfg.PanelSlots[idx].AllowOCRSwap == v {
+			return
+		}
+		if v && !core.SlotSupportsOCRSwap(cfg.PanelSlots[idx], a.kernel.Snapshot().Flows) {
+			st.slotOCRSwap.Set(false)
 			return
 		}
 		a.updatePanelSlot(st, id, func(sl *core.PanelSlot) {
@@ -708,16 +731,7 @@ func (a *app) panelSlotsTab(st *settingsState) {
 			// Conditional: allow inline OCR pipeline switcher on screenshot / image-flow slots.
 			ui.Show(func() bool {
 				cur, _, ok := st.activeSlot()
-				if !ok || cur.Kind != core.SlotKindFlow {
-					return false
-				}
-				if cur.InputSource.Kind == core.InputScreenshot {
-					return true
-				}
-				if f, found := flowByID(st.flows.Get(), cur.FlowID); found && core.FlowIsImageInput(f) {
-					return true
-				}
-				return false
+				return ok && core.SlotSupportsOCRSwap(cur, st.flows.Get())
 			}, func() {
 				settingRowView(locales.SlotsAllowOCRSwap, locales.SlotsAllowOCRSwapNote, func() {
 					ui.Switch(st.slotOCRSwap, "").Label(locales.SlotsAllowOCRSwap)
@@ -914,10 +928,17 @@ func (a *app) setSlotInputSource(st *settingsState, id string, kind core.InputSo
 		}
 	}
 	next[idx].InputSource = core.SlotInputSource{Kind: kind, FromSlotID: fromID}
+	allFlows := a.kernel.Snapshot().Flows
+	if !core.SlotSupportsOCRSwap(next[idx], allFlows) {
+		next[idx].AllowOCRSwap = false
+	}
 	if err := a.kernel.SetPanelSlots(next); err != nil {
 		st.slotsStatusErr.Set(true)
 		st.slotsStatus.Set(localizeCoreError(err))
 		return
+	}
+	if st.slotSelected.Peek() == id && st.slotOCRSwap.Peek() != next[idx].AllowOCRSwap {
+		st.slotOCRSwap.Set(next[idx].AllowOCRSwap)
 	}
 	st.slotsStatus.Set("")
 	st.slotsStatusErr.Set(false)

@@ -1114,6 +1114,72 @@ func TestCustomPanelSlotsAndFlexibleInputSources(t *testing.T) {
 	}
 }
 
+func TestPanelThirdSlotTranslateNoOCRControlsOnSelection(t *testing.T) {
+	cfg := testConfig()
+	cfg.Flows = []core.Flow{
+		{
+			ID: "custom.translate_then_speak", Name: "翻译并朗读", Input: core.MediaAny, Enabled: true,
+			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "tr", Name: "翻译文本", Block: "translate"}}}},
+		},
+	}
+	cfg.PanelSlots = []core.PanelSlot{
+		{ID: "slot.custom_3", Kind: core.SlotKindFlow, FlowID: "custom.translate_then_speak", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.rewrite", Kind: core.SlotKindFlow, FlowID: "builtin.rewrite", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.translate", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}, AllowOCRSwap: true},
+		{ID: "slot.custom_1", Kind: core.SlotKindFlow, FlowID: "builtin.ocr_translate", InputSource: core.SlotInputSource{Kind: core.InputScreenshot}, AllowOCRSwap: true},
+		{ID: "slot.custom_2", Kind: core.SlotKindLibrary, InputSource: core.SlotInputSource{Kind: core.InputShared}},
+	}
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	tt := h.tt
+	p := h.a.panel
+
+	// Core sanitization already cleared the stale AllowOCRSwap flag.
+	if h.a.config().PanelSlots[2].AllowOCRSwap {
+		t.Fatalf("expected core sanitization to clear stale AllowOCRSwap on 3rd slot")
+	}
+
+	// Defense-in-depth: even if stale AllowOCRSwap: true exists in panel memory,
+	// activating the 3rd slot and summoning selection translation must run builtin.translate
+	// without showing OCR controls.
+	injected := append([]core.PanelSlot(nil), p.slots.Peek()...)
+	injected[2].AllowOCRSwap = true
+	p.slots.Set(injected)
+	tt.Frame()
+
+	h.a.activateSlot("slot.translate", false, false)
+	tt.Frame()
+	h.desk.selection = "Hello world"
+	h.reply = "你好世界"
+	h.a.summon()
+	h.settle(func() bool {
+		return h.shown > 0 && !p.busy.Peek() && p.result.Peek() == "你好世界"
+	})
+
+	if p.activeSlotID.Peek() != "slot.translate" {
+		t.Fatalf("activeSlotID = %q, want slot.translate", p.activeSlotID.Peek())
+	}
+	if tt.HasText("截图流水线") || tt.HasText("重新框选") || tt.HasText("识别文本（可编辑）") {
+		t.Fatalf("text translate slot in 3rd position showed OCR controls: %q", tt.Texts())
+	}
+	if !tt.HasText("你好世界") || !tt.HasText("原文 · 来自选区") || !tt.HasText("译文 · 简体中文") {
+		t.Fatalf("expected selection translation result and source label: %q", tt.Texts())
+	}
+
+	// The actual screenshot slot at index 3 still shows OCR controls.
+	h.a.activateSlot("slot.custom_1", false, false)
+	tt.Frame()
+	if !tt.HasText("截图流水线") || !tt.HasText("重新框选") {
+		t.Fatalf("screenshot slot at index 3 missing OCR controls: %q", tt.Texts())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("static effects: %q", e)
+	}
+}
+
 func TestPanelSpotlightDynamicHeight(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
 	var heights []int
@@ -1673,10 +1739,8 @@ func TestHeaderCompactControlsAndDefault4SlotsFit(t *testing.T) {
 	// Target language trigger shows compact code ("简中"), exposes full language
 	// name as its accessibility Value, and opens full-name popup.
 	accessValue := func(label string) string {
-		for _, n := range tt.Access().Nodes {
-			if n.Label == label {
-				return n.Value
-			}
+		if info, ok := tt.AccessNamed(label); ok {
+			return info.Value
 		}
 		return ""
 	}

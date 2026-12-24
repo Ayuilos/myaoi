@@ -1610,6 +1610,68 @@ func TestSettingsPanelSlots(t *testing.T) {
 	}
 }
 
+func TestSettingsPanelSlotRepurposeClearsOCRSwap(t *testing.T) {
+	h, tt := settingsHarness(t, testConfig(), newSecrets("provider.openai", "sk"))
+	a := h.a
+	st := a.settings
+
+	if err := tt.Click("面板功能区"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// Repurpose the 3rd default slot (slot.ocr) to built-in translate via the flow picker.
+	st.selectSlot("slot.ocr")
+	tt.Frame()
+	if !st.slotOCRSwap.Peek() {
+		t.Fatalf("expected slot.ocr to start with AllowOCRSwap=true")
+	}
+	st.slotFlow.Set("快捷翻译")
+	tt.Frame()
+	h.tt.Frame()
+
+	repurposed := a.config().PanelSlots[2]
+	if repurposed.ID != "slot.ocr" || repurposed.FlowID != "builtin.translate" || repurposed.InputSource.Kind != core.InputShared || repurposed.AllowOCRSwap {
+		t.Fatalf("repurposed slot.ocr = %+v, want builtin.translate + shared + allowOCRSwap=false", repurposed)
+	}
+	if st.slotOCRSwap.Peek() {
+		t.Fatalf("st.slotOCRSwap should be false after repurposing to text flow")
+	}
+	if got := slotDisplayName(repurposed, st.flows.Peek()); got != "翻译" {
+		t.Fatalf("slotDisplayName(repurposed slot.ocr) = %q, want 翻译", got)
+	}
+	if tt.HasText("允许切换图像流水线") {
+		t.Fatalf("AllowOCRSwap switch should be hidden for repurposed text slot: %q", tt.Texts())
+	}
+
+	// Turning on AllowOCRSwap via InputScreenshot and switching back to InputShared must clear AllowOCRSwap.
+	st.selectSlot("slot.translate")
+	tt.Frame()
+	if err := tt.Click("框选截图"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	st.slotOCRSwap.Set(true)
+	tt.Frame()
+	if !a.config().PanelSlots[0].AllowOCRSwap {
+		t.Fatalf("expected AllowOCRSwap=true on screenshot input source")
+	}
+	if err := tt.Click("跟随主原文"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.config().PanelSlots[0].AllowOCRSwap || st.slotOCRSwap.Peek() {
+		t.Fatalf("switching back to InputShared left AllowOCRSwap stale: cfg=%v signal=%v", a.config().PanelSlots[0].AllowOCRSwap, st.slotOCRSwap.Peek())
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("settings untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("settings static effects: %q", e)
+	}
+}
+
 func TestVersionMatchesManifestAndLLMsTxt(t *testing.T) {
 	if version == "" || !strings.Contains(string(mygoManifestJSON), `"version": "`+version+`"`) {
 		t.Fatalf("version %q does not match mygo.json", version)

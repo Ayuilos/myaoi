@@ -727,6 +727,7 @@ func (c *Core) saveFlowWithTrust(f Flow, allowElevated bool) (Flow, error) {
 		if cfg.OCRFlowID == f.ID && f.Input != MediaImage && f.Input != MediaAny {
 			cfg.OCRFlowID = DefaultConfig().OCRFlowID
 		}
+		cfg.PanelSlots = sanitizePanelSlots(cfg.PanelSlots, cfg.OCRFlowID, AllFlows(cfg.Flows, cfg.Templates))
 		out = copyFlow(f)
 		return true, nil
 	})
@@ -920,6 +921,9 @@ func (c *Core) SetPanelSlots(slots []PanelSlot) error {
 			}
 			if clean[i].InputSource.Kind != InputSlotOutput && clean[i].InputSource.Kind != InputSlotInput {
 				clean[i].InputSource.FromSlotID = ""
+			}
+			if !SlotSupportsOCRSwap(clean[i], all) {
+				clean[i].AllowOCRSwap = false
 			}
 		}
 		if err := ValidatePanelSlots(clean, all); err != nil {
@@ -1918,6 +1922,9 @@ func (c *Core) ExternalUpdateLayout(req ExternalLayoutUpdate) (ExternalLayout, e
 				}
 				if clean[i].InputSource.Kind != InputSlotOutput && clean[i].InputSource.Kind != InputSlotInput {
 					clean[i].InputSource.FromSlotID = ""
+				}
+				if !SlotSupportsOCRSwap(clean[i], all) {
+					clean[i].AllowOCRSwap = false
 				}
 			}
 			if err := ValidatePanelSlots(clean, all); err != nil {

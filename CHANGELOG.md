@@ -3,6 +3,15 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.2] - 2026-12-24
+
+### Added
+- **History Speech Readout Replay**: Added inline TTS speech readout (`朗读` / `朗读原文`, `⌘S` / `⌘⇧S`) directly inside the standalone History & Logs Workbench (`⌘⇧Y`) and inline Quick History (`⌘Y`) so past translations and source texts can be replayed on demand, with instant local audio-cache hits for previously synthesized AI clips.
+
+### Improved & Fixed
+- **Panel Slot & OCR Switcher Hardening**: Fixed a stale `allowOCRSwap` state bug where reconfiguring or re-binding a panel tab from screenshot/image mode back to a text pipeline (such as moving or rebinding built-in `Translate` to the 3rd slot) could leave the hidden image-pipeline picker bar active during selection translation. Added `SlotSupportsOCRSwap` normalization across core config load/save (automatically healing existing `config.json` files on startup), synchronized `InputSource` and `AllowOCRSwap` transitions in **Settings › Panel Tabs**, fixed `slot.ocr` display-name fallback when rebound to text flows, and added defense-in-depth guards in the central panel.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.14` to `v1.0.0-beta.15`.
+
 ## [0.3.1] - 2026-12-19
 
 ### Added
