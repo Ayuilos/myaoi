@@ -165,7 +165,7 @@ export function Header() {
 
         phase = "moving"
         const t = y / DOCK_RANGE
-        const e = t * t * (3 - 2 * t)
+        const e = 1 - Math.pow(1 - t, 1.65)
         const dx = geom.dx0 * (1 - e)
         const dy = geom.dy0 * (1 - e)
         const s = geom.s0 + (geom.s1 - geom.s0) * e
@@ -257,7 +257,7 @@ export function Header() {
               timeline,
               rangeStart: "0px",
               rangeEnd: `${DOCK_RANGE}px`,
-              easing: "cubic-bezier(0.42, 0, 0.58, 1)",
+              easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
               fill: "both",
             }
             const revealOpts: ScrollKeyframeAnimationOptions = {

@@ -689,11 +689,14 @@ describe("Myaoi website interactive flows", () => {
       slotRectSpy.mockClear()
       anchorRectSpy.mockClear()
 
-      // Midpoint scroll (y = 82.5, t = 0.5, smoothstep e = 0.5): smooth diagonal on BOTH X and Y.
+      // Midpoint scroll (y = 82.5, t = 0.5, ease-out e = 1 - 0.5^1.65): immediate lift on BOTH X and Y.
+      const midE = 1 - Math.pow(0.5, 1.65)
       setScrollY(82.5)
       window.dispatchEvent(new Event("scroll"))
       flushRaf()
-      expect(mark.style.transform).toBe("translate3d(259.00px, 39.75px, 0) scale(0.6250)")
+      expect(mark.style.transform).toBe(
+        `translate3d(${(518 * (1 - midE)).toFixed(2)}px, ${(79.5 * (1 - midE)).toFixed(2)}px, 0) scale(${(1 + (0.25 - 1) * midE).toFixed(4)})`
+      )
       expect(header.dataset.backdrop).toBe("visible")
       expect(header.dataset.docked).toBe("false")
 
@@ -720,6 +723,38 @@ describe("Myaoi website interactive flows", () => {
       setScrollY(0)
       rafSpy.mockRestore()
       cancelRafSpy.mockRestore()
+    }
+  })
+
+  it("deduplicates Client Hints probes even when navigator.userAgentData returns fresh wrapper instances", async () => {
+    const origUaDataDesc = Object.getOwnPropertyDescriptor(navigator, "userAgentData")
+    const sharedGetHighEntropy = vi.fn(() =>
+      Promise.resolve({ architecture: "arm", bitness: "64" })
+    )
+    Object.defineProperty(navigator, "userAgentData", {
+      configurable: true,
+      get() {
+        // Mirror real Chromium where Navigator.prototype.userAgentData can return fresh wrapper objects
+        // sharing the same NavigatorUAData.prototype.getHighEntropyValues function reference.
+        return {
+          platform: "macOS",
+          getHighEntropyValues: sharedGetHighEntropy,
+        }
+      },
+    })
+
+    const view = render(() => <App />)
+    try {
+      await Promise.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      expect(sharedGetHighEntropy).toHaveBeenCalledTimes(1)
+    } finally {
+      view.unmount()
+      if (origUaDataDesc) {
+        Object.defineProperty(navigator, "userAgentData", origUaDataDesc)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).userAgentData
+      }
     }
   })
 })

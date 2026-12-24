@@ -859,11 +859,24 @@ function buildEnCopy(os: DesktopOs): Copy {
   }
 }
 
+const COPY_CACHE: Record<Locale, Record<DesktopOs, Copy>> = {
+  zh: {
+    macos: buildZhCopy("macos"),
+    windows: buildZhCopy("windows"),
+    linux: buildZhCopy("linux"),
+  },
+  en: {
+    macos: buildEnCopy("macos"),
+    windows: buildEnCopy("windows"),
+    linux: buildEnCopy("linux"),
+  },
+}
+
 export function getCopy(locale: Locale, os: DesktopOs = "macos"): Copy {
-  return locale === "en" ? buildEnCopy(os) : buildZhCopy(os)
+  return COPY_CACHE[locale]?.[os] ?? COPY_CACHE.zh.macos
 }
 
 export const COPY: Record<Locale, Copy> = {
-  zh: buildZhCopy("macos"),
-  en: buildEnCopy("macos"),
+  zh: COPY_CACHE.zh.macos,
+  en: COPY_CACHE.en.macos,
 }

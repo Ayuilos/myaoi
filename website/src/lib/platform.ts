@@ -20,23 +20,17 @@ interface UserAgentDataLike {
   getHighEntropyValues?: (hints: string[]) => Promise<UserAgentHighEntropyValues>
 }
 
-interface HighEntropyArchState {
-  uaData: UserAgentDataLike | undefined
-  arch: CpuArch | null
-  settled: boolean
-}
+type HighEntropyFn = (hints: string[]) => Promise<UserAgentHighEntropyValues>
 
 // Captured before unit tests override navigator.userAgent so jsdom never calls canvas.getContext.
 const IS_JSDOM_ENV =
   typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "")
 
-const [highEntropyState, setHighEntropyState] = createSignal<HighEntropyArchState>({
-  uaData: undefined,
-  arch: null,
-  settled: true,
-})
+const [highEntropyArch, setHighEntropyArch] = createSignal<CpuArch | null>(null)
+const [highEntropyVersion, setHighEntropyVersion] = createSignal(0)
 
-let probedUaData: UserAgentDataLike | undefined
+let activeProbeFn: HighEntropyFn | undefined
+let settledProbeFn: HighEntropyFn | undefined
 let cachedWebGlInfo: WebGlProbeInfo | null | undefined
 
 function currentUaData(): UserAgentDataLike | undefined {
@@ -44,27 +38,39 @@ function currentUaData(): UserAgentDataLike | undefined {
   return (navigator as Navigator & { userAgentData?: UserAgentDataLike }).userAgentData
 }
 
-function ensureHighEntropyProbe(uaData: UserAgentDataLike | undefined) {
-  if (!uaData || typeof uaData.getHighEntropyValues !== "function") {
-    probedUaData = undefined
-    return
+function ensureHighEntropyProbe(
+  uaData: UserAgentDataLike | undefined
+): HighEntropyFn | undefined {
+  const fn =
+    uaData && typeof uaData.getHighEntropyValues === "function"
+      ? uaData.getHighEntropyValues
+      : undefined
+  if (!uaData || !fn) {
+    activeProbeFn = undefined
+    settledProbeFn = undefined
+    return undefined
   }
-  if (probedUaData === uaData) return
-  probedUaData = uaData
+  // Key by the getHighEntropyValues function reference (NavigatorUAData.prototype method in real
+  // Chromium, distinct closures in unit-test mocks) so fresh NavigatorUAData wrappers never re-probe.
+  if (activeProbeFn === fn) return fn
+  activeProbeFn = fn
+  settledProbeFn = undefined
 
   let done = false
   const finish = (arch: CpuArch | null) => {
     if (done) return
     done = true
-    if (probedUaData === uaData) {
-      setHighEntropyState({ uaData, arch, settled: true })
+    if (activeProbeFn === fn) {
+      settledProbeFn = fn
+      setHighEntropyArch(arch)
+      setHighEntropyVersion((v) => v + 1)
     }
   }
 
   const timer = setTimeout(() => finish(null), 150)
 
   // Chromium UA Reduction freezes Linux/Windows/macOS UAs to x86_64; Client Hints exposes real arch.
-  Promise.resolve(uaData.getHighEntropyValues(["architecture", "bitness"]))
+  Promise.resolve(fn.call(uaData, ["architecture", "bitness"]))
     .then((hints) => {
       clearTimeout(timer)
       const rawArch = (hints?.architecture || "").trim().toLowerCase()
@@ -80,6 +86,8 @@ function ensureHighEntropyProbe(uaData: UserAgentDataLike | undefined) {
       clearTimeout(timer)
       finish(null)
     })
+
+  return fn
 }
 
 ensureHighEntropyProbe(currentUaData())
@@ -110,12 +118,12 @@ export function forcedUrlArch(): CpuArch | null {
 }
 
 export function isVisitorArchReady(): boolean {
-  const state = highEntropyState()
+  highEntropyVersion()
   if (forcedUrlArch() !== null) return true
   const uaData = currentUaData()
-  if (!uaData || typeof uaData.getHighEntropyValues !== "function") return true
-  ensureHighEntropyProbe(uaData)
-  return state.uaData === uaData && state.settled
+  const fn = ensureHighEntropyProbe(uaData)
+  if (!fn) return true
+  return settledProbeFn === fn
 }
 
 export function classifyWebGlArch(os: DesktopOs, info: WebGlProbeInfo): CpuArch | null {
@@ -178,17 +186,16 @@ function probeWebGlArch(os: DesktopOs): CpuArch | null {
 }
 
 export function detectVisitorArch(os: DesktopOs = detectVisitorOs()): CpuArch {
-  const state = highEntropyState()
+  highEntropyVersion()
+  const resolvedHighEntropy = highEntropyArch()
   const forced = forcedUrlArch()
   if (forced) return forced
   if (typeof navigator === "undefined") return os === "macos" ? "arm64" : "amd64"
 
   const uaData = currentUaData()
-  if (uaData && typeof uaData.getHighEntropyValues === "function") {
-    ensureHighEntropyProbe(uaData)
-    if (state.uaData === uaData && state.arch !== null) {
-      return state.arch
-    }
+  const fn = ensureHighEntropyProbe(uaData)
+  if (fn && settledProbeFn === fn && resolvedHighEntropy !== null) {
+    return resolvedHighEntropy
   }
 
   const ua = navigator.userAgent || ""
