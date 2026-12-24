@@ -1810,11 +1810,13 @@ func TestHeaderSlotStripOverflowFeedback(t *testing.T) {
 	cfg := testConfig()
 	cfg.PanelSlots = []core.PanelSlot{
 		{ID: "slot.1", Name: "快捷翻译", Kind: core.SlotKindFlow, FlowID: "builtin.translate", InputSource: core.SlotInputSource{Kind: core.InputShared}},
-		{ID: "slot.2", Name: "学术润色", Kind: core.SlotKindFlow, FlowID: "builtin.rewrite", InputSource: core.SlotInputSource{Kind: core.InputShared}},
-		{ID: "slot.3", Name: "截图识别", Kind: core.SlotKindFlow, FlowID: "builtin.ocr", InputSource: core.SlotInputSource{Kind: core.InputScreenshot}, AllowOCRSwap: true},
-		{ID: "slot.4", Name: "双语对照摘要", Kind: core.SlotKindFlow, FlowID: "builtin.parallel_summary", InputSource: core.SlotInputSource{Kind: core.InputShared}},
-		{ID: "slot.5", Name: "中英邮件改写", Kind: core.SlotKindFlow, FlowID: "builtin.email", InputSource: core.SlotInputSource{Kind: core.InputShared}},
-		{ID: "slot.6", Name: "流水线库", Kind: core.SlotKindLibrary, InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.2", Name: "学术润色 Academic", Kind: core.SlotKindFlow, FlowID: "builtin.rewrite", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.3", Name: "截图识别 OCR", Kind: core.SlotKindFlow, FlowID: "builtin.ocr_translate", InputSource: core.SlotInputSource{Kind: core.InputScreenshot}, AllowOCRSwap: true},
+		{ID: "slot.4", Name: "双语对照摘要 Summary", Kind: core.SlotKindFlow, FlowID: "builtin.parallel_summary", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.5", Name: "中英邮件改写 Email", Kind: core.SlotKindFlow, FlowID: "builtin.email", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.6", Name: "双语气改写 Dual", Kind: core.SlotKindFlow, FlowID: "builtin.dual_rewrite", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.7", Name: "要点提炼 Key Points", Kind: core.SlotKindFlow, FlowID: "builtin.points", InputSource: core.SlotInputSource{Kind: core.InputShared}},
+		{ID: "slot.8", Name: "流水线库 Library", Kind: core.SlotKindLibrary, InputSource: core.SlotInputSource{Kind: core.InputShared}},
 	}
 	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
 	tt := h.tt
@@ -1824,7 +1826,7 @@ func TestHeaderSlotStripOverflowFeedback(t *testing.T) {
 	sc := h.a.panel.slotScroll
 	baseMaxX := sc.MaxX()
 	if baseMaxX <= 1 {
-		t.Fatalf("expected 6-slot header strip to overflow horizontally, got maxX=%v", baseMaxX)
+		t.Fatalf("expected 8-slot header strip to overflow horizontally, got maxX=%v", baseMaxX)
 	}
 	if l, r := scrollOverflowStrength(sc.X(), baseMaxX); l != 0 || r <= 0 {
 		t.Fatalf("initial overflow strength = (%v, %v), want left=0 right>0", l, r)
