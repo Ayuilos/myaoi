@@ -1224,6 +1224,12 @@ func (a *app) shouldIgnorePanelBlur(now time.Time) (ignore bool, refocus bool) {
 // lands in another application. It closes an unpinned floating panel (matching
 // mouse OnBlur) and yields key focus back to the external app even when pinned.
 func (a *app) handleExternalTouch() {
+	if a.quitting {
+		return
+	}
+	if a.island != nil {
+		a.island.onExternalTouch()
+	}
 	ignore, refocus := a.shouldIgnorePanelBlur(time.Now())
 	if refocus {
 		return
@@ -2122,6 +2128,14 @@ func main() {
 		}
 		if a.island != nil {
 			a.island.close()
+		}
+		if a.stopMouse != nil {
+			a.stopMouse()
+			a.stopMouse = nil
+		}
+		if a.stopExternalTouch != nil {
+			a.stopExternalTouch()
+			a.stopExternalTouch = nil
 		}
 		a.stopIPCServer()
 		if a.unsubscribe != nil {

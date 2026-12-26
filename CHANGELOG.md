@@ -3,6 +3,16 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.3] - 2026-12-26
+
+### Improved & Fixed
+- **macOS Direct-Touch & Touchscreen Support**:
+  - **60fps Inertial Touch Scrolling**: Added direct-touch pan-to-scroll bridging with inertial momentum across Settings, the Main Panel, History & Logs, and Onboarding while preserving titlebar/panel dragging and screenshot region selection.
+  - **External-App & Chromium Touch Selection Trigger**: Enabled the floating selection trigger icon for direct-touch text selection across native macOS apps and Chromium/Electron browsers (`AXManualAccessibility` activation, `AXWebArea` marker-range & bounds discovery, and display-clamped anchor positioning).
+  - **External-Touch Auto-Close, Focus Yield & Selection Guard**: Automatically closes unpinned panels and yields key-window focus back to the frontmost external app on external touches, and hardens clipboard selection upgrades with `selectionClipboardMatchesAX`, `pressCopy` key-window checks, and own-PID Accessibility filtering so consecutive touch selections never re-translate previous results.
+  - **Touch-Ready Dynamic Island**: Switched macOS Dynamic Island hit-testing from pointer-move `ignoresMouseEvents` toggling to WindowServer mouse and direct-touch event shapes (`_createEventShapePath` / `_createTouchEventShapePath`), allowing single-tap interaction on compact pills and completion-card controls while keeping outer areas click-through and guarding against parked-cursor hover freezes.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.15` to `v1.0.0-beta.16`.
+
 ## [0.3.2] - 2026-12-24
 
 ### Added

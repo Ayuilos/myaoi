@@ -1313,6 +1313,14 @@ func configureDynamicIslandWindow(*mygo.Window, mygo.Rectangle) {}
 
 func raiseDynamicIslandWindow(*mygo.Window) {}
 
+func setDynamicIslandInputRegion(win *mygo.Window, rects []mygo.Rectangle) {
+	if win != nil && !win.IsDestroyed() {
+		win.SetInputRegion(rects)
+	}
+}
+
+func isRecentDirectTouch() bool { return false }
+
 func activatePanelWindow(*mygo.Window) {}
 
 func yieldPanelKeyFocus(*mygo.Window) {}

@@ -401,7 +401,9 @@ func (w mygoIslandWindow) IsDestroyed() bool                 { return w.win.IsDe
 func (w mygoIslandWindow) ShowInactive()                     { w.win.ShowInactive() }
 func (w mygoIslandWindow) Hide()                             { w.win.Hide() }
 func (w mygoIslandWindow) Destroy()                          { w.win.Destroy() }
-func (w mygoIslandWindow) SetInputRegion(r []mygo.Rectangle) { w.win.SetInputRegion(r) }
+func (w mygoIslandWindow) SetInputRegion(r []mygo.Rectangle) {
+	setDynamicIslandInputRegion(w.win, r)
+}
 func (w mygoIslandWindow) Configure(bounds mygo.Rectangle) {
 	configureDynamicIslandWindow(w.win, bounds)
 }
@@ -425,6 +427,7 @@ type dynamicIsland struct {
 	queryGeometryFn    func(mygo.Display) notchGeometry
 	queryTopWinsFn     func() []topWindowInfo
 	cursorPointFn      func() mygo.Point
+	directTouchFn      func() bool
 	displayForRunFn    func() mygo.Display
 	uiDispatchFn       func(func())
 	hoverLeaveDelay    time.Duration
@@ -533,7 +536,8 @@ func newDynamicIsland(a *app) *dynamicIsland {
 			}
 			return mygo.Screen.CursorScreenPoint()
 		},
-		epoch: now,
+		directTouchFn: isRecentDirectTouch,
+		epoch:         now,
 
 		showingSig:        ui.NewSignal(false),
 		phaseSig:          ui.NewSignal(islandHidden),
@@ -1016,6 +1020,9 @@ func (di *dynamicIsland) setHovered(in bool) {
 	di.stopHoverLeaveTimer()
 	gen := di.hoverGen
 	if in {
+		if di.directTouchFn != nil && di.directTouchFn() {
+			return
+		}
 		if di.hovered || !di.shouldBeVisible() {
 			return
 		}
@@ -1033,6 +1040,20 @@ func (di *dynamicIsland) setHovered(in bool) {
 		return
 	}
 	di.scheduleHoverLeaveCheck(gen)
+}
+
+// onExternalTouch clears any lingering hover state when a touch lands in
+// another application (direct touches via BackBoard may not emit mouseExited:).
+func (di *dynamicIsland) onExternalTouch() {
+	if di.closed.Load() {
+		return
+	}
+	di.onUI(func() {
+		if di.hovered {
+			di.stopHoverLeaveTimer()
+			di.applyHoverLeave()
+		}
+	})
 }
 
 // scheduleHoverLeaveCheck confirms a hover leave after a short delay. While the
@@ -2075,7 +2096,7 @@ func (di *dynamicIsland) compactSpeakingView() {
 }
 
 func (di *dynamicIsland) expandedSpeakingView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorPointer)).OnClick(di.openPanel).Children(func() {
 		ui.Show(di.inNotchMode, func() {
 			di.notchHeaderBar(func() {
 				islandMascotAuraView(di.epoch, 16)
@@ -2168,7 +2189,7 @@ func (di *dynamicIsland) compactView() {
 }
 
 func (di *dynamicIsland) expandedRunningView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorPointer)).OnClick(di.openPanel).Children(func() {
 		ui.Show(di.inNotchMode, func() {
 			di.notchHeaderBar(func() {
 				islandMascotAuraView(di.epoch, 16)
@@ -2395,7 +2416,7 @@ func (di *dynamicIsland) expandedRunningView() {
 }
 
 func (di *dynamicIsland) expandedDoneView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorPointer)).OnClick(di.openPanel).Children(func() {
 		ui.Show(di.inNotchMode, func() {
 			di.notchHeaderBar(func() {
 				ui.Box().Style(
@@ -2464,7 +2485,7 @@ func (di *dynamicIsland) expandedDoneView() {
 }
 
 func (di *dynamicIsland) expandedErrorView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorPointer)).OnClick(di.openPanel).Children(func() {
 		ui.Show(di.inNotchMode, func() {
 			di.notchHeaderBar(func() {
 				ui.Box().Style(

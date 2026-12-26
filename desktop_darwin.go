@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"structs"
@@ -74,8 +75,15 @@ var (
 	cgPreflightScreenCapture          func() bool
 	cgWindowListCopyWindowInfo        func(option uint32, relativeTo uint32) uintptr
 	cgRectMakeWithDict                func(dict uintptr, rect *cgRect) bool
+	cgPathCreateMutable               func() uintptr
+	cgPathMoveToPoint                 func(path, m uintptr, x, y float64)
+	cgPathAddLineToPoint              func(path, m uintptr, x, y float64)
+	cgPathCloseSubpath                func(path uintptr)
+	cgPathIsEmpty                     func(path uintptr) bool
 	classGetInstanceMethod            func(cls objc.Class, sel objc.SEL) uintptr
 	methodGetImplementation           func(method uintptr) uintptr
+	objectGetClass                    func(obj objc.ID) objc.Class
+	objectSetClass                    func(obj objc.ID, cls objc.Class) objc.Class
 	pthreadMainNP                     func() int32
 	msgRect                           func(obj objc.ID, sel objc.SEL) cgRect
 	msgEdgeInsets                     func(obj objc.ID, sel objc.SEL) nsEdgeInsets
@@ -185,11 +193,32 @@ func loadMac() error {
 		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGRectMakeWithDictionaryRepresentation"); err == nil {
 			purego.RegisterFunc(&cgRectMakeWithDict, p)
 		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPathCreateMutable"); err == nil {
+			purego.RegisterFunc(&cgPathCreateMutable, p)
+		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPathMoveToPoint"); err == nil {
+			purego.RegisterFunc(&cgPathMoveToPoint, p)
+		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPathAddLineToPoint"); err == nil {
+			purego.RegisterFunc(&cgPathAddLineToPoint, p)
+		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPathCloseSubpath"); err == nil {
+			purego.RegisterFunc(&cgPathCloseSubpath, p)
+		}
+		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPathIsEmpty"); err == nil {
+			purego.RegisterFunc(&cgPathIsEmpty, p)
+		}
 		if p, err := purego.Dlsym(libs[libObjCPath], "class_getInstanceMethod"); err == nil {
 			purego.RegisterFunc(&classGetInstanceMethod, p)
 		}
 		if p, err := purego.Dlsym(libs[libObjCPath], "method_getImplementation"); err == nil {
 			purego.RegisterFunc(&methodGetImplementation, p)
+		}
+		if p, err := purego.Dlsym(libs[libObjCPath], "object_getClass"); err == nil {
+			purego.RegisterFunc(&objectGetClass, p)
+		}
+		if p, err := purego.Dlsym(libs[libObjCPath], "object_setClass"); err == nil {
+			purego.RegisterFunc(&objectSetClass, p)
 		}
 		if p, err := purego.Dlsym(purego.RTLD_DEFAULT, "pthread_main_np"); err == nil {
 			purego.RegisterFunc(&pthreadMainNP, p)
@@ -1070,7 +1099,7 @@ func configureDynamicIslandWindow(win *mygo.Window, bounds mygo.Rectangle) {
 	if win == nil || win.IsDestroyed() {
 		return
 	}
-	mygo.RunOnMain(func() {
+	apply := func() {
 		if win.IsDestroyed() {
 			return
 		}
@@ -1097,8 +1126,213 @@ func configureDynamicIslandWindow(win *mygo.Window, bounds mygo.Rectangle) {
 				nsWin.Send(sel("setHasShadow:"), false)
 			})
 		}
-	})
+	}
+	if loadMac() == nil && pthreadMainNP != nil && pthreadMainNP() != 0 {
+		apply()
+	} else {
+		mygo.RunOnMain(apply)
+	}
 	win.SetBounds(bounds)
+}
+
+type islandShapeEntry struct {
+	rects []mygo.Rectangle
+	winH  float64
+}
+
+var (
+	islandShapeMu      sync.RWMutex
+	islandEventShapes  = map[objc.ID]islandShapeEntry{}
+	islandPanelClsMu   sync.Mutex
+	islandPanelClasses = map[objc.Class]objc.Class{}
+	islandPanelIsSub   = map[objc.Class]bool{}
+)
+
+// buildIslandCGPath builds a +1 retained mutable CGPath from top-left DIP
+// rectangles converted into AppKit bottom-left window coordinates. Scalar
+// CGPath calls avoid passing 32-byte CGRect structs by value across purego.
+func buildIslandCGPath(winH float64, rects []mygo.Rectangle) uintptr {
+	if cgPathCreateMutable == nil || cgPathMoveToPoint == nil || cgPathAddLineToPoint == nil || cgPathCloseSubpath == nil {
+		return 0
+	}
+	p := cgPathCreateMutable()
+	if p == 0 {
+		return 0
+	}
+	for _, r := range rects {
+		if r.Width <= 0 || r.Height <= 0 {
+			continue
+		}
+		x0 := float64(r.X)
+		y0 := winH - float64(r.Y) - float64(r.Height)
+		x1 := x0 + float64(r.Width)
+		y1 := y0 + float64(r.Height)
+		cgPathMoveToPoint(p, 0, x0, y0)
+		cgPathAddLineToPoint(p, 0, x1, y0)
+		cgPathAddLineToPoint(p, 0, x1, y1)
+		cgPathAddLineToPoint(p, 0, x0, y1)
+		cgPathCloseSubpath(p)
+	}
+	return p
+}
+
+func islandCreateEventShapePath(self objc.ID, _ objc.SEL) uintptr {
+	islandShapeMu.RLock()
+	entry, ok := islandEventShapes[self]
+	islandShapeMu.RUnlock()
+	if !ok {
+		return 0
+	}
+	winH := entry.winH
+	if msgRect != nil && self != 0 && objc.Send[bool](self, sel("respondsToSelector:"), sel("frame")) {
+		if h := msgRect(self, sel("frame")).Size.Height; h > 0 {
+			winH = h
+		}
+	}
+	return buildIslandCGPath(winH, entry.rects)
+}
+
+func ensureIslandShapedPanel(nsWin objc.ID) bool {
+	if nsWin == 0 || objectGetClass == nil || objectSetClass == nil ||
+		cgPathCreateMutable == nil || cgPathMoveToPoint == nil || cgPathAddLineToPoint == nil || cgPathCloseSubpath == nil {
+		return false
+	}
+	if !objc.Send[bool](nsWin, sel("respondsToSelector:"), sel("_createEventShapePath")) {
+		return false
+	}
+	islandPanelClsMu.Lock()
+	defer islandPanelClsMu.Unlock()
+	curCls := objectGetClass(nsWin)
+	if curCls == 0 {
+		return false
+	}
+	if islandPanelIsSub[curCls] {
+		return true
+	}
+	subCls, ok := islandPanelClasses[curCls]
+	if !ok {
+		name := "MyaoiIslandPanel"
+		if len(islandPanelClasses) > 0 {
+			name = fmt.Sprintf("MyaoiIslandPanel_%d", len(islandPanelClasses))
+		}
+		subCls = objc.GetClass(name)
+		if subCls == 0 {
+			var err error
+			subCls, err = objc.RegisterClass(
+				name,
+				curCls,
+				nil,
+				nil,
+				[]objc.MethodDef{
+					{Cmd: sel("_createEventShapePath"), Fn: islandCreateEventShapePath},
+					{Cmd: sel("_createTouchEventShapePath"), Fn: islandCreateEventShapePath},
+				},
+			)
+			if err != nil || subCls == 0 {
+				return false
+			}
+		}
+		islandPanelClasses[curCls] = subCls
+		islandPanelIsSub[subCls] = true
+	}
+	objectSetClass(nsWin, subCls)
+	return true
+}
+
+func refreshIslandWindowEventShape(nsWin objc.ID) {
+	if nsWin == 0 {
+		return
+	}
+	if objc.Send[bool](nsWin, sel("respondsToSelector:"), sel("_setIsEventShapeValid:")) {
+		nsWin.Send(sel("_setIsEventShapeValid:"), false)
+	}
+	const nsWindowStyleMaskFullSizeContentView uint = 1 << 15
+	mask := objc.Send[uint](nsWin, sel("styleMask"))
+	nsWin.Send(sel("setStyleMask:"), mask^nsWindowStyleMaskFullSizeContentView)
+	nsWin.Send(sel("setStyleMask:"), mask)
+	nsWin.Send(sel("setHasShadow:"), false)
+}
+
+// setDynamicIslandInputRegion clips WindowServer mouse and direct-touch hit
+// testing to rects via NSWindow's _createEventShapePath /
+// _createTouchEventShapePath instead of toggling ignoresMouseEvents on
+// MouseMoved, so direct touchscreen taps hit the Dynamic Island on first
+// contact while touches outside the pill still pass through.
+func setDynamicIslandInputRegion(win *mygo.Window, rects []mygo.Rectangle) {
+	if win == nil || win.IsDestroyed() {
+		return
+	}
+	if loadMac() != nil {
+		win.SetInputRegion(rects)
+		return
+	}
+	apply := func() {
+		if win.IsDestroyed() {
+			if rects == nil {
+				islandShapeMu.Lock()
+				clear(islandEventShapes)
+				islandShapeMu.Unlock()
+			}
+			return
+		}
+		h := win.NativeHandle()
+		if h == 0 {
+			win.SetInputRegion(rects)
+			return
+		}
+		nsWin := objc.ID(h)
+		usedShape := false
+		withPool(func() {
+			if !ensureIslandShapedPanel(nsWin) {
+				return
+			}
+			usedShape = true
+			if rects == nil {
+				islandShapeMu.Lock()
+				_, had := islandEventShapes[nsWin]
+				delete(islandEventShapes, nsWin)
+				islandShapeMu.Unlock()
+				nsWin.Send(sel("setIgnoresMouseEvents:"), false)
+				if had {
+					refreshIslandWindowEventShape(nsWin)
+				}
+				return
+			}
+			winH := 0.0
+			if msgRect != nil {
+				winH = msgRect(nsWin, sel("frame")).Size.Height
+			}
+			if len(rects) == 0 {
+				islandShapeMu.Lock()
+				islandEventShapes[nsWin] = islandShapeEntry{rects: nil, winH: winH}
+				islandShapeMu.Unlock()
+				nsWin.Send(sel("setIgnoresMouseEvents:"), true)
+				refreshIslandWindowEventShape(nsWin)
+				return
+			}
+			cp := append([]mygo.Rectangle(nil), rects...)
+			islandShapeMu.Lock()
+			prev, ok := islandEventShapes[nsWin]
+			unchanged := ok && prev.winH == winH && slices.Equal(prev.rects, cp)
+			if !unchanged {
+				islandEventShapes[nsWin] = islandShapeEntry{rects: cp, winH: winH}
+			}
+			islandShapeMu.Unlock()
+			if unchanged && !objc.Send[bool](nsWin, sel("ignoresMouseEvents")) {
+				return
+			}
+			nsWin.Send(sel("setIgnoresMouseEvents:"), false)
+			refreshIslandWindowEventShape(nsWin)
+		})
+		if !usedShape {
+			win.SetInputRegion(rects)
+		}
+	}
+	if pthreadMainNP != nil && pthreadMainNP() != 0 {
+		apply()
+		return
+	}
+	mygo.RunOnMain(apply)
 }
 
 func (macDesktop) captureDisplay(ctx context.Context, bounds mygo.Rectangle) ([]byte, error) {
@@ -1331,9 +1565,15 @@ var (
 	macTouchBridgeInstalled bool
 	touchPanStates          = map[objc.ID]*touchPanState{}
 	lastOwnTouchNano        atomic.Int64
+	lastDirectTouchNano     atomic.Int64
 	callOrigTouchesBegan    func(self objc.ID, cmd objc.SEL, ev objc.ID)
 	callOrigPan             func(self objc.ID, cmd objc.SEL, pan objc.ID)
 )
+
+func isRecentDirectTouch() bool {
+	t := lastDirectTouchNano.Load()
+	return t > 0 && time.Now().UnixNano()-t < 600_000_000
+}
 
 func registerTouchScrollEventClass() {
 	touchScrollClassOnce.Do(func() {
@@ -1388,7 +1628,7 @@ func emitTouchScroll(view objc.ID, locInWin cgPoint, dx, dy float64, phase, mome
 }
 
 func shouldPassthroughTouchPan(windowLevel int64, isPanel bool, ptInView cgPoint) bool {
-	if windowLevel >= 1000 {
+	if windowLevel >= 1000 || windowLevel == 26 {
 		return true
 	}
 	if isPanel {
@@ -1483,7 +1723,9 @@ func installMacDirectTouchBridge() {
 			surfCls.AddMethod(
 				sel("touchesBeganWithEvent:"),
 				objc.NewIMP(func(self objc.ID, cmd objc.SEL, ev objc.ID) {
-					lastOwnTouchNano.Store(time.Now().UnixNano())
+					now := time.Now().UnixNano()
+					lastOwnTouchNano.Store(now)
+					lastDirectTouchNano.Store(now)
 					stopTouchPanMomentum(self, true)
 					callOrigTouchesBegan(self, cmd, ev)
 				}),
@@ -1505,7 +1747,9 @@ func installMacDirectTouchBridge() {
 	surfCls.AddMethod(
 		panSel,
 		objc.NewIMP(func(self objc.ID, cmd objc.SEL, pan objc.ID) {
-			lastOwnTouchNano.Store(time.Now().UnixNano())
+			now := time.Now().UnixNano()
+			lastOwnTouchNano.Store(now)
+			lastDirectTouchNano.Store(now)
 			state := objc.Send[int](pan, sel("state"))
 			st := touchPanStates[self]
 			switch state {
@@ -1519,6 +1763,9 @@ func installMacDirectTouchBridge() {
 				isPanel := objc.Send[bool](nsWin, sel("isKindOfClass:"), class("NSPanel"))
 				ptInView := msgPointArg(pan, sel("locationInView:"), self)
 				if st == nil {
+					if len(touchPanStates) > 32 {
+						clear(touchPanStates)
+					}
 					st = &touchPanState{}
 					touchPanStates[self] = st
 				}
@@ -1605,6 +1852,7 @@ func (d macDesktop) watchExternalTouch(onExternalTouch func()) (stop func(), err
 	var blocks []objc.Block
 	var stopped atomic.Bool
 	var extSeq atomic.Uint64
+	var lastExtEventNano atomic.Int64
 
 	mygo.RunOnMain(func() {
 		installMacDirectTouchBridge()
@@ -1616,7 +1864,11 @@ func (d macDesktop) watchExternalTouch(onExternalTouch func()) (stop func(), err
 			directTouch = uint64(1) << 37
 		)
 		onLocal := objc.NewBlock(func(_ objc.Block, ev objc.ID) objc.ID {
-			lastOwnTouchNano.Store(time.Now().UnixNano())
+			now := time.Now().UnixNano()
+			lastOwnTouchNano.Store(now)
+			if ev != 0 && objc.Send[uint](ev, sel("type")) == 37 {
+				lastDirectTouchNano.Store(now)
+			}
 			return ev
 		})
 		if locObs := class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), leftDown|rightDown|leftDrag|gestureMask|directTouch, onLocal); locObs != 0 {
@@ -1630,7 +1882,11 @@ func (d macDesktop) watchExternalTouch(onExternalTouch func()) (stop func(), err
 			if stopped.Load() {
 				return
 			}
-			if time.Now().UnixNano()-lastOwnTouchNano.Load() < 250_000_000 {
+			nowNano := time.Now().UnixNano()
+			if nowNano-lastOwnTouchNano.Load() < 250_000_000 {
+				return
+			}
+			if prev := lastExtEventNano.Swap(nowNano); prev > 0 && nowNano-prev < 35_000_000 {
 				return
 			}
 			seq := extSeq.Add(1)
@@ -1693,9 +1949,10 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 	var blocks []objc.Block
 	var stopped atomic.Bool
 	var bgTouchSeq atomic.Uint64
-	var lastBgTouchAt time.Time
+	var lastBgTouchNano atomic.Int64
 	var baselineMu sync.Mutex
 	var prevTouchBaseline string
+	var hasTouchBaseline bool
 
 	mygo.RunOnMain(func() {
 		installMacDirectTouchBridge()
@@ -1729,14 +1986,17 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 			if stopped.Load() {
 				return
 			}
-			if time.Now().UnixNano()-lastOwnTouchNano.Load() < 250_000_000 {
+			nowNano := time.Now().UnixNano()
+			if nowNano-lastOwnTouchNano.Load() < 250_000_000 {
+				return
+			}
+			prevNano := lastBgTouchNano.Swap(nowNano)
+			if prevNano > 0 && nowNano-prevNano < 35_000_000 {
 				return
 			}
 			warmFrontmostAX()
 			seq := bgTouchSeq.Add(1)
-			now := time.Now()
-			rapid := !lastBgTouchAt.IsZero() && now.Sub(lastBgTouchAt) < 450*time.Millisecond
-			lastBgTouchAt = now
+			rapid := prevNano > 0 && nowNano-prevNano < int64(450*time.Millisecond)
 			time.AfterFunc(45*time.Millisecond, func() {
 				mygo.RunOnMain(func() {
 					if !stopped.Load() && bgTouchSeq.Load() == seq && time.Now().UnixNano()-lastOwnTouchNano.Load() >= 250_000_000 {
@@ -1753,15 +2013,21 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 					ensureAppAccessibility(pid)
 				}
 				var baseline string
+				usePrev := false
 				if rapid {
 					baselineMu.Lock()
-					baseline = prevTouchBaseline
+					if hasTouchBaseline {
+						baseline = prevTouchBaseline
+						usePrev = true
+					}
 					baselineMu.Unlock()
-				} else {
+				}
+				if !usePrev {
 					b, _, _ := d.selectedTextDetail()
 					baseline = strings.TrimSpace(b)
 					baselineMu.Lock()
 					prevTouchBaseline = baseline
+					hasTouchBaseline = true
 					baselineMu.Unlock()
 				}
 				var prevSample string
@@ -1782,6 +2048,7 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 						settledTicks = 0
 						baselineMu.Lock()
 						prevTouchBaseline = ""
+						hasTouchBaseline = true
 						baselineMu.Unlock()
 						continue
 					}
@@ -1805,6 +2072,7 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 					}
 					baselineMu.Lock()
 					prevTouchBaseline = cur
+					hasTouchBaseline = true
 					baselineMu.Unlock()
 					mygo.RunOnMain(func() {
 						if !stopped.Load() && bgTouchSeq.Load() == seq {
@@ -1821,9 +2089,11 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 			onBgTouch := objc.NewBlock(func(_ objc.Block) {
 				startTouchSelectionWatch()
 			})
-			blocks = append(blocks, onBgTouch)
 			if bgObs := class("NSEvent").Send(bgSel, onBgTouch); bgObs != 0 {
+				blocks = append(blocks, onBgTouch)
 				monitors = append(monitors, bgObs.Send(sel("retain")))
+			} else {
+				onBgTouch.Release()
 			}
 		}
 		onGlobalDirectTouch := objc.NewBlock(func(_ objc.Block, _ objc.ID) {

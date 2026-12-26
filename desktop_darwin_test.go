@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -143,6 +144,7 @@ func TestShouldPassthroughTouchPan(t *testing.T) {
 		want    bool
 	}{
 		{"capture overlay", 1000, true, cgPoint{300, 300}, true},
+		{"dynamic island", 26, true, cgPoint{120, 24}, true},
 		{"panel brand drag handle", 25, true, cgPoint{20, 24}, true},
 		{"panel top edge drag", 25, true, cgPoint{200, 6}, true},
 		{"panel slot strip scroll", 25, true, cgPoint{100, 24}, false},
@@ -186,4 +188,95 @@ func TestMacManualAccessibilityBindings(t *testing.T) {
 	if (app.ID == "" && app.Name == "") || pid <= 0 {
 		t.Fatalf("frontmostAppWithPID() = (%+v, %d), want valid app and pid", app, pid)
 	}
+}
+
+func TestIslandEventShapePath(t *testing.T) {
+	if err := loadMac(); err != nil {
+		t.Fatalf("loadMac: %v", err)
+	}
+	if objectGetClass == nil || objectSetClass == nil {
+		t.Fatal("object_getClass/object_setClass not bound")
+	}
+	if cgPathCreateMutable == nil || cgPathMoveToPoint == nil || cgPathAddLineToPoint == nil || cgPathCloseSubpath == nil || cgPathIsEmpty == nil {
+		t.Fatal("CoreGraphics CGPath helpers not bound")
+	}
+
+	empty := buildIslandCGPath(182, nil)
+	if empty == 0 {
+		t.Fatal("buildIslandCGPath(nil) returned 0")
+	}
+	if !cgPathIsEmpty(empty) {
+		t.Error("buildIslandCGPath(nil) should be empty")
+	}
+	cfRelease(empty)
+
+	pill := []mygo.Rectangle{{X: 112, Y: 10, Width: 224, Height: 36}}
+	nonEmpty := buildIslandCGPath(182, pill)
+	if nonEmpty == 0 {
+		t.Fatal("buildIslandCGPath(pill) returned 0")
+	}
+	if cgPathIsEmpty(nonEmpty) {
+		t.Error("buildIslandCGPath(pill) should not be empty")
+	}
+	cfRelease(nonEmpty)
+
+	withPool(func() {
+		if !objc.Send[bool](class("NSPanel"), sel("instancesRespondToSelector:"), sel("_createEventShapePath")) {
+			t.Fatal("NSPanel does not respond to _createEventShapePath")
+		}
+		if !objc.Send[bool](class("NSPanel"), sel("instancesRespondToSelector:"), sel("_createTouchEventShapePath")) {
+			t.Fatal("NSPanel does not respond to _createTouchEventShapePath")
+		}
+		fakeCls := objc.GetClass("MyaoiTestShapedPanel")
+		if fakeCls == 0 {
+			var err error
+			fakeCls, err = objc.RegisterClass(
+				"MyaoiTestShapedPanel",
+				objc.GetClass("NSObject"),
+				nil,
+				nil,
+				[]objc.MethodDef{
+					{Cmd: sel("_createEventShapePath"), Fn: func(_ objc.ID, _ objc.SEL) uintptr { return 0 }},
+				},
+			)
+			if err != nil {
+				t.Fatalf("RegisterClass(MyaoiTestShapedPanel): %v", err)
+			}
+		}
+		fakeWin := objc.ID(fakeCls).Send(sel("alloc")).Send(sel("init"))
+		if fakeWin == 0 {
+			t.Fatal("failed to allocate MyaoiTestShapedPanel")
+		}
+		defer func() {
+			islandShapeMu.Lock()
+			delete(islandEventShapes, fakeWin)
+			islandShapeMu.Unlock()
+			fakeWin.Send(sel("release"))
+		}()
+		if !ensureIslandShapedPanel(fakeWin) {
+			t.Fatal("ensureIslandShapedPanel returned false")
+		}
+		islandShapeMu.Lock()
+		islandEventShapes[fakeWin] = islandShapeEntry{rects: pill, winH: 182}
+		islandShapeMu.Unlock()
+
+		for _, name := range []string{"_createEventShapePath", "_createTouchEventShapePath"} {
+			p := uintptr(fakeWin.Send(sel(name)))
+			if p == 0 {
+				t.Fatalf("%s returned 0 with active pill rect", name)
+			}
+			if cgPathIsEmpty(p) {
+				t.Errorf("%s returned empty CGPath for active pill rect", name)
+			}
+			cfRelease(p)
+		}
+
+		islandShapeMu.Lock()
+		delete(islandEventShapes, fakeWin)
+		islandShapeMu.Unlock()
+		if p := uintptr(fakeWin.Send(sel("_createEventShapePath"))); p != 0 {
+			cfRelease(p)
+			t.Errorf("_createEventShapePath returned %#x after clearing shape, want 0", p)
+		}
+	})
 }

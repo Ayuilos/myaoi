@@ -1226,3 +1226,106 @@ func TestStartCaptureWithIslandIntegration(t *testing.T) {
 		}
 	})
 }
+
+func TestDynamicIslandDirectTouchTapAndHoverGuard(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	di.panelVisible = false
+	di.geom = notchGeometry{HasNotch: false, MenuBarHeight: 30}
+	now := time.Unix(1_700_000_000, 0)
+	di.nowFn = func() time.Time { return now }
+
+	// 1. Recent direct touch must not trigger synthetic hover expand or countdown pause.
+	directTouch := true
+	di.directTouchFn = func() bool { return directTouch }
+	di.onRunStart(islandRunInfo{Gen: 1, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译 · 简体中文"})
+	di.setHovered(true)
+	if di.hovered || di.layout.Expanded {
+		t.Fatalf("direct touch must not hover-expand compact island: hovered=%v expanded=%v", di.hovered, di.layout.Expanded)
+	}
+
+	// Mouse hover (directTouch=false) expands, and external touch collapses it back.
+	directTouch = false
+	di.setHovered(true)
+	if !di.hovered || !di.layout.Expanded {
+		t.Fatalf("mouse hover should expand compact island: hovered=%v expanded=%v", di.hovered, di.layout.Expanded)
+	}
+	di.onExternalTouch()
+	if di.hovered || di.layout.Expanded {
+		t.Fatalf("onExternalTouch should collapse hovered island: hovered=%v expanded=%v", di.hovered, di.layout.Expanded)
+	}
+
+	// 2. Tapping compact running pill calls openPanel.
+	directTouch = true
+	showCalls := 0
+	h.a.show = func() { showCalls++ }
+	ttCompact := ui.NewTester(di.view, float32(di.layout.WinBounds.Width), float32(di.layout.WinBounds.Height))
+	t.Cleanup(func() { ttCompact.SetLocale("") })
+	ttCompact.SetLocale("")
+	ttCompact.SetLocale("zh-Hans")
+	ttCompact.Frame()
+	if err := ttCompact.Click("正在翻译…"); err != nil {
+		t.Fatalf("failed to click compact running pill: %v; texts=%q", err, ttCompact.Texts())
+	}
+	if showCalls != 1 {
+		t.Fatalf("showCalls = %d after tapping compact pill, want 1", showCalls)
+	}
+	if u := ttCompact.Untracked(); len(u) > 0 {
+		t.Errorf("compact untracked: %v", u)
+	}
+	if se := ttCompact.StaticEffects(); len(se) > 0 {
+		t.Errorf("compact static effects: %v", se)
+	}
+
+	// 3. Expanded Done card: direct touch does not pause countdown; Copy & Close
+	// buttons handle clicks exclusively, while tapping preview text opens panel.
+	di.onRunStart(islandRunInfo{Gen: 2, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译 · 简体中文"})
+	di.onRunDone(2, "你好世界", time.Second)
+	di.setHovered(true)
+	if di.pausedSig.Peek() {
+		t.Fatal("direct touch must not freeze Done card countdown via hover")
+	}
+
+	ttDone := ui.NewTester(di.view, float32(di.layout.WinBounds.Width), float32(di.layout.WinBounds.Height))
+	t.Cleanup(func() { ttDone.SetLocale("") })
+	ttDone.SetLocale("")
+	ttDone.SetLocale("zh-Hans")
+	ttDone.Frame()
+
+	showCalls = 0
+	if err := ttDone.Click("一键复制"); err != nil {
+		t.Fatalf("failed to click copy button: %v; texts=%q", err, ttDone.Texts())
+	}
+	if got := h.clip.ReadText(); got != "你好世界" {
+		t.Fatalf("clipboard = %q, want %q", got, "你好世界")
+	}
+	if showCalls != 0 {
+		t.Fatalf("clicking copy button must not open panel; showCalls=%d", showCalls)
+	}
+
+	if err := ttDone.Click("你好世界"); err != nil {
+		t.Fatalf("failed to click Done preview text: %v; texts=%q", err, ttDone.Texts())
+	}
+	if showCalls != 1 {
+		t.Fatalf("tapping Done preview text should open panel; showCalls=%d", showCalls)
+	}
+
+	// Re-show Done card and verify × dismisses without opening panel.
+	di.onRunStart(islandRunInfo{Gen: 3, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译 · 简体中文"})
+	di.onRunDone(3, "第二段译文", time.Second)
+	ttDone.Frame()
+	showCalls = 0
+	if err := ttDone.Click("×"); err != nil {
+		t.Fatalf("failed to click close button: %v; texts=%q", err, ttDone.Texts())
+	}
+	if showCalls != 0 || di.phase != islandHidden {
+		t.Fatalf("close button should dismiss without opening panel: showCalls=%d phase=%v", showCalls, di.phase)
+	}
+	if u := ttDone.Untracked(); len(u) > 0 {
+		t.Errorf("done untracked: %v", u)
+	}
+	if se := ttDone.StaticEffects(); len(se) > 0 {
+		t.Errorf("done static effects: %v", se)
+	}
+}
