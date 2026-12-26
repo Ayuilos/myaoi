@@ -135,6 +135,8 @@ type fakeDesktop struct {
 	ocrErr    error
 	untrusted bool
 	watched   func(string)
+	anchor    mygo.Point
+	hasAnchor bool
 	apps      []desktopApp
 	bundles   map[string]desktopApp
 }
@@ -194,6 +196,12 @@ func (d *fakeDesktop) selectedTextDetail() (string, bool, error) {
 func (d *fakeDesktop) selectedText() (string, error) {
 	text, _, err := d.selectedTextDetail()
 	return text, err
+}
+
+func (d *fakeDesktop) selectionAnchorPoint() (mygo.Point, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.anchor, d.hasAnchor
 }
 func (d *fakeDesktop) pressCopy() error {
 	d.mu.Lock()

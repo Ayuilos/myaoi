@@ -13,7 +13,9 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"structs"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -46,34 +48,64 @@ var (
 	macOnce sync.Once
 	macErr  error
 
-	axCreateSystemWide    func() uintptr
-	axCopyAttributeValue  func(element, attribute uintptr, value *uintptr) int32
-	axSetMessagingTimeout func(element uintptr, seconds float32) int32
-	axIsProcessTrusted    func() bool
-	cfRelease             func(uintptr)
-	cfGetTypeID           func(uintptr) uint
-	cfStringGetTypeID     func() uint
-	axUIElementGetTypeID  func() uint
-	cgEventSourceCreate   func(state int32) uintptr
-	cgEventCreateKeyboard func(source uintptr, key uint16, down bool) uintptr
-	cgEventSetFlags              func(event uintptr, flags uint64)
-	cgEventPost                  func(tap uint32, event uintptr)
-	cgPreflightScreenCapture     func() bool
-	cgWindowListCopyWindowInfo   func(option uint32, relativeTo uint32) uintptr
-	cgRectMakeWithDict           func(dict uintptr, rect *cgRect) bool
-	msgRect                      func(obj objc.ID, sel objc.SEL) cgRect
-	msgEdgeInsets                func(obj objc.ID, sel objc.SEL) nsEdgeInsets
-	poolPush, poolPop            uintptr
-	visionLoaded          bool
-	kAXFocusedUIElement   uintptr
-	kAXSelectedText       uintptr
-	kAXRole               uintptr
-	kAXDOMClassList       uintptr
-	kCGWindowOwnerPID     uintptr
-	kCGWindowOwnerName    uintptr
-	kCGWindowLayer        uintptr
-	kCGWindowAlpha        uintptr
-	kCGWindowBounds       uintptr
+	axCreateSystemWide                func() uintptr
+	axCreateApplication               func(pid int32) uintptr
+	axGetPid                          func(element uintptr, pid *int32) int32
+	axCopyAttributeValue              func(element, attribute uintptr, value *uintptr) int32
+	axCopyParameterizedAttributeValue func(element, attribute, parameter uintptr, value *uintptr) int32
+	axSetAttributeValue               func(element, attribute, value uintptr) int32
+	axValueGetValue                   func(value uintptr, theType int32, valuePtr unsafe.Pointer) bool
+	axSetMessagingTimeout             func(element uintptr, seconds float32) int32
+	axIsProcessTrusted                func() bool
+	cfRetain                          func(uintptr) uintptr
+	cfRelease                         func(uintptr)
+	cfEqual                           func(a, b uintptr) bool
+	cfGetTypeID                       func(uintptr) uint
+	cfStringGetTypeID                 func() uint
+	cfArrayGetTypeID                  func() uint
+	cfArrayGetCount                   func(arr uintptr) int
+	cfArrayGetValueAtIndex            func(arr uintptr, idx int) uintptr
+	cfBooleanTrue                     uintptr
+	axUIElementGetTypeID              func() uint
+	cgEventSourceCreate               func(state int32) uintptr
+	cgEventCreateKeyboard             func(source uintptr, key uint16, down bool) uintptr
+	cgEventSetFlags                   func(event uintptr, flags uint64)
+	cgEventPost                       func(tap uint32, event uintptr)
+	cgPreflightScreenCapture          func() bool
+	cgWindowListCopyWindowInfo        func(option uint32, relativeTo uint32) uintptr
+	cgRectMakeWithDict                func(dict uintptr, rect *cgRect) bool
+	classGetInstanceMethod            func(cls objc.Class, sel objc.SEL) uintptr
+	methodGetImplementation           func(method uintptr) uintptr
+	pthreadMainNP                     func() int32
+	msgRect                           func(obj objc.ID, sel objc.SEL) cgRect
+	msgEdgeInsets                     func(obj objc.ID, sel objc.SEL) nsEdgeInsets
+	msgPoint                          func(obj objc.ID, sel objc.SEL) cgPoint
+	msgPointArg                       func(obj objc.ID, sel objc.SEL, arg objc.ID) cgPoint
+	msgConvertPoint                   func(obj objc.ID, sel objc.SEL, pt cgPoint, view objc.ID) cgPoint
+	poolPush, poolPop                 uintptr
+	visionLoaded                      bool
+	kAXFocusedUIElement               uintptr
+	kAXFocusedWindow                  uintptr
+	kAXMainWindow                     uintptr
+	kAXWindows                        uintptr
+	kAXManualAccessibility            uintptr
+	kAXParent                         uintptr
+	kAXChildren                       uintptr
+	kAXSelectedText                   uintptr
+	kAXSelectedTextRange              uintptr
+	kAXBoundsForRange                 uintptr
+	kAXSelectedTextMarkerRange        uintptr
+	kAXStringForTextMarkerRange       uintptr
+	kAXBoundsForTextMarkerRange       uintptr
+	kAXPosition                       uintptr
+	kAXSize                           uintptr
+	kAXRole                           uintptr
+	kAXDOMClassList                   uintptr
+	kCGWindowOwnerPID                 uintptr
+	kCGWindowOwnerName                uintptr
+	kCGWindowLayer                    uintptr
+	kCGWindowAlpha                    uintptr
+	kCGWindowBounds                   uintptr
 )
 
 func loadMac() error {
@@ -111,6 +143,39 @@ func loadMac() error {
 			}
 			purego.RegisterFunc(f.fn, p)
 		}
+		if p, err := purego.Dlsym(libs[applicationServicesPath], "AXUIElementCreateApplication"); err == nil {
+			purego.RegisterFunc(&axCreateApplication, p)
+		}
+		if p, err := purego.Dlsym(libs[applicationServicesPath], "AXUIElementGetPid"); err == nil {
+			purego.RegisterFunc(&axGetPid, p)
+		}
+		if p, err := purego.Dlsym(libs[applicationServicesPath], "AXUIElementCopyParameterizedAttributeValue"); err == nil {
+			purego.RegisterFunc(&axCopyParameterizedAttributeValue, p)
+		}
+		if p, err := purego.Dlsym(libs[applicationServicesPath], "AXUIElementSetAttributeValue"); err == nil {
+			purego.RegisterFunc(&axSetAttributeValue, p)
+		}
+		if p, err := purego.Dlsym(libs[applicationServicesPath], "AXValueGetValue"); err == nil {
+			purego.RegisterFunc(&axValueGetValue, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "CFRetain"); err == nil {
+			purego.RegisterFunc(&cfRetain, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "CFEqual"); err == nil {
+			purego.RegisterFunc(&cfEqual, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "CFArrayGetTypeID"); err == nil {
+			purego.RegisterFunc(&cfArrayGetTypeID, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "CFArrayGetCount"); err == nil {
+			purego.RegisterFunc(&cfArrayGetCount, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "CFArrayGetValueAtIndex"); err == nil {
+			purego.RegisterFunc(&cfArrayGetValueAtIndex, p)
+		}
+		if p, err := purego.Dlsym(libs[coreFoundationPath], "kCFBooleanTrue"); err == nil && p != 0 {
+			cfBooleanTrue = **(**uintptr)(unsafe.Pointer(&p))
+		}
 		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGPreflightScreenCaptureAccess"); err == nil {
 			purego.RegisterFunc(&cgPreflightScreenCapture, p)
 		}
@@ -120,8 +185,23 @@ func loadMac() error {
 		if p, err := purego.Dlsym(libs[coreGraphicsPath], "CGRectMakeWithDictionaryRepresentation"); err == nil {
 			purego.RegisterFunc(&cgRectMakeWithDict, p)
 		}
+		if p, err := purego.Dlsym(libs[libObjCPath], "class_getInstanceMethod"); err == nil {
+			purego.RegisterFunc(&classGetInstanceMethod, p)
+		}
+		if p, err := purego.Dlsym(libs[libObjCPath], "method_getImplementation"); err == nil {
+			purego.RegisterFunc(&methodGetImplementation, p)
+		}
+		if p, err := purego.Dlsym(purego.RTLD_DEFAULT, "pthread_main_np"); err == nil {
+			purego.RegisterFunc(&pthreadMainNP, p)
+		}
 		poolPush, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPush")
 		poolPop, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPop")
+		if p, err := purego.Dlsym(libs[libObjCPath], "objc_msgSend"); err == nil {
+			// cgPoint is 16 bytes, returned in registers via objc_msgSend on both arm64 and amd64.
+			purego.RegisterFunc(&msgPoint, p)
+			purego.RegisterFunc(&msgPointArg, p)
+			purego.RegisterFunc(&msgConvertPoint, p)
+		}
 		msgSendName := "objc_msgSend"
 		if runtime.GOARCH == "amd64" {
 			msgSendName = "objc_msgSend_stret"
@@ -133,7 +213,20 @@ func loadMac() error {
 		withPool(func() {
 			// Retained for the life of the app.
 			kAXFocusedUIElement = uintptr(nsString("AXFocusedUIElement").Send(sel("retain")))
+			kAXFocusedWindow = uintptr(nsString("AXFocusedWindow").Send(sel("retain")))
+			kAXMainWindow = uintptr(nsString("AXMainWindow").Send(sel("retain")))
+			kAXWindows = uintptr(nsString("AXWindows").Send(sel("retain")))
+			kAXManualAccessibility = uintptr(nsString("AXManualAccessibility").Send(sel("retain")))
+			kAXParent = uintptr(nsString("AXParent").Send(sel("retain")))
+			kAXChildren = uintptr(nsString("AXChildren").Send(sel("retain")))
 			kAXSelectedText = uintptr(nsString("AXSelectedText").Send(sel("retain")))
+			kAXSelectedTextRange = uintptr(nsString("AXSelectedTextRange").Send(sel("retain")))
+			kAXBoundsForRange = uintptr(nsString("AXBoundsForRange").Send(sel("retain")))
+			kAXSelectedTextMarkerRange = uintptr(nsString("AXSelectedTextMarkerRange").Send(sel("retain")))
+			kAXStringForTextMarkerRange = uintptr(nsString("AXStringForTextMarkerRange").Send(sel("retain")))
+			kAXBoundsForTextMarkerRange = uintptr(nsString("AXBoundsForTextMarkerRange").Send(sel("retain")))
+			kAXPosition = uintptr(nsString("AXPosition").Send(sel("retain")))
+			kAXSize = uintptr(nsString("AXSize").Send(sel("retain")))
 			kAXRole = uintptr(nsString("AXRole").Send(sel("retain")))
 			kAXDOMClassList = uintptr(nsString("AXDOMClassList").Send(sel("retain")))
 			kCGWindowOwnerPID = uintptr(nsString("kCGWindowOwnerPID").Send(sel("retain")))
@@ -189,7 +282,11 @@ type macDesktop struct{}
 
 func newDesktop() desktop { return macDesktop{} }
 
-func (macDesktop) warmUp() { _ = loadMac() }
+func (macDesktop) warmUp() {
+	if loadMac() == nil {
+		mygo.RunOnMain(installMacDirectTouchBridge)
+	}
+}
 
 func (macDesktop) clipboardChangeCount() (int64, bool) {
 	if loadMac() != nil {
@@ -252,6 +349,250 @@ func axShouldPreferClipboard(focused uintptr, role string) bool {
 	}
 }
 
+var (
+	axEnabledMu   sync.Mutex
+	axEnabledPIDs = map[int32]bool{}
+)
+
+// ensureAppAccessibility sets AXManualAccessibility = true once per running app
+// PID so Chromium/Electron browsers (Chrome, Edge, Brave, Arc, VS Code, etc.)
+// expose their AXWebArea tree and text selections without turning on VoiceOver.
+func ensureAppAccessibility(pid int32) {
+	if pid <= 0 || pid == int32(os.Getpid()) || axCreateApplication == nil || axSetAttributeValue == nil || cfBooleanTrue == 0 || kAXManualAccessibility == 0 {
+		return
+	}
+	axEnabledMu.Lock()
+	done := axEnabledPIDs[pid]
+	axEnabledMu.Unlock()
+	if done {
+		return
+	}
+	appElem := axCreateApplication(pid)
+	if appElem == 0 {
+		return
+	}
+	defer cfRelease(appElem)
+	axSetMessagingTimeout(appElem, 0.25)
+	rc := axSetAttributeValue(appElem, kAXManualAccessibility, cfBooleanTrue)
+	// Cache on success (0) or permanent unsupported (-25205) / failure (-25200);
+	// leave transient timeouts (-25204) uncached so a launching app retries.
+	if rc == 0 || rc == -25205 || rc == -25200 {
+		axEnabledMu.Lock()
+		if len(axEnabledPIDs) > 256 {
+			clear(axEnabledPIDs)
+		}
+		axEnabledPIDs[pid] = true
+		axEnabledMu.Unlock()
+	}
+}
+
+func releaseAXElements(elems []uintptr) {
+	for _, e := range elems {
+		if e != 0 {
+			cfRelease(e)
+		}
+	}
+}
+
+func axIsContainerRole(role string) bool {
+	switch role {
+	case "AXWindow", "AXGroup", "AXSplitGroup", "AXScrollArea", "AXTabGroup", "AXLayoutArea", "AXUnknown", "":
+		return true
+	}
+	return false
+}
+
+// axSelectionCandidates returns retained AXUIElements most likely to hold the
+// active selection (system/app focused element, ancestor AXWebArea, or focused
+// window's AXWebArea for Chromium/WebKit static text selections).
+func axSelectionCandidates(frontPID int32) []uintptr {
+	myPID := int32(os.Getpid())
+	if frontPID > 0 && frontPID != myPID {
+		ensureAppAccessibility(frontPID)
+	}
+	var out []uintptr
+	hasWebArea := false
+	addUnique := func(elem uintptr) bool {
+		if elem == 0 {
+			return false
+		}
+		if cfGetTypeID(elem) != axUIElementGetTypeID() {
+			cfRelease(elem)
+			return false
+		}
+		if axGetPid != nil {
+			var epid int32
+			if axGetPid(elem, &epid) == 0 && epid == myPID {
+				cfRelease(elem)
+				return false
+			}
+		}
+		for _, prev := range out {
+			if prev == elem || (cfEqual != nil && cfEqual(prev, elem)) {
+				cfRelease(elem)
+				return false
+			}
+		}
+		axSetMessagingTimeout(elem, 0.25)
+		if axStringAttr(elem, kAXRole) == "AXWebArea" {
+			hasWebArea = true
+		}
+		out = append(out, elem)
+		return true
+	}
+
+	system := axCreateSystemWide()
+	if system != 0 {
+		axSetMessagingTimeout(system, 0.25)
+		var focused uintptr
+		if axCopyAttributeValue(system, kAXFocusedUIElement, &focused) == 0 && focused != 0 {
+			addUnique(focused)
+		}
+		cfRelease(system)
+	}
+
+	var appElem uintptr
+	if frontPID > 0 && frontPID != myPID && axCreateApplication != nil {
+		appElem = axCreateApplication(frontPID)
+		if appElem != 0 {
+			defer cfRelease(appElem)
+			axSetMessagingTimeout(appElem, 0.25)
+			var focused uintptr
+			if axCopyAttributeValue(appElem, kAXFocusedUIElement, &focused) == 0 && focused != 0 {
+				addUnique(focused)
+			}
+		}
+	}
+
+	// Walk up AXParent from focused elements to locate an enclosing AXWebArea.
+	if !hasWebArea && kAXParent != 0 && cfRetain != nil {
+		seeds := append([]uintptr(nil), out...)
+		for _, seed := range seeds {
+			cur := cfRetain(seed)
+			for range 24 {
+				var parent uintptr
+				if axCopyAttributeValue(cur, kAXParent, &parent) != 0 || parent == 0 {
+					break
+				}
+				cfRelease(cur)
+				cur = parent
+				if cfGetTypeID(cur) != axUIElementGetTypeID() {
+					break
+				}
+				axSetMessagingTimeout(cur, 0.25)
+				if axStringAttr(cur, kAXRole) == "AXWebArea" {
+					addUnique(cfRetain(cur))
+					break
+				}
+			}
+			cfRelease(cur)
+			if hasWebArea {
+				break
+			}
+		}
+	}
+
+	// If no AXWebArea was focused or an ancestor (e.g. Chrome static page
+	// selection where AXWindow holds focus), locate the active AXWebArea inside
+	// the focused/main/first window with a tight bounded BFS over container roles.
+	if !hasWebArea && appElem != 0 && kAXFocusedWindow != 0 && kAXChildren != 0 &&
+		cfRetain != nil && cfArrayGetTypeID != nil && cfArrayGetCount != nil && cfArrayGetValueAtIndex != nil {
+		var winElem uintptr
+		if axCopyAttributeValue(appElem, kAXFocusedWindow, &winElem) != 0 {
+			winElem = 0
+		}
+		if winElem == 0 && kAXMainWindow != 0 {
+			if axCopyAttributeValue(appElem, kAXMainWindow, &winElem) != 0 {
+				winElem = 0
+			}
+		}
+		if winElem == 0 && kAXWindows != 0 {
+			var wins uintptr
+			if axCopyAttributeValue(appElem, kAXWindows, &wins) == 0 && wins != 0 {
+				if cfGetTypeID(wins) == cfArrayGetTypeID() && cfArrayGetCount(wins) > 0 {
+					if first := cfArrayGetValueAtIndex(wins, 0); first != 0 && cfGetTypeID(first) == axUIElementGetTypeID() {
+						winElem = cfRetain(first)
+					}
+				}
+				cfRelease(wins)
+			}
+		}
+		if winElem != 0 {
+			if cfGetTypeID(winElem) == axUIElementGetTypeID() {
+				type node struct {
+					elem  uintptr
+					depth int
+				}
+				queue := []node{{elem: winElem, depth: 0}}
+				visited := 0
+				for len(queue) > 0 && visited < 64 && !hasWebArea {
+					cur := queue[0]
+					queue = queue[1:]
+					visited++
+					axSetMessagingTimeout(cur.elem, 0.2)
+					role := axStringAttr(cur.elem, kAXRole)
+					if role == "AXWebArea" {
+						addUnique(cur.elem)
+						continue
+					}
+					if cur.depth < 6 && axIsContainerRole(role) {
+						var arr uintptr
+						if axCopyAttributeValue(cur.elem, kAXChildren, &arr) == 0 && arr != 0 {
+							if cfGetTypeID(arr) == cfArrayGetTypeID() {
+								n := cfArrayGetCount(arr)
+								if n > 32 {
+									n = 32
+								}
+								for i := range n {
+									child := cfArrayGetValueAtIndex(arr, i)
+									if child != 0 && cfGetTypeID(child) == axUIElementGetTypeID() {
+										queue = append(queue, node{elem: cfRetain(child), depth: cur.depth + 1})
+									}
+								}
+							}
+							cfRelease(arr)
+						}
+					}
+					cfRelease(cur.elem)
+				}
+				for _, rem := range queue {
+					cfRelease(rem.elem)
+				}
+			} else {
+				cfRelease(winElem)
+			}
+		}
+	}
+
+	return out
+}
+
+func axReadSelectedString(elem uintptr) (text string, readable bool) {
+	var value uintptr
+	if axCopyAttributeValue(elem, kAXSelectedText, &value) == 0 && value != 0 {
+		defer cfRelease(value)
+		if cfGetTypeID(value) == cfStringGetTypeID() {
+			withPool(func() { text = normalizeLineBreaks(goString(objc.ID(value))) })
+			return text, true
+		}
+	}
+	if axCopyParameterizedAttributeValue != nil && kAXSelectedTextMarkerRange != 0 && kAXStringForTextMarkerRange != 0 {
+		var markerRange uintptr
+		if axCopyAttributeValue(elem, kAXSelectedTextMarkerRange, &markerRange) == 0 && markerRange != 0 {
+			defer cfRelease(markerRange)
+			var strVal uintptr
+			if axCopyParameterizedAttributeValue(elem, kAXStringForTextMarkerRange, markerRange, &strVal) == 0 && strVal != 0 {
+				defer cfRelease(strVal)
+				if cfGetTypeID(strVal) == cfStringGetTypeID() {
+					withPool(func() { text = normalizeLineBreaks(goString(objc.ID(strVal))) })
+					return text, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
 func (d macDesktop) selectedTextDetail() (text string, preferClipboard bool, err error) {
 	if err := loadMac(); err != nil {
 		return "", false, err
@@ -259,38 +600,113 @@ func (d macDesktop) selectedTextDetail() (text string, preferClipboard bool, err
 	if !axIsProcessTrusted() {
 		return "", false, errSelectionUnavailable
 	}
-	system := axCreateSystemWide()
-	defer cfRelease(system)
-	// An app that hangs does not hang the shortcut.
-	axSetMessagingTimeout(system, 0.25)
-	var focused uintptr
-	if axCopyAttributeValue(system, kAXFocusedUIElement, &focused) != 0 || focused == 0 {
+	_, frontPID := d.frontmostAppWithPID()
+	candidates := axSelectionCandidates(frontPID)
+	defer releaseAXElements(candidates)
+	if len(candidates) == 0 {
 		return "", false, errSelectionUnavailable
 	}
-	defer cfRelease(focused)
-	if cfGetTypeID(focused) != axUIElementGetTypeID() {
-		return "", false, errSelectionUnavailable
+	sawReadable := false
+	for _, elem := range candidates {
+		s, ok := axReadSelectedString(elem)
+		if !ok {
+			continue
+		}
+		sawReadable = true
+		if strings.TrimSpace(s) != "" {
+			role := axStringAttr(elem, kAXRole)
+			return s, axShouldPreferClipboard(elem, role), nil
+		}
 	}
-	axSetMessagingTimeout(focused, 0.25)
-	var value uintptr
-	if axCopyAttributeValue(focused, kAXSelectedText, &value) != 0 || value == 0 {
-		return "", false, errSelectionUnavailable
-	}
-	defer cfRelease(value)
-	if cfGetTypeID(value) != cfStringGetTypeID() {
-		return "", false, errSelectionUnavailable
-	}
-	withPool(func() { text = normalizeLineBreaks(goString(objc.ID(value))) })
-	if strings.TrimSpace(text) == "" {
+	if sawReadable {
 		return "", false, nil
 	}
-	role := axStringAttr(focused, kAXRole)
-	return text, axShouldPreferClipboard(focused, role), nil
+	return "", false, errSelectionUnavailable
 }
 
 func (d macDesktop) selectedText() (text string, err error) {
 	text, _, err = d.selectedTextDetail()
 	return text, err
+}
+
+func axSelectionBounds(focused uintptr, allowBoxFallback bool) (cgRect, bool) {
+	if axValueGetValue == nil {
+		return cgRect{}, false
+	}
+	const (
+		kAXValueCGPointType = 1
+		kAXValueCGSizeType  = 2
+		kAXValueCGRectType  = 3
+	)
+	queryParameterizedRect := func(rangeAttr, boundsAttr uintptr) (cgRect, bool) {
+		if axCopyParameterizedAttributeValue == nil || rangeAttr == 0 || boundsAttr == 0 {
+			return cgRect{}, false
+		}
+		var rangeVal uintptr
+		if axCopyAttributeValue(focused, rangeAttr, &rangeVal) != 0 || rangeVal == 0 {
+			return cgRect{}, false
+		}
+		defer cfRelease(rangeVal)
+		var boundsVal uintptr
+		if axCopyParameterizedAttributeValue(focused, boundsAttr, rangeVal, &boundsVal) != 0 || boundsVal == 0 {
+			return cgRect{}, false
+		}
+		defer cfRelease(boundsVal)
+		var rect cgRect
+		if !axValueGetValue(boundsVal, kAXValueCGRectType, unsafe.Pointer(&rect)) {
+			return cgRect{}, false
+		}
+		if rect.Size.Width > 0 || rect.Size.Height > 0 {
+			return rect, true
+		}
+		return cgRect{}, false
+	}
+	if rect, ok := queryParameterizedRect(kAXSelectedTextRange, kAXBoundsForRange); ok {
+		return rect, true
+	}
+	if rect, ok := queryParameterizedRect(kAXSelectedTextMarkerRange, kAXBoundsForTextMarkerRange); ok {
+		return rect, true
+	}
+	if allowBoxFallback && kAXPosition != 0 && kAXSize != 0 {
+		role := axStringAttr(focused, kAXRole)
+		if role != "AXWebArea" && role != "AXWindow" && role != "AXGroup" {
+			var posVal, sizeVal uintptr
+			if axCopyAttributeValue(focused, kAXPosition, &posVal) == 0 && posVal != 0 {
+				defer cfRelease(posVal)
+				if axCopyAttributeValue(focused, kAXSize, &sizeVal) == 0 && sizeVal != 0 {
+					defer cfRelease(sizeVal)
+					var pos cgPoint
+					var sz cgSize
+					if axValueGetValue(posVal, kAXValueCGPointType, unsafe.Pointer(&pos)) &&
+						axValueGetValue(sizeVal, kAXValueCGSizeType, unsafe.Pointer(&sz)) &&
+						sz.Width > 0 && sz.Height > 0 && sz.Height <= 120 {
+						return cgRect{Origin: pos, Size: sz}, true
+					}
+				}
+			}
+		}
+	}
+	return cgRect{}, false
+}
+
+func (d macDesktop) selectionAnchorPoint() (mygo.Point, bool) {
+	if loadMac() != nil || !axIsProcessTrusted() || axValueGetValue == nil {
+		return mygo.Point{}, false
+	}
+	_, frontPID := d.frontmostAppWithPID()
+	candidates := axSelectionCandidates(frontPID)
+	defer releaseAXElements(candidates)
+	for i, elem := range candidates {
+		rect, ok := axSelectionBounds(elem, i == 0)
+		if !ok {
+			continue
+		}
+		return mygo.Point{
+			X: int(math.Round(rect.Origin.X + min(rect.Size.Width, 240))),
+			Y: int(math.Round(rect.Origin.Y + min(rect.Size.Height, 80))),
+		}, true
+	}
+	return mygo.Point{}, false
 }
 
 func (macDesktop) press(code uint16) error {
@@ -319,19 +735,97 @@ func (macDesktop) press(code uint16) error {
 	return nil
 }
 
-func (d macDesktop) pressCopy() error  { return d.press(8) }
+func runMainSync(fn func()) {
+	if pthreadMainNP != nil && pthreadMainNP() != 0 {
+		fn()
+		return
+	}
+	done := make(chan struct{})
+	mygo.RunOnMain(func() {
+		defer close(done)
+		fn()
+	})
+	<-done
+}
+
+func (d macDesktop) pressCopy() error {
+	if err := loadMac(); err != nil {
+		return err
+	}
+	if ownApp(d.frontmostApp()) {
+		return errSelectionUnavailable
+	}
+	var hadOwnFocus bool
+	runMainSync(func() {
+		withPool(func() {
+			nsApp := class("NSApplication").Send(sel("sharedApplication"))
+			if nsApp == 0 {
+				return
+			}
+			keyWin := nsApp.Send(sel("keyWindow"))
+			active := objc.Send[bool](nsApp, sel("isActive"))
+			if keyWin == 0 && !active {
+				return
+			}
+			hadOwnFocus = true
+			if keyWin != 0 {
+				keyWin.Send(sel("resignKeyWindow"))
+			}
+			if active {
+				nsApp.Send(sel("deactivate"))
+			}
+			if ws := class("NSWorkspace").Send(sel("sharedWorkspace")); ws != 0 {
+				if front := ws.Send(sel("frontmostApplication")); front != 0 {
+					info := appInfo{
+						ID:   goString(front.Send(sel("bundleIdentifier"))),
+						Name: goString(front.Send(sel("localizedName"))),
+					}
+					if !ownApp(info) {
+						const nsApplicationActivateIgnoringOtherApps = uint(1 << 1)
+						front.Send(sel("activateWithOptions:"), nsApplicationActivateIgnoringOtherApps)
+					}
+				}
+			}
+		})
+	})
+	if hadOwnFocus {
+		time.Sleep(45 * time.Millisecond)
+		if ownApp(d.frontmostApp()) {
+			return errSelectionUnavailable
+		}
+		var stillKey bool
+		runMainSync(func() {
+			withPool(func() {
+				if nsApp := class("NSApplication").Send(sel("sharedApplication")); nsApp != 0 {
+					stillKey = nsApp.Send(sel("keyWindow")) != 0
+				}
+			})
+		})
+		if stillKey {
+			return errSelectionUnavailable
+		}
+	}
+	return d.press(8)
+}
+
 func (d macDesktop) pressPaste() error { return d.press(9) }
 
-func (macDesktop) frontmostApp() (a appInfo) {
+func (macDesktop) frontmostAppWithPID() (a appInfo, pid int32) {
 	if loadMac() != nil {
-		return a
+		return a, 0
 	}
 	withPool(func() {
 		app := class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("frontmostApplication"))
 		if app != 0 {
 			a = appInfo{ID: goString(app.Send(sel("bundleIdentifier"))), Name: goString(app.Send(sel("localizedName")))}
+			pid = objc.Send[int32](app, sel("processIdentifier"))
 		}
 	})
+	return a, pid
+}
+
+func (d macDesktop) frontmostApp() appInfo {
+	a, _ := d.frontmostAppWithPID()
 	return a
 }
 
@@ -669,6 +1163,62 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 
 func activatePanelWindow(*mygo.Window) {}
 
+// yieldPanelKeyFocus resigns key-window focus from the floating panel,
+// deactivates Myaoi when no other Myaoi window owns key focus, and returns
+// activation to the frontmost external app (needed on macOS 26 direct-touch
+// devices where touching an external app may not trigger panel OnBlur).
+func yieldPanelKeyFocus(win *mygo.Window) {
+	if win == nil || win.IsDestroyed() || loadMac() != nil {
+		return
+	}
+	doYield := func() {
+		withPool(func() {
+			nsApp := class("NSApplication").Send(sel("sharedApplication"))
+			if nsApp == 0 {
+				return
+			}
+			var nsWin objc.ID
+			if !win.IsDestroyed() {
+				if h := win.NativeHandle(); h != 0 {
+					nsWin = objc.ID(h)
+				}
+			}
+			keyWin := nsApp.Send(sel("keyWindow"))
+			if keyWin != 0 && keyWin != nsWin {
+				return
+			}
+			panelIsKey := nsWin != 0 && objc.Send[bool](nsWin, sel("isKeyWindow"))
+			active := objc.Send[bool](nsApp, sel("isActive"))
+			if !panelIsKey && !active {
+				return
+			}
+			if panelIsKey {
+				nsWin.Send(sel("resignKeyWindow"))
+			}
+			if active {
+				nsApp.Send(sel("deactivate"))
+			}
+			if ws := class("NSWorkspace").Send(sel("sharedWorkspace")); ws != 0 {
+				if front := ws.Send(sel("frontmostApplication")); front != 0 {
+					info := appInfo{
+						ID:   goString(front.Send(sel("bundleIdentifier"))),
+						Name: goString(front.Send(sel("localizedName"))),
+					}
+					if !ownApp(info) {
+						const nsApplicationActivateIgnoringOtherApps = uint(1 << 1)
+						front.Send(sel("activateWithOptions:"), nsApplicationActivateIgnoringOtherApps)
+					}
+				}
+			}
+		})
+	}
+	if pthreadMainNP != nil && pthreadMainNP() != 0 {
+		doYield()
+		return
+	}
+	mygo.RunOnMain(doYield)
+}
+
 func raiseDynamicIslandWindow(*mygo.Window) {}
 
 func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {
@@ -745,17 +1295,422 @@ func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, e
 	return text, err
 }
 
-func (macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error) {
+type objcPoint struct {
+	_    structs.HostLayout
+	X, Y float64
+}
+
+// objcDouble wraps a single float64 in a HostLayout struct because purego's
+// NewCallback supports HFA/SSE struct returns (returned in d0 on arm64 and
+// xmm0 on amd64, ABI-identical to C double) while rejecting bare float64.
+type objcDouble struct {
+	_ structs.HostLayout
+	V float64
+}
+
+type touchScrollEventData struct {
+	locInWin      objcPoint
+	dx, dy        float64
+	phase         int
+	momentumPhase int
+	timestamp     float64
+}
+
+type touchPanState struct {
+	passthrough    bool
+	lastTr         cgPoint
+	locInWin       cgPoint
+	momentumGen    uint64
+	momentumActive bool
+}
+
+var (
+	touchScrollClassOnce    sync.Once
+	touchScrollEventObj     objc.ID
+	curTouchScroll          touchScrollEventData
+	macTouchBridgeInstalled bool
+	touchPanStates          = map[objc.ID]*touchPanState{}
+	lastOwnTouchNano        atomic.Int64
+	callOrigTouchesBegan    func(self objc.ID, cmd objc.SEL, ev objc.ID)
+	callOrigPan             func(self objc.ID, cmd objc.SEL, pan objc.ID)
+)
+
+func registerTouchScrollEventClass() {
+	touchScrollClassOnce.Do(func() {
+		if loadMac() != nil {
+			return
+		}
+		withPool(func() {
+			cls := objc.GetClass("MyaoiTouchScrollEvent")
+			if cls == 0 {
+				var err error
+				cls, err = objc.RegisterClass(
+					"MyaoiTouchScrollEvent",
+					objc.GetClass("NSObject"),
+					nil,
+					nil,
+					[]objc.MethodDef{
+						{Cmd: sel("locationInWindow"), Fn: func(_ objc.ID, _ objc.SEL) objcPoint { return curTouchScroll.locInWin }},
+						{Cmd: sel("scrollingDeltaX"), Fn: func(_ objc.ID, _ objc.SEL) objcDouble { return objcDouble{V: curTouchScroll.dx} }},
+						{Cmd: sel("scrollingDeltaY"), Fn: func(_ objc.ID, _ objc.SEL) objcDouble { return objcDouble{V: curTouchScroll.dy} }},
+						{Cmd: sel("deltaX"), Fn: func(_ objc.ID, _ objc.SEL) objcDouble { return objcDouble{V: curTouchScroll.dx} }},
+						{Cmd: sel("deltaY"), Fn: func(_ objc.ID, _ objc.SEL) objcDouble { return objcDouble{V: curTouchScroll.dy} }},
+						{Cmd: sel("hasPreciseScrollingDeltas"), Fn: func(_ objc.ID, _ objc.SEL) bool { return true }},
+						{Cmd: sel("phase"), Fn: func(_ objc.ID, _ objc.SEL) int { return curTouchScroll.phase }},
+						{Cmd: sel("momentumPhase"), Fn: func(_ objc.ID, _ objc.SEL) int { return curTouchScroll.momentumPhase }},
+						{Cmd: sel("modifierFlags"), Fn: func(_ objc.ID, _ objc.SEL) uint { return 0 }},
+						{Cmd: sel("type"), Fn: func(_ objc.ID, _ objc.SEL) uint { return 22 }},
+						{Cmd: sel("timestamp"), Fn: func(_ objc.ID, _ objc.SEL) objcDouble { return objcDouble{V: curTouchScroll.timestamp} }},
+					},
+				)
+				if err != nil {
+					return
+				}
+			}
+			touchScrollEventObj = objc.ID(cls).Send(sel("alloc")).Send(sel("init")).Send(sel("retain"))
+		})
+	})
+}
+
+func emitTouchScroll(view objc.ID, locInWin cgPoint, dx, dy float64, phase, momentumPhase int) {
+	if view == 0 || touchScrollEventObj == 0 {
+		return
+	}
+	curTouchScroll = touchScrollEventData{
+		locInWin:      objcPoint{X: locInWin.X, Y: locInWin.Y},
+		dx:            dx,
+		dy:            dy,
+		phase:         phase,
+		momentumPhase: momentumPhase,
+		timestamp:     float64(time.Now().UnixNano()) / 1e9,
+	}
+	view.Send(sel("scrollWheel:"), touchScrollEventObj)
+}
+
+func shouldPassthroughTouchPan(windowLevel int64, isPanel bool, ptInView cgPoint) bool {
+	if windowLevel >= 1000 {
+		return true
+	}
+	if isPanel {
+		return ptInView.Y < 10 || (ptInView.Y < 48 && ptInView.X < 38)
+	}
+	return ptInView.Y < 28
+}
+
+func stopTouchPanMomentum(view objc.ID, emitEnd bool) {
+	st := touchPanStates[view]
+	if st == nil {
+		return
+	}
+	st.momentumGen++
+	if st.momentumActive {
+		st.momentumActive = false
+		if emitEnd {
+			emitTouchScroll(view, st.locInWin, 0, 0, 0, 8)
+		}
+	}
+}
+
+func startTouchPanMomentum(view objc.ID, st *touchPanState, vel cgPoint) {
+	clamp := func(v float64) float64 { return max(-80, min(80, v)) }
+	vx := clamp(vel.X * 0.016)
+	vy := clamp(vel.Y * 0.016)
+	if math.Hypot(vx, vy) < 0.5 {
+		delete(touchPanStates, view)
+		return
+	}
+	st.momentumGen++
+	gen := st.momentumGen
+	st.momentumActive = true
+	first := true
+	var step func()
+	step = func() {
+		time.AfterFunc(16*time.Millisecond, func() {
+			mygo.RunOnMain(func() {
+				cur := touchPanStates[view]
+				if cur != st || !st.momentumActive || st.momentumGen != gen {
+					return
+				}
+				win := view.Send(sel("window"))
+				if win == 0 || !objc.Send[bool](win, sel("isVisible")) {
+					st.momentumActive = false
+					delete(touchPanStates, view)
+					return
+				}
+				mPhase := 4 // NSEventPhaseChanged
+				if first {
+					mPhase = 1 // NSEventPhaseBegan
+					first = false
+				}
+				emitTouchScroll(view, st.locInWin, vx, vy, 0, mPhase)
+				vx *= 0.92
+				vy *= 0.92
+				if math.Hypot(vx, vy) < 0.5 {
+					st.momentumActive = false
+					emitTouchScroll(view, st.locInWin, 0, 0, 0, 8) // NSEventPhaseEnded
+					delete(touchPanStates, view)
+					return
+				}
+				step()
+			})
+		})
+	}
+	step()
+}
+
+// installMacDirectTouchBridge hooks MyGoSurfaceView on macOS 26+ direct-touch
+// devices so 1-finger pans translate into pixel-precise scrollWheel events
+// with inertial momentum while keeping taps, titlebar window dragging, and
+// screenshot capture dragging intact. Must run on the main thread.
+func installMacDirectTouchBridge() {
+	if macTouchBridgeInstalled || loadMac() != nil {
+		return
+	}
+	registerTouchScrollEventClass()
+	if touchScrollEventObj == 0 || classGetInstanceMethod == nil || methodGetImplementation == nil || msgPointArg == nil || msgConvertPoint == nil {
+		return
+	}
+	surfCls := objc.GetClass("MyGoSurfaceView")
+	nsViewCls := objc.GetClass("NSView")
+	if surfCls == 0 || nsViewCls == 0 {
+		return
+	}
+	macTouchBridgeInstalled = true
+
+	if m := classGetInstanceMethod(nsViewCls, sel("touchesBeganWithEvent:")); m != 0 {
+		if imp := methodGetImplementation(m); imp != 0 {
+			purego.RegisterFunc(&callOrigTouchesBegan, imp)
+			surfCls.AddMethod(
+				sel("touchesBeganWithEvent:"),
+				objc.NewIMP(func(self objc.ID, cmd objc.SEL, ev objc.ID) {
+					lastOwnTouchNano.Store(time.Now().UnixNano())
+					stopTouchPanMomentum(self, true)
+					callOrigTouchesBegan(self, cmd, ev)
+				}),
+				"v@:@",
+			)
+		}
+	}
+
+	panSel := sel("_panForLeftMouseRecognized:")
+	panMethod := classGetInstanceMethod(nsViewCls, panSel)
+	if panMethod == 0 {
+		return
+	}
+	origIMP := methodGetImplementation(panMethod)
+	if origIMP == 0 {
+		return
+	}
+	purego.RegisterFunc(&callOrigPan, origIMP)
+	surfCls.AddMethod(
+		panSel,
+		objc.NewIMP(func(self objc.ID, cmd objc.SEL, pan objc.ID) {
+			lastOwnTouchNano.Store(time.Now().UnixNano())
+			state := objc.Send[int](pan, sel("state"))
+			st := touchPanStates[self]
+			switch state {
+			case 1: // NSGestureRecognizerStateBegan
+				stopTouchPanMomentum(self, true)
+				nsWin := self.Send(sel("window"))
+				if nsWin == 0 {
+					return
+				}
+				level := objc.Send[int64](nsWin, sel("level"))
+				isPanel := objc.Send[bool](nsWin, sel("isKindOfClass:"), class("NSPanel"))
+				ptInView := msgPointArg(pan, sel("locationInView:"), self)
+				if st == nil {
+					st = &touchPanState{}
+					touchPanStates[self] = st
+				}
+				if shouldPassthroughTouchPan(level, isPanel, ptInView) {
+					st.passthrough = true
+					callOrigPan(self, cmd, pan)
+					return
+				}
+				st.passthrough = false
+				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+				tr := msgPointArg(pan, sel("translationInView:"), self)
+				st.lastTr = tr
+				st.locInWin = locInWin
+				emitTouchScroll(self, locInWin, 0, 0, 1, 0) // NSEventPhaseBegan
+				if tr.X != 0 || tr.Y != 0 {
+					emitTouchScroll(self, locInWin, tr.X, tr.Y, 4, 0) // NSEventPhaseChanged
+				}
+			case 2: // NSGestureRecognizerStateChanged
+				if st == nil {
+					return
+				}
+				if st.passthrough {
+					callOrigPan(self, cmd, pan)
+					return
+				}
+				ptInView := msgPointArg(pan, sel("locationInView:"), self)
+				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+				tr := msgPointArg(pan, sel("translationInView:"), self)
+				dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
+				st.lastTr = tr
+				st.locInWin = locInWin
+				if dx != 0 || dy != 0 {
+					emitTouchScroll(self, locInWin, dx, dy, 4, 0)
+				}
+			case 3: // NSGestureRecognizerStateEnded
+				if st == nil {
+					return
+				}
+				if st.passthrough {
+					st.passthrough = false
+					callOrigPan(self, cmd, pan)
+					delete(touchPanStates, self)
+					return
+				}
+				ptInView := msgPointArg(pan, sel("locationInView:"), self)
+				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+				tr := msgPointArg(pan, sel("translationInView:"), self)
+				dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
+				st.lastTr = tr
+				st.locInWin = locInWin
+				if dx != 0 || dy != 0 {
+					emitTouchScroll(self, locInWin, dx, dy, 4, 0)
+				}
+				emitTouchScroll(self, locInWin, 0, 0, 8, 0) // NSEventPhaseEnded
+				vel := msgPointArg(pan, sel("velocityInView:"), self)
+				if math.Hypot(vel.X, vel.Y) >= 90 {
+					startTouchPanMomentum(self, st, vel)
+				} else {
+					delete(touchPanStates, self)
+				}
+			default: // Cancelled (4) / Failed (5)
+				if st == nil {
+					return
+				}
+				if st.passthrough {
+					st.passthrough = false
+					callOrigPan(self, cmd, pan)
+					delete(touchPanStates, self)
+					return
+				}
+				emitTouchScroll(self, st.locInWin, 0, 0, 16, 0) // NSEventPhaseCancelled
+				delete(touchPanStates, self)
+			}
+		}),
+		"v@:@",
+	)
+}
+
+func (d macDesktop) watchExternalTouch(onExternalTouch func()) (stop func(), err error) {
 	if err := loadMac(); err != nil {
 		return nil, err
 	}
-	var down, up objc.ID
+	var monitors []objc.ID
+	var blocks []objc.Block
+	var stopped atomic.Bool
+	var extSeq atomic.Uint64
+
+	mygo.RunOnMain(func() {
+		installMacDirectTouchBridge()
+		const (
+			leftDown    = uint64(1) << 1
+			rightDown   = uint64(1) << 3
+			leftDrag    = uint64(1) << 6
+			gestureMask = uint64(1) << 29
+			directTouch = uint64(1) << 37
+		)
+		onLocal := objc.NewBlock(func(_ objc.Block, ev objc.ID) objc.ID {
+			lastOwnTouchNano.Store(time.Now().UnixNano())
+			return ev
+		})
+		if locObs := class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), leftDown|rightDown|leftDrag|gestureMask|directTouch, onLocal); locObs != 0 {
+			blocks = append(blocks, onLocal)
+			monitors = append(monitors, locObs.Send(sel("retain")))
+		} else {
+			onLocal.Release()
+		}
+
+		scheduleExternal := func() {
+			if stopped.Load() {
+				return
+			}
+			if time.Now().UnixNano()-lastOwnTouchNano.Load() < 250_000_000 {
+				return
+			}
+			seq := extSeq.Add(1)
+			time.AfterFunc(45*time.Millisecond, func() {
+				mygo.RunOnMain(func() {
+					if !stopped.Load() && extSeq.Load() == seq && time.Now().UnixNano()-lastOwnTouchNano.Load() >= 250_000_000 {
+						onExternalTouch()
+					}
+				})
+			})
+		}
+
+		bgSel := sel("addBackgroundTouchMonitorWithHandler:")
+		if objc.Send[bool](class("NSEvent"), sel("respondsToSelector:"), bgSel) {
+			onBgTouch := objc.NewBlock(func(_ objc.Block) {
+				scheduleExternal()
+			})
+			if bgObs := class("NSEvent").Send(bgSel, onBgTouch); bgObs != 0 {
+				blocks = append(blocks, onBgTouch)
+				monitors = append(monitors, bgObs.Send(sel("retain")))
+			} else {
+				onBgTouch.Release()
+			}
+		}
+
+		onGlobal := objc.NewBlock(func(_ objc.Block, _ objc.ID) {
+			scheduleExternal()
+		})
+		if globObs := class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), leftDown|directTouch, onGlobal); globObs != 0 {
+			blocks = append(blocks, onGlobal)
+			monitors = append(monitors, globObs.Send(sel("retain")))
+		} else {
+			onGlobal.Release()
+		}
+	})
+	return func() {
+		stopped.Store(true)
+		extSeq.Add(1)
+		mygo.RunOnMain(func() {
+			for _, m := range monitors {
+				if m != 0 {
+					class("NSEvent").Send(sel("removeMonitor:"), m)
+					m.Send(sel("release"))
+				}
+			}
+			for _, b := range blocks {
+				b.Release()
+			}
+			monitors, blocks = nil, nil
+		})
+	}, nil
+}
+
+func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error) {
+	if err := loadMac(); err != nil {
+		return nil, err
+	}
+	var monitors []objc.ID
 	var start mygo.Point
 	var blocks []objc.Block
+	var stopped atomic.Bool
+	var bgTouchSeq atomic.Uint64
+	var lastBgTouchAt time.Time
+	var baselineMu sync.Mutex
+	var prevTouchBaseline string
+
 	mygo.RunOnMain(func() {
-		const leftDown, leftUp = 1 << 1, 1 << 2
+		installMacDirectTouchBridge()
+		warmFrontmostAX := func() {
+			go func() {
+				if app, pid := d.frontmostAppWithPID(); !ownApp(app) && pid > 0 {
+					ensureAppAccessibility(pid)
+				}
+			}()
+		}
+		const leftDown, leftUp, directTouch = uint64(1) << 1, uint64(1) << 2, uint64(1) << 37
 		location := func() mygo.Point { return mygo.Screen.CursorScreenPoint() }
 		onDown := objc.NewBlock(func(_ objc.Block, _ objc.ID) {
+			bgTouchSeq.Add(1)
+			warmFrontmostAX()
 			start = location()
 			fn("press")
 		})
@@ -766,12 +1721,127 @@ func (macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error) {
 			}
 		})
 		blocks = []objc.Block{onDown, onUp}
-		down = class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(leftDown), onDown).Send(sel("retain"))
-		up = class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(leftUp), onUp).Send(sel("retain"))
+		down := class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), leftDown, onDown).Send(sel("retain"))
+		up := class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), leftUp, onUp).Send(sel("retain"))
+		monitors = append(monitors, down, up)
+
+		startTouchSelectionWatch := func() {
+			if stopped.Load() {
+				return
+			}
+			if time.Now().UnixNano()-lastOwnTouchNano.Load() < 250_000_000 {
+				return
+			}
+			warmFrontmostAX()
+			seq := bgTouchSeq.Add(1)
+			now := time.Now()
+			rapid := !lastBgTouchAt.IsZero() && now.Sub(lastBgTouchAt) < 450*time.Millisecond
+			lastBgTouchAt = now
+			time.AfterFunc(45*time.Millisecond, func() {
+				mygo.RunOnMain(func() {
+					if !stopped.Load() && bgTouchSeq.Load() == seq && time.Now().UnixNano()-lastOwnTouchNano.Load() >= 250_000_000 {
+						fn("touch-press")
+					}
+				})
+			})
+			go func() {
+				app, pid := d.frontmostAppWithPID()
+				if ownApp(app) {
+					return
+				}
+				if pid > 0 {
+					ensureAppAccessibility(pid)
+				}
+				var baseline string
+				if rapid {
+					baselineMu.Lock()
+					baseline = prevTouchBaseline
+					baselineMu.Unlock()
+				} else {
+					b, _, _ := d.selectedTextDetail()
+					baseline = strings.TrimSpace(b)
+					baselineMu.Lock()
+					prevTouchBaseline = baseline
+					baselineMu.Unlock()
+				}
+				var prevSample string
+				settledTicks := 0
+				for range 36 {
+					time.Sleep(180 * time.Millisecond)
+					if stopped.Load() || bgTouchSeq.Load() != seq {
+						return
+					}
+					if ownApp(d.frontmostApp()) {
+						return
+					}
+					cur, _, err := d.selectedTextDetail()
+					cur = strings.TrimSpace(cur)
+					if err == nil && cur == "" {
+						baseline = ""
+						prevSample = ""
+						settledTicks = 0
+						baselineMu.Lock()
+						prevTouchBaseline = ""
+						baselineMu.Unlock()
+						continue
+					}
+					if err != nil || cur == "" || cur == baseline {
+						prevSample = ""
+						settledTicks = 0
+						continue
+					}
+					var pressed uint
+					withPool(func() {
+						pressed = objc.Send[uint](class("NSEvent"), sel("pressedMouseButtons"))
+					})
+					if pressed != 0 || cur != prevSample {
+						prevSample = cur
+						settledTicks = 1
+						continue
+					}
+					settledTicks++
+					if settledTicks < 2 {
+						continue
+					}
+					baselineMu.Lock()
+					prevTouchBaseline = cur
+					baselineMu.Unlock()
+					mygo.RunOnMain(func() {
+						if !stopped.Load() && bgTouchSeq.Load() == seq {
+							fn("touch-select")
+						}
+					})
+					return
+				}
+			}()
+		}
+
+		bgSel := sel("addBackgroundTouchMonitorWithHandler:")
+		if objc.Send[bool](class("NSEvent"), sel("respondsToSelector:"), bgSel) {
+			onBgTouch := objc.NewBlock(func(_ objc.Block) {
+				startTouchSelectionWatch()
+			})
+			blocks = append(blocks, onBgTouch)
+			if bgObs := class("NSEvent").Send(bgSel, onBgTouch); bgObs != 0 {
+				monitors = append(monitors, bgObs.Send(sel("retain")))
+			}
+		}
+		onGlobalDirectTouch := objc.NewBlock(func(_ objc.Block, _ objc.ID) {
+			startTouchSelectionWatch()
+		})
+		if dtObs := class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), directTouch, onGlobalDirectTouch); dtObs != 0 {
+			blocks = append(blocks, onGlobalDirectTouch)
+			monitors = append(monitors, dtObs.Send(sel("retain")))
+		} else {
+			onGlobalDirectTouch.Release()
+		}
+		warmFrontmostAX()
 	})
 	return func() {
+		stopped.Store(true)
+		bgTouchSeq.Add(1)
 		mygo.RunOnMain(func() {
-			for _, m := range []objc.ID{down, up} {
+			for _, m := range monitors {
 				if m != 0 {
 					class("NSEvent").Send(sel("removeMonitor:"), m)
 					m.Send(sel("release"))
@@ -780,7 +1850,7 @@ func (macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error) {
 			for _, b := range blocks {
 				b.Release()
 			}
-			down, up, blocks = 0, 0, nil
+			monitors, blocks = nil, nil
 		})
 	}, nil
 }

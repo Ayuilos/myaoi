@@ -1315,6 +1315,8 @@ func raiseDynamicIslandWindow(*mygo.Window) {}
 
 func activatePanelWindow(*mygo.Window) {}
 
+func yieldPanelKeyFocus(*mygo.Window) {}
+
 // Keep unused imports referenced cleanly if needed.
 var (
 	_ = slices.Contains[[]string, string]

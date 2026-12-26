@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -37,7 +38,8 @@ type desktop interface {
 	recognizeText(ctx context.Context, png []byte) (string, error)
 	// watchMouse calls fn on the main thread as the user presses the left
 	// mouse button in another app ("press") and as they end a drag or a
-	// double press ("select"); errors.ErrUnsupported where it cannot.
+	// double press ("select"); touch-capable desktops may also emit
+	// "touch-press" and "touch-select"; errors.ErrUnsupported where it cannot.
 	watchMouse(fn func(gesture string)) (stop func(), err error)
 }
 
@@ -113,6 +115,20 @@ type screenCaptureAccessChecker interface {
 // Cmd+C when clipboard fallback is allowed.
 type richSelectionReader interface {
 	selectedTextDetail() (text string, preferClipboard bool, err error)
+}
+
+// selectionAnchorReader is an optional interface implemented by desktops
+// that can locate the focused Accessibility text selection on screen (for
+// example on touchscreens where the mouse cursor does not follow fingers).
+type selectionAnchorReader interface {
+	selectionAnchorPoint() (mygo.Point, bool)
+}
+
+// externalTouchWatcher is an optional interface implemented by desktops
+// where direct touches in another app do not automatically deliver window
+// blur events to floating non-activating panels.
+type externalTouchWatcher interface {
+	watchExternalTouch(onExternalTouch func()) (stop func(), err error)
 }
 
 // normalizeLineBreaks converts platform and Unicode line/paragraph separators
@@ -253,6 +269,73 @@ func copySelection(ctx context.Context, d desktop, cb clipboard) (string, error)
 	return "", nil
 }
 
+// selectionClipboardMatchesAX reports whether clipText (obtained from a
+// synthetic Cmd/Ctrl+C upgrade intended to preserve paragraph breaks) refers
+// to the same selection as axText rather than stale or unrelated content (for
+// example if Cmd+C hit Myaoi's own panel or an unfocused pane).
+func selectionClipboardMatchesAX(axText, clipText string) bool {
+	if strings.TrimSpace(clipText) == "" {
+		return false
+	}
+	stripSpace := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if unicode.IsSpace(r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	nsAX := stripSpace(axText)
+	nsClip := stripSpace(clipText)
+	if nsClip == "" {
+		return false
+	}
+	if nsAX == "" {
+		return true
+	}
+	if nsClip == nsAX || strings.Contains(nsClip, nsAX) || strings.Contains(nsAX, nsClip) {
+		return true
+	}
+	alnum := func(s string) []rune {
+		out := make([]rune, 0, len(s))
+		for _, r := range s {
+			if unicode.IsLetter(r) || unicode.IsNumber(r) {
+				out = append(out, unicode.ToLower(r))
+			}
+		}
+		return out
+	}
+	rAX, rClip := alnum(axText), alnum(clipText)
+	if len(rAX) == 0 || len(rClip) == 0 {
+		return false
+	}
+	sAX, sClip := string(rAX), string(rClip)
+	if sClip == sAX || strings.Contains(sClip, sAX) || strings.Contains(sAX, sClip) {
+		return true
+	}
+	if min(len(rAX), len(rClip)) < 4 {
+		return false
+	}
+	gramsAX := make(map[string]struct{}, len(rAX)-3)
+	for i := 0; i <= len(rAX)-4; i++ {
+		gramsAX[string(rAX[i:i+4])] = struct{}{}
+	}
+	gramsClip := make(map[string]struct{}, len(rClip)-3)
+	matches := 0
+	for i := 0; i <= len(rClip)-4; i++ {
+		g := string(rClip[i : i+4])
+		if _, seen := gramsClip[g]; seen {
+			continue
+		}
+		gramsClip[g] = struct{}{}
+		if _, ok := gramsAX[g]; ok {
+			matches++
+		}
+	}
+	denom := min(len(gramsAX), len(gramsClip))
+	return denom > 0 && float64(matches)/float64(denom) >= 0.5
+}
+
 // readSelection returns the text selected in the app the user is in, by
 // asking the system and, if allowed and AX could not determine the selection
 // (or came from a rich web/document element whose AXSelectedText drops
@@ -265,7 +348,9 @@ func readSelection(ctx context.Context, d desktop, cb clipboard, useClipboard bo
 				return ""
 			}
 			if preferClipboard && useClipboard && d.trusted() {
-				if clipText, cerr := copySelection(ctx, d, cb); cerr == nil && strings.TrimSpace(clipText) != "" {
+				if clipText, cerr := copySelection(ctx, d, cb); cerr == nil &&
+					strings.TrimSpace(clipText) != "" &&
+					selectionClipboardMatchesAX(axText, clipText) {
 					return normalizeLineBreaks(clipText)
 				}
 			}

@@ -25,12 +25,19 @@ type trigger struct {
 	preferClipboard bool
 	timer           *time.Timer
 	gen             int
+	// showHook overrides showAt in headless tests.
+	showHook func(text string, preferClipboard bool, at mygo.Point)
 }
 
 func newTrigger(a *app) *trigger { return &trigger{a: a} }
 
-// gesture handles a gesture of the mouse in another app, on the main thread.
+// gesture handles a gesture of the mouse or touch in another app, on the main thread.
 func (t *trigger) gesture(g string) {
+	if g == "touch-press" {
+		t.gen++
+		t.hide()
+		return
+	}
 	if g == "press" {
 		if t.win != nil && t.win.IsVisible() {
 			pt := mygo.Screen.CursorScreenPoint()
@@ -42,11 +49,16 @@ func (t *trigger) gesture(g string) {
 		t.hide()
 		return
 	}
+	isTouch := g == "touch-select"
 	t.gen++
 	gen := t.gen
 	go func() {
 		// Let the app take the selection in.
-		time.Sleep(60 * time.Millisecond)
+		if isTouch {
+			time.Sleep(20 * time.Millisecond)
+		} else {
+			time.Sleep(60 * time.Millisecond)
+		}
 		app := t.a.desk.frontmostApp()
 		if ownApp(app) || t.a.config().Blocked(app) {
 			return
@@ -63,11 +75,34 @@ func (t *trigger) gesture(g string) {
 		if err != nil || strings.TrimSpace(text) == "" {
 			return
 		}
-		mygo.RunOnMain(func() {
-			if gen == t.gen {
-				t.showAt(text, preferClip, mygo.Screen.CursorScreenPoint())
+		var anchor mygo.Point
+		var hasAnchor bool
+		if isTouch {
+			if ar, ok := t.a.desk.(selectionAnchorReader); ok {
+				anchor, hasAnchor = ar.selectionAnchorPoint()
 			}
-		})
+		}
+		deliver := func() {
+			if gen != t.gen {
+				return
+			}
+			var pt mygo.Point
+			if isTouch && hasAnchor {
+				pt = anchor
+			} else if t.showHook == nil {
+				pt = mygo.Screen.CursorScreenPoint()
+			}
+			if t.showHook != nil {
+				t.showHook(text, preferClip, pt)
+				return
+			}
+			t.showAt(text, preferClip, pt)
+		}
+		if t.showHook != nil {
+			deliver()
+			return
+		}
+		mygo.RunOnMain(deliver)
 	}()
 }
 
@@ -101,7 +136,12 @@ func (t *trigger) showAt(text string, preferClipboard bool, at mygo.Point) {
 			Content:       ui.View(t.view),
 		})
 	}
-	t.win.SetPosition(at.X+10, at.Y+14)
+	x, y := at.X+10, at.Y+14
+	if wa := mygo.Screen.DisplayNearestPoint(at).WorkArea; wa.Width >= triggerSize && wa.Height >= triggerSize {
+		x = max(wa.X+4, min(x, wa.X+wa.Width-triggerSize-4))
+		y = max(wa.Y+4, min(y, wa.Y+wa.Height-triggerSize-4))
+	}
+	t.win.SetPosition(x, y)
 	t.win.Show()
 	if t.timer != nil {
 		t.timer.Stop()
@@ -142,7 +182,7 @@ func (t *trigger) open() {
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			clipText, err := copySelection(ctx, a.desk, a.clip)
 			cancel()
-			if err == nil && strings.TrimSpace(clipText) != "" {
+			if err == nil && strings.TrimSpace(clipText) != "" && selectionClipboardMatchesAX(text, clipText) {
 				text = normalizeLineBreaks(clipText)
 			}
 			deliver(text)

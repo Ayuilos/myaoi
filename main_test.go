@@ -805,6 +805,104 @@ func TestSelectionTrigger(t *testing.T) {
 	}
 }
 
+func TestTouchSelectionTriggerAnchor(t *testing.T) {
+	cfg := testConfig()
+	cfg.SelectionTrigger = true
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.app = appInfo{ID: "com.apple.Safari", Name: "Safari"}
+	h.desk.selection = "touch selected"
+	h.desk.anchor = mygo.Point{X: 320, Y: 480}
+	h.desk.hasAnchor = true
+
+	tr := newTrigger(h.a)
+	done := make(chan mygo.Point, 1)
+	var gotText string
+	tr.showHook = func(text string, _ bool, at mygo.Point) {
+		gotText = text
+		done <- at
+	}
+	tr.gesture("touch-select")
+	select {
+	case pt := <-done:
+		if gotText != "touch selected" {
+			t.Fatalf("got text %q, want %q", gotText, "touch selected")
+		}
+		if pt != (mygo.Point{X: 320, Y: 480}) {
+			t.Fatalf("got anchor %+v, want {X:320 Y:480}", pt)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for touch-select trigger")
+	}
+
+	// touch-press cancels pending touch-select and bumps gen cleanly.
+	genBefore := tr.gen
+	tr.gesture("touch-press")
+	if tr.gen <= genBefore {
+		t.Fatalf("touch-press did not bump gen (%d -> %d)", genBefore, tr.gen)
+	}
+}
+
+func TestSelectionClipboardMatchesAX(t *testing.T) {
+	if !selectionClipboardMatchesAX("First paragraph Second paragraph", "First paragraph\n\nSecond paragraph") {
+		t.Error("expected paragraph-break upgrade to match AX text")
+	}
+	if !selectionClipboardMatchesAX("Item one Item two", "• Item one\n• Item two") {
+		t.Error("expected bullet/whitespace difference to match AX text")
+	}
+	if selectionClipboardMatchesAX("New selected paragraph", "14.x: No reinstall required. On your computer, run fastboot boot") {
+		t.Error("expected unrelated stale translation not to match AX text")
+	}
+	if selectionClipboardMatchesAX("Hello", "   ") {
+		t.Error("expected blank clipboard text not to match AX text")
+	}
+
+	// End-to-end trigger.open() must not overwrite freshly selected AX text
+	// with unrelated clipboard content from a stale/wrong Cmd+C target.
+	cfg := testConfig()
+	cfg.SelectionTrigger = true
+	cfg.ClipboardFallback = true
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.desk.app = appInfo{ID: "com.google.Chrome", Name: "Google Chrome"}
+	h.desk.copied = "14.x: No reinstall required. On your computer, run fastboot boot"
+
+	tr := newTrigger(h.a)
+	tr.text = "New selected paragraph"
+	tr.preferClipboard = true
+	tr.open()
+	h.settle(func() bool { return h.shown == 1 && !h.a.panel.busy.Peek() })
+	if got := h.a.panel.input.Peek(); got != "New selected paragraph" {
+		t.Fatalf("trigger.open() input = %q, want %q (must reject unrelated clipboard text)", got, "New selected paragraph")
+	}
+}
+
+func TestExternalTouchHidesUnpinnedPanelAndKeepsPinned(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+
+	// Unpinned panel within 150ms post-show grace window stays visible.
+	h.a.show()
+	h.a.lastPanelShowAt = time.Now()
+	h.a.handleExternalTouch()
+	if !h.visible {
+		t.Fatal("handleExternalTouch hid panel during 150ms post-show grace window")
+	}
+
+	// Unpinned panel past grace window closes on external touch.
+	h.a.lastPanelShowAt = time.Now().Add(-time.Second)
+	h.a.handleExternalTouch()
+	if h.visible || h.hidden == 0 {
+		t.Fatalf("handleExternalTouch did not hide unpinned panel (visible=%v hidden=%d)", h.visible, h.hidden)
+	}
+
+	// Pinned panel stays visible on external touch.
+	h.a.show()
+	h.a.setPanelPinned(true)
+	h.a.lastPanelShowAt = time.Now().Add(-time.Second)
+	h.a.handleExternalTouch()
+	if !h.visible {
+		t.Fatal("handleExternalTouch hid pinned panel")
+	}
+}
+
 func TestKeysAfterTranslation(t *testing.T) {
 	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
 	tt := h.tt

@@ -90,8 +90,9 @@ type app struct {
 
 	// panelKeys and ocrKeys are the global shortcuts registered.
 	panelKeys, ocrKeys string
-	quitting           bool
+	quitting             bool
 	stopMouse            func()
+	stopExternalTouch    func()
 	captureCancel        context.CancelFunc
 	captureGen           uint64
 	summonMu             sync.Mutex
@@ -1219,6 +1220,20 @@ func (a *app) shouldIgnorePanelBlur(now time.Time) (ignore bool, refocus bool) {
 	return false, false
 }
 
+// handleExternalTouch runs on the main thread when a direct touch or click
+// lands in another application. It closes an unpinned floating panel (matching
+// mouse OnBlur) and yields key focus back to the external app even when pinned.
+func (a *app) handleExternalTouch() {
+	ignore, refocus := a.shouldIgnorePanelBlur(time.Now())
+	if refocus {
+		return
+	}
+	yieldPanelKeyFocus(a.panelWin)
+	if !ignore && a.panelShown() {
+		a.hide()
+	}
+}
+
 func (a *app) beginSummon() (uint64, context.Context) {
 	a.summonMu.Lock()
 	if a.summonCancel != nil {
@@ -1757,6 +1772,11 @@ func (a *app) ready() {
 	a.showCaptureHUD = a.captureHUD.show
 	a.hideCaptureHUD = a.captureHUD.hide
 	a.setUpMouse()
+	if w, ok := a.desk.(externalTouchWatcher); ok {
+		if stop, err := w.watchExternalTouch(a.handleExternalTouch); err == nil {
+			a.stopExternalTouch = stop
+		}
+	}
 	a.setUpTray()
 	a.syncIPCServer()
 	go func() {

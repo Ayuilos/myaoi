@@ -1226,6 +1226,8 @@ func elevateCaptureOverlayWindow(win *mygo.Window, display mygo.Display) {
 	win.SetBounds(display.Bounds)
 }
 
+func yieldPanelKeyFocus(*mygo.Window) {}
+
 // activatePanelWindow ensures the floating panel actually becomes the Win32
 // foreground window after Show/Focus so Windows 11 DWM renders active Acrylic
 // rather than falling back to its opaque inactive fill when an asynchronous
