@@ -131,6 +131,23 @@ type externalTouchWatcher interface {
 	watchExternalTouch(onExternalTouch func()) (stop func(), err error)
 }
 
+// touchPanMode describes how a direct-touch 1-finger pan gesture inside a
+// native MyGo window should be handled on touchscreens (e.g. macOS 26+).
+type touchPanMode uint8
+
+const (
+	touchPanScroll touchPanMode = iota
+	touchPanPassthrough
+	touchPanDragWindow
+)
+
+// touchWindowPolicy customizes direct-touch 1-finger pan handling for a
+// specific window (such as the floating panel or onboarding guide).
+type touchWindowPolicy struct {
+	classify    func(x, y, dx, dy float64) touchPanMode
+	onDragStart func()
+}
+
 // normalizeLineBreaks converts platform and Unicode line/paragraph separators
 // (\r\n, bare \r, U+2028, U+2029) into standard '\n' so MyGo text layout,
 // LLM prompts, and pipelines preserve every line and paragraph break.

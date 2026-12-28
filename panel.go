@@ -498,11 +498,38 @@ type panel struct {
 
 	gen         int
 	cancel      context.CancelFunc
+	uiCtx       *ui.Context
 	field       *ui.TextAreaElement
 	search      *ui.TextInputElement
+	customInput *ui.TextInputElement
 	list        *ui.ListElement[core.Flow, string]
 	shown       *ui.Memo[[]core.Flow]
 	slotScroll  *ui.ScrollState
+
+	// Touch-pan classification element refs and scroll trackers (main thread).
+	headerEl           ui.Element
+	slotStripEl        ui.Element
+	workTopEl          ui.Element
+	workTopScroll      *ui.ScrollState
+	resultTopEl        ui.Element
+	resultTopScroll    *ui.ScrollState
+	privacyScrollEl    ui.Element
+	privacyScroll      *ui.ScrollState
+	inspectScrollEl    ui.Element
+	inspectScroll      *ui.ScrollState
+	singleResultEl     ui.Element
+	singleResultScroll *ui.ScrollState
+	branchChipEl       ui.Element
+	branchChipScroll   *ui.ScrollState
+	tabsResultEl       ui.Element
+	tabsResultScroll   *ui.ScrollState
+	splitResultScrolls map[string]panelScrollRegion
+	listScroll         *ui.ScrollState
+	qhistListEl        ui.Element
+	qhistListScroll    *ui.ScrollState
+	qhistBodyEl        ui.Element
+	qhistBodyScroll    *ui.ScrollState
+
 	post        func(func())
 	clip        ui.Clipboard
 	readClip    func() string
@@ -512,6 +539,11 @@ type panel struct {
 	source      core.SourceContext
 	lastImage   []byte
 	lastOCRText string
+}
+
+type panelScrollRegion struct {
+	el     ui.Element
+	scroll *ui.ScrollState
 }
 
 func newPanel(cfg config) *panel {
@@ -573,8 +605,19 @@ func newPanel(cfg config) *panel {
 		privacyDrawerOpen: ui.NewSignal(false),
 		privacyShowMasked: ui.NewSignal(false),
 		privacyAllowToast: ui.NewSignal(""),
-		sessions:          map[string]*slotSession{},
-		slotScroll:        ui.NewScrollState(),
+		sessions:           map[string]*slotSession{},
+		slotScroll:         ui.NewScrollState(),
+		workTopScroll:      ui.NewScrollState(),
+		resultTopScroll:    ui.NewScrollState(),
+		privacyScroll:      ui.NewScrollState(),
+		inspectScroll:      ui.NewScrollState(),
+		singleResultScroll: ui.NewScrollState(),
+		branchChipScroll:   ui.NewScrollState(),
+		tabsResultScroll:   ui.NewScrollState(),
+		splitResultScrolls: map[string]panelScrollRegion{},
+		listScroll:         ui.NewScrollState(),
+		qhistListScroll:    ui.NewScrollState(),
+		qhistBodyScroll:    ui.NewScrollState(),
 	}
 	p.post = func(fn func()) { fn() }
 	return p
@@ -1514,6 +1557,12 @@ func (a *app) stepBranchIfNoEditor(delta int) {
 func (a *app) panelView() {
 	p := a.panel
 	c := ui.Current()
+	p.uiCtx = c
+	ui.OnCleanup(func() {
+		if p.uiCtx == c {
+			p.uiCtx = nil
+		}
+	})
 	p.motionEpoch = c.Now()
 	p.post, p.clip = c.Post, c.Clipboard()
 	p.readClip = func() string {
@@ -2074,6 +2123,8 @@ func (a *app) headerView() {
 			})
 		}).OnClick(func() { a.openSettings(tabGeneral, "") })
 	})
+	p.headerEl = headerEl
+	p.slotStripEl = slotStripEl
 	if p.measure != nil {
 		headerSize := headerEl.Size()
 		ui.Effect(func() {
@@ -2168,8 +2219,8 @@ func (a *app) stylesView() {
 		}
 		custom := len(rewriteStyles)
 		ui.Show(func() bool { return p.style.Get() == custom }, func() {
-			ui.TextInput(p.custom).Placeholder(locales.PanelCustomInstructionPlaceholder).OnSubmit(a.run).
-				Label(locales.PanelCustomInstructionLabel).Style(s.Grow(1), s.FontSize(12), s.MinWidth(180))
+			p.customInput = ui.TextInput(p.custom).Placeholder(locales.PanelCustomInstructionPlaceholder).OnSubmit(a.run)
+			p.customInput.Label(locales.PanelCustomInstructionLabel).Style(s.Grow(1), s.FontSize(12), s.MinWidth(180))
 		}, func() {
 			ui.Button(locales.PanelCustomInstruction).Style(chip).OnClick(func() { a.chooseStyle(custom) })
 		})
@@ -2237,7 +2288,7 @@ func (a *app) workView() {
 	}
 	ui.Column().Style(s.Grow(1), s.Height(0), s.Overflow(s.Clip)).Children(func() {
 		var workTopEl ui.Element
-		ui.Column().Ref(&workTopEl).Style(s.Dynamic(func() s.Attr {
+		ui.Column().Ref(&workTopEl).TrackScroll(p.workTopScroll).Style(s.Dynamic(func() s.Attr {
 			if working() {
 				return s.Of(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll))
 			}
@@ -2361,6 +2412,7 @@ func (a *app) workView() {
 				p.field.Label(locales.PanelSourceLabel).Style(sourceBox).AutoFocus()
 			})
 		})
+		p.workTopEl = workTopEl
 		if p.measure != nil {
 			workTopSize := workTopEl.Size()
 			ui.Effect(func() {
@@ -2616,7 +2668,7 @@ func (a *app) speakButtonViewDynamic(targetIDFn func() string, textFn func() str
 func (a *app) resultView() {
 	p := a.panel
 	var resultTopEl ui.Element
-	ui.Column().Ref(&resultTopEl).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
+	ui.Column().Ref(&resultTopEl).TrackScroll(p.resultTopScroll).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
 		ui.Row().Style(resultHead).Children(func() {
 			ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch, p.motionStyle.Get) })
 			ui.Text(p.resultLabel).Style(resultLabel)
@@ -2711,6 +2763,7 @@ func (a *app) resultView() {
 		}, a.privacyDrawerView)
 		ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
 	})
+	p.resultTopEl = resultTopEl
 	if p.measure != nil {
 		resTopSize := resultTopEl.Size()
 		ui.Effect(func() {
@@ -2802,7 +2855,7 @@ func (a *app) privacyDrawerView() {
 				}
 			}
 			if len(items) > 4 {
-				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(92)).Children(func() {
+				ui.ScrollView().Ref(&p.privacyScrollEl).TrackScroll(p.privacyScroll).Style(s.Width(s.Fill), s.MaxHeight(92)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(renderRows)
 				})
 			} else {
@@ -2922,7 +2975,7 @@ func (a *app) stepProgressView() {
 				})
 				ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.inspectStep.Set("") })
 			})
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(96)).Children(func() {
+			ui.ScrollView().Ref(&p.inspectScrollEl).TrackScroll(p.inspectScroll).Style(s.Width(s.Fill), s.MaxHeight(96)).Children(func() {
 				ui.Text(func() string {
 					st, _, ok := p.stepAt(p.inspectStep.Get())
 					if !ok {
@@ -2966,7 +3019,7 @@ type resultBodyKey struct {
 func (a *app) singleResultView() {
 	p := a.panel
 	var innerEl ui.Element
-	ui.ScrollView().Style(resultBox).Children(func() {
+	ui.ScrollView().Ref(&p.singleResultEl).TrackScroll(p.singleResultScroll).Style(resultBox).Children(func() {
 		ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
 			ui.DynamicOn(func() resultBodyKey {
 				fsIdx := min(max(p.fontSize.Get(), 0), 2)
@@ -3029,7 +3082,7 @@ func (a *app) parallelResultView() {
 	c := ui.Current()
 	var branchBarEl ui.Element
 	ui.Row().Ref(&branchBarEl).Style(branchBar).Children(func() {
-		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+		ui.Row().Ref(&p.branchChipEl).TrackScroll(p.branchChipScroll).Style(s.Direction(s.Horizontal), s.Grow(1), s.Width(0), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
 			ui.For(p.branchIDs, func(id string) string { return id }, func(stepID string) {
 				ui.Column().Style(s.NoShrink(true), s.Align(s.Stretch), s.Gap(2)).Children(func() {
 					ui.Button(func() string {
@@ -3128,7 +3181,8 @@ func (a *app) parallelSplitView() {
 			if b, _, ok := p.branchAtPeek(stepID); ok && b.name != "" {
 				initialName = b.name
 			}
-			var cardEl, headEl, innerEl ui.Element
+			var cardEl, headEl, innerEl, splitScrollEl ui.Element
+			splitScroll := ui.NewScrollState()
 			ui.Column().Ref(&cardEl).Style(s.Dynamic(func() s.Attr {
 				_, i, ok := p.branchAt(stepID)
 				active := ok && i == min(max(p.activeBranch.Get(), 0), max(len(p.branchIDs.Get())-1, 0))
@@ -3206,7 +3260,7 @@ func (a *app) parallelSplitView() {
 					}
 					return b.errText
 				})
-				ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
+				ui.ScrollView().Ref(&splitScrollEl).TrackScroll(splitScroll).Style(s.Grow(1), s.Height(0)).Children(func() {
 					ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
 						ui.DynamicOn(func() resultBodyKey {
 							fsIdx := min(max(p.fontSize.Get(), 0), 2)
@@ -3261,6 +3315,13 @@ func (a *app) parallelSplitView() {
 					})
 				})
 			})
+			if p.splitResultScrolls == nil {
+				p.splitResultScrolls = map[string]panelScrollRegion{}
+			}
+			p.splitResultScrolls[stepID] = panelScrollRegion{el: splitScrollEl, scroll: splitScroll}
+			ui.OnCleanup(func() {
+				delete(p.splitResultScrolls, stepID)
+			})
 			attachSilkRailOver(cardEl, func() bool {
 				pl := computePanelRailPlacement(p.busy.Get(), p.hereBusy.Get(), p.listShown(), len(p.branchIDs.Get()), p.parallelLayout.Get())
 				b, _, ok := p.branchAt(stepID)
@@ -3304,7 +3365,7 @@ func (a *app) parallelTabsView() {
 		idx := min(max(p.activeBranch.Get(), 0), len(o.branches)-1)
 		return o.branches[idx].errText
 	})
-	ui.ScrollView().Style(resultBox).Children(func() {
+	ui.ScrollView().Ref(&p.tabsResultEl).TrackScroll(p.tabsResultScroll).Style(resultBox).Children(func() {
 		ui.Column().Ref(&innerEl).Style(s.Width(s.Fill)).Children(func() {
 			ui.DynamicOn(func() resultBodyKey {
 				o := p.outputs.Get()[p.key()]
@@ -3392,6 +3453,7 @@ func (a *app) templateListView() {
 			RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
 			OnActivate(func(f core.Flow) { a.useTemplate(f.ID) }).
 			Style(listStyle)
+		p.list.TrackScroll(p.listScroll)
 		ui.Show(func() bool { return len(p.shown.Get()) == 0 }, func() {
 			ui.Text(locales.PanelNoFlowsFound).Style(hint, s.Padding(16))
 		})
@@ -4690,7 +4752,7 @@ func (a *app) quickHistoryView() {
 		// Two-column quick browse body (42% list / 58% preview)
 		ui.Row().Style(s.Direction(s.Horizontal), s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
 			// Left list
-			ui.ScrollView().Style(s.Width(275), s.NoShrink(true), s.Height(s.Fill), s.Padding(8, 8), s.Gap(4), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
+			ui.ScrollView().Ref(&p.qhistListEl).TrackScroll(p.qhistListScroll).Style(s.Width(275), s.NoShrink(true), s.Height(s.Fill), s.Padding(8, 8), s.Gap(4), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
 				ui.Dynamic(func() {
 					items := p.historyItems.Get()
 					selID := p.historySelectedID.Get()
@@ -4809,7 +4871,7 @@ func (a *app) quickHistoryView() {
 						})
 					}
 					fs := resultFontSizes[min(max(p.fontSize.Get(), 0), 2)]
-					ui.ScrollView().Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
+					ui.ScrollView().Ref(&p.qhistBodyEl).TrackScroll(p.qhistBodyScroll).Style(s.Grow(1), s.Height(0), s.Width(s.Fill)).Children(func() {
 						body := cur.OutputText
 						if strings.TrimSpace(body) == "" && cur.ErrText != "" {
 							body = cur.ErrText
@@ -4870,5 +4932,116 @@ func (a *app) quickHistoryView() {
 				}
 			})
 		})
+	})
+}
+
+func uiElementContains(el ui.Element, x, y float64) bool {
+	if !el.Valid() {
+		return false
+	}
+	r := el.Bounds()
+	if r.W <= 0 || r.H <= 0 {
+		return false
+	}
+	fx, fy := float32(x), float32(y)
+	return fx >= r.X && fx <= r.X+r.W && fy >= r.Y && fy <= r.Y+r.H
+}
+
+func scrollRegionOverflowsX(el ui.Element, sc *ui.ScrollState, x, y float64) bool {
+	return sc != nil && uiElementContains(el, x, y) && sc.MaxX() > 0.5
+}
+
+func scrollRegionOverflowsY(el ui.Element, sc *ui.ScrollState, x, y float64) bool {
+	return sc != nil && uiElementContains(el, x, y) && sc.MaxY() > 0.5
+}
+
+func (p *panel) isWorkingPeek() bool {
+	if p == nil {
+		return false
+	}
+	if p.result != nil && p.result.Peek() != "" {
+		return true
+	}
+	if p.hereBusy != nil && p.hereBusy.Peek() {
+		return true
+	}
+	if p.outputs != nil {
+		o := p.outputs.Peek()[p.keyPeek()]
+		return len(o.steps) > 0 || len(o.branches) > 0
+	}
+	return false
+}
+
+// classifyTouchPan decides whether a direct-touch 1-finger pan starting at
+// (x, y) with initial translation (dx, dy) in panel view DIPs should scroll
+// overflowing content, pass through to text selection, or drag the panel
+// window. Must run on the main thread.
+func (p *panel) classifyTouchPan(x, y, dx, dy float64) touchPanMode {
+	if p == nil {
+		return touchPanDragWindow
+	}
+	return ui.Untrack(func() touchPanMode {
+		if p.uiCtx != nil && (p.uiCtx.FocusInOverlay() || p.uiCtx.PopoverMenuOpen()) {
+			return touchPanScroll
+		}
+		if uiElementContains(p.headerEl, x, y) {
+			if scrollRegionOverflowsX(p.slotStripEl, p.slotScroll, x, y) && math.Abs(dx) > math.Abs(dy) {
+				return touchPanScroll
+			}
+			return touchPanDragWindow
+		}
+		if p.historyOpen.Peek() {
+			if p.historySearch != nil && uiElementContains(p.historySearch.Element, x, y) &&
+				strings.TrimSpace(p.historyQuery.Peek()) != "" && math.Abs(dx) > math.Abs(dy) {
+				return touchPanPassthrough
+			}
+			if scrollRegionOverflowsY(p.qhistListEl, p.qhistListScroll, x, y) ||
+				scrollRegionOverflowsY(p.qhistBodyEl, p.qhistBodyScroll, x, y) {
+				return touchPanScroll
+			}
+			return touchPanDragWindow
+		}
+		if p.listShownPeek() {
+			if p.search != nil && uiElementContains(p.search.Element, x, y) &&
+				strings.TrimSpace(p.query.Peek()) != "" && math.Abs(dx) > math.Abs(dy) {
+				return touchPanPassthrough
+			}
+			if p.list != nil && scrollRegionOverflowsY(p.list.Element, p.listScroll, x, y) {
+				return touchPanScroll
+			}
+			return touchPanDragWindow
+		}
+		if p.customInput != nil && uiElementContains(p.customInput.Element, x, y) &&
+			strings.TrimSpace(p.custom.Peek()) != "" && math.Abs(dx) > math.Abs(dy) {
+			return touchPanPassthrough
+		}
+		if (!p.isWorkingPeek() || p.sourceOpen.Peek()) && p.field != nil &&
+			uiElementContains(p.field.Element, x, y) && strings.TrimSpace(p.input.Peek()) != "" {
+			if math.Abs(dx) > math.Abs(dy) {
+				return touchPanPassthrough
+			}
+			if p.field.Bounds().H >= 150 {
+				return touchPanScroll
+			}
+		}
+		if scrollRegionOverflowsY(p.privacyScrollEl, p.privacyScroll, x, y) ||
+			scrollRegionOverflowsY(p.inspectScrollEl, p.inspectScroll, x, y) ||
+			scrollRegionOverflowsY(p.resultTopEl, p.resultTopScroll, x, y) ||
+			scrollRegionOverflowsY(p.workTopEl, p.workTopScroll, x, y) {
+			return touchPanScroll
+		}
+		if scrollRegionOverflowsX(p.branchChipEl, p.branchChipScroll, x, y) && math.Abs(dx) > math.Abs(dy) {
+			return touchPanScroll
+		}
+		if scrollRegionOverflowsY(p.singleResultEl, p.singleResultScroll, x, y) ||
+			scrollRegionOverflowsY(p.tabsResultEl, p.tabsResultScroll, x, y) {
+			return touchPanScroll
+		}
+		for _, reg := range p.splitResultScrolls {
+			if scrollRegionOverflowsY(reg.el, reg.scroll, x, y) {
+				return touchPanScroll
+			}
+		}
+		return touchPanDragWindow
 	})
 }

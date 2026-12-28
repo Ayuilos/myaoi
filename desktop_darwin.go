@@ -107,6 +107,7 @@ var (
 	msgPoint                          func(obj objc.ID, sel objc.SEL) cgPoint
 	msgPointArg                       func(obj objc.ID, sel objc.SEL, arg objc.ID) cgPoint
 	msgConvertPoint                   func(obj objc.ID, sel objc.SEL, pt cgPoint, view objc.ID) cgPoint
+	msgSetPoint                       func(obj objc.ID, sel objc.SEL, pt cgPoint)
 	poolPush, poolPop                 uintptr
 	visionLoaded                      bool
 	kAXFocusedUIElement               uintptr
@@ -285,10 +286,11 @@ func loadMac() error {
 		poolPush, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPush")
 		poolPop, _ = purego.Dlsym(libs[libObjCPath], "objc_autoreleasePoolPop")
 		if p, err := purego.Dlsym(libs[libObjCPath], "objc_msgSend"); err == nil {
-			// cgPoint is 16 bytes, returned in registers via objc_msgSend on both arm64 and amd64.
+			// cgPoint is 16 bytes, returned/passed in registers via objc_msgSend on both arm64 and amd64.
 			purego.RegisterFunc(&msgPoint, p)
 			purego.RegisterFunc(&msgPointArg, p)
 			purego.RegisterFunc(&msgConvertPoint, p)
+			purego.RegisterFunc(&msgSetPoint, p)
 		}
 		msgSendName := "objc_msgSend"
 		if runtime.GOARCH == "amd64" {
@@ -2279,11 +2281,18 @@ type touchScrollEventData struct {
 }
 
 type touchPanState struct {
-	passthrough    bool
+	mode           touchPanMode
+	grabOffsetX    float64
+	grabOffsetTop  float64
 	lastTr         cgPoint
 	locInWin       cgPoint
 	momentumGen    uint64
 	momentumActive bool
+}
+
+type touchScreenBounds struct {
+	Frame   cgRect
+	Visible cgRect
 }
 
 var (
@@ -2292,11 +2301,49 @@ var (
 	curTouchScroll          touchScrollEventData
 	macTouchBridgeInstalled bool
 	touchPanStates          = map[objc.ID]*touchPanState{}
+	touchWindowPolicies     = map[objc.ID]touchWindowPolicy{}
 	lastOwnTouchNano        atomic.Int64
 	lastDirectTouchNano     atomic.Int64
 	callOrigTouchesBegan    func(self objc.ID, cmd objc.SEL, ev objc.ID)
 	callOrigPan             func(self objc.ID, cmd objc.SEL, pan objc.ID)
 )
+
+func registerTouchWindowPolicy(win *mygo.Window, policy touchWindowPolicy) func() {
+	if win == nil || win.IsDestroyed() || loadMac() != nil {
+		return func() {}
+	}
+	var regWin objc.ID
+	apply := func() {
+		if win.IsDestroyed() {
+			return
+		}
+		if h := win.NativeHandle(); h != 0 {
+			regWin = objc.ID(h)
+			touchWindowPolicies[regWin] = policy
+		}
+	}
+	if pthreadMainNP != nil && pthreadMainNP() == 1 {
+		apply()
+	} else {
+		mygo.RunOnMain(apply)
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			remove := func() {
+				if regWin != 0 {
+					delete(touchWindowPolicies, regWin)
+					regWin = 0
+				}
+			}
+			if pthreadMainNP != nil && pthreadMainNP() == 1 {
+				remove()
+			} else {
+				mygo.RunOnMain(remove)
+			}
+		})
+	}
+}
 
 func isRecentDirectTouch() bool {
 	t := lastDirectTouchNano.Load()
@@ -2355,14 +2402,125 @@ func emitTouchScroll(view objc.ID, locInWin cgPoint, dx, dy float64, phase, mome
 	view.Send(sel("scrollWheel:"), touchScrollEventObj)
 }
 
-func shouldPassthroughTouchPan(windowLevel int64, isPanel bool, ptInView cgPoint) bool {
+func resolveTouchPanMode(nsWin objc.ID, windowLevel int64, isPanel bool, ptInView, tr cgPoint) (touchPanMode, func()) {
 	if windowLevel >= 1000 || windowLevel == 26 {
-		return true
+		return touchPanPassthrough, nil
+	}
+	if nsWin != 0 {
+		if pol, ok := touchWindowPolicies[nsWin]; ok && pol.classify != nil {
+			return pol.classify(ptInView.X, ptInView.Y, tr.X, tr.Y), pol.onDragStart
+		}
 	}
 	if isPanel {
-		return ptInView.Y < 10 || (ptInView.Y < 48 && ptInView.X < 38)
+		return touchPanPassthrough, nil
 	}
-	return ptInView.Y < 28
+	return touchPanScroll, nil
+}
+
+func currentTouchScreenBounds() []touchScreenBounds {
+	if loadMac() != nil || msgRect == nil {
+		return nil
+	}
+	var out []touchScreenBounds
+	withPool(func() {
+		screens := class("NSScreen").Send(sel("screens"))
+		if screens == 0 {
+			return
+		}
+		n := objc.Send[uint](screens, sel("count"))
+		out = make([]touchScreenBounds, 0, n)
+		for i := range n {
+			sc := screens.Send(sel("objectAtIndex:"), i)
+			if sc == 0 {
+				continue
+			}
+			out = append(out, touchScreenBounds{
+				Frame:   msgRect(sc, sel("frame")),
+				Visible: msgRect(sc, sel("visibleFrame")),
+			})
+		}
+	})
+	return out
+}
+
+func computeTouchDragWindowOrigin(curFrame cgRect, locInWin cgPoint, grabOffsetX, grabOffsetTop float64, screens []touchScreenBounds) cgPoint {
+	fingerScreen := cgPoint{
+		X: curFrame.Origin.X + locInWin.X,
+		Y: curFrame.Origin.Y + locInWin.Y,
+	}
+	origin := cgPoint{
+		X: fingerScreen.X - grabOffsetX,
+		Y: (fingerScreen.Y + grabOffsetTop) - curFrame.Size.Height,
+	}
+	if len(screens) == 0 {
+		return origin
+	}
+	targetIdx := -1
+	for i, sc := range screens {
+		f := sc.Frame
+		if fingerScreen.X >= f.Origin.X && fingerScreen.X < f.Origin.X+f.Size.Width &&
+			fingerScreen.Y >= f.Origin.Y && fingerScreen.Y < f.Origin.Y+f.Size.Height {
+			targetIdx = i
+			break
+		}
+	}
+	if targetIdx < 0 {
+		bestDist := math.MaxFloat64
+		for i, sc := range screens {
+			f := sc.Frame
+			cx := f.Origin.X + f.Size.Width/2
+			cy := f.Origin.Y + f.Size.Height/2
+			dx := fingerScreen.X - cx
+			dy := fingerScreen.Y - cy
+			if d := dx*dx + dy*dy; d < bestDist {
+				bestDist = d
+				targetIdx = i
+			}
+		}
+	}
+	if targetIdx < 0 {
+		return origin
+	}
+	v := screens[targetIdx].Visible
+	if v.Size.Width <= 0 || v.Size.Height <= 0 {
+		v = screens[targetIdx].Frame
+	}
+	if v.Size.Width <= 0 || v.Size.Height <= 0 {
+		return origin
+	}
+	maxTop := v.Origin.Y + v.Size.Height
+	if origin.Y+curFrame.Size.Height > maxTop {
+		origin.Y = maxTop - curFrame.Size.Height
+	}
+	minTop := v.Origin.Y + min(48, curFrame.Size.Height)
+	if origin.Y+curFrame.Size.Height < minTop {
+		origin.Y = minTop - curFrame.Size.Height
+	}
+	keepW := min(64, curFrame.Size.Width)
+	if origin.X+curFrame.Size.Width < v.Origin.X+keepW {
+		origin.X = v.Origin.X + keepW - curFrame.Size.Width
+	}
+	if origin.X > v.Origin.X+v.Size.Width-keepW {
+		origin.X = v.Origin.X + v.Size.Width - keepW
+	}
+	return origin
+}
+
+func moveTouchDraggedWindow(self objc.ID, pan objc.ID, st *touchPanState) {
+	if self == 0 || pan == 0 || st == nil || msgSetPoint == nil || msgRect == nil {
+		return
+	}
+	nsWin := self.Send(sel("window"))
+	if nsWin == 0 {
+		return
+	}
+	ptInView := msgPointArg(pan, sel("locationInView:"), self)
+	locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+	curFrame := msgRect(nsWin, sel("frame"))
+	newOrigin := computeTouchDragWindowOrigin(curFrame, locInWin, st.grabOffsetX, st.grabOffsetTop, currentTouchScreenBounds())
+	if math.Abs(newOrigin.X-curFrame.Origin.X) >= 0.25 || math.Abs(newOrigin.Y-curFrame.Origin.Y) >= 0.25 {
+		msgSetPoint(nsWin, sel("setFrameOrigin:"), newOrigin)
+	}
 }
 
 func stopTouchPanMomentum(view objc.ID, emitEnd bool) {
@@ -2435,7 +2593,7 @@ func installMacDirectTouchBridge() {
 		return
 	}
 	registerTouchScrollEventClass()
-	if touchScrollEventObj == 0 || classGetInstanceMethod == nil || methodGetImplementation == nil || msgPointArg == nil || msgConvertPoint == nil {
+	if touchScrollEventObj == 0 || classGetInstanceMethod == nil || methodGetImplementation == nil || msgPointArg == nil || msgConvertPoint == nil || msgSetPoint == nil {
 		return
 	}
 	surfCls := objc.GetClass("MyGoSurfaceView")
@@ -2490,6 +2648,8 @@ func installMacDirectTouchBridge() {
 				level := objc.Send[int64](nsWin, sel("level"))
 				isPanel := objc.Send[bool](nsWin, sel("isKindOfClass:"), class("NSPanel"))
 				ptInView := msgPointArg(pan, sel("locationInView:"), self)
+				tr := msgPointArg(pan, sel("translationInView:"), self)
+				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
 				if st == nil {
 					if len(touchPanStates) > 32 {
 						clear(touchPanStates)
@@ -2497,75 +2657,97 @@ func installMacDirectTouchBridge() {
 					st = &touchPanState{}
 					touchPanStates[self] = st
 				}
-				if shouldPassthroughTouchPan(level, isPanel, ptInView) {
-					st.passthrough = true
+				mode, onDragStart := resolveTouchPanMode(nsWin, level, isPanel, ptInView, tr)
+				st.mode = mode
+				switch mode {
+				case touchPanPassthrough:
 					callOrigPan(self, cmd, pan)
 					return
-				}
-				st.passthrough = false
-				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
-				tr := msgPointArg(pan, sel("translationInView:"), self)
-				st.lastTr = tr
-				st.locInWin = locInWin
-				emitTouchScroll(self, locInWin, 0, 0, 1, 0) // NSEventPhaseBegan
-				if tr.X != 0 || tr.Y != 0 {
-					emitTouchScroll(self, locInWin, tr.X, tr.Y, 4, 0) // NSEventPhaseChanged
+				case touchPanDragWindow:
+					if onDragStart != nil {
+						onDragStart()
+					}
+					winFrame := msgRect(nsWin, sel("frame"))
+					st.grabOffsetX = locInWin.X
+					st.grabOffsetTop = winFrame.Size.Height - locInWin.Y
+					return
+				default:
+					st.lastTr = tr
+					st.locInWin = locInWin
+					emitTouchScroll(self, locInWin, 0, 0, 1, 0) // NSEventPhaseBegan
+					if tr.X != 0 || tr.Y != 0 {
+						emitTouchScroll(self, locInWin, tr.X, tr.Y, 4, 0) // NSEventPhaseChanged
+					}
 				}
 			case 2: // NSGestureRecognizerStateChanged
 				if st == nil {
 					return
 				}
-				if st.passthrough {
+				switch st.mode {
+				case touchPanPassthrough:
 					callOrigPan(self, cmd, pan)
 					return
-				}
-				ptInView := msgPointArg(pan, sel("locationInView:"), self)
-				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
-				tr := msgPointArg(pan, sel("translationInView:"), self)
-				dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
-				st.lastTr = tr
-				st.locInWin = locInWin
-				if dx != 0 || dy != 0 {
-					emitTouchScroll(self, locInWin, dx, dy, 4, 0)
+				case touchPanDragWindow:
+					moveTouchDraggedWindow(self, pan, st)
+					return
+				default:
+					ptInView := msgPointArg(pan, sel("locationInView:"), self)
+					locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+					tr := msgPointArg(pan, sel("translationInView:"), self)
+					dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
+					st.lastTr = tr
+					st.locInWin = locInWin
+					if dx != 0 || dy != 0 {
+						emitTouchScroll(self, locInWin, dx, dy, 4, 0)
+					}
 				}
 			case 3: // NSGestureRecognizerStateEnded
 				if st == nil {
 					return
 				}
-				if st.passthrough {
-					st.passthrough = false
+				switch st.mode {
+				case touchPanPassthrough:
 					callOrigPan(self, cmd, pan)
 					delete(touchPanStates, self)
 					return
-				}
-				ptInView := msgPointArg(pan, sel("locationInView:"), self)
-				locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
-				tr := msgPointArg(pan, sel("translationInView:"), self)
-				dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
-				st.lastTr = tr
-				st.locInWin = locInWin
-				if dx != 0 || dy != 0 {
-					emitTouchScroll(self, locInWin, dx, dy, 4, 0)
-				}
-				emitTouchScroll(self, locInWin, 0, 0, 8, 0) // NSEventPhaseEnded
-				vel := msgPointArg(pan, sel("velocityInView:"), self)
-				if math.Hypot(vel.X, vel.Y) >= 90 {
-					startTouchPanMomentum(self, st, vel)
-				} else {
+				case touchPanDragWindow:
+					moveTouchDraggedWindow(self, pan, st)
 					delete(touchPanStates, self)
+					return
+				default:
+					ptInView := msgPointArg(pan, sel("locationInView:"), self)
+					locInWin := msgConvertPoint(self, sel("convertPoint:toView:"), ptInView, 0)
+					tr := msgPointArg(pan, sel("translationInView:"), self)
+					dx, dy := tr.X-st.lastTr.X, tr.Y-st.lastTr.Y
+					st.lastTr = tr
+					st.locInWin = locInWin
+					if dx != 0 || dy != 0 {
+						emitTouchScroll(self, locInWin, dx, dy, 4, 0)
+					}
+					emitTouchScroll(self, locInWin, 0, 0, 8, 0) // NSEventPhaseEnded
+					vel := msgPointArg(pan, sel("velocityInView:"), self)
+					if math.Hypot(vel.X, vel.Y) >= 90 {
+						startTouchPanMomentum(self, st, vel)
+					} else {
+						delete(touchPanStates, self)
+					}
 				}
 			default: // Cancelled (4) / Failed (5)
 				if st == nil {
 					return
 				}
-				if st.passthrough {
-					st.passthrough = false
+				switch st.mode {
+				case touchPanPassthrough:
 					callOrigPan(self, cmd, pan)
 					delete(touchPanStates, self)
 					return
+				case touchPanDragWindow:
+					delete(touchPanStates, self)
+					return
+				default:
+					emitTouchScroll(self, st.locInWin, 0, 0, 16, 0) // NSEventPhaseCancelled
+					delete(touchPanStates, self)
 				}
-				emitTouchScroll(self, st.locInWin, 0, 0, 16, 0) // NSEventPhaseCancelled
-				delete(touchPanStates, self)
 			}
 		}),
 		"v@:@",
@@ -2999,7 +3181,7 @@ func (d macDesktop) watchMouse(fn func(gesture string)) (stop func(), err error)
 					if stopped.Load() || bgTouchSeq.Load() != seq {
 						return
 					}
-					if ownApp(d.frontmostApp()) {
+					if ownApp(d.frontmostApp()) || time.Now().UnixNano()-lastOwnTouchNano.Load() < 250_000_000 {
 						return
 					}
 					curSnap, _, err := d.currentSelectionSnapshot()

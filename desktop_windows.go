@@ -1327,3 +1327,5 @@ func setDynamicIslandInputRegion(win *mygo.Window, rects []mygo.Rectangle) {
 }
 
 func isRecentDirectTouch() bool { return false }
+
+func registerTouchWindowPolicy(*mygo.Window, touchWindowPolicy) func() { return func() {} }

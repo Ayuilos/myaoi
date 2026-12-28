@@ -163,6 +163,7 @@ type onboarding struct {
 	skipAutoFetchKey     string
 	keyFetchTimer        *time.Timer
 	fetchGen             int
+	topBarEl             ui.Element
 	testGen              int
 	loginGen             int
 	post                 func(func())
@@ -661,7 +662,16 @@ func (a *app) showOnboarding() {
 		TitleBarStyle:   mygo.TitleBarHiddenInset,
 		Content:         ui.View(func() { a.onboardingView(o) }),
 	})
+	unregisterTouch := registerTouchWindowPolicy(a.onboardWin, touchWindowPolicy{
+		classify: func(x, y, _, _ float64) touchPanMode {
+			if uiElementContains(o.topBarEl, x, y) {
+				return touchPanDragWindow
+			}
+			return touchPanScroll
+		},
+	})
 	a.onboardWin.OnClosed(func() {
+		unregisterTouch()
 		a.onboardWin = nil
 		o.cancelBackground()
 		if !a.config().Onboarded {
@@ -1101,7 +1111,7 @@ func (a *app) onboardingView(o *onboarding) {
 func (a *app) onboardingTopBar(o *onboarding) {
 	c := ui.Current()
 	bar := c.TitleBar()
-	ui.Row().DragWindow().Style(s.Dynamic(func() s.Attr {
+	ui.Row().Ref(&o.topBarEl).DragWindow().Style(s.Dynamic(func() s.Attr {
 		b := bar.Get()
 		left, right := float32(18), float32(18)
 		if b.Left > 0 {

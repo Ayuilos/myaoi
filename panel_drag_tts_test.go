@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -451,6 +453,207 @@ func TestTranslateThenSpeakPipelineStageFeedbackAndDynamicIsland(t *testing.T) {
 	}
 
 	close(ft.blockCh)
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("panel untracked reads: %q", u)
+	}
+	if e := tt.StaticEffects(); len(e) > 0 {
+		t.Errorf("panel static effects: %q", e)
+	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Errorf("panel owned writes: %q", w)
+	}
+}
+
+func TestPanelClassifyTouchPan(t *testing.T) {
+	cfg := testConfig()
+	// Add extra flows & slots so we can also test header slot-strip overflow.
+	for i := 1; i <= 7; i++ {
+		id := fmt.Sprintf("custom.extra_%d", i)
+		cfg.Flows = append(cfg.Flows, core.Flow{
+			ID:          id,
+			Name:        fmt.Sprintf("自定义扩展流水线 %d", i),
+			Description: "用于测试触控面板拖拽与滚动分流",
+			Input:       core.MediaText,
+			Enabled:     true,
+			Stages: []core.FlowStage{
+				{ID: "s1", Steps: []core.FlowStep{{ID: "tr", Name: "翻译", Block: "translate"}}},
+			},
+		})
+	}
+	h := newHarness(t, cfg, newSecrets("provider.openai", "sk"))
+	tt := h.tt
+	a := h.a
+	p := a.panel
+	tt.Frame()
+
+	centerOf := func(el ui.Element) (float64, float64) {
+		r := el.Bounds()
+		return float64(r.X + r.W/2), float64(r.Y + r.H/2)
+	}
+
+	// 1. Idle compact empty panel: header, empty TextArea, and footer all drag the window.
+	hx, hy := centerOf(p.headerEl)
+	if got := p.classifyTouchPan(hx, hy, 20, 15); got != touchPanDragWindow {
+		t.Errorf("idle header pan = %v, want touchPanDragWindow", got)
+	}
+	if p.field == nil || !p.field.Valid() {
+		t.Fatal("idle panel field not mounted")
+	}
+	fx, fy := centerOf(p.field.Element)
+	if got := p.classifyTouchPan(fx, fy, 12, 24); got != touchPanDragWindow {
+		t.Errorf("idle empty TextArea pan = %v, want touchPanDragWindow", got)
+	}
+	if got := p.classifyTouchPan(340, float64(panelHeight-16), -18, 22); got != touchPanDragWindow {
+		t.Errorf("idle footer pan = %v, want touchPanDragWindow", got)
+	}
+
+	// Non-empty short TextArea: horizontal pan selects text (passthrough), vertical pan drags window.
+	p.input.Set("short source line")
+	tt.Frame()
+	if got := p.classifyTouchPan(fx, fy, 28, 3); got != touchPanPassthrough {
+		t.Errorf("non-empty TextArea horizontal pan = %v, want touchPanPassthrough", got)
+	}
+	if got := p.classifyTouchPan(fx, fy, 3, 28); got != touchPanDragWindow {
+		t.Errorf("non-empty short TextArea vertical pan = %v, want touchPanDragWindow", got)
+	}
+
+	// 2. Short non-overflowing translation result: header, collapsed source card, short result body, and footer drag window.
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta("简短译文结果")
+		return nil
+	}
+	a.run()
+	h.idle()
+	tt.Frame()
+	if !p.singleResultEl.Valid() {
+		t.Fatal("singleResultEl not mounted after translation")
+	}
+	if maxY := ui.Untrack(func() float32 { return p.singleResultScroll.MaxY() }); maxY > 0.5 {
+		t.Fatalf("short translation unexpectedly overflowed: maxY=%v", maxY)
+	}
+	rx, ry := centerOf(p.singleResultEl)
+	if got := p.classifyTouchPan(rx, ry, 0, -25); got != touchPanDragWindow {
+		t.Errorf("short non-overflowing result body pan = %v, want touchPanDragWindow", got)
+	}
+	wx, wy := centerOf(p.workTopEl)
+	if got := p.classifyTouchPan(wx, wy, 10, 20); got != touchPanDragWindow {
+		t.Errorf("collapsed source card pan = %v, want touchPanDragWindow", got)
+	}
+
+	// 3. Long overflowing translation result: result ScrollView scrolls even at Y==0, while header/source/resultHead/footer drag window.
+	longText := strings.Repeat("这是一段很长的翻译结果，用来验证面板在内容溢出时保留触控滚动，同时允许拖拽标题栏与底部。\n", 45)
+	h.stream = func(_ context.Context, _ core.ChatRequest, onDelta func(string)) error {
+		onDelta(longText)
+		return nil
+	}
+	a.regenerate()
+	h.idle()
+	tt.Frame()
+	if maxY := ui.Untrack(func() float32 { return p.singleResultScroll.MaxY() }); maxY <= 0.5 {
+		t.Fatalf("long translation did not overflow result ScrollView: maxY=%v", maxY)
+	}
+	rx, ry = centerOf(p.singleResultEl)
+	if got := p.classifyTouchPan(rx, ry, 0, 20); got != touchPanScroll {
+		t.Errorf("long overflowing result body pan at Y==0 = %v, want touchPanScroll", got)
+	}
+	if got := p.classifyTouchPan(hx, hy, 0, 20); got != touchPanDragWindow {
+		t.Errorf("header pan during long result = %v, want touchPanDragWindow", got)
+	}
+	rtX, rtY := centerOf(p.resultTopEl)
+	if got := p.classifyTouchPan(rtX, rtY, 0, 20); got != touchPanDragWindow {
+		t.Errorf("resultTop header pan during long result = %v, want touchPanDragWindow", got)
+	}
+	if got := p.classifyTouchPan(340, float64(panelHeight-16), 0, 20); got != touchPanDragWindow {
+		t.Errorf("footer pan during long result = %v, want touchPanDragWindow", got)
+	}
+
+	// 4. Overflowing header slot strip: horizontal swipe scrolls slotStripEl, vertical drag drags window.
+	manySlots := append([]core.PanelSlot(nil), core.DefaultPanelSlots()...)
+	for i := 1; i <= 5; i++ {
+		manySlots = append(manySlots, core.PanelSlot{
+			ID:     fmt.Sprintf("slot-extra-%d", i),
+			Kind:   core.SlotKindFlow,
+			FlowID: fmt.Sprintf("custom.extra_%d", i),
+		})
+	}
+	p.slots.Set(manySlots)
+	tt.Frame()
+	if maxX := ui.Untrack(func() float32 { return p.slotScroll.MaxX() }); maxX <= 0.5 {
+		t.Fatalf("9-tab header slot strip did not overflow horizontally: maxX=%v", maxX)
+	}
+	sx, sy := centerOf(p.slotStripEl)
+	if got := p.classifyTouchPan(sx, sy, -24, 2); got != touchPanScroll {
+		t.Errorf("overflowing slotStrip horizontal swipe = %v, want touchPanScroll", got)
+	}
+	if got := p.classifyTouchPan(sx, sy, 2, 24); got != touchPanDragWindow {
+		t.Errorf("overflowing slotStrip vertical drag = %v, want touchPanDragWindow", got)
+	}
+
+	// 5. Flow Library mode: overflowing list scrolls, non-empty search horizontal pan passes through, header/footer drag window.
+	a.selectMode(modeTemplates)
+	tt.Frame()
+	if p.list == nil || !p.list.Valid() {
+		t.Fatal("flow library list not mounted")
+	}
+	if maxY := ui.Untrack(func() float32 { return p.listScroll.MaxY() }); maxY > 0.5 {
+		lx, ly := centerOf(p.list.Element)
+		if got := p.classifyTouchPan(lx, ly, 0, -25); got != touchPanScroll {
+			t.Errorf("overflowing flow list pan = %v, want touchPanScroll", got)
+		}
+	}
+	p.query.Set("翻译")
+	tt.Frame()
+	if p.search != nil && p.search.Valid() {
+		qx, qy := centerOf(p.search.Element)
+		if got := p.classifyTouchPan(qx, qy, 24, 2); got != touchPanPassthrough {
+			t.Errorf("non-empty flow search horizontal pan = %v, want touchPanPassthrough", got)
+		}
+		if got := p.classifyTouchPan(qx, qy, 2, 24); got != touchPanDragWindow {
+			t.Errorf("flow search vertical drag = %v, want touchPanDragWindow", got)
+		}
+	}
+
+	// 6. Quick History mode: overflowing history list/body scroll; non-empty search horizontal pan passes through; header drags window.
+	var histEntries []core.HistoryEntry
+	for i := 1; i <= 15; i++ {
+		histEntries = append(histEntries, core.HistoryEntry{
+			ID:         fmt.Sprintf("hist-%d", i),
+			Title:      fmt.Sprintf("翻译记录 %d", i),
+			InputText:  fmt.Sprintf("Sample input %d", i),
+			OutputText: longText,
+			CreatedAt:  time.Now().Add(-time.Duration(i) * time.Minute),
+		})
+	}
+	p.historyItems.Set(histEntries)
+	p.historySelectedID.Set("hist-1")
+	p.historyOpen.Set(true)
+	tt.Frame()
+	if !p.qhistListEl.Valid() || !p.qhistBodyEl.Valid() {
+		t.Fatal("quick history scroll views not mounted")
+	}
+	if maxY := ui.Untrack(func() float32 { return p.qhistListScroll.MaxY() }); maxY <= 0.5 {
+		t.Fatalf("quick history list did not overflow: maxY=%v", maxY)
+	}
+	qlx, qly := centerOf(p.qhistListEl)
+	if got := p.classifyTouchPan(qlx, qly, 0, -20); got != touchPanScroll {
+		t.Errorf("quick history overflowing list pan = %v, want touchPanScroll", got)
+	}
+	qbx, qby := centerOf(p.qhistBodyEl)
+	if got := p.classifyTouchPan(qbx, qby, 0, -20); got != touchPanScroll {
+		t.Errorf("quick history overflowing body pan = %v, want touchPanScroll", got)
+	}
+	p.historyQuery.Set("翻译")
+	tt.Frame()
+	if p.historySearch != nil && p.historySearch.Valid() {
+		hsx, hsy := centerOf(p.historySearch.Element)
+		if got := p.classifyTouchPan(hsx, hsy, 24, 2); got != touchPanPassthrough {
+			t.Errorf("quick history search horizontal pan = %v, want touchPanPassthrough", got)
+		}
+	}
+	if got := p.classifyTouchPan(hx, hy, 0, 20); got != touchPanDragWindow {
+		t.Errorf("header pan in quick history = %v, want touchPanDragWindow", got)
+	}
 
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("panel untracked reads: %q", u)

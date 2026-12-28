@@ -3,6 +3,12 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.5] - 2026-12-28
+
+### Improved & Fixed
+- **macOS Direct-Touch Panel & Onboarding Window Dragging**: Added native direct-touch 1-finger window dragging for the floating panel and first-run onboarding window on macOS 26+ touchscreens (bypassing `performWindowDragWithEvent:`'s stationary hardware-cursor limitation via `setFrameOrigin:` with top-left finger anchoring so streaming panel height growth never jumps vertically, display `visibleFrame` menu-bar/Dock/edge clamping, multi-monitor crossing, and persisted `OnMove` coordinates).
+- **Overflow-Aware Touch Pan Classification & Pinned-Panel Poll Guard**: Added live UI-tree touch-pan routing (`classifyTouchPan`) so dragging the header, footer, collapsed source card, or non-overflowing body moves the panel, while overflowing results, parallel split cards, pipeline lists, quick history, horizontal 9-tab strips, and open dropdown menus retain 60fps inertial touch scrolling (and horizontal drags in non-empty text fields pass through to text selection); hardened background touch-selection polling to exit immediately when touching a non-activating pinned panel.
+
 ## [0.3.4] - 2026-12-28
 
 ### Improved & Fixed

@@ -136,27 +136,135 @@ func TestTouchScrollEventProxy(t *testing.T) {
 	})
 }
 
-func TestShouldPassthroughTouchPan(t *testing.T) {
+func TestResolveTouchPanMode(t *testing.T) {
+	fakePanelWin := objc.ID(0x12345)
+	touchWindowPolicies[fakePanelWin] = touchWindowPolicy{
+		classify: func(x, y, dx, dy float64) touchPanMode {
+			if y < 48 {
+				return touchPanDragWindow
+			}
+			if x > 500 {
+				return touchPanPassthrough
+			}
+			return touchPanScroll
+		},
+	}
+	defer delete(touchWindowPolicies, fakePanelWin)
+
 	cases := []struct {
 		name    string
+		win     objc.ID
 		level   int64
 		isPanel bool
 		pt      cgPoint
-		want    bool
+		tr      cgPoint
+		want    touchPanMode
 	}{
-		{"capture overlay", 1000, true, cgPoint{300, 300}, true},
-		{"dynamic island", 26, true, cgPoint{120, 24}, true},
-		{"panel brand drag handle", 25, true, cgPoint{20, 24}, true},
-		{"panel top edge drag", 25, true, cgPoint{200, 6}, true},
-		{"panel slot strip scroll", 25, true, cgPoint{100, 24}, false},
-		{"panel body scroll", 25, true, cgPoint{100, 120}, false},
-		{"settings titlebar drag", 0, false, cgPoint{200, 14}, true},
-		{"settings body scroll", 0, false, cgPoint{200, 120}, false},
+		{"capture overlay", fakePanelWin, 1000, true, cgPoint{300, 300}, cgPoint{10, 10}, touchPanPassthrough},
+		{"dynamic island", fakePanelWin, 26, true, cgPoint{120, 24}, cgPoint{0, 10}, touchPanPassthrough},
+		{"registered panel drag header", fakePanelWin, 25, true, cgPoint{200, 24}, cgPoint{0, 15}, touchPanDragWindow},
+		{"registered panel scroll body", fakePanelWin, 25, true, cgPoint{200, 180}, cgPoint{0, -20}, touchPanScroll},
+		{"registered panel passthrough", fakePanelWin, 25, true, cgPoint{550, 180}, cgPoint{20, 0}, touchPanPassthrough},
+		{"unregistered floating HUD panel", 0x99999, 25, true, cgPoint{18, 18}, cgPoint{5, 5}, touchPanPassthrough},
+		{"standard settings window scroll", 0x88888, 0, false, cgPoint{200, 14}, cgPoint{0, -15}, touchPanScroll},
 	}
 	for _, tc := range cases {
-		if got := shouldPassthroughTouchPan(tc.level, tc.isPanel, tc.pt); got != tc.want {
-			t.Errorf("%s: shouldPassthroughTouchPan(%d, %v, %+v) = %v, want %v", tc.name, tc.level, tc.isPanel, tc.pt, got, tc.want)
+		got, _ := resolveTouchPanMode(tc.win, tc.level, tc.isPanel, tc.pt, tc.tr)
+		if got != tc.want {
+			t.Errorf("%s: resolveTouchPanMode = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestComputeTouchDragWindowOrigin(t *testing.T) {
+	padScreen := touchScreenBounds{
+		Frame:   cgRect{Origin: cgPoint{0, 0}, Size: cgSize{1696, 1200}},
+		Visible: cgRect{Origin: cgPoint{0, 90}, Size: cgSize{1696, 1080}}, // 30pt menu bar top (1170), 90pt Dock bottom
+	}
+	secondScreen := touchScreenBounds{
+		Frame:   cgRect{Origin: cgPoint{1696, 0}, Size: cgSize{1920, 1080}},
+		Visible: cgRect{Origin: cgPoint{1696, 0}, Size: cgSize{1920, 1055}},
+	}
+	screens := []touchScreenBounds{padScreen, secondScreen}
+
+	// 1. Exact 1:1 finger tracking across multiple frames with zero drift.
+	frame := cgRect{Origin: cgPoint{500, 400}, Size: cgSize{680, 200}}
+	grabX, grabTop := 100.0, 20.0 // finger grabbed 100pt from left, 20pt below top (locInWin.Y = 180)
+	// Finger moves +35 right, -40 down in AppKit screen coords -> locInWin = (135, 140).
+	got := computeTouchDragWindowOrigin(frame, cgPoint{135, 140}, grabX, grabTop, screens)
+	if got.X != 535 || got.Y != 360 {
+		t.Fatalf("1:1 tracking = %+v, want (535, 360)", got)
+	}
+
+	// 2. Mid-drag downward panel height expansion (200 -> 340, top stays at 600 -> origin.Y = 260)
+	// must keep the top edge glued under the finger with zero vertical jump.
+	grownFrame := cgRect{Origin: cgPoint{535, 220}, Size: cgSize{680, 340}} // top is still 560
+	// Finger moves 10pt lower in screen coords (from 540 to 530 -> locInWin.Y = 530-220 = 310).
+	got = computeTouchDragWindowOrigin(grownFrame, cgPoint{100, 310}, grabX, grabTop, screens)
+	if got.X != 535 || got.Y != 210 {
+		t.Fatalf("mid-drag height expansion = %+v, want (535, 210) (top=550)", got)
+	}
+
+	// 3. Menu-bar ceiling clamp: dragging upward past visible top (1170) clamps top edge at 1170.
+	got = computeTouchDragWindowOrigin(frame, cgPoint{100, 820}, grabX, grabTop, screens) // fingerScreen.Y = 1220
+	if top := got.Y + frame.Size.Height; top != 1170 {
+		t.Fatalf("menu-bar ceiling clamp: top = %v, want 1170 (origin=%+v)", top, got)
+	}
+
+	// 4. Dock/bottom floor clamp: dragging downward keeps top 48pt header above Dock (90 + 48 = 138).
+	got = computeTouchDragWindowOrigin(frame, cgPoint{100, -350}, grabX, grabTop, screens) // fingerScreen.Y = 50
+	if top := got.Y + frame.Size.Height; top != 138 {
+		t.Fatalf("bottom/Dock floor clamp: top = %v, want 138 (origin=%+v)", top, got)
+	}
+
+	// 5. Horizontal visibility clamp: at least 64pt stays on screen at left and right edges.
+	gotLeft := computeTouchDragWindowOrigin(frame, cgPoint{-490, 180}, 650, grabTop, screens) // fingerScreen.X = 10, rawOrigin.X = -640
+	if rightEdge := gotLeft.X + frame.Size.Width; rightEdge != 64 {
+		t.Fatalf("left edge horizontal clamp: rightEdge = %v, want 64 (origin=%+v)", rightEdge, gotLeft)
+	}
+	gotRight := computeTouchDragWindowOrigin(frame, cgPoint{1180, 180}, 10, grabTop, screens) // fingerScreen.X = 1680, rawOrigin.X = 1670
+	if gotRight.X != 1696-64 {
+		t.Fatalf("right edge horizontal clamp: X = %v, want %v", gotRight.X, 1696-64)
+	}
+
+	// 6. Seamless multi-monitor crossing onto second screen.
+	gotSecond := computeTouchDragWindowOrigin(frame, cgPoint{1500, 180}, grabX, grabTop, screens) // fingerScreen.X = 2000 on secondScreen
+	if gotSecond.X != 1900 || gotSecond.Y != 400 {
+		t.Fatalf("multi-monitor crossing = %+v, want (1900, 400)", gotSecond)
+	}
+}
+
+func TestMsgSetPointObjCABI(t *testing.T) {
+	if err := loadMac(); err != nil {
+		t.Fatalf("loadMac: %v", err)
+	}
+	if msgSetPoint == nil {
+		t.Fatal("msgSetPoint not bound")
+	}
+	var got objcPoint
+	withPool(func() {
+		cls := objc.GetClass("MyaoiPointProbe")
+		if cls == 0 {
+			var err error
+			cls, err = objc.RegisterClass(
+				"MyaoiPointProbe",
+				objc.GetClass("NSObject"),
+				nil,
+				nil,
+				[]objc.MethodDef{
+					{Cmd: sel("setFrameOrigin:"), Fn: func(_ objc.ID, _ objc.SEL, pt objcPoint) { got = pt }},
+				},
+			)
+			if err != nil {
+				t.Fatalf("RegisterClass MyaoiPointProbe: %v", err)
+			}
+		}
+		probe := objc.ID(cls).Send(sel("alloc")).Send(sel("init"))
+		defer probe.Send(sel("release"))
+		msgSetPoint(probe, sel("setFrameOrigin:"), cgPoint{X: 312.5, Y: 488.25})
+	})
+	if got.X != 312.5 || got.Y != 488.25 {
+		t.Fatalf("msgSetPoint received (%v, %v), want (312.5, 488.25)", got.X, got.Y)
 	}
 }
 
@@ -172,6 +280,9 @@ func TestMacManualAccessibilityBindings(t *testing.T) {
 	}
 	if pthreadMainNP == nil {
 		t.Fatal("pthreadMainNP not bound")
+	}
+	if msgSetPoint == nil {
+		t.Fatal("msgSetPoint not bound")
 	}
 	if kAXMainWindow == 0 || kAXWindows == 0 {
 		t.Fatal("kAXMainWindow/kAXWindows not retained")

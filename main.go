@@ -952,6 +952,11 @@ func (a *app) stopPanelPosAnim() {
 	}
 }
 
+func (a *app) beginPanelTouchDrag() {
+	a.stopPanelPosAnim()
+	a.posAnimCooldownUntil = time.Time{}
+}
+
 func (a *app) animatePanelTo(startX, startY, targetX, targetY int, dur time.Duration) {
 	a.stopPanelPosAnim()
 	gen := a.posAnimGen
@@ -1769,6 +1774,15 @@ func (a *app) ready() {
 		a.hide()
 	})
 	a.panelWin.OnMove(a.handlePanelMoved)
+	registerTouchWindowPolicy(a.panelWin, touchWindowPolicy{
+		classify: func(x, y, dx, dy float64) touchPanMode {
+			if a.panel == nil {
+				return touchPanDragWindow
+			}
+			return a.panel.classifyTouchPan(x, y, dx, dy)
+		},
+		onDragStart: a.beginPanelTouchDrag,
+	})
 	a.setUpAppMenu()
 	a.registerKeys()
 	a.trigger = newTrigger(a)
