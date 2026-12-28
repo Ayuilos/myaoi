@@ -3,6 +3,13 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.4] - 2026-12-28
+
+### Improved & Fixed
+- **macOS Synthetic Shortcut Modifier Isolation & Zero-Keyboard Copy**: Fixed global `⌘` (`Command`) modifier latching after `clipboardFallback` `⌘C` / `⌘V` synthesis on touchscreen and keyboardless Macs by switching `CGEventPost` from `kCGHIDEventTap` to `kCGSessionEventTap` with an isolated `kCGEventSourceStatePrivate` source, verifying and clearing stuck HID/session `⌘` flags after synthesis (including mid-press physical `⌘` release), adding a locale-independent zero-keyboard Accessibility `Edit → Copy` (`AXMenuBar`) primary path, and yielding panel key focus before `⌘↵` in-place replacement.
+- **macOS Touch Selection Trigger Reliability & Finger-Lift Positioning**: Replaced single-shot touch selection polling with a continuous `touchSelectionTracker` state machine across mid-drag pauses and slow multi-line drags, filtered `NSEventTypeDirectTouch` phases and paired synthetic mouse events, added exact start/end character bounds (`AXBoundsForRange` / `AXBoundsForTextMarkerRange` sub-ranges) with forward/backward drag direction detection and document range/marker fingerprinting (eliminating `240×80` clamping, unselected focused-control mis-anchoring, touch-scroll false re-triggers, off-viewport edge clamping, and `(10, 10)` parked-cursor fallbacks), and expanded multi-`AXWebArea` discovery.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.16` to `v1.0.0-beta.17` (finger-tap menu/select opening, main-thread AppKit notification/KVO marshaling, and macOS post-update relaunch hardening).
+
 ## [0.3.3] - 2026-12-26
 
 ### Improved & Fixed

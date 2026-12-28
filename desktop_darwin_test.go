@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/egoist/mygo"
@@ -178,6 +179,31 @@ func TestMacManualAccessibilityBindings(t *testing.T) {
 	if axSetAttributeValue == nil {
 		t.Fatal("axSetAttributeValue not bound")
 	}
+	if axPerformAction == nil {
+		t.Fatal("axPerformAction not bound")
+	}
+	if axValueCreate == nil {
+		t.Fatal("axValueCreate not bound")
+	}
+	if axTextMarkerRangeCopyStartMarker == nil || axTextMarkerRangeCopyEndMarker == nil || axTextMarkerRangeCreate == nil {
+		t.Fatal("AXTextMarkerRange helpers not bound")
+	}
+	if axTextMarkerGetBytePtr == nil || axTextMarkerGetLength == nil {
+		t.Fatal("AXTextMarker byte helpers not bound")
+	}
+	if kAXNextTextMarkerForTextMarker == 0 || kAXPreviousTextMarkerForTextMarker == 0 {
+		t.Fatal("AXNext/PreviousTextMarkerForTextMarker constants not retained")
+	}
+	if cgEventSourceFlagsState == nil {
+		t.Fatal("cgEventSourceFlagsState not bound")
+	}
+	if cfBooleanGetTypeID == nil || cfBooleanGetValue == nil || cfNumberGetTypeID == nil || cfNumberGetValue == nil {
+		t.Fatal("CoreFoundation boolean/number helpers not bound")
+	}
+	if kAXMenuBar == 0 || kAXEnabled == 0 || kAXPressAction == 0 ||
+		kAXMenuItemCmdChar == 0 || kAXMenuItemCmdModifiers == 0 || kAXMenuItemCmdVirtualKey == 0 {
+		t.Fatal("AXMenuBar / AXMenuItem constants not retained")
+	}
 	if cfBooleanTrue == 0 {
 		t.Fatal("cfBooleanTrue not loaded")
 	}
@@ -277,6 +303,324 @@ func TestIslandEventShapePath(t *testing.T) {
 		if p := uintptr(fakeWin.Send(sel("_createEventShapePath"))); p != 0 {
 			cfRelease(p)
 			t.Errorf("_createEventShapePath returned %#x after clearing shape, want 0", p)
+		}
+	})
+}
+
+func TestAXMenuItemMatchesPlainCmd(t *testing.T) {
+	cases := []struct {
+		name     string
+		cmdChar  string
+		mods     int64
+		hasMods  bool
+		vk       int64
+		hasVK    bool
+		enabled  bool
+		wantChar string
+		want     bool
+	}{
+		{"plain Cmd+C uppercase", "C", 0, true, 0, false, true, "C", true},
+		{"plain Cmd+C lowercase", "c", 0, true, 0, false, true, "C", true},
+		{"plain Cmd+C zero vk", "C", 0, true, 0, true, true, "C", true},
+		{"Shift+Cmd+C rejected", "C", 1, true, 0, false, true, "C", false},
+		{"Option+Cmd+C rejected", "C", 2, true, 0, false, true, "C", false},
+		{"Ctrl+Cmd+C rejected", "C", 4, true, 0, false, true, "C", false},
+		{"NoCommand rejected", "C", 8, true, 0, false, true, "C", false},
+		{"missing modifiers rejected", "C", 0, false, 0, false, true, "C", false},
+		{"virtual key shortcut rejected", "C", 0, true, 51, true, true, "C", false},
+		{"disabled menu item rejected", "C", 0, true, 0, false, false, "C", false},
+		{"wrong char rejected", "V", 0, true, 0, false, true, "C", false},
+	}
+	for _, tc := range cases {
+		if got := axMenuItemMatchesPlainCmd(tc.cmdChar, tc.mods, tc.hasMods, tc.vk, tc.hasVK, tc.enabled, tc.wantChar); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestPressCommandKeyLeavesGlobalCommandFlagsClean(t *testing.T) {
+	if err := loadMac(); err != nil {
+		t.Fatalf("loadMac: %v", err)
+	}
+	preHID, preComb := macGlobalCommandFlagStates()
+	if preHID || preComb {
+		t.Skip("physical Command key is currently held")
+	}
+
+	// Exercise the exact (macDesktop).press synthesis path without touching any
+	// physical keyboard or relying on mygo.App.Run() (using harmless kVK_F20 so
+	// running go test never mutates the developer's active window or clipboard).
+	d := macDesktop{}
+	for _, tc := range []struct {
+		name string
+		code uint16
+	}{
+		{"pressCopy-path (kVK_F20 #1)", 90},
+		{"pressPaste-path (kVK_F20 #2)", 90},
+	} {
+		if err := d.press(tc.code); err != nil {
+			t.Fatalf("%s: press(%d): %v", tc.name, tc.code, err)
+		}
+		if hidCmd, combCmd := macGlobalCommandFlagStates(); hidCmd || combCmd {
+			t.Fatalf("%s: immediately after press, global Command flag stuck (hid=%v combined=%v)", tc.name, hidCmd, combCmd)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if hidCmd, combCmd := macGlobalCommandFlagStates(); hidCmd || combCmd {
+			t.Fatalf("%s: 200ms after press, global Command flag stuck (hid=%v combined=%v)", tc.name, hidCmd, combCmd)
+		}
+	}
+}
+
+func TestComputeSelectionAnchor(t *testing.T) {
+	t.Run("multiline forward drag anchors at line-3 endRect without clamp", func(t *testing.T) {
+		init := axSelectionSnapshot{
+			text:      "First",
+			startRect: cgRect{Origin: cgPoint{X: 300, Y: 200}, Size: cgSize{Width: 12, Height: 24}},
+			endRect:   cgRect{Origin: cgPoint{X: 340, Y: 200}, Size: cgSize{Width: 12, Height: 24}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		cur := axSelectionSnapshot{
+			text:      "First line wraps across column and ends early",
+			startRect: cgRect{Origin: cgPoint{X: 300, Y: 200}, Size: cgSize{Width: 12, Height: 24}},
+			endRect:   cgRect{Origin: cgPoint{X: 248, Y: 252}, Size: cgSize{Width: 12, Height: 24}},
+			fullRect:  cgRect{Origin: cgPoint{X: 100, Y: 200}, Size: cgSize{Width: 800, Height: 76}},
+			hasStart:  true,
+			hasEnd:    true,
+			hasFull:   true,
+		}
+		pt, ok := computeSelectionAnchor(cur, &init)
+		if !ok {
+			t.Fatal("expected valid anchor")
+		}
+		want := mygo.Point{X: 260, Y: 276}
+		if pt != want {
+			t.Fatalf("got %+v, want %+v", pt, want)
+		}
+	})
+
+	t.Run("multiline backward drag anchors above start of line 1", func(t *testing.T) {
+		init := axSelectionSnapshot{
+			text:      "end",
+			startRect: cgRect{Origin: cgPoint{X: 500, Y: 350}, Size: cgSize{Width: 14, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: 500, Y: 350}, Size: cgSize{Width: 14, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		cur := axSelectionSnapshot{
+			text:      "dragged backward from end",
+			startRect: cgRect{Origin: cgPoint{X: 200, Y: 300}, Size: cgSize{Width: 14, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: 500, Y: 350}, Size: cgSize{Width: 14, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		pt, ok := computeSelectionAnchor(cur, &init)
+		if !ok {
+			t.Fatal("expected valid anchor")
+		}
+		want := mygo.Point{X: 200 - triggerSize - 6, Y: 300 - triggerSize - 18}
+		if pt != want {
+			t.Fatalf("got %+v, want %+v", pt, want)
+		}
+	})
+
+	t.Run("jumping to new word elsewhere does not trigger backward mode", func(t *testing.T) {
+		init := axSelectionSnapshot{
+			text:      "old",
+			startRect: cgRect{Origin: cgPoint{X: 100, Y: 100}, Size: cgSize{Width: 40, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: 100, Y: 100}, Size: cgSize{Width: 40, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		cur := axSelectionSnapshot{
+			text:      "new",
+			startRect: cgRect{Origin: cgPoint{X: 300, Y: 600}, Size: cgSize{Width: 40, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: 300, Y: 600}, Size: cgSize{Width: 40, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		pt, ok := computeSelectionAnchor(cur, &init)
+		if !ok {
+			t.Fatal("expected valid anchor")
+		}
+		want := mygo.Point{X: 340, Y: 622}
+		if pt != want {
+			t.Fatalf("got %+v, want %+v", pt, want)
+		}
+	})
+
+	t.Run("fullRect fallback does not clamp to 240x80", func(t *testing.T) {
+		cur := axSelectionSnapshot{
+			text:     "wide paragraph",
+			fullRect: cgRect{Origin: cgPoint{X: 120, Y: 240}, Size: cgSize{Width: 640, Height: 180}},
+			hasFull:  true,
+		}
+		pt, ok := computeSelectionAnchor(cur, nil)
+		if !ok {
+			t.Fatal("expected valid anchor")
+		}
+		want := mygo.Point{X: 760, Y: 420}
+		if pt != want {
+			t.Fatalf("got %+v, want %+v", pt, want)
+		}
+	})
+
+	t.Run("backward drag on secondary monitor stays within source window bounds", func(t *testing.T) {
+		init := axSelectionSnapshot{
+			text:      "end",
+			startRect: cgRect{Origin: cgPoint{X: 2200, Y: 120}, Size: cgSize{Width: 14, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: 2200, Y: 120}, Size: cgSize{Width: 14, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+		cur := axSelectionSnapshot{
+			text:       "near left edge of secondary monitor",
+			startRect:  cgRect{Origin: cgPoint{X: 1930, Y: 20}, Size: cgSize{Width: 14, Height: 22}},
+			endRect:    cgRect{Origin: cgPoint{X: 2200, Y: 120}, Size: cgSize{Width: 14, Height: 22}},
+			windowRect: cgRect{Origin: cgPoint{X: 1920, Y: 0}, Size: cgSize{Width: 1440, Height: 900}},
+			hasStart:   true,
+			hasEnd:     true,
+			hasWindow:  true,
+		}
+		pt, ok := computeSelectionAnchor(cur, &init)
+		if !ok {
+			t.Fatal("expected valid anchor")
+		}
+		if pt.X < 1920 || pt.Y < 0 {
+			t.Fatalf("anchor crossed out of secondary display window: %+v", pt)
+		}
+	})
+}
+
+func TestTouchSelectionTrackerLifecycle(t *testing.T) {
+	mkSnap := func(text string, sx, sy, ex, ey float64) axSelectionSnapshot {
+		return axSelectionSnapshot{
+			text:      text,
+			startRect: cgRect{Origin: cgPoint{X: sx, Y: sy}, Size: cgSize{Width: 12, Height: 22}},
+			endRect:   cgRect{Origin: cgPoint{X: ex, Y: ey}, Size: cgSize{Width: 12, Height: 22}},
+			hasStart:  true,
+			hasEnd:    true,
+		}
+	}
+
+	t.Run("mid-drag pause then slow 5s drag hides early icon and re-shows at final endpoint", func(t *testing.T) {
+		tr := newTouchSelectionTracker(axSelectionSnapshot{}, axSelectionSnapshot{}, false, false)
+		word1 := mkSnap("Word1", 120, 200, 160, 200)
+
+		// Settle on Word1 (3 ticks).
+		for i := range 2 {
+			if act, _, _ := tr.step(word1, nil, false); act != touchTickNone {
+				t.Fatalf("tick %d: got %v, want touchTickNone", i, act)
+			}
+		}
+		act, pt, ok := tr.step(word1, nil, false)
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 172, Y: 222}) {
+			t.Fatalf("initial settle: got (%v, %+v, %v), want (Show, {172 222}, true)", act, pt, ok)
+		}
+
+		// User resumes dragging for ~5s (45 ticks) across words 2..20.
+		sawHide := false
+		for i := 2; i <= 46; i++ {
+			cur := mkSnap("Word1 ... "+strings.Repeat("x", i), 120, 200, float64(160+i*10), 260)
+			a, _, _ := tr.step(cur, nil, false)
+			if i == 2 {
+				if a != touchTickHide {
+					t.Fatalf("resumed drag tick: got %v, want touchTickHide", a)
+				}
+				sawHide = true
+			} else if a != touchTickNone {
+				t.Fatalf("active drag tick %d: got %v, want touchTickNone", i, a)
+			}
+		}
+		if !sawHide {
+			t.Fatal("expected touchTickHide when drag resumed")
+		}
+
+		// User lifts finger at final endpoint (620, 260) and settles for 3 ticks.
+		finalSnap := mkSnap("Word1 ... final selection", 120, 200, 620, 260)
+		for i := range 2 {
+			if a, _, _ := tr.step(finalSnap, nil, false); a != touchTickNone {
+				t.Fatalf("final settle tick %d: got %v, want touchTickNone", i, a)
+			}
+		}
+		act, pt, ok = tr.step(finalSnap, nil, false)
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 632, Y: 282}) {
+			t.Fatalf("final settle: got (%v, %+v, %v), want (Show, {632 282}, true)", act, pt, ok)
+		}
+	})
+
+	t.Run("fingerHeld suppresses show until finger lifted", func(t *testing.T) {
+		tr := newTouchSelectionTracker(axSelectionSnapshot{}, axSelectionSnapshot{}, false, false)
+		sel := mkSnap("Held text", 100, 300, 220, 300)
+		for range 10 {
+			if act, _, _ := tr.step(sel, nil, true); act != touchTickNone {
+				t.Fatalf("expected touchTickNone while fingerHeld, got %v", act)
+			}
+		}
+		for range 2 {
+			if act, _, _ := tr.step(sel, nil, false); act != touchTickNone {
+				t.Fatalf("expected settle wait after release, got %v", act)
+			}
+		}
+		act, pt, ok := tr.step(sel, nil, false)
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 232, Y: 322}) {
+			t.Fatalf("after release: got (%v, %+v, %v), want (Show, {232 322}, true)", act, pt, ok)
+		}
+	})
+
+	t.Run("same text at different coordinates triggers show", func(t *testing.T) {
+		base := mkSnap("Hello", 100, 120, 140, 120)
+		tr := newTouchSelectionTracker(base, base, true, false)
+		next := mkSnap("Hello", 100, 420, 140, 420)
+		var act touchTickAction
+		var pt mygo.Point
+		var ok bool
+		for range 3 {
+			act, pt, ok = tr.step(next, nil, false)
+		}
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 152, Y: 442}) {
+			t.Fatalf("same text at new position: got (%v, %+v, %v), want (Show, {152 442}, true)", act, pt, ok)
+		}
+	})
+
+	t.Run("dismissed selection clears stale rapid prevBaseline", func(t *testing.T) {
+		stale := mkSnap("Hello", 100, 120, 140, 120)
+		tr := newTouchSelectionTracker(axSelectionSnapshot{}, stale, true, true)
+		var act touchTickAction
+		var pt mygo.Point
+		var ok bool
+		for range 3 {
+			act, pt, ok = tr.step(stale, nil, false)
+		}
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 152, Y: 142}) {
+			t.Fatalf("rapid re-select after clear: got (%v, %+v, %v), want (Show, {152 142}, true)", act, pt, ok)
+		}
+	})
+
+	t.Run("scrolling an unchanged document range does not re-trigger badge", func(t *testing.T) {
+		base := mkSnap("Scrolled selection", 100, 300, 260, 300)
+		base.rangeKey = "r:42:18"
+		tr := newTouchSelectionTracker(base, base, true, false)
+
+		scrolled := mkSnap("Scrolled selection", 100, 120, 260, 120)
+		scrolled.rangeKey = "r:42:18"
+		for i := range 6 {
+			if act, _, _ := tr.step(scrolled, nil, false); act != touchTickNone {
+				t.Fatalf("tick %d: scrolling unchanged rangeKey triggered %v, want touchTickNone", i, act)
+			}
+		}
+
+		// Selecting the same text at a DIFFERENT document range still triggers.
+		other := mkSnap("Scrolled selection", 100, 520, 260, 520)
+		other.rangeKey = "r:240:18"
+		var act touchTickAction
+		var pt mygo.Point
+		var ok bool
+		for range 3 {
+			act, pt, ok = tr.step(other, nil, false)
+		}
+		if act != touchTickShow || !ok || pt != (mygo.Point{X: 272, Y: 542}) {
+			t.Fatalf("different rangeKey same text: got (%v, %+v, %v), want (Show, {272 542}, true)", act, pt, ok)
 		}
 	})
 }

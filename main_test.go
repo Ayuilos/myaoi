@@ -840,6 +840,24 @@ func TestTouchSelectionTriggerAnchor(t *testing.T) {
 	if tr.gen <= genBefore {
 		t.Fatalf("touch-press did not bump gen (%d -> %d)", genBefore, tr.gen)
 	}
+
+	// Mid-drag touch-press followed by final touch-select updates text & anchor.
+	h.desk.mu.Lock()
+	h.desk.selection = "touch selected full paragraph"
+	h.desk.anchor = mygo.Point{X: 640, Y: 540}
+	h.desk.mu.Unlock()
+	tr.gesture("touch-select")
+	select {
+	case pt := <-done:
+		if gotText != "touch selected full paragraph" {
+			t.Fatalf("got updated text %q, want %q", gotText, "touch selected full paragraph")
+		}
+		if pt != (mygo.Point{X: 640, Y: 540}) {
+			t.Fatalf("got updated anchor %+v, want {X:640 Y:540}", pt)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for updated touch-select trigger")
+	}
 }
 
 func TestSelectionClipboardMatchesAX(t *testing.T) {

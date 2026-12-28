@@ -80,6 +80,10 @@ func (t *trigger) gesture(g string) {
 		if isTouch {
 			if ar, ok := t.a.desk.(selectionAnchorReader); ok {
 				anchor, hasAnchor = ar.selectionAnchorPoint()
+				if !hasAnchor {
+					time.Sleep(35 * time.Millisecond)
+					anchor, hasAnchor = ar.selectionAnchorPoint()
+				}
 			}
 		}
 		deliver := func() {
@@ -87,8 +91,12 @@ func (t *trigger) gesture(g string) {
 				return
 			}
 			var pt mygo.Point
-			if isTouch && hasAnchor {
-				pt = anchor
+			if isTouch {
+				if hasAnchor {
+					pt = anchor
+				} else if t.showHook == nil {
+					return
+				}
 			} else if t.showHook == nil {
 				pt = mygo.Screen.CursorScreenPoint()
 			}
@@ -142,7 +150,7 @@ func (t *trigger) showAt(text string, preferClipboard bool, at mygo.Point) {
 		y = max(wa.Y+4, min(y, wa.Y+wa.Height-triggerSize-4))
 	}
 	t.win.SetPosition(x, y)
-	t.win.Show()
+	t.win.ShowInactive()
 	if t.timer != nil {
 		t.timer.Stop()
 	}

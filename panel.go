@@ -4490,6 +4490,7 @@ func (a *app) replaceSource() {
 	if r == "" || !p.fromSelection.Peek() || p.busy.Peek() {
 		return
 	}
+	yieldPanelKeyFocus(a.panelWin)
 	a.hide()
 	go func() {
 		// The app the text came from takes the keyboard back as the panel
