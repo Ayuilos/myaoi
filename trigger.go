@@ -23,6 +23,7 @@ type trigger struct {
 	win             *mygo.Window
 	text            string
 	preferClipboard bool
+	readOnlySource  bool
 	timer           *time.Timer
 	gen             int
 	// showHook overrides showAt in headless tests.
@@ -115,8 +116,13 @@ func (t *trigger) gesture(g string) {
 }
 
 func (t *trigger) showAt(text string, preferClipboard bool, at mygo.Point) {
+	t.showAtWithOrigin(text, preferClipboard, false, at)
+}
+
+func (t *trigger) showAtWithOrigin(text string, preferClipboard, readOnlySource bool, at mygo.Point) {
 	t.text = text
 	t.preferClipboard = preferClipboard
+	t.readOnlySource = readOnlySource
 	if t.win == nil {
 		// On Windows, MyGo uses WS_POPUP (avoiding Win32's 136x39 WS_CAPTION
 		// minimum size clamp) only when Frameless && !shadow && !resizable &&
@@ -173,14 +179,27 @@ func (t *trigger) hide() {
 func (t *trigger) open() {
 	text := t.text
 	preferClip := t.preferClipboard
+	readOnly := t.readOnlySource
 	t.gen++
 	t.hide()
 	a := t.a
 	deliver := func(finalText string) {
 		a.onPanel(func() {
-			a.panel.loadSelection(finalText, true)
 			app := a.desk.frontmostApp()
-			a.panel.source = core.SourceContext{AppID: app.ID, AppName: app.Name, Origin: core.OriginSelection}
+			srcAppName := app.Name
+			srcAppID := app.ID
+			if readOnly || ownApp(app) {
+				srcAppID = "me.ayuilos.myaoi"
+				srcAppName = appName()
+			}
+			a.panel.source = core.SourceContext{AppID: srcAppID, AppName: srcAppName, Origin: core.OriginSelection}
+			a.panel.loadSelection(finalText, true)
+			if readOnly || ownApp(app) {
+				a.panel.fromSelection.Set(false)
+			}
+			a.panel.sourceAppName.Set(srcAppName)
+			a.panel.suggestedFlows.Set(a.workspace().SuggestedFlows(a.panel.source, core.MediaText))
+			a.panel.saveActiveSession()
 			a.run()
 			a.show()
 		})

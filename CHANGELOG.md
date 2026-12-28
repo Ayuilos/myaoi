@@ -3,6 +3,14 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.6] - 2026-12-29
+
+### Added
+- **Native AI-Powered Update Center**: Replaced the stock generic updater dialog with Myaoi's first-party native Update Window built directly on `mygo.Updater` (100% compatible with existing `updater.json` preferences), featuring Myaoi's active light/dark theme palette, macOS hidden-inset draggable header (mouse & direct touch), Book-Cat brand header with `vCurrent → vNew` pill badge, and rolled-back update notices.
+- **On-Demand AI Changelog Translation & Plain-Language Summary**: Release notes stay single-language English upstream and can be switched on demand inside the Update Window between **Original**, **Translate Notes** (streaming Markdown translation preserving headings, lists, code, links, and shortcuts), and **Quick Summary** (3–6 plain-language user highlights), with an inline target-language selector that automatically follows non-English UI locales (or your main panel `TargetLang` when the UI is English). Translations and summaries are cached locally in `updater-notes-cache.json` (`0600`, invalidated automatically on source changes) without polluting daily translation history, and degrade gracefully with an inline **Configure Provider** / **Retry** banner when no AI provider is configured.
+- **Cross-Paragraph Selection & In-Process Main Panel Handoff**: Release notes render via MyGo's unified selectable Markdown engine so drag selection, `⌘A` Select All, and `⌘C` Copy span headings, nested lists, and code blocks cleanly without capturing list bullets. Drag-selecting text pops Myaoi's floating selection trigger badge in-process (zero Accessibility IPC or clipboard pollution), right-clicking offers **Translate Selection in Panel**, toolbar actions switch reactively to **Translate Selection** / **Copy Selection**, and pressing `⌥M` while the Update Window is focused opens the floating Main Panel with that exact selection while keeping the Update Window open.
+- **Calm Dynamic Island Background Update Alerts**: When a background check discovers a new unskipped version (with automatic downloads off), macOS & Windows Dynamic Island displays a 6-second hover-pausable update card (`View Update` / `×`) queued politely behind any active translation, speech readout, or screenshot capture, while persistently surfacing the version badge in the menu bar tray (`Check for Updates… (vX.Y.Z available)`) and **Settings › About**; when Dynamic Island is off or unsupported (Linux), the Update Window opens directly.
+
 ## [0.3.5] - 2026-12-28
 
 ### Improved & Fixed

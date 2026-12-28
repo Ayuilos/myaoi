@@ -117,6 +117,23 @@ type TemplateRequest struct {
 	Source     SourceContext
 }
 
+// ReleaseNotesMode selects how the in-app updater asks AI to render release notes.
+type ReleaseNotesMode string
+
+const (
+	ReleaseNotesTranslate ReleaseNotesMode = "translate"
+	ReleaseNotesSummary   ReleaseNotesMode = "summary"
+)
+
+// ReleaseNotesRequest translates or summarizes Markdown release notes for the
+// native update window without recording entries into the user's daily history.
+type ReleaseNotesRequest struct {
+	Markdown   string
+	Version    string
+	TargetLang string
+	Mode       ReleaseNotesMode
+}
+
 // Workspace is the safe work surface: the panel uses it today, and a future
 // CLI, socket service or MCP adapter can expose it without gaining access to
 // the trust-root operations of Admin.
@@ -246,6 +263,7 @@ type Admin interface {
 	SetExternalPermissions(perms ExternalPermissions) error
 	SetCustomTargetLanguages(langs []string) error
 	GenerateLocalePack(ctx context.Context, req LocaleGenRequest, onProgress func(LocaleGenProgress)) (LocaleGenResult, error)
+	TranslateReleaseNotes(ctx context.Context, req ReleaseNotesRequest, onDelta func(string)) (RunResult, error)
 	SetBetaUpdates(on bool) error
 	SetOnboarded(done bool) error
 
@@ -443,6 +461,37 @@ func (c *Core) Translate(ctx context.Context, req TranslateRequest, onDelta func
 	}
 	c.recordDirectCall(cfg, kind, "快捷翻译", "builtin.translate", target, req.Source, p, "translate", "翻译", req.Text, prompt, res.Text, nil, false, time.Since(start), err)
 	return res, err
+}
+
+// TranslateReleaseNotes translates or summarizes release-notes Markdown for the
+// native update window using the configured text provider. It intentionally
+// skips privacy masking and does NOT write entries to the user's daily history.
+func (c *Core) TranslateReleaseNotes(ctx context.Context, req ReleaseNotesRequest, onDelta func(string)) (RunResult, error) {
+	md := strings.TrimSpace(req.Markdown)
+	if md == "" {
+		return RunResult{}, nil
+	}
+	cfg := c.store.Snapshot().Config
+	rawTarget := strings.TrimSpace(req.TargetLang)
+	if rawTarget == "" {
+		rawTarget = cfg.TargetLang
+	}
+	target, err := ValidateCustomTargetLang(rawTarget)
+	if err != nil {
+		return RunResult{}, err
+	}
+	p, ok := cfg.SceneProvider("text")
+	if !ok {
+		return RunResult{ProviderID: cfg.TextProvider}, ErrNoProvider
+	}
+	prompt := ReleaseNotesTranslatePrompt(target)
+	label := "更新日志翻译 · " + target
+	if req.Mode == ReleaseNotesSummary {
+		prompt = ReleaseNotesSummaryPrompt(target)
+		label = "更新日志摘要 · " + target
+	}
+	temp := 0.2
+	return c.engine.runWithProviderOpts(ctx, p, "", prompt, md, nil, label, true, &temp, onDelta)
 }
 
 // Rewrite runs a rewrite request.

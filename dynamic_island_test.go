@@ -1329,3 +1329,119 @@ func TestDynamicIslandDirectTouchTapAndHoverGuard(t *testing.T) {
 		t.Errorf("done static effects: %v", se)
 	}
 }
+
+func TestDynamicIslandUpdateNotificationCard(t *testing.T) {
+	h := newHarness(t, testConfig(), newSecrets(key, "sk-test"))
+	curTime := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+	di := newDynamicIsland(h.a)
+	di.supported = true
+	di.nowFn = func() time.Time { return curTime }
+	di.directTouchFn = func() bool { return false }
+	di.mode = core.DynamicIslandModeFloating
+	h.a.island = di
+
+	opened := 0
+	h.a.openUpdater = func() { opened++ }
+	avail := "0.3.6"
+	h.a.availableUpdate = func() string { return avail }
+
+	// 1. Dynamic Island Off returns false so updater falls back to Update Window.
+	di.mode = core.DynamicIslandModeOff
+	if di.onUpdateAvailable("0.3.6", "Native AI updater") {
+		t.Fatal("expected onUpdateAvailable=false when Dynamic Island is Off")
+	}
+
+	// 2. Dynamic Island Floating shows the 6-second hover-pausable update card.
+	di.mode = core.DynamicIslandModeFloating
+	if !di.onUpdateAvailable("0.3.6", "Native AI-powered update window with changelog translation.") {
+		t.Fatal("expected onUpdateAvailable=true when Dynamic Island is enabled")
+	}
+	if di.phase != islandUpdate || !di.windowVisible || !di.layout.Expanded {
+		t.Fatalf("state after onUpdateAvailable: phase=%v visible=%v expanded=%v", di.phase, di.windowVisible, di.layout.Expanded)
+	}
+	if di.countdownRemain != islandUpdateDuration {
+		t.Fatalf("countdownRemain = %v, want %v", di.countdownRemain, islandUpdateDuration)
+	}
+
+	// Hover pauses the 6s countdown.
+	curTime = curTime.Add(2 * time.Second)
+	di.setHovered(true)
+	if !di.pausedSig.Peek() || di.countdownRemain != 4*time.Second {
+		t.Fatalf("hover pause: paused=%v remain=%v, want true / 4s", di.pausedSig.Peek(), di.countdownRemain)
+	}
+	di.setHovered(false)
+	if di.pausedSig.Peek() {
+		t.Fatal("hover leave should resume countdown")
+	}
+
+	// Render view and verify clicking [View Update] clears the card and opens updater.
+	tt := ui.NewTester(di.view, float32(di.layout.WinBounds.Width), float32(di.layout.WinBounds.Height))
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	if !tt.HasText("发现新版本 v0.3.6") || !tt.HasText("查看更新") {
+		t.Fatalf("update card texts missing: %q", tt.Texts())
+	}
+	if err := tt.Click("查看更新"); err != nil {
+		t.Fatalf("click View Update: %v", err)
+	}
+	if opened != 1 || di.phase != islandHidden {
+		t.Fatalf("after clicking View Update: opened=%d phase=%v", opened, di.phase)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("update card untracked: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("update card static effects: %v", se)
+	}
+
+	// 3. Queueing behind an active running task: does not interrupt running, shows once idle.
+	di.onRunStart(islandRunInfo{Gen: 10, Kind: islandRunText, WingTag: "译中", FloatingTitle: "正在翻译…", Title: "翻译"})
+	if !di.onUpdateAvailable("0.3.6", "Queued update summary") {
+		t.Fatal("expected queued onUpdateAvailable=true during active run")
+	}
+	if di.phase != islandRunning {
+		t.Fatalf("active run should not be interrupted; phase=%v", di.phase)
+	}
+	di.onRunStopped(10)
+	if di.phase != islandUpdate || di.updateVersion != "0.3.6" {
+		t.Fatalf("expected queued update card after run stops; phase=%v ver=%q", di.phase, di.updateVersion)
+	}
+	di.dismissUpdateForVersion("0.3.6")
+	if di.phase != islandHidden {
+		t.Fatalf("dismissUpdateForVersion should hide update card; phase=%v", di.phase)
+	}
+
+	// 4. Hover-paused islandUpdate card must NOT wedge when Main Panel opens (HIGH-3).
+	if !di.onUpdateAvailable("0.3.6", "Hover pause check") {
+		t.Fatal("expected onUpdateAvailable=true")
+	}
+	di.setHovered(true)
+	if !di.pausedSig.Peek() {
+		t.Fatal("expected paused on hover")
+	}
+	di.setPanelVisible(true)
+	di.setHovered(false)
+	if di.pausedSig.Peek() {
+		t.Fatal("islandUpdate remained wedged paused after setPanelVisible(true) + hover leave")
+	}
+	di.setPanelVisible(false)
+	di.dismissUpdateForVersion("0.3.6")
+
+	// 5. Queueing behind active islandSpeaking TTS pill; flushes when speech stops (MEDIUM-1).
+	di.startSpeaking(1, "Reading", "System", "hello", ttsPhasePlaying)
+	if di.phase != islandSpeaking {
+		t.Fatalf("expected islandSpeaking, got %v", di.phase)
+	}
+	if !di.onUpdateAvailable("0.3.6", "Queued behind TTS") {
+		t.Fatal("expected queued update during speech")
+	}
+	if di.phase != islandSpeaking {
+		t.Fatalf("update card interrupted active speech: phase=%v", di.phase)
+	}
+	di.stopSpeaking()
+	if di.phase != islandUpdate || di.updateVersion != "0.3.6" {
+		t.Fatalf("expected queued update card after stopSpeaking; phase=%v ver=%q", di.phase, di.updateVersion)
+	}
+}

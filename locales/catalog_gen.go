@@ -14081,3 +14081,603 @@ func BuiltinBlockSpeakTitle() string {
 func (msgs Messages) BuiltinBlockSpeakTitle() string {
 	return Catalog.Format(msgs.locale, "builtinBlockSpeakTitle", nil)
 }
+
+// UpdaterWindowTitle says "{name} Software Update"
+// in the language the app shows.
+func UpdaterWindowTitle(name string) string {
+	return Catalog.Say("updaterWindowTitle", map[string]any{"name": name})
+}
+
+// UpdaterWindowTitle says "{name} Software Update"
+// in the language of msgs.
+func (msgs Messages) UpdaterWindowTitle(name string) string {
+	return Catalog.Format(msgs.locale, "updaterWindowTitle", map[string]any{"name": name})
+}
+
+// UpdaterCheckingTitle says "Checking for Updates…"
+// in the language the app shows.
+func UpdaterCheckingTitle() string {
+	return Catalog.Say("updaterCheckingTitle", nil)
+}
+
+// UpdaterCheckingTitle says "Checking for Updates…"
+// in the language of msgs.
+func (msgs Messages) UpdaterCheckingTitle() string {
+	return Catalog.Format(msgs.locale, "updaterCheckingTitle", nil)
+}
+
+// UpdaterCheckingSub says "Looking for the latest signed release…"
+// in the language the app shows.
+func UpdaterCheckingSub() string {
+	return Catalog.Say("updaterCheckingSub", nil)
+}
+
+// UpdaterCheckingSub says "Looking for the latest signed release…"
+// in the language of msgs.
+func (msgs Messages) UpdaterCheckingSub() string {
+	return Catalog.Format(msgs.locale, "updaterCheckingSub", nil)
+}
+
+// UpdaterUpToDateTitle says "You're Up to Date"
+// in the language the app shows.
+func UpdaterUpToDateTitle() string {
+	return Catalog.Say("updaterUpToDateTitle", nil)
+}
+
+// UpdaterUpToDateTitle says "You're Up to Date"
+// in the language of msgs.
+func (msgs Messages) UpdaterUpToDateTitle() string {
+	return Catalog.Format(msgs.locale, "updaterUpToDateTitle", nil)
+}
+
+// UpdaterUpToDateSub says "{name} v{version} is currently the newest version available."
+// in the language the app shows.
+func UpdaterUpToDateSub(name string, version string) string {
+	return Catalog.Say("updaterUpToDateSub", map[string]any{"name": name, "version": version})
+}
+
+// UpdaterUpToDateSub says "{name} v{version} is currently the newest version available."
+// in the language of msgs.
+func (msgs Messages) UpdaterUpToDateSub(name string, version string) string {
+	return Catalog.Format(msgs.locale, "updaterUpToDateSub", map[string]any{"name": name, "version": version})
+}
+
+// UpdaterUnavailableTitle says "Automatic Updates Unavailable"
+// in the language the app shows.
+func UpdaterUnavailableTitle() string {
+	return Catalog.Say("updaterUnavailableTitle", nil)
+}
+
+// UpdaterUnavailableTitle says "Automatic Updates Unavailable"
+// in the language of msgs.
+func (msgs Messages) UpdaterUnavailableTitle() string {
+	return Catalog.Format(msgs.locale, "updaterUnavailableTitle", nil)
+}
+
+// UpdaterUnavailableSub says "{name} cannot update itself from this install location. Download the latest version from myaoi.ayuilos.me."
+// in the language the app shows.
+func UpdaterUnavailableSub(name string) string {
+	return Catalog.Say("updaterUnavailableSub", map[string]any{"name": name})
+}
+
+// UpdaterUnavailableSub says "{name} cannot update itself from this install location. Download the latest version from myaoi.ayuilos.me."
+// in the language of msgs.
+func (msgs Messages) UpdaterUnavailableSub(name string) string {
+	return Catalog.Format(msgs.locale, "updaterUnavailableSub", map[string]any{"name": name})
+}
+
+// UpdaterUnavailableDevSub says "Automatic updates are disabled in development builds."
+// in the language the app shows.
+func UpdaterUnavailableDevSub() string {
+	return Catalog.Say("updaterUnavailableDevSub", nil)
+}
+
+// UpdaterUnavailableDevSub says "Automatic updates are disabled in development builds."
+// in the language of msgs.
+func (msgs Messages) UpdaterUnavailableDevSub() string {
+	return Catalog.Format(msgs.locale, "updaterUnavailableDevSub", nil)
+}
+
+// UpdaterCheckErrorTitle says "Could Not Check for Updates"
+// in the language the app shows.
+func UpdaterCheckErrorTitle() string {
+	return Catalog.Say("updaterCheckErrorTitle", nil)
+}
+
+// UpdaterCheckErrorTitle says "Could Not Check for Updates"
+// in the language of msgs.
+func (msgs Messages) UpdaterCheckErrorTitle() string {
+	return Catalog.Format(msgs.locale, "updaterCheckErrorTitle", nil)
+}
+
+// UpdaterInstallErrorTitle says "Update Failed"
+// in the language the app shows.
+func UpdaterInstallErrorTitle() string {
+	return Catalog.Say("updaterInstallErrorTitle", nil)
+}
+
+// UpdaterInstallErrorTitle says "Update Failed"
+// in the language of msgs.
+func (msgs Messages) UpdaterInstallErrorTitle() string {
+	return Catalog.Format(msgs.locale, "updaterInstallErrorTitle", nil)
+}
+
+// UpdaterAvailableTitle says "New Version v{version} Available"
+// in the language the app shows.
+func UpdaterAvailableTitle(version string) string {
+	return Catalog.Say("updaterAvailableTitle", map[string]any{"version": version})
+}
+
+// UpdaterAvailableTitle says "New Version v{version} Available"
+// in the language of msgs.
+func (msgs Messages) UpdaterAvailableTitle(version string) string {
+	return Catalog.Format(msgs.locale, "updaterAvailableTitle", map[string]any{"version": version})
+}
+
+// UpdaterAvailableSub says "Currently running v{current}. Read, translate, or summarize the release notes below."
+// in the language the app shows.
+func UpdaterAvailableSub(current string) string {
+	return Catalog.Say("updaterAvailableSub", map[string]any{"current": current})
+}
+
+// UpdaterAvailableSub says "Currently running v{current}. Read, translate, or summarize the release notes below."
+// in the language of msgs.
+func (msgs Messages) UpdaterAvailableSub(current string) string {
+	return Catalog.Format(msgs.locale, "updaterAvailableSub", map[string]any{"current": current})
+}
+
+// UpdaterDownloadingTitle says "Downloading v{version}…"
+// in the language the app shows.
+func UpdaterDownloadingTitle(version string) string {
+	return Catalog.Say("updaterDownloadingTitle", map[string]any{"version": version})
+}
+
+// UpdaterDownloadingTitle says "Downloading v{version}…"
+// in the language of msgs.
+func (msgs Messages) UpdaterDownloadingTitle(version string) string {
+	return Catalog.Format(msgs.locale, "updaterDownloadingTitle", map[string]any{"version": version})
+}
+
+// UpdaterDownloadProgress says "{done} of {total}"
+// in the language the app shows.
+func UpdaterDownloadProgress(done string, total string) string {
+	return Catalog.Say("updaterDownloadProgress", map[string]any{"done": done, "total": total})
+}
+
+// UpdaterDownloadProgress says "{done} of {total}"
+// in the language of msgs.
+func (msgs Messages) UpdaterDownloadProgress(done string, total string) string {
+	return Catalog.Format(msgs.locale, "updaterDownloadProgress", map[string]any{"done": done, "total": total})
+}
+
+// UpdaterInstallingTitle says "Verifying Signature & Preparing Update…"
+// in the language the app shows.
+func UpdaterInstallingTitle() string {
+	return Catalog.Say("updaterInstallingTitle", nil)
+}
+
+// UpdaterInstallingTitle says "Verifying Signature & Preparing Update…"
+// in the language of msgs.
+func (msgs Messages) UpdaterInstallingTitle() string {
+	return Catalog.Format(msgs.locale, "updaterInstallingTitle", nil)
+}
+
+// UpdaterReadyTitle says "v{version} Is Ready to Install"
+// in the language the app shows.
+func UpdaterReadyTitle(version string) string {
+	return Catalog.Say("updaterReadyTitle", map[string]any{"version": version})
+}
+
+// UpdaterReadyTitle says "v{version} Is Ready to Install"
+// in the language of msgs.
+func (msgs Messages) UpdaterReadyTitle(version string) string {
+	return Catalog.Format(msgs.locale, "updaterReadyTitle", map[string]any{"version": version})
+}
+
+// UpdaterReadySub says "Relaunch {name} to finish switching to v{version}."
+// in the language the app shows.
+func UpdaterReadySub(name string, version string) string {
+	return Catalog.Say("updaterReadySub", map[string]any{"name": name, "version": version})
+}
+
+// UpdaterReadySub says "Relaunch {name} to finish switching to v{version}."
+// in the language of msgs.
+func (msgs Messages) UpdaterReadySub(name string, version string) string {
+	return Catalog.Format(msgs.locale, "updaterReadySub", map[string]any{"name": name, "version": version})
+}
+
+// UpdaterRolledBackBanner says "The previous update to v{version} failed to start and was safely rolled back."
+// in the language the app shows.
+func UpdaterRolledBackBanner(version string) string {
+	return Catalog.Say("updaterRolledBackBanner", map[string]any{"version": version})
+}
+
+// UpdaterRolledBackBanner says "The previous update to v{version} failed to start and was safely rolled back."
+// in the language of msgs.
+func (msgs Messages) UpdaterRolledBackBanner(version string) string {
+	return Catalog.Format(msgs.locale, "updaterRolledBackBanner", map[string]any{"version": version})
+}
+
+// UpdaterTabOriginal says "Original"
+// in the language the app shows.
+func UpdaterTabOriginal() string {
+	return Catalog.Say("updaterTabOriginal", nil)
+}
+
+// UpdaterTabOriginal says "Original"
+// in the language of msgs.
+func (msgs Messages) UpdaterTabOriginal() string {
+	return Catalog.Format(msgs.locale, "updaterTabOriginal", nil)
+}
+
+// UpdaterTabTranslate says "Translate Notes"
+// in the language the app shows.
+func UpdaterTabTranslate() string {
+	return Catalog.Say("updaterTabTranslate", nil)
+}
+
+// UpdaterTabTranslate says "Translate Notes"
+// in the language of msgs.
+func (msgs Messages) UpdaterTabTranslate() string {
+	return Catalog.Format(msgs.locale, "updaterTabTranslate", nil)
+}
+
+// UpdaterTabSummary says "Quick Summary"
+// in the language the app shows.
+func UpdaterTabSummary() string {
+	return Catalog.Say("updaterTabSummary", nil)
+}
+
+// UpdaterTabSummary says "Quick Summary"
+// in the language of msgs.
+func (msgs Messages) UpdaterTabSummary() string {
+	return Catalog.Format(msgs.locale, "updaterTabSummary", nil)
+}
+
+// UpdaterTargetLangLabel says "Target language"
+// in the language the app shows.
+func UpdaterTargetLangLabel() string {
+	return Catalog.Say("updaterTargetLangLabel", nil)
+}
+
+// UpdaterTargetLangLabel says "Target language"
+// in the language of msgs.
+func (msgs Messages) UpdaterTargetLangLabel() string {
+	return Catalog.Format(msgs.locale, "updaterTargetLangLabel", nil)
+}
+
+// UpdaterTranslatingStatus says "Translating release notes…"
+// in the language the app shows.
+func UpdaterTranslatingStatus() string {
+	return Catalog.Say("updaterTranslatingStatus", nil)
+}
+
+// UpdaterTranslatingStatus says "Translating release notes…"
+// in the language of msgs.
+func (msgs Messages) UpdaterTranslatingStatus() string {
+	return Catalog.Format(msgs.locale, "updaterTranslatingStatus", nil)
+}
+
+// UpdaterSummarizingStatus says "Summarizing release notes…"
+// in the language the app shows.
+func UpdaterSummarizingStatus() string {
+	return Catalog.Say("updaterSummarizingStatus", nil)
+}
+
+// UpdaterSummarizingStatus says "Summarizing release notes…"
+// in the language of msgs.
+func (msgs Messages) UpdaterSummarizingStatus() string {
+	return Catalog.Format(msgs.locale, "updaterSummarizingStatus", nil)
+}
+
+// UpdaterCachedBadge says "Cached"
+// in the language the app shows.
+func UpdaterCachedBadge() string {
+	return Catalog.Say("updaterCachedBadge", nil)
+}
+
+// UpdaterCachedBadge says "Cached"
+// in the language of msgs.
+func (msgs Messages) UpdaterCachedBadge() string {
+	return Catalog.Format(msgs.locale, "updaterCachedBadge", nil)
+}
+
+// UpdaterRefreshTranslationTip says "Regenerate with AI"
+// in the language the app shows.
+func UpdaterRefreshTranslationTip() string {
+	return Catalog.Say("updaterRefreshTranslationTip", nil)
+}
+
+// UpdaterRefreshTranslationTip says "Regenerate with AI"
+// in the language of msgs.
+func (msgs Messages) UpdaterRefreshTranslationTip() string {
+	return Catalog.Format(msgs.locale, "updaterRefreshTranslationTip", nil)
+}
+
+// UpdaterSendToPanelBtn says "Open in Panel"
+// in the language the app shows.
+func UpdaterSendToPanelBtn() string {
+	return Catalog.Say("updaterSendToPanelBtn", nil)
+}
+
+// UpdaterSendToPanelBtn says "Open in Panel"
+// in the language of msgs.
+func (msgs Messages) UpdaterSendToPanelBtn() string {
+	return Catalog.Format(msgs.locale, "updaterSendToPanelBtn", nil)
+}
+
+// UpdaterTranslateSelectionBtn says "Translate Selection"
+// in the language the app shows.
+func UpdaterTranslateSelectionBtn() string {
+	return Catalog.Say("updaterTranslateSelectionBtn", nil)
+}
+
+// UpdaterTranslateSelectionBtn says "Translate Selection"
+// in the language of msgs.
+func (msgs Messages) UpdaterTranslateSelectionBtn() string {
+	return Catalog.Format(msgs.locale, "updaterTranslateSelectionBtn", nil)
+}
+
+// UpdaterCopyBtn says "Copy"
+// in the language the app shows.
+func UpdaterCopyBtn() string {
+	return Catalog.Say("updaterCopyBtn", nil)
+}
+
+// UpdaterCopyBtn says "Copy"
+// in the language of msgs.
+func (msgs Messages) UpdaterCopyBtn() string {
+	return Catalog.Format(msgs.locale, "updaterCopyBtn", nil)
+}
+
+// UpdaterCopySelectionBtn says "Copy Selection"
+// in the language the app shows.
+func UpdaterCopySelectionBtn() string {
+	return Catalog.Say("updaterCopySelectionBtn", nil)
+}
+
+// UpdaterCopySelectionBtn says "Copy Selection"
+// in the language of msgs.
+func (msgs Messages) UpdaterCopySelectionBtn() string {
+	return Catalog.Format(msgs.locale, "updaterCopySelectionBtn", nil)
+}
+
+// UpdaterCopiedBtn says "Copied"
+// in the language the app shows.
+func UpdaterCopiedBtn() string {
+	return Catalog.Say("updaterCopiedBtn", nil)
+}
+
+// UpdaterCopiedBtn says "Copied"
+// in the language of msgs.
+func (msgs Messages) UpdaterCopiedBtn() string {
+	return Catalog.Format(msgs.locale, "updaterCopiedBtn", nil)
+}
+
+// UpdaterMenuTranslateSelection says "Translate Selection in Panel ({key})"
+// in the language the app shows.
+func UpdaterMenuTranslateSelection(key string) string {
+	return Catalog.Say("updaterMenuTranslateSelection", map[string]any{"key": key})
+}
+
+// UpdaterMenuTranslateSelection says "Translate Selection in Panel ({key})"
+// in the language of msgs.
+func (msgs Messages) UpdaterMenuTranslateSelection(key string) string {
+	return Catalog.Format(msgs.locale, "updaterMenuTranslateSelection", map[string]any{"key": key})
+}
+
+// UpdaterNoNotesFallback says "No release notes were published for this version."
+// in the language the app shows.
+func UpdaterNoNotesFallback() string {
+	return Catalog.Say("updaterNoNotesFallback", nil)
+}
+
+// UpdaterNoNotesFallback says "No release notes were published for this version."
+// in the language of msgs.
+func (msgs Messages) UpdaterNoNotesFallback() string {
+	return Catalog.Format(msgs.locale, "updaterNoNotesFallback", nil)
+}
+
+// UpdaterNeedProviderBanner says "Configure an AI provider to translate or summarize release notes."
+// in the language the app shows.
+func UpdaterNeedProviderBanner() string {
+	return Catalog.Say("updaterNeedProviderBanner", nil)
+}
+
+// UpdaterNeedProviderBanner says "Configure an AI provider to translate or summarize release notes."
+// in the language of msgs.
+func (msgs Messages) UpdaterNeedProviderBanner() string {
+	return Catalog.Format(msgs.locale, "updaterNeedProviderBanner", nil)
+}
+
+// UpdaterConfigureProviderBtn says "Configure Provider"
+// in the language the app shows.
+func UpdaterConfigureProviderBtn() string {
+	return Catalog.Say("updaterConfigureProviderBtn", nil)
+}
+
+// UpdaterConfigureProviderBtn says "Configure Provider"
+// in the language of msgs.
+func (msgs Messages) UpdaterConfigureProviderBtn() string {
+	return Catalog.Format(msgs.locale, "updaterConfigureProviderBtn", nil)
+}
+
+// UpdaterRetryBtn says "Retry"
+// in the language the app shows.
+func UpdaterRetryBtn() string {
+	return Catalog.Say("updaterRetryBtn", nil)
+}
+
+// UpdaterRetryBtn says "Retry"
+// in the language of msgs.
+func (msgs Messages) UpdaterRetryBtn() string {
+	return Catalog.Format(msgs.locale, "updaterRetryBtn", nil)
+}
+
+// UpdaterAutoDownloadLabel says "Automatically download and install future updates"
+// in the language the app shows.
+func UpdaterAutoDownloadLabel() string {
+	return Catalog.Say("updaterAutoDownloadLabel", nil)
+}
+
+// UpdaterAutoDownloadLabel says "Automatically download and install future updates"
+// in the language of msgs.
+func (msgs Messages) UpdaterAutoDownloadLabel() string {
+	return Catalog.Format(msgs.locale, "updaterAutoDownloadLabel", nil)
+}
+
+// UpdaterSkipVersionBtn says "Skip This Version"
+// in the language the app shows.
+func UpdaterSkipVersionBtn() string {
+	return Catalog.Say("updaterSkipVersionBtn", nil)
+}
+
+// UpdaterSkipVersionBtn says "Skip This Version"
+// in the language of msgs.
+func (msgs Messages) UpdaterSkipVersionBtn() string {
+	return Catalog.Format(msgs.locale, "updaterSkipVersionBtn", nil)
+}
+
+// UpdaterRemindLaterBtn says "Remind Me Later"
+// in the language the app shows.
+func UpdaterRemindLaterBtn() string {
+	return Catalog.Say("updaterRemindLaterBtn", nil)
+}
+
+// UpdaterRemindLaterBtn says "Remind Me Later"
+// in the language of msgs.
+func (msgs Messages) UpdaterRemindLaterBtn() string {
+	return Catalog.Format(msgs.locale, "updaterRemindLaterBtn", nil)
+}
+
+// UpdaterInstallBtn says "Install Update"
+// in the language the app shows.
+func UpdaterInstallBtn() string {
+	return Catalog.Say("updaterInstallBtn", nil)
+}
+
+// UpdaterInstallBtn says "Install Update"
+// in the language of msgs.
+func (msgs Messages) UpdaterInstallBtn() string {
+	return Catalog.Format(msgs.locale, "updaterInstallBtn", nil)
+}
+
+// UpdaterRelaunchBtn says "Install & Relaunch"
+// in the language the app shows.
+func UpdaterRelaunchBtn() string {
+	return Catalog.Say("updaterRelaunchBtn", nil)
+}
+
+// UpdaterRelaunchBtn says "Install & Relaunch"
+// in the language of msgs.
+func (msgs Messages) UpdaterRelaunchBtn() string {
+	return Catalog.Format(msgs.locale, "updaterRelaunchBtn", nil)
+}
+
+// UpdaterLaterBtn says "Later"
+// in the language the app shows.
+func UpdaterLaterBtn() string {
+	return Catalog.Say("updaterLaterBtn", nil)
+}
+
+// UpdaterLaterBtn says "Later"
+// in the language of msgs.
+func (msgs Messages) UpdaterLaterBtn() string {
+	return Catalog.Format(msgs.locale, "updaterLaterBtn", nil)
+}
+
+// UpdaterCancelBtn says "Cancel"
+// in the language the app shows.
+func UpdaterCancelBtn() string {
+	return Catalog.Say("updaterCancelBtn", nil)
+}
+
+// UpdaterCancelBtn says "Cancel"
+// in the language of msgs.
+func (msgs Messages) UpdaterCancelBtn() string {
+	return Catalog.Format(msgs.locale, "updaterCancelBtn", nil)
+}
+
+// UpdaterOKBtn says "OK"
+// in the language the app shows.
+func UpdaterOKBtn() string {
+	return Catalog.Say("updaterOKBtn", nil)
+}
+
+// UpdaterOKBtn says "OK"
+// in the language of msgs.
+func (msgs Messages) UpdaterOKBtn() string {
+	return Catalog.Format(msgs.locale, "updaterOKBtn", nil)
+}
+
+// UpdaterRecheckBtn says "Check Again"
+// in the language the app shows.
+func UpdaterRecheckBtn() string {
+	return Catalog.Say("updaterRecheckBtn", nil)
+}
+
+// UpdaterRecheckBtn says "Check Again"
+// in the language of msgs.
+func (msgs Messages) UpdaterRecheckBtn() string {
+	return Catalog.Format(msgs.locale, "updaterRecheckBtn", nil)
+}
+
+// IslandUpdateWingTag says "Update"
+// in the language the app shows.
+func IslandUpdateWingTag() string {
+	return Catalog.Say("islandUpdateWingTag", nil)
+}
+
+// IslandUpdateWingTag says "Update"
+// in the language of msgs.
+func (msgs Messages) IslandUpdateWingTag() string {
+	return Catalog.Format(msgs.locale, "islandUpdateWingTag", nil)
+}
+
+// IslandUpdateTitle says "New Version v{version}"
+// in the language the app shows.
+func IslandUpdateTitle(version string) string {
+	return Catalog.Say("islandUpdateTitle", map[string]any{"version": version})
+}
+
+// IslandUpdateTitle says "New Version v{version}"
+// in the language of msgs.
+func (msgs Messages) IslandUpdateTitle(version string) string {
+	return Catalog.Format(msgs.locale, "islandUpdateTitle", map[string]any{"version": version})
+}
+
+// IslandUpdateFallbackSub says "View release notes, AI quick summary, or install in one click."
+// in the language the app shows.
+func IslandUpdateFallbackSub() string {
+	return Catalog.Say("islandUpdateFallbackSub", nil)
+}
+
+// IslandUpdateFallbackSub says "View release notes, AI quick summary, or install in one click."
+// in the language of msgs.
+func (msgs Messages) IslandUpdateFallbackSub() string {
+	return Catalog.Format(msgs.locale, "islandUpdateFallbackSub", nil)
+}
+
+// IslandUpdateOpenBtn says "View Update"
+// in the language the app shows.
+func IslandUpdateOpenBtn() string {
+	return Catalog.Say("islandUpdateOpenBtn", nil)
+}
+
+// IslandUpdateOpenBtn says "View Update"
+// in the language of msgs.
+func (msgs Messages) IslandUpdateOpenBtn() string {
+	return Catalog.Format(msgs.locale, "islandUpdateOpenBtn", nil)
+}
+
+// TrayCheckUpdatesAvailable says "Check for Updates… (v{version} available)"
+// in the language the app shows.
+func TrayCheckUpdatesAvailable(version string) string {
+	return Catalog.Say("trayCheckUpdatesAvailable", map[string]any{"version": version})
+}
+
+// TrayCheckUpdatesAvailable says "Check for Updates… (v{version} available)"
+// in the language of msgs.
+func (msgs Messages) TrayCheckUpdatesAvailable(version string) string {
+	return Catalog.Format(msgs.locale, "trayCheckUpdatesAvailable", map[string]any{"version": version})
+}

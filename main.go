@@ -21,7 +21,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
-	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ayuilos/myaoi/internal/cli"
@@ -84,6 +83,7 @@ type app struct {
 	captureHUD       *captureHUD
 	captureOverlay   *captureOverlay
 	island           *dynamicIsland
+	updater          *appUpdater
 	tts              *ttsController
 	lastPanelDisplay mygo.Display
 	tray             *mygo.Tray
@@ -150,13 +150,15 @@ type app struct {
 	posAnimCooldownUntil time.Time
 	lastPanelShowAt      time.Time
 	checkUpdates         func()
-	autoChecks      func() bool
-	setAutoChecks   func(bool)
-	autoDownloads   func() bool
-	setAutoDownloads func(bool)
-	availableUpdate func() string
-	setPrereleases  func(bool)
-	onUpdaterChange func(func()) func()
+	openUpdater          func()
+	autoChecks           func() bool
+	setAutoChecks        func(bool)
+	autoDownloads        func() bool
+	setAutoDownloads     func(bool)
+	availableUpdate      func() string
+	setPrereleases       func(bool)
+	onUpdaterChange      func(func()) func()
+	offUpdaterTrayChange func()
 }
 
 func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
@@ -308,11 +310,12 @@ func (a *app) refreshLocaleChrome() {
 	if a.island != nil && a.island.win != nil && !a.island.win.IsDestroyed() {
 		a.island.win.SetTitle(appName())
 	}
+	if a.updater != nil {
+		a.updater.refreshLocaleChrome()
+	}
 	if a.panelWin != nil {
 		a.copyItem = a.newCopyItem()
-		if a.panel != nil && a.panel.result != nil {
-			a.copyItem.SetEnabled(a.panel.result.Peek() != "")
-		}
+		a.syncCopyMenuItem()
 		a.setUpAppMenu()
 	}
 	a.updateTray()
@@ -413,6 +416,9 @@ func (a *app) syncWindowThemes(cfg core.Config) {
 	}
 	if a.island != nil && a.island.win != nil {
 		a.island.syncTheme(cfg)
+	}
+	if a.updater != nil {
+		a.updater.syncTheme(cfg)
 	}
 	for _, w := range wins {
 		if w == nil {
@@ -1318,9 +1324,20 @@ func (a *app) summon() {
 	a.summonPanelDefault(cfg)
 }
 
+func (a *app) updaterSelectedText() (string, bool) {
+	if a.updater == nil {
+		return "", false
+	}
+	return a.updater.activeSelectedText()
+}
+
 func (a *app) summonPanelDefault(cfg config) {
 	if a.visible() || a.summoning() {
 		a.hide()
+		return
+	}
+	if selText, ok := a.updaterSelectedText(); ok {
+		a.updater.sendTextToPanel(selText)
 		return
 	}
 	app := a.desk.frontmostApp()
@@ -1449,6 +1466,14 @@ func (a *app) triggerBoundFlow(flowID, shortcutKeys string) {
 		a.show()
 	}
 
+	if selText, ok := a.updaterSelectedText(); ok {
+		a.onPanel(func() {
+			activateTarget(appInfo{ID: "me.ayuilos.myaoi", Name: appName()}, selText)
+			a.panel.fromSelection.Set(false)
+			a.panel.saveActiveSession()
+		})
+		return
+	}
 	app := a.desk.frontmostApp()
 	if ownApp(app) || cfg.Blocked(app) {
 		a.onPanel(func() { activateTarget(app, "") })
@@ -1798,6 +1823,10 @@ func (a *app) ready() {
 		}
 	}
 	a.setUpTray()
+	if a.updater != nil {
+		a.offUpdaterTrayChange = a.updater.OnChange(func() { a.updateTray() })
+		go a.updater.start()
+	}
 	a.syncIPCServer()
 	go func() {
 		if w, ok := a.desk.(warmer); ok {
@@ -1877,9 +1906,24 @@ func (a *app) newCopyItem() *mygo.MenuItem {
 	}}
 }
 
-// smartCopy is the menu's copy: the input's selection when it has one,
-// else the panel's result.
+// syncCopyMenuItem keeps macOS's global Edit -> Copy item enabled whenever
+// the Main Panel holds a result or the Update Window is focused with copyable
+// release notes / selection.
+func (a *app) syncCopyMenuItem() {
+	if a.copyItem == nil {
+		return
+	}
+	panelHasResult := a.panel != nil && a.panel.result != nil && a.panel.result.Peek() != ""
+	updaterCanCopy := a.updater != nil && a.updater.hasCopyableFocus()
+	a.copyItem.SetEnabled(panelHasResult || updaterCanCopy)
+}
+
+// smartCopy is the menu's copy: the update window's selection when focused,
+// else the input's selection when it has one, else the panel's result.
 func (a *app) smartCopy() {
+	if a.updater != nil && a.updater.copyIfFocused() {
+		return
+	}
 	if p := a.panel; p != nil && p.field != nil {
 		if start, end := p.field.TextSelection(); start != end {
 			text := p.input.Peek()
@@ -1936,7 +1980,18 @@ func (a *app) trayMenu() *mygo.Menu {
 		{Label: locales.TrayHistoryLogs(), Accelerator: "CmdOrCtrl+Shift+Y", Click: func(*mygo.MenuItem, *mygo.Window) { a.showHistory() }},
 		{Label: locales.TrayPreferences(), Accelerator: "CmdOrCtrl+Comma", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabGeneral) }},
 		{Label: locales.TrayAboutApp(name), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings(tabAbout) }},
-		{Label: locales.TrayCheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
+		{Label: func() string {
+			if a.availableUpdate != nil {
+				if ver := strings.TrimSpace(a.availableUpdate()); ver != "" {
+					return locales.TrayCheckUpdatesAvailable(ver)
+				}
+			}
+			return locales.TrayCheckUpdates()
+		}(), Click: func(*mygo.MenuItem, *mygo.Window) {
+			if a.availableUpdate != nil && strings.TrimSpace(a.availableUpdate()) != "" && a.openUpdater != nil {
+				a.openUpdater()
+				return
+			}
 			if a.checkUpdates != nil {
 				a.checkUpdates()
 			}
@@ -2102,15 +2157,16 @@ func main() {
 	a := newApp(kernel, desk, systemClipboard{})
 	liveApp.Store(a)
 	a.dataDir = dataDir
-	mygo.Use(updater.New(updater.Options{Icon: mascotPNG}))
-	a.checkUpdates = updater.CheckForUpdates
-	a.autoChecks = updater.AutomaticChecks
-	a.setAutoChecks = updater.SetAutomaticChecks
-	a.autoDownloads = updater.AutomaticDownloads
-	a.setAutoDownloads = updater.SetAutomaticDownloads
-	a.availableUpdate = updater.AvailableVersion
+	a.updater = newAppUpdater(a)
+	a.checkUpdates = a.updater.CheckForUpdates
+	a.openUpdater = a.updater.OpenOfferOrCheck
+	a.autoChecks = a.updater.AutomaticChecks
+	a.setAutoChecks = a.updater.SetAutomaticChecks
+	a.autoDownloads = a.updater.AutomaticDownloads
+	a.setAutoDownloads = a.updater.SetAutomaticDownloads
+	a.availableUpdate = a.updater.AvailableVersion
 	a.setPrereleases = mygo.Updater.SetPrereleases
-	a.onUpdaterChange = updater.OnChange
+	a.onUpdaterChange = a.updater.OnChange
 	mygo.Updater.SetPrereleases(a.config().BetaUpdates)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {})
@@ -2142,6 +2198,13 @@ func main() {
 		}
 		if a.island != nil {
 			a.island.close()
+		}
+		if a.offUpdaterTrayChange != nil {
+			a.offUpdaterTrayChange()
+			a.offUpdaterTrayChange = nil
+		}
+		if a.updater != nil {
+			a.updater.close()
 		}
 		if a.stopMouse != nil {
 			a.stopMouse()

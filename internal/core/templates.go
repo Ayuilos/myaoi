@@ -190,6 +190,24 @@ func TranslatePrompt(target string) string {
 		"Output only the translation, with no explanations or notes."
 }
 
+// ReleaseNotesTranslatePrompt returns instructions for translating software
+// release notes Markdown faithfully into target without flipping languages
+// when the notes are already written in target.
+func ReleaseNotesTranslatePrompt(target string) string {
+	return "You are a professional software localization translator. Translate the software release notes below faithfully into " + target + ". " +
+		"If the release notes are already in " + target + ", keep them in natural, idiomatic " + target + " without switching to another language. " +
+		"Strictly preserve all Markdown structure: headings (#, ##, ###), bullet and numbered lists, nested indentation, bold/italic emphasis, inline `code`, fenced code blocks, links, version numbers, file paths, CLI commands, and keyboard shortcuts (such as ⌥M, ⌘C, Ctrl+C). " +
+		"Use clear, natural phrasing suitable for end users. Output only the translated Markdown with no wrapping code fences, preamble, or commentary."
+}
+
+// ReleaseNotesSummaryPrompt returns instructions for distilling software
+// release notes into 3–6 concise, plain-language user highlights in target.
+func ReleaseNotesSummaryPrompt(target string) string {
+	return "You are a helpful product release editor. Summarize the software release notes below in " + target + " as 3 to 6 concise, easy-to-read Markdown bullet points (`- **Highlight**: plain-language explanation`). " +
+		"Translate low-level OS, API, or engineering jargon into clear everyday benefits for normal users, while keeping product feature names, version numbers, and keyboard shortcuts accurate. " +
+		"Focus on what actually improved or got fixed for users. Output only the Markdown bullet list with no preamble or closing notes."
+}
+
 // RewritePrompt returns the instructions of a rewrite: instruction is a
 // style's, or the user's own.
 func RewritePrompt(instruction string) string {

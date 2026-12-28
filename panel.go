@@ -1649,9 +1649,7 @@ func (a *app) panelView() {
 	}, flowsEqual)
 
 	ui.Watch(p.result.Get, func(r, prev string) {
-		if a.copyItem != nil {
-			a.copyItem.SetEnabled(r != "")
-		}
+		a.syncCopyMenuItem()
 	})
 	m := &panelHeightMeasure{
 		splitHeadH:   map[string]float32{},

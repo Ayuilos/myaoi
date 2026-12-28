@@ -27,7 +27,12 @@ const (
 	islandDone
 	islandError
 	islandSpeaking
+	islandUpdate
 )
+
+func isTransientIslandPhase(p islandPhase) bool {
+	return p == islandDone || p == islandError || p == islandUpdate
+}
 
 type islandRunKind int
 
@@ -41,6 +46,7 @@ const (
 const (
 	islandDoneDuration     = 4000 * time.Millisecond
 	islandErrorDuration    = 5000 * time.Millisecond
+	islandUpdateDuration   = 6000 * time.Millisecond
 	islandHoverLeaveDelay  = 160 * time.Millisecond
 	islandDeltaThrottle    = 80 * time.Millisecond
 	islandConflictPollFreq = 350 * time.Millisecond
@@ -223,12 +229,13 @@ func staticIslandMorph(gen uint64, g islandPillGeo) islandMorphAnim {
 }
 
 type islandCountdownPaint struct {
-	Active  bool
-	Paused  bool
-	IsError bool
-	Start   time.Time
-	Total   time.Duration
-	Remain  time.Duration
+	Active   bool
+	Paused   bool
+	IsError  bool
+	IsUpdate bool
+	Start    time.Time
+	Total    time.Duration
+	Remain   time.Duration
 }
 
 // computeIslandLayout resolves the exact window bounds and inner pill geometry
@@ -258,7 +265,7 @@ func computeIslandLayout(display mygo.Display, geom notchGeometry, conflict notc
 		}
 	} else {
 		switch {
-		case phase == islandDone:
+		case phase == islandDone || phase == islandUpdate:
 			pillW, pillH = 404, 142
 		case phase == islandError:
 			pillW, pillH = 396, 128
@@ -273,7 +280,7 @@ func computeIslandLayout(display mygo.Display, geom notchGeometry, conflict notc
 			notchW = max(geom.NotchWidth, 180)
 			minW := notchW + 214
 			switch {
-			case phase == islandDone:
+			case phase == islandDone || phase == islandUpdate:
 				pillW, pillH = max(404, minW), topSafe+104
 			case phase == islandError:
 				pillW, pillH = max(404, minW), topSafe+92
@@ -455,8 +462,11 @@ type dynamicIsland struct {
 	speakStartedAt     time.Time
 	suppressDoneForGen int
 	runTitle           string
-	finalText     string
-	startedAt     time.Time
+	finalText          string
+	updateVersion      string
+	pendingUpdateVer   string
+	pendingUpdateSub   string
+	startedAt          time.Time
 	lastDeltaAt   time.Time
 	geom          notchGeometry
 	conflict      notchConflict
@@ -504,6 +514,7 @@ type dynamicIsland struct {
 	stepsSig          *ui.Signal[[]stepView]
 	branchesSig       *ui.Signal[[]stepView]
 	finalTextSig      *ui.Signal[string]
+	updateVersionSig  *ui.Signal[string]
 	errTextSig        *ui.Signal[string]
 	elapsedSig        *ui.Signal[string]
 	copiedSig         *ui.Signal[bool]
@@ -553,6 +564,7 @@ func newDynamicIsland(a *app) *dynamicIsland {
 		stepsSig:          ui.NewSignalFunc[[]stepView](nil, islandStepsEqual),
 		branchesSig:       ui.NewSignalFunc[[]stepView](nil, islandStepsEqual),
 		finalTextSig:      ui.NewSignal(""),
+		updateVersionSig:  ui.NewSignal(""),
 		errTextSig:        ui.NewSignal(""),
 		elapsedSig:        ui.NewSignal("0.0s"),
 		copiedSig:         ui.NewSignal(false),
@@ -631,6 +643,8 @@ func (di *dynamicIsland) shouldBeVisible() bool {
 		return !di.panelVisible || di.alwaysShow
 	case islandDone, islandError:
 		return !di.panelVisible
+	case islandUpdate:
+		return true
 	default:
 		return false
 	}
@@ -638,7 +652,7 @@ func (di *dynamicIsland) shouldBeVisible() bool {
 
 func (di *dynamicIsland) shouldBeExpanded() bool {
 	switch di.phase {
-	case islandDone, islandError:
+	case islandDone, islandError, islandUpdate:
 		return true
 	case islandRunning, islandSpeaking:
 		return di.hovered
@@ -667,7 +681,7 @@ func (di *dynamicIsland) setPanelVisible(visible bool) {
 			di.clearOrResumeSpeaking()
 			return
 		}
-		if !di.alwaysShow {
+		if !di.alwaysShow && di.phase != islandUpdate {
 			di.stopHoverLeaveTimer()
 			di.hovered = false
 		}
@@ -675,10 +689,10 @@ func (di *dynamicIsland) setPanelVisible(visible bool) {
 	di.reconcile()
 }
 
-// dismissTransient takes a Done/Error card (or a card still retracting) off
+// dismissTransient takes a Done/Error/Update card (or a card still retracting) off
 // screen immediately, so a screenshot taken right afterwards never captures it.
 func (di *dynamicIsland) dismissTransient() {
-	if di.phase == islandDone || di.phase == islandError {
+	if isTransientIslandPhase(di.phase) {
 		di.stopTimers()
 		di.stopConflictPoll()
 		di.phase = islandHidden
@@ -718,11 +732,14 @@ func (di *dynamicIsland) setCaptureActive(active bool) {
 		return
 	}
 	di.captureActive = false
+	if di.phase == islandHidden && di.flushPendingUpdate() {
+		return
+	}
 	if di.phase == islandHidden && di.speakingActive {
 		di.enterSpeakingPhase()
 		return
 	}
-	if (di.phase == islandDone || di.phase == islandError) && !di.hovered && di.countdownStart.IsZero() {
+	if isTransientIslandPhase(di.phase) && !di.hovered && di.countdownStart.IsZero() {
 		di.resumeCountdown()
 		if di.phase == islandHidden {
 			return // the countdown had already run out
@@ -816,12 +833,100 @@ func (di *dynamicIsland) enterSpeakingPhase() {
 }
 
 func (di *dynamicIsland) clearOrResumeSpeaking() {
+	if !di.closed.Load() && di.flushPendingUpdate() {
+		return
+	}
 	if !di.closed.Load() && di.speakingActive {
 		di.stopConflictPoll()
 		di.enterSpeakingPhase()
 		return
 	}
 	di.clearToHidden()
+}
+
+// onUpdateAvailable presents a calm, 6-second hover-pausable Dynamic Island
+// update card when a background check discovers a newer version. It returns
+// false when the Dynamic Island is off or unsupported on this OS so the caller
+// can fall back to opening the Update Window directly.
+func (di *dynamicIsland) onUpdateAvailable(version, summary string) bool {
+	if di.closed.Load() || !di.supported || di.mode == core.DynamicIslandModeOff {
+		return false
+	}
+	version = strings.TrimSpace(version)
+	if version == "" {
+		return false
+	}
+	// Never interrupt an active translation/OCR run, active speech readout,
+	// active screenshot capture, or a freshly completed result card: queue
+	// until idle.
+	if di.captureActive || di.phase == islandRunning || di.phase == islandSpeaking || di.phase == islandDone || di.phase == islandError {
+		di.pendingUpdateVer = version
+		di.pendingUpdateSub = summary
+		return true
+	}
+	di.enterUpdatePhase(version, summary)
+	return true
+}
+
+func (di *dynamicIsland) flushPendingUpdate() bool {
+	ver := di.pendingUpdateVer
+	sub := di.pendingUpdateSub
+	if ver == "" {
+		return false
+	}
+	di.pendingUpdateVer = ""
+	di.pendingUpdateSub = ""
+	if !di.supported || di.mode == core.DynamicIslandModeOff || di.captureActive {
+		return false
+	}
+	if di.a != nil && di.a.availableUpdate != nil && di.a.availableUpdate() != ver {
+		return false
+	}
+	di.enterUpdatePhase(ver, sub)
+	return true
+}
+
+func (di *dynamicIsland) enterUpdatePhase(version, summary string) {
+	di.stopTimers()
+	di.runGen++
+	di.phase = islandUpdate
+	di.hovered = false
+	di.updateVersion = version
+	di.phaseSig.Set(islandUpdate)
+	di.updateVersionSig.Set(version)
+	di.wingTagSig.Set(locales.IslandUpdateWingTag())
+	di.titleSig.Set(locales.IslandUpdateTitle(version))
+	sub := islandCollapseSnippet(summary, 160)
+	if sub == "" {
+		sub = locales.IslandUpdateFallbackSub()
+	}
+	di.finalTextSig.Set(sub)
+	di.startCountdown(islandUpdateDuration, false)
+	di.reconcile()
+}
+
+// dismissUpdateForVersion clears any active or queued update card for version
+// (or any version when version is empty), e.g. once the Update Window opens.
+func (di *dynamicIsland) dismissUpdateForVersion(version string) {
+	if di.closed.Load() {
+		return
+	}
+	if version == "" || di.pendingUpdateVer == version {
+		di.pendingUpdateVer = ""
+		di.pendingUpdateSub = ""
+	}
+	if di.phase == islandUpdate && (version == "" || di.updateVersion == version) {
+		di.clearOrResumeSpeaking()
+	}
+}
+
+func (di *dynamicIsland) openUpdate() {
+	di.pendingUpdateVer = ""
+	di.pendingUpdateSub = ""
+	di.clearOrResumeSpeaking()
+	if di.a != nil && di.a.openUpdater != nil {
+		di.a.openUpdater()
+	}
 }
 
 func (di *dynamicIsland) startSpeaking(gen uint64, title, voiceLabel, text, phase string) {
@@ -845,9 +950,9 @@ func (di *dynamicIsland) startSpeaking(gen uint64, title, voiceLabel, text, phas
 		di.reconcile()
 		return
 	}
-	// Visible Done/Error result card takes priority while counting down; once it
+	// Visible Done/Error/Update card takes priority while counting down; once it
 	// clears, clearOrResumeSpeaking hands back to islandSpeaking automatically.
-	if di.phase == islandDone || di.phase == islandError {
+	if isTransientIslandPhase(di.phase) {
 		return
 	}
 	di.enterSpeakingPhase()
@@ -893,7 +998,7 @@ func (di *dynamicIsland) stopSpeaking() {
 	if di.closed.Load() || di.phase != islandSpeaking {
 		return
 	}
-	di.clearToHidden()
+	di.clearOrResumeSpeaking()
 }
 
 func (di *dynamicIsland) onRunProgress(info islandRunInfo) {
@@ -1114,7 +1219,7 @@ func (di *dynamicIsland) startCountdown(dur time.Duration, isError bool) {
 }
 
 func (di *dynamicIsland) pauseCountdown() {
-	if di.phase != islandDone && di.phase != islandError {
+	if !isTransientIslandPhase(di.phase) {
 		return
 	}
 	if !di.countdownStart.IsZero() {
@@ -1130,7 +1235,7 @@ func (di *dynamicIsland) pauseCountdown() {
 }
 
 func (di *dynamicIsland) resumeCountdown() {
-	if di.phase != islandDone && di.phase != islandError {
+	if !isTransientIslandPhase(di.phase) {
 		return
 	}
 	di.pausedSig.Set(false)
@@ -1151,12 +1256,13 @@ func (di *dynamicIsland) updateCountdownSignals(isError bool) {
 		di.countdownHintSig.Set(locales.IslandHintAutoHide(fmt.Sprintf("%.1f", di.countdownRemain.Seconds())))
 	}
 	di.countdownPaintSig.Set(islandCountdownPaint{
-		Active:  di.phase == islandDone || di.phase == islandError,
-		Paused:  di.hovered,
-		IsError: isError,
-		Start:   di.countdownStart,
-		Total:   di.countdownTotal,
-		Remain:  di.countdownRemain,
+		Active:   isTransientIslandPhase(di.phase),
+		Paused:   di.hovered,
+		IsError:  isError,
+		IsUpdate: di.phase == islandUpdate,
+		Start:    di.countdownStart,
+		Total:    di.countdownTotal,
+		Remain:   di.countdownRemain,
 	})
 }
 
@@ -1924,6 +2030,8 @@ func (di *dynamicIsland) view() {
 					col := islandEmerald
 					if cd.IsError {
 						col = islandCoralRed
+					} else if cd.IsUpdate {
+						col = pt.Theme().Accent
 					}
 					pt.Fill(ui.Rect{X: track.X, Y: track.Y, W: track.W * frac, H: track.H}, col, 1)
 				}
@@ -1985,6 +2093,13 @@ func (di *dynamicIsland) view() {
 				return di.showingSig.Get() && di.phaseSig.Get() == islandSpeaking && di.layoutSig.Get().Expanded
 			}, func() {
 				di.expandedSpeakingView()
+			})
+
+			// 7. Expanded Update Notification Card (6s auto-retract, hover pauses)
+			ui.Show(func() bool {
+				return di.showingSig.Get() && di.phaseSig.Get() == islandUpdate
+			}, func() {
+				di.expandedUpdateView()
 			})
 		})
 	})
@@ -2531,6 +2646,56 @@ func (di *dynamicIsland) expandedErrorView() {
 			// Footer: Open & Retry + countdown hint
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
 				ui.Button(locales.IslandBtnRetry).Style(islandDangerBtn).OnClick(di.openPanel)
+				ui.Text(di.countdownHintSig).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
+			})
+		})
+	})
+}
+
+func (di *dynamicIsland) expandedUpdateView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorPointer)).OnClick(di.openUpdate).Children(func() {
+		ui.Show(di.inNotchMode, func() {
+			di.notchHeaderBar(func() {
+				islandMascotAuraView(di.epoch, 16)
+				ui.Text(di.wingTagSig).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandTagGold), s.NoWrap(true))
+			}, func() {
+				ui.Text(func() string {
+					if v := di.updateVersionSig.Get(); v != "" {
+						return "v" + v
+					}
+					return ""
+				}).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(islandTagGold), s.NoWrap(true))
+				ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Justify(s.SpaceBetween), s.Gap(5), di.bodyPadding()).Children(func() {
+			ui.Show(di.inFloatingMode, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(7), s.Grow(1), s.Width(0)).Children(func() {
+						islandMascotAuraView(di.epoch, 15)
+						ui.Text(di.titleSig).Style(
+							s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk),
+							s.SingleLine(true), s.Ellipsis("…"), s.Grow(1),
+						)
+					})
+					ui.Button("×").Style(islandCloseBtn).OnClick(di.dismiss)
+				})
+			})
+			ui.Show(di.inNotchMode, func() {
+				ui.Text(di.titleSig).Style(
+					s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(islandInk),
+					s.SingleLine(true), s.Ellipsis("…"),
+				)
+			})
+			ui.Text(di.finalTextSig).Style(
+				s.FontSize(12),
+				s.LineHeight(1.45),
+				s.TextColor(islandInk.Alpha(0.90)),
+				s.MaxLines(2),
+				s.Ellipsis("…"),
+			)
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8)).Children(func() {
+				ui.Button(locales.IslandUpdateOpenBtn).Style(islandPrimaryBtn).OnClick(di.openUpdate)
 				ui.Text(di.countdownHintSig).Style(s.FontSize(10), s.TextColor(islandInkMuted), s.NoWrap(true))
 			})
 		})

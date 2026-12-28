@@ -282,9 +282,12 @@ MCP stdio registration (Claude Desktop / MCP hosts; on Linux use `~/.local/myaoi
 ```
 Exposes 3 base resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), safe flow prompts, and 5 base tools (`myaoi_translate`, `myaoi_ocr`, `myaoi_run_flow` [accepts `flow_id` or inline `flow` JSON for dry-run], `myaoi_compose_flow`, `myaoi_save_flow`). When the user enables opt-in extended capabilities, MCP dynamically exposes `myaoi://history`, `myaoi://layout`, `myaoi://theme`, `myaoi_search_history`, `myaoi_update_layout`, `myaoi_configure_theme`, `myaoi_desktop_action`, and `myaoi_speak`.
 
-## 10. Software Updates (Settings › About & Tray Menu)
+## 10. Software Updates (Native AI Update Center, Dynamic Island & Tray Menu)
 
-- Uses Ed25519-signed releases and binary delta updates from `github.com/ayuilos/myaoi`.
+- Uses Ed25519-signed releases and binary delta updates from `github.com/ayuilos/myaoi` (persisting preferences in `updater.json`).
+- **Native AI-Powered Update Window**: Matches Myaoi's active theme palette and supports macOS direct-touch header dragging. Release notes stay single-language English upstream and can be switched on demand between **Original**, **Translate Notes** (streaming Markdown translation), and **Quick Summary** (3–6 plain-language user highlights) with an inline target-language picker (automatically following non-English UI locales, or main-panel `TargetLang` when UI is English). AI translations and summaries cache locally in `updater-notes-cache.json` (`0600`) without polluting daily translation history, and degrade gracefully with an inline **Configure Provider** / **Retry** banner when no AI provider is configured.
+- **Cross-Paragraph Selection & In-Process Panel Handoff**: Release notes support cross-paragraph drag selection, `⌘A` Select All, `⌘C` Copy, right-click **Translate Selection in Panel**, floating selection trigger badges (`SelectionTrigger`), **Open in Panel / Translate Selection**, and `⌥M` (`summon`) to send selected changelog text directly to Myaoi's floating Main Panel while keeping the Update Window open.
+- **Calm Background Notifications**: When an automatic check discovers a new unskipped version (with automatic downloads off), macOS & Windows Dynamic Island presents a 6-second hover-pausable update card with **View Update** and persists a version badge in the menu bar tray (`Check for Updates… (vX.Y.Z available)`) and Settings › About; when Dynamic Island is off or unsupported (Linux), the Update Window opens directly.
 - Click **Check for Updates…** in the menu bar tray or Settings › About; toggle **Automatic checks**, **Automatic download & install**, or **Beta pre-releases**.
 
 ## 11. Common Troubleshooting
@@ -296,4 +299,4 @@ Exposes 3 base resources (`myaoi://status`, `myaoi://blocks`, `myaoi://flows`), 
   - **macOS**: `~/Library/Application Support/Myaoi/`
   - **Linux**: `${XDG_CONFIG_HOME:-~/.config}/Myaoi/`
   - **Windows**: `%AppData%\Myaoi\`
-  (Each holds `config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models_catalog.json`, `myaoi.sock`, `updater.json`.)
+  (Each holds `config.json`, `vault.enc`, `history/` [`YYYY-MM.jsonl`, optional `images/`], `locales/`, `models_catalog.json`, `myaoi.sock`, `updater.json`, `updater-notes-cache.json`.)
