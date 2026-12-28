@@ -8,7 +8,7 @@ import {
   type LinuxPkgFormat,
 } from "./platform"
 
-export const RELEASE_VERSION = "0.3.4"
+export const RELEASE_VERSION = "0.3.5"
 export const RELEASE_TAG = `v${RELEASE_VERSION}`
 export const SHOWCASE_VERSION = RELEASE_VERSION
 export const SHOWCASE_TAG = `/${RELEASE_TAG}`
