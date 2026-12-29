@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -275,14 +277,14 @@ func TestUpdaterAITranslateSummaryCacheAndFallback(t *testing.T) {
 		t.Fatalf("timed out waiting for AI translation idle (busy=%v)", u.notesBusySig.Peek())
 	}
 
-	// 1. Click Translate Notes -> streams translation and caches locally.
-	if err := tt.Click("✦ 翻译日志"); err != nil {
-		t.Fatalf("click Translate Notes: %v; texts=%q", err, tt.Texts())
+	// 1. Click Translate -> streams translation and caches locally.
+	if err := tt.Click("译文"); err != nil {
+		t.Fatalf("click Translate: %v; texts=%q", err, tt.Texts())
 	}
 	waitForIdle(false)
 	tt.Frame()
 	if llmCalls.Load() != 1 {
-		t.Fatalf("expected 1 LLM call after Translate Notes, got %d", llmCalls.Load())
+		t.Fatalf("expected 1 LLM call after Translate, got %d", llmCalls.Load())
 	}
 	if !tt.HasText("原生 AI 更新窗口（调用 #1）") {
 		t.Fatalf("missing translated notes: %q", tt.Texts())
@@ -292,25 +294,25 @@ func TestUpdaterAITranslateSummaryCacheAndFallback(t *testing.T) {
 		t.Fatalf("expected 0 history entries, got %d", stats.TotalAll)
 	}
 
-	// 2. Switch back to Original, then Translate Notes again -> instant cache hit, 0 extra LLM calls!
+	// 2. Switch back to Original, then Translate again -> instant cache hit, 0 extra LLM calls!
 	if err := tt.Click("原文"); err != nil {
 		t.Fatalf("click Original: %v", err)
 	}
 	tt.Frame()
-	if err := tt.Click("✦ 翻译日志"); err != nil {
-		t.Fatalf("click Translate Notes again: %v", err)
+	if err := tt.Click("译文"); err != nil {
+		t.Fatalf("click Translate again: %v", err)
 	}
 	tt.Frame()
 	if llmCalls.Load() != 1 {
 		t.Fatalf("expected cache hit (still 1 LLM call), got %d", llmCalls.Load())
 	}
-	if !u.notesCachedSig.Peek() || !tt.HasText("已缓存") {
-		t.Fatalf("expected cached badge; cached=%v texts=%q", u.notesCachedSig.Peek(), tt.Texts())
+	if !u.notesCachedSig.Peek() || !tt.HasText("原生 AI 更新窗口（调用 #1）") {
+		t.Fatalf("expected silent local cache hit; cached=%v texts=%q", u.notesCachedSig.Peek(), tt.Texts())
 	}
 
-	// 3. Click Quick Summary -> streams bullet summary (2nd LLM call).
-	if err := tt.Click("✦ 省流摘要"); err != nil {
-		t.Fatalf("click Quick Summary: %v", err)
+	// 3. Click Summary -> streams bullet summary (2nd LLM call).
+	if err := tt.Click("摘要"); err != nil {
+		t.Fatalf("click Summary: %v", err)
 	}
 	waitForIdle(false)
 	tt.Frame()
@@ -355,7 +357,7 @@ func TestUpdaterAITranslateSummaryCacheAndFallback(t *testing.T) {
 	u2.presentOffer(rel, false, "")
 	tt2.Frame()
 
-	if err := tt2.Click("✦ 翻译日志"); err != nil {
+	if err := tt2.Click("译文"); err != nil {
 		t.Fatalf("click translate without key: %v", err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
@@ -603,5 +605,261 @@ func TestUpdaterPromotesInFlightBackgroundCheck(t *testing.T) {
 	<-bgDone
 	if u.phaseSig.Peek() != updaterPhaseUpToDate {
 		t.Fatalf("expected promoted background check to end in UpToDate, got phase=%v", u.phaseSig.Peek())
+	}
+}
+
+func TestUpdaterAppleSetupAssistantLayoutAndZeroJumpProgress(t *testing.T) {
+	cfg := testConfig()
+	cfg.ThemePreset = "matcha"
+	cfg.Theme = 0 // Light
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.a.dataDir = t.TempDir()
+
+	u := newAppUpdater(h.a)
+	u.enabledFn = func() bool { return true }
+	u.versionFn = func() string { return "0.3.6" }
+	u.localeFn = func() string { return "zh-Hans" }
+	u.stateDirFn = func() string { return t.TempDir() }
+	u.openWindowFn = func() {}
+
+	dumpPNG := func(name string, tt *ui.Tester) {
+		if os.Getenv("MYAOI_DUMP_UPDATER_PNG") == "" {
+			return
+		}
+		f, err := os.Create(filepath.Join("/tmp", name))
+		if err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, tt.Image()); err != nil {
+			t.Fatalf("encode %s: %v", name, err)
+		}
+	}
+
+	// 1. Compact centered Apple alert ("已是最新版本") with macOS traffic-light reservation.
+	tt := ui.NewTester(u.view, updaterCompactWidth, updaterCompactHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 76})
+	u.presentStatus(updaterPhaseUpToDate, "", "", "")
+	tt.Frame()
+
+	titleRect, ok := tt.Find("已是最新版本")
+	if !ok {
+		t.Fatalf("missing compact title: %q", tt.Texts())
+	}
+	subRect, ok := tt.Find("喵译 v0.3.6 已是目前可用的最新版本。")
+	if !ok {
+		t.Fatalf("missing compact subtitle: %q", tt.Texts())
+	}
+	okRect, ok := tt.Find("好")
+	if !ok {
+		t.Fatalf("missing compact OK button: %q", tt.Texts())
+	}
+	if titleRect.Y < 38 {
+		t.Errorf("compact title collided with 38pt macOS traffic-light band: Y=%.1f", titleRect.Y)
+	}
+	compactCenterX := float64(updaterCompactWidth) / 2
+	if math.Abs(float64(titleRect.X+titleRect.W/2)-compactCenterX) > 14 {
+		t.Errorf("compact title not centered: rect=%+v center=%.1f", titleRect, compactCenterX)
+	}
+	if math.Abs(float64(okRect.X+okRect.W/2)-compactCenterX) > 14 {
+		t.Errorf("compact OK pill not centered: rect=%+v center=%.1f", okRect, compactCenterX)
+	}
+	if gap := okRect.Y - (subRect.Y + subRect.H); gap > 44 || gap < 10 {
+		t.Errorf("compact vertical gap between subtitle and OK pill out of balanced range: gap=%.1f", gap)
+	}
+	dumpPNG("myaoi-native-upd-compact.png", tt)
+
+	// 2. Release Update Sheet (580 × 564) aligned with Onboarding + zero-jump download progress.
+	tt.Resize(updaterReleaseWidth, updaterReleaseHeight)
+	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 76})
+	rel := &updaterRelease{
+		Version: "0.3.7",
+		Notes:   "### 优化与修复\n\n- **苹果风格更新窗口**：沿用喵译引导页居中视觉与柔和渐变画布。\n- **日志内置翻译与摘要**：在窗口内一键切换原文、译文与摘要。\n- **跨段落选中与联动**：支持 `⌘A` 全选与 `⌥M` 送入主面板。",
+	}
+	u.presentOffer(rel, false, "")
+	tt.Frame()
+
+	skipRect, ok := tt.Find("跳过此版本")
+	if !ok {
+		t.Fatalf("missing top-right Skip button: %q", tt.Texts())
+	}
+	if skipRect.Y > 44 || skipRect.X < 400 {
+		t.Errorf("Skip button should sit in top-right bar, got rect=%+v", skipRect)
+	}
+	relTitleRect, ok := tt.Find("发现新版本 v0.3.7")
+	if !ok {
+		t.Fatalf("missing release title: %q", tt.Texts())
+	}
+	releaseCenterX := float64(updaterReleaseWidth) / 2
+	if math.Abs(float64(relTitleRect.X+relTitleRect.W/2)-releaseCenterX) > 16 {
+		t.Errorf("release title not centered: rect=%+v center=%.1f", relTitleRect, releaseCenterX)
+	}
+	for _, banned := range []string{"送入面板", "已缓存", "今后自动下载并安装更新"} {
+		if tt.HasText(banned) {
+			t.Errorf("idle update sheet should not show decluttered chrome %q", banned)
+		}
+	}
+
+	notesRectBefore, ok := tt.Find("优化与修复")
+	if !ok {
+		t.Fatalf("missing release notes body: %q", tt.Texts())
+	}
+	dumpPNG("myaoi-native-upd-release-matcha.png", tt)
+
+	// Transition to Downloading: footer shows inline progress, reading sheet Y must NOT jump!
+	u.phaseSig.Set(updaterPhaseDownloading)
+	u.progressSig.Set(0.64)
+	u.progressTextSig.Set("4.2 MB / 6.8 MB")
+	tt.Frame()
+
+	notesRectDuring, ok := tt.Find("优化与修复")
+	if !ok {
+		t.Fatalf("release notes disappeared during download: %q", tt.Texts())
+	}
+	if math.Abs(float64(notesRectDuring.Y-notesRectBefore.Y)) > 1.0 {
+		t.Errorf("release notes jumped vertically during download: before=%.1f during=%.1f", notesRectBefore.Y, notesRectDuring.Y)
+	}
+	if !tt.HasText("4.2 MB / 6.8 MB") || !tt.HasText("取消") {
+		t.Fatalf("missing inline footer progress or Cancel button: %q", tt.Texts())
+	}
+
+	// Render dark Kaki downloading snapshot when dumping PNGs.
+	darkCfg := testConfig()
+	darkCfg.ThemePreset = "kaki"
+	darkCfg.Theme = 1
+	u.activeThemeSig.Set(core.ResolveActiveTheme(darkCfg))
+	tt.SetDark(true)
+	tt.Frame()
+	dumpPNG("myaoi-native-upd-downloading-dark.png", tt)
+
+	if unt := tt.Untracked(); len(unt) > 0 {
+		t.Errorf("updater layout test untracked reads: %v", unt)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("updater layout test static effects: %v", se)
+	}
+}
+
+func TestUpdaterV037AuditFixes(t *testing.T) {
+	cfg := testConfig()
+	cfg.ThemePreset = "matcha"
+	h := newHarness(t, cfg, newSecrets(key, "sk-test"))
+	h.a.dataDir = t.TempDir()
+
+	var installCount atomic.Int32
+	var relaunchCount atomic.Int32
+	u := newAppUpdater(h.a)
+	u.enabledFn = func() bool { return true }
+	u.versionFn = func() string { return "0.3.6" }
+	u.localeFn = func() string { return "zh-Hans" }
+	u.stateDirFn = func() string { return t.TempDir() }
+	u.openWindowFn = func() {}
+	u.relaunchFn = func() { relaunchCount.Add(1) }
+
+	// Build a 45-line Markdown release notes body to verify ScrollView Height(0)
+	// prevents pushing the footer off the 564pt window.
+	var longNotes strings.Builder
+	longNotes.WriteString("### Highlights\n\n")
+	for i := 1; i <= 45; i++ {
+		longNotes.WriteString("- Long release note item keeping the reading card scrollable.\n")
+	}
+	relA := &updaterRelease{
+		Version: "0.3.7",
+		Notes:   longNotes.String(),
+		Install: func(context.Context, func(int64, int64)) error {
+			installCount.Add(1)
+			return nil
+		},
+	}
+
+	tt := ui.NewTester(u.view, updaterReleaseWidth, updaterReleaseHeight)
+	t.Cleanup(func() { tt.SetLocale("") })
+	tt.SetLocale("")
+	tt.SetLocale("zh-Hans")
+	// Test zero-titlebar (Windows/Linux native chrome) as well.
+	tt.SetTitleBar(ui.TitleBar{})
+	u.presentOffer(relA, false, "")
+	tt.Frame()
+
+	// (b) 45-line notes must keep footer CTAs strictly inside Y+H <= 564.
+	installRect, ok := tt.Find("立即更新")
+	if !ok {
+		t.Fatalf("missing Install button on long notes: %q", tt.Texts())
+	}
+	if installRect.Y+installRect.H > float32(updaterReleaseHeight) {
+		t.Errorf("long release notes pushed Install button outside 564pt window: rect=%+v", installRect)
+	}
+
+	// (d) Pressing Enter while focused on a non-primary capsule button ("原文")
+	// must NOT fire startInstallFromUI().
+	if err := tt.Focus("原文"); err != nil {
+		t.Fatalf("focus Original capsule: %v", err)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if installCount.Load() != 0 {
+		t.Fatalf("KeyEnter while focused on Original tab triggered install: count=%d", installCount.Load())
+	}
+
+	// (c) Zero-titlebar Available -> Downloading zero-jump check.
+	notesBefore, ok := tt.Find("Highlights")
+	if !ok {
+		t.Fatalf("missing Highlights heading: %q", tt.Texts())
+	}
+	u.phaseSig.Set(updaterPhaseDownloading)
+	u.progressSig.Set(0.5)
+	u.progressTextSig.Set("3.0 MB / 6.0 MB")
+	tt.Frame()
+	notesDuring, ok := tt.Find("Highlights")
+	if !ok {
+		t.Fatalf("missing Highlights during download: %q", tt.Texts())
+	}
+	if math.Abs(float64(notesDuring.Y-notesBefore.Y)) > 1.0 {
+		t.Errorf("zero-titlebar download caused vertical jump: before=%.1f during=%.1f", notesBefore.Y, notesDuring.Y)
+	}
+
+	// (e) Version A offer -> silent Version B presentReady replaces stale notes,
+	// AND (a) Ready footer right-aligns "重启并更新" via ui.Spacer().
+	relB := &updaterRelease{
+		Version: "0.3.8",
+		Notes:   "### Version 0.3.8\n\n- Fresh release notes for silent background install.",
+	}
+	u.presentReady(relB, "")
+	tt.Frame()
+	if !tt.HasText("Fresh release notes for silent background install.") {
+		t.Fatalf("presentReady retained stale version A notes: %q", tt.Texts())
+	}
+	relaunchRect, ok := tt.Find("重启并更新")
+	if !ok {
+		t.Fatalf("missing Relaunch button: %q", tt.Texts())
+	}
+	laterRect, ok := tt.Find("稍后")
+	if !ok {
+		t.Fatalf("missing Later button: %q", tt.Texts())
+	}
+	if relaunchRect.X < 360 || relaunchRect.X-laterRect.X < 260 {
+		t.Errorf("Ready primary CTA not right-aligned: later=%+v relaunch=%+v", laterRect, relaunchRect)
+	}
+	if relaunchRect.Y+relaunchRect.H > float32(updaterReleaseHeight) {
+		t.Errorf("Ready footer overflowed window: rect=%+v", relaunchRect)
+	}
+	// Focus "原文" in Ready state and press Enter -> must NOT relaunch!
+	if err := tt.Focus("原文"); err != nil {
+		t.Fatalf("focus Original in Ready: %v", err)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if relaunchCount.Load() != 0 {
+		t.Fatalf("KeyEnter while focused on Original tab in Ready triggered relaunch")
+	}
+
+	if unt := tt.Untracked(); len(unt) > 0 {
+		t.Errorf("audit regression test untracked reads: %v", unt)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("audit regression test static effects: %v", se)
 	}
 }

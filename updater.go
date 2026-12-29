@@ -36,10 +36,10 @@ const (
 	updaterNotesCacheMax  = 48
 	updaterCopiedFlashDur = 1600 * time.Millisecond
 
-	updaterCompactWidth  = 540
-	updaterCompactHeight = 250
-	updaterReleaseWidth  = 640
-	updaterReleaseHeight = 580
+	updaterCompactWidth  = 376
+	updaterCompactHeight = 266
+	updaterReleaseWidth  = 580
+	updaterReleaseHeight = 564
 )
 
 type updaterPhase int
@@ -268,14 +268,15 @@ type appUpdater struct {
 	unregisterTouch func()
 	uiCtx           *ui.Context
 	topBarEl        ui.Element
+	heroDragEl      ui.Element
 	skipBtnEl       ui.Element
 	laterBtnEl      ui.Element
 	recheckBtnEl    ui.Element
 	viewMounted     bool
 	viewPostAtomic  atomic.Pointer[func(func())]
-	openURL         func(string)
 
 	// Reactive signals read by u.view().
+	activeThemeSig       *ui.Signal[core.CustomTheme]
 	phaseSig             *ui.Signal[updaterPhase]
 	versionSig           *ui.Signal[string]
 	currentVersionSig    *ui.Signal[string]
@@ -367,6 +368,7 @@ func newAppUpdater(a *app) *appUpdater {
 		cfg = a.config()
 	}
 	defLang := resolveUpdaterTargetLang("", cfg)
+	u.activeThemeSig = ui.NewSignal(core.ResolveActiveTheme(cfg))
 	u.phaseSig = ui.NewSignal(updaterPhaseIdle)
 	u.versionSig = ui.NewSignal("")
 	u.currentVersionSig = ui.NewSignal(version)
@@ -1162,6 +1164,9 @@ func (u *appUpdater) presentStatus(phase updaterPhase, errTitle, errDetail, roll
 		u.lastSelParts = nil
 		u.phaseSig.Set(phase)
 		u.currentVersionSig.Set(u.currentVersion())
+		if u.a != nil {
+			u.activeThemeSig.Set(core.ResolveActiveTheme(u.a.config()))
+		}
 		u.rolledBackSig.Set(rolledBack)
 		u.errorTitleSig.Set(errTitle)
 		u.errorDetailSig.Set(errDetail)
@@ -1192,6 +1197,7 @@ func (u *appUpdater) presentOffer(r *updaterRelease, autoDl bool, rolledBack str
 		cfg := core.DefaultConfig()
 		if u.a != nil {
 			cfg = u.a.config()
+			u.activeThemeSig.Set(core.ResolveActiveTheme(cfg))
 		}
 		u.syncTargetLangChoices(cfg)
 		notes := strings.TrimSpace(r.Notes)
@@ -1219,6 +1225,11 @@ func (u *appUpdater) presentOffer(r *updaterRelease, autoDl bool, rolledBack str
 
 func (u *appUpdater) presentReady(r *updaterRelease, rolledBack string) {
 	u.postUI(func() {
+		cfg := core.DefaultConfig()
+		if u.a != nil {
+			cfg = u.a.config()
+			u.activeThemeSig.Set(core.ResolveActiveTheme(cfg))
+		}
 		u.installBusySig.Set(false)
 		u.phaseSig.Set(updaterPhaseReady)
 		u.versionSig.Set(r.Version)
@@ -1226,14 +1237,26 @@ func (u *appUpdater) presentReady(r *updaterRelease, rolledBack string) {
 		u.rolledBackSig.Set(rolledBack)
 		u.progressSig.Set(1)
 		u.progressTextSig.Set("")
-		if u.rawNotesSig.Peek() == "" && strings.TrimSpace(r.Notes) != "" {
-			notes := strings.TrimSpace(r.Notes)
+		notes := strings.TrimSpace(r.Notes)
+		if notes != u.rawNotesSig.Peek() {
+			u.cancelAI()
+			u.liveSelectedText = ""
+			u.lastSelParts = nil
+			u.syncTargetLangChoices(cfg)
 			u.rawNotesSig.Set(notes)
+			u.notesModeSig.Set(updaterNotesModeOriginal)
 			u.displayNotesSig.Set(notes)
 			u.notesStreamDoneSig.Set(true)
-			u.notesModeSig.Set(updaterNotesModeOriginal)
+			u.notesBusySig.Set(false)
+			u.notesCachedSig.Set(false)
+			u.notesErrSig.Set("")
+			u.notesNeedProviderSig.Set(false)
+			u.copiedSig.Set(false)
 		}
 		u.resizeWindowForRelease(u.rawNotesSig.Peek() != "")
+		if u.a != nil {
+			u.a.syncCopyMenuItem()
+		}
 	})
 }
 
@@ -1266,6 +1289,9 @@ func (u *appUpdater) openWindow() {
 			w.Focus()
 			return
 		}
+		if u.a != nil {
+			u.activeThemeSig.Set(core.ResolveActiveTheme(u.a.config()))
+		}
 		release := u.rawNotesSig.Peek() != ""
 		w, h := updaterCompactWidth, updaterCompactHeight
 		if release {
@@ -1275,8 +1301,7 @@ func (u *appUpdater) openWindow() {
 			Title:             locales.UpdaterWindowTitle(appName()),
 			Width:             w,
 			Height:            h,
-			MinWidth:          updaterCompactWidth,
-			MinHeight:         updaterCompactHeight,
+			DisableResize:     true,
 			DisableMaximize:   true,
 			DisableFullScreen: true,
 			Content:           ui.View(u.view),
@@ -1294,7 +1319,7 @@ func (u *appUpdater) openWindow() {
 					if u.uiCtx != nil && (u.uiCtx.FocusInOverlay() || u.uiCtx.PopoverMenuOpen()) {
 						return touchPanScroll
 					}
-					if uiElementContains(u.topBarEl, x, y) {
+					if uiElementContains(u.topBarEl, x, y) || uiElementContains(u.heroDragEl, x, y) {
 						return touchPanDragWindow
 					}
 					return touchPanScroll
@@ -1359,6 +1384,7 @@ func (u *appUpdater) syncTheme(cfg core.Config) {
 		w.Update(func() {
 			if !w.IsDestroyed() {
 				applyConfigTheme(cfg)
+				u.activeThemeSig.Set(core.ResolveActiveTheme(cfg))
 				u.syncTargetLangChoices(cfg)
 			}
 		})
@@ -1797,36 +1823,75 @@ func formatUpdaterMB(bytes int64) string {
 }
 
 var (
-	updShellStyle = s.Of(
-		s.Width(s.Fill),
-		s.Height(s.Fill),
-		s.Background(s.Palette.Background),
-		s.Gap(0),
+	updSquircleBase = s.Of(
+		s.Background(s.LightDark(s.RGB(255, 255, 255), s.Palette.Surface.Alpha(0.92))),
+		s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border.Alpha(0.65)),
+		s.Shadow(
+			s.BoxShadow{Y: 8, Blur: 22, Color: s.Palette.Accent.Alpha(0.16)},
+			s.BoxShadow{Y: 2, Blur: 6, Color: s.RGBA(0, 0, 0, 0.06)},
+		),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
 	)
-	updNotesCardStyle = s.Of(
+	updSquircleStyle = s.Of(
+		updSquircleBase,
+		s.Width(48),
+		s.Height(48),
+		s.Radius(14),
+	)
+	updSquircleLgStyle = s.Of(
+		updSquircleBase,
+		s.Width(52),
+		s.Height(52),
+		s.Radius(16),
+	)
+	updCapsuleTrack = s.Of(
+		s.Direction(s.Horizontal),
+		s.Align(s.Center),
+		s.Padding(3),
+		s.Radius(999),
+		s.Background(s.Palette.Text.Alpha(0.06)),
+		s.Gap(2),
+		s.NoShrink(true),
+	)
+	updCapsuleBtn = s.Of(
+		s.Padding(4, 14),
+		s.Radius(999),
+		s.FontSize(12),
+		s.FontWeight(s.Medium),
+		s.MinHeight(0),
+		s.NoShrink(true),
+		s.NoWrap(true),
+		s.Background(s.Transparent),
+		s.BorderColor(s.Transparent),
+		s.BorderWidth(0),
+		s.TextColor(s.Palette.TextMuted),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.TextColor(s.Palette.Text)),
+	)
+	updCapsuleBtnActive = s.Of(
+		updCapsuleBtn,
+		s.Background(s.LightDark(s.RGB(255, 255, 255), s.Palette.SurfaceHover)),
+		s.TextColor(s.Palette.Text),
+		s.FontWeight(s.Semibold),
+		s.Hover(s.Background(s.LightDark(s.RGB(255, 255, 255), s.Palette.SurfaceHover)), s.TextColor(s.Palette.Text)),
+		cardShadow,
+	)
+	updFrostedCard = s.Of(
 		s.Width(s.Fill),
 		s.Grow(1),
-		s.Radius(12),
-		s.Background(s.Palette.Surface),
+		s.MinHeight(0),
+		s.Radius(18),
+		s.Background(s.Palette.Surface.Alpha(0.78)),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(s.Palette.Border.Alpha(0.70)),
 		s.Overflow(s.Clip),
 		cardShadow,
 	)
-	updNotesHeaderStyle = s.Of(
-		s.Direction(s.Horizontal),
-		s.Width(s.Fill),
-		s.Align(s.Center),
-		s.Justify(s.SpaceBetween),
-		s.Gap(8),
-		s.Padding(8, 12),
-		s.BorderWidth(0, 0, 1, 0),
-		s.BorderColor(s.Palette.Border),
-		s.Background(s.Palette.Background.Alpha(0.55)),
-		s.NoShrink(true),
-	)
-	updModePill = s.Of(
-		s.Padding(4, 10),
+	updGhostChip = s.Of(
+		s.Padding(2, 8),
 		s.Radius(999),
 		s.FontSize(11.5),
 		s.FontWeight(s.Medium),
@@ -1834,62 +1899,36 @@ var (
 		s.NoShrink(true),
 		s.NoWrap(true),
 		s.Background(s.Transparent),
-		s.BorderColor(s.Palette.Border),
-		s.BorderWidth(1),
+		s.BorderColor(s.Transparent),
+		s.BorderWidth(0),
 		s.TextColor(s.Palette.TextMuted),
 		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+		s.Hover(s.Background(s.Palette.Text.Alpha(0.06)), s.TextColor(s.Palette.Text)),
 	)
-	updModePillActive = s.Of(
-		updModePill,
-		s.Background(s.Palette.Accent),
-		s.BorderColor(s.Transparent),
-		s.TextColor(s.Palette.AccentText),
+	updGhostChipAccent = s.Of(
+		updGhostChip,
+		s.TextColor(s.Palette.Accent),
 		s.FontWeight(s.Semibold),
-		s.Hover(s.Background(s.Palette.AccentHover), s.TextColor(s.Palette.AccentText)),
+		s.Hover(s.Background(s.Palette.Accent.Alpha(0.10)), s.TextColor(s.Palette.Accent)),
 	)
-	updActionBtn = s.Of(
-		s.Padding(4, 9),
-		s.Radius(8),
+	updLangSelect = s.Of(
 		s.FontSize(11.5),
 		s.MinHeight(0),
-		s.NoShrink(true),
-		s.NoWrap(true),
-		s.Gap(4),
-		s.Background(s.Palette.Background),
-		s.BorderColor(s.Palette.Border),
-		s.BorderWidth(1),
-		s.TextColor(s.Palette.Text),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-	updActionBtnAccent = s.Of(
-		updActionBtn,
-		s.Background(s.Palette.Accent.Alpha(0.14)),
-		s.BorderColor(s.Palette.Accent.Alpha(0.35)),
-		s.TextColor(s.Palette.Accent),
-		s.FontWeight(s.Semibold),
-		s.Hover(s.Background(s.Palette.Accent.Alpha(0.22))),
-	)
-	updVersionPill = s.Of(
-		s.Padding(2, 9),
+		s.Padding(2, 8),
 		s.Radius(999),
-		s.FontSize(11),
-		s.FontWeight(s.Semibold),
-		s.Background(s.Palette.Accent.Alpha(0.14)),
-		s.TextColor(s.Palette.Accent),
+		s.Background(s.Transparent),
+		s.BorderColor(s.Transparent),
+		s.BorderWidth(0),
+		s.TextColor(s.Palette.TextMuted),
 		s.NoShrink(true),
-		s.NoWrap(true),
+		s.Hover(s.Background(s.Palette.Text.Alpha(0.06)), s.TextColor(s.Palette.Text)),
 	)
 	updFooterStyle = s.Of(
 		s.Direction(s.Horizontal),
 		s.Width(s.Fill),
 		s.Align(s.Center),
-		s.Gap(8),
-		s.Padding(12, 20, 16, 20),
-		s.BorderWidth(1, 0, 0, 0),
-		s.BorderColor(s.Palette.Border),
-		s.Background(s.Palette.Surface.Alpha(0.65)),
+		s.Gap(12),
+		s.Padding(14, 36, 22, 36),
 		s.NoShrink(true),
 	)
 )
@@ -1899,13 +1938,12 @@ func (u *appUpdater) view() {
 	u.uiCtx = c
 	postFn := c.Post
 	u.viewPostAtomic.Store(&postFn)
-	u.openURL = c.OpenURL
 	u.viewMounted = true
+	cfg := core.DefaultConfig()
 	if u.a != nil {
-		applyConfigTheme(u.a.config())
-	} else {
-		applyConfigTheme(core.DefaultConfig())
+		cfg = u.a.config()
 	}
+	applyConfigTheme(cfg)
 	ui.OnCleanup(func() {
 		u.viewMounted = false
 		u.liveSelectedText = ""
@@ -1919,6 +1957,9 @@ func (u *appUpdater) view() {
 	ui.Shortcut(ui.Cmd, ui.KeyW, u.closeWindow)
 	ui.Shortcut(ui.Cmd, ui.KeyC, func() { u.copySelectionOrAll() })
 	ui.Shortcut(0, ui.KeyEscape, func() {
+		if c.FocusInOverlay() || c.PopoverMenuOpen() {
+			return
+		}
 		switch u.phaseSig.Peek() {
 		case updaterPhaseChecking, updaterPhaseDownloading:
 			u.cancelActiveOrClose()
@@ -1929,6 +1970,9 @@ func (u *appUpdater) view() {
 		}
 	})
 	ui.Shortcut(0, ui.KeyEnter, func() {
+		if c.FocusInOverlay() || c.PopoverMenuOpen() {
+			return
+		}
 		switch {
 		case u.skipBtnEl.Valid() && u.skipBtnEl.Focused():
 			u.skipCurrentVersion()
@@ -1973,202 +2017,314 @@ func (u *appUpdater) view() {
 		}
 	})
 
-	// Persist AutomaticDownloads checkbox toggles immediately; compare against
-	// persisted state so programmatic syncs survive batched flush without loop.
-	autoDlMounted := false
-	ui.Watch(u.autoDownloadSig.Get, func(on, prev bool) {
-		if !autoDlMounted {
-			autoDlMounted = true
-			return
-		}
-		if on == prev || on == u.AutomaticDownloads() {
-			return
-		}
-		u.SetAutomaticDownloads(on)
+	isReleaseMemo := ui.NewMemo(func() bool {
+		p := u.phaseSig.Get()
+		return (p == updaterPhaseAvailable || p == updaterPhaseDownloading || p == updaterPhaseInstalling || p == updaterPhaseReady) &&
+			u.rawNotesSig.Get() != ""
 	})
 
-	topPadLeft := float32(20)
-	topPadTop := float32(16)
-	if runtime.GOOS == "darwin" {
-		topPadLeft = 78
-		topPadTop = 14
-	}
+	ui.Column().Style(s.Dynamic(func() s.Attr {
+		return obPageStyleForTheme(u.activeThemeSig.Get())
+	})).Children(func() {
+		u.topBar()
+		ui.Show(isReleaseMemo.Get, u.releaseSheetView, u.compactSheetView)
+	})
+}
 
-	ui.Column().Style(updShellStyle).Children(func() {
-		// Branded hidden-inset draggable header bar.
-		ui.Row().Ref(&u.topBarEl).DragWindow().Style(
-			s.Direction(s.Horizontal),
-			s.Width(s.Fill),
-			s.Align(s.Center),
-			s.Gap(12),
-			s.Padding(topPadTop, 20, 12, topPadLeft),
+func (u *appUpdater) topBar() {
+	c := ui.Current()
+	bar := c.TitleBar()
+	ui.Row().Ref(&u.topBarEl).DragWindow().Style(s.Dynamic(func() s.Attr {
+		b := bar.Get()
+		left, right := float32(18), float32(18)
+		if b.Left > 0 {
+			left = b.Left + 10
+		}
+		if b.Right > 0 {
+			right = b.Right + 10
+		}
+		h := float32(38)
+		if b.Height > 0 && b.Height+6 > h {
+			h = b.Height + 6
+		}
+		if runtime.GOOS != "darwin" && b.Height == 0 {
+			p := u.phaseSig.Get()
+			isRel := (p == updaterPhaseAvailable || p == updaterPhaseDownloading || p == updaterPhaseInstalling || p == updaterPhaseReady) && u.rawNotesSig.Get() != ""
+			if isRel {
+				h = 34
+			} else {
+				h = 16
+			}
+		}
+		return s.Of(obTopBar, s.Height(h), s.Padding(float32(6), right, float32(0), left))
+	})).Children(func() {
+		ui.Spacer()
+		ui.Show(func() bool {
+			return u.phaseSig.Get() == updaterPhaseAvailable && u.rawNotesSig.Get() != ""
+		}, func() {
+			ui.Button(locales.UpdaterSkipVersionBtn).Ref(&u.skipBtnEl).Style(obTopSkip).OnClick(u.skipCurrentVersion)
+		})
+	})
+}
+
+func (u *appUpdater) titleText() string {
+	switch u.phaseSig.Get() {
+	case updaterPhaseChecking:
+		return locales.UpdaterCheckingTitle()
+	case updaterPhaseUpToDate:
+		return locales.UpdaterUpToDateTitle()
+	case updaterPhaseUnavailable:
+		return locales.UpdaterUnavailableTitle()
+	case updaterPhaseError:
+		if t := u.errorTitleSig.Get(); t != "" {
+			return t
+		}
+		return locales.UpdaterCheckErrorTitle()
+	case updaterPhaseAvailable:
+		return locales.UpdaterAvailableTitle(u.versionSig.Get())
+	case updaterPhaseDownloading:
+		return locales.UpdaterDownloadingTitle(u.versionSig.Get())
+	case updaterPhaseInstalling:
+		return locales.UpdaterInstallingTitle()
+	case updaterPhaseReady:
+		return locales.UpdaterReadyTitle(u.versionSig.Get())
+	default:
+		return locales.UpdaterWindowTitle(appName())
+	}
+}
+
+func (u *appUpdater) subtitleText() string {
+	switch u.phaseSig.Get() {
+	case updaterPhaseChecking:
+		return locales.UpdaterCheckingSub()
+	case updaterPhaseUpToDate:
+		return locales.UpdaterUpToDateSub(appName(), u.currentVersionSig.Get())
+	case updaterPhaseUnavailable:
+		if u.isDevFn != nil && u.isDevFn() {
+			return locales.UpdaterUnavailableDevSub()
+		}
+		return locales.UpdaterUnavailableSub(appName())
+	case updaterPhaseError:
+		return u.errorDetailSig.Get()
+	case updaterPhaseAvailable:
+		return locales.UpdaterAvailableSub(u.currentVersionSig.Get())
+	case updaterPhaseDownloading:
+		return locales.UpdaterDownloadingSub()
+	case updaterPhaseInstalling:
+		return locales.UpdaterAvailableSub(u.currentVersionSig.Get())
+	case updaterPhaseReady:
+		return locales.UpdaterReadySub(appName(), u.versionSig.Get())
+	default:
+		return ""
+	}
+}
+
+func (u *appUpdater) rolledBackBanner() {
+	ui.Show(func() bool { return u.rolledBackSig.Get() != "" }, func() {
+		ui.Row().Style(
+			s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+			s.Padding(7, 12), s.Radius(12),
+			s.Background(s.Palette.Warning.Alpha(0.10)),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.28)),
 			s.NoShrink(true),
 		).Children(func() {
-			ui.Box().Style(
-				s.Width(40), s.Height(40), s.Radius(11),
-				s.Background(s.Palette.Accent.Alpha(0.14)),
-				s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.28)),
-				s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-			).Children(func() {
-				ui.Icon(iconBrandMark).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
-			})
-			ui.Column().Style(s.Grow(1), s.Width(0), s.Gap(3)).Children(func() {
-				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
-					ui.Text(func() string {
-						switch u.phaseSig.Get() {
-						case updaterPhaseChecking:
-							return locales.UpdaterCheckingTitle()
-						case updaterPhaseUpToDate:
-							return locales.UpdaterUpToDateTitle()
-						case updaterPhaseUnavailable:
-							return locales.UpdaterUnavailableTitle()
-						case updaterPhaseError:
-							if t := u.errorTitleSig.Get(); t != "" {
-								return t
-							}
-							return locales.UpdaterCheckErrorTitle()
-						case updaterPhaseAvailable:
-							return locales.UpdaterAvailableTitle(u.versionSig.Get())
-						case updaterPhaseDownloading:
-							return locales.UpdaterDownloadingTitle(u.versionSig.Get())
-						case updaterPhaseInstalling:
-							return locales.UpdaterInstallingTitle()
-						case updaterPhaseReady:
-							return locales.UpdaterReadyTitle(u.versionSig.Get())
-						default:
-							return locales.UpdaterWindowTitle(appName())
-						}
-					}).Style(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
+			ui.Icon(iconInfo).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Warning), s.NoShrink(true))
+			ui.Text(func() string { return locales.UpdaterRolledBackBanner(u.rolledBackSig.Get()) }).
+				Style(s.FontSize(11.5), s.TextColor(s.Palette.Warning), s.TextAlign(s.Center))
+		})
+	})
+}
 
-					ui.Show(func() bool {
-						p := u.phaseSig.Get()
-						return u.versionSig.Get() != "" && (p == updaterPhaseAvailable || p == updaterPhaseDownloading || p == updaterPhaseInstalling || p == updaterPhaseReady)
-					}, func() {
-						ui.Text(func() string {
-							return "v" + u.currentVersionSig.Get() + " → v" + u.versionSig.Get()
-						}).Style(updVersionPill)
-					})
-				})
-				ui.Text(func() string {
-					switch u.phaseSig.Get() {
-					case updaterPhaseChecking:
-						return locales.UpdaterCheckingSub()
-					case updaterPhaseUpToDate:
-						return locales.UpdaterUpToDateSub(appName(), u.currentVersionSig.Get())
-					case updaterPhaseUnavailable:
-						if u.isDevFn != nil && u.isDevFn() {
-							return locales.UpdaterUnavailableDevSub()
-						}
-						return locales.UpdaterUnavailableSub(appName())
-					case updaterPhaseError:
-						return u.errorDetailSig.Get()
-					case updaterPhaseAvailable:
-						return locales.UpdaterAvailableSub(u.currentVersionSig.Get())
-					case updaterPhaseDownloading:
-						if txt := u.progressTextSig.Get(); txt != "" {
-							return txt
-						}
-						return locales.UpdaterCheckingSub()
-					case updaterPhaseInstalling:
-						return locales.UpdaterInstallingTitle()
-					case updaterPhaseReady:
-						return locales.UpdaterReadySub(appName(), u.versionSig.Get())
-					default:
-						return ""
-					}
-				}).Style(caption, s.FontSize(12))
+// compactSheetView renders the centered Apple vertical alert used for status
+// phases (Up to Date, Checking, Error, Unavailable) and rare releases without
+// published notes.
+func (u *appUpdater) compactSheetView() {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center),
+		s.Padding(2, 32, 26, 32), s.Gap(0),
+	).Children(func() {
+		ui.Column().Ref(&u.heroDragEl).DragWindow().Style(
+			s.Width(s.Fill), s.Align(s.Center), s.Gap(0),
+		).Children(func() {
+			ui.Box().Style(updSquircleLgStyle).Children(func() {
+				ui.Icon(iconBrandMark).Style(s.Width(26), s.Height(26), s.TextColor(s.Palette.Accent))
+			})
+			ui.Text(u.titleText).Style(
+				s.Margin(14, 0, 0, 0),
+				s.FontSize(19), s.FontWeight(s.Bold),
+				s.TextColor(s.Palette.Text), s.TextAlign(s.Center),
+			)
+			ui.Text(u.subtitleText).Style(s.Dynamic(func() s.Attr {
+				maxLines := 3
+				if u.rolledBackSig.Get() != "" {
+					maxLines = 2
+				}
+				return s.Of(
+					s.Margin(6, 0, 0, 0),
+					s.FontSize(13), s.TextColor(s.Palette.TextMuted),
+					s.TextAlign(s.Center), s.MaxWidth(308), s.MaxLines(maxLines),
+				)
+			}))
+		})
+
+		ui.Show(func() bool { return u.rolledBackSig.Get() != "" }, func() {
+			ui.Box().Style(s.Width(s.Fill), s.Margin(8, 0, 0, 0)).Children(u.rolledBackBanner)
+		})
+
+		ui.Show(func() bool {
+			p := u.phaseSig.Get()
+			return p == updaterPhaseChecking || p == updaterPhaseDownloading || p == updaterPhaseInstalling
+		}, func() {
+			ui.Box().Style(s.Width(180), s.Margin(12, 0, 0, 0), s.NoShrink(true)).Children(func() {
+				ui.ProgressBar(u.progressSig.Get).Label(u.titleText)
 			})
 		})
 
-		// Body container.
-		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Padding(0, 20, 12, 20), s.Gap(10)).Children(func() {
-			// Optional one-time rolled-back notice banner.
-			ui.Show(func() bool { return u.rolledBackSig.Get() != "" }, func() {
-				ui.Row().Style(
-					s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8),
-					s.Padding(8, 12), s.Radius(10),
-					s.Background(s.Palette.Warning.Alpha(0.10)),
-					s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.32)),
-					s.NoShrink(true),
-				).Children(func() {
-					ui.Icon(iconInfo).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Warning), s.NoShrink(true))
-					ui.Text(func() string { return locales.UpdaterRolledBackBanner(u.rolledBackSig.Get()) }).
-						Style(s.FontSize(12), s.TextColor(s.Palette.Warning), s.Grow(1))
-				})
+		ui.Row().Style(s.Dynamic(func() s.Attr {
+			top := float32(20)
+			if u.rolledBackSig.Get() != "" {
+				top = 12
+			}
+			return s.Of(
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
+				s.Gap(10), s.Margin(top, 0, 0, 0), s.NoShrink(true),
+			)
+		})).Children(func() {
+			ui.Show(func() bool {
+				p := u.phaseSig.Get()
+				return p == updaterPhaseUpToDate || p == updaterPhaseUnavailable
+			}, func() {
+				ui.PrimaryButton(locales.UpdaterOKBtn).Style(obPrimaryButton, s.MinWidth(116)).OnClick(u.closeWindow)
 			})
-
-			// Progress bar for checking / downloading / installing.
+			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseError }, func() {
+				ui.Button(locales.UpdaterOKBtn).Style(obSecondaryButton, s.MinWidth(84)).OnClick(u.closeWindow)
+				ui.PrimaryButton(locales.UpdaterRecheckBtn).Ref(&u.recheckBtnEl).Style(obPrimaryButton).OnClick(u.CheckForUpdates)
+			})
 			ui.Show(func() bool {
 				p := u.phaseSig.Get()
 				return p == updaterPhaseChecking || p == updaterPhaseDownloading || p == updaterPhaseInstalling
 			}, func() {
-				ui.Box().Style(s.Width(s.Fill), s.Padding(2, 0), s.NoShrink(true)).Children(func() {
-					ui.ProgressBar(u.progressSig.Get).Label(locales.UpdaterCheckingTitle)
-				})
+				ui.Button(locales.UpdaterCancelBtn).Style(obSecondaryButton, s.MinWidth(96)).
+					Disabled(func() bool { return u.phaseSig.Get() == updaterPhaseInstalling }).
+					OnClick(u.cancelActiveOrClose)
 			})
-
-			// Release notes card (shown whenever release notes exist — stays readable
-			// and translatable during download/install too!).
-			ui.Show(func() bool {
-				p := u.phaseSig.Get()
-				return (p == updaterPhaseAvailable || p == updaterPhaseDownloading || p == updaterPhaseInstalling || p == updaterPhaseReady) && u.rawNotesSig.Get() != ""
-			}, func() {
-				u.releaseNotesCard()
-			})
-
-			// Fallback when a release has no notes.
-			ui.Show(func() bool {
-				return u.phaseSig.Get() == updaterPhaseAvailable && u.rawNotesSig.Get() == ""
-			}, func() {
-				ui.Box().Style(
-					s.Width(s.Fill), s.Padding(14, 16), s.Radius(10),
-					s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-				).Children(func() {
-					ui.Text(locales.UpdaterNoNotesFallback).Style(caption, s.FontSize(12))
-				})
-			})
-
-			// Automatic downloads checkbox when offering an update.
 			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseAvailable }, func() {
-				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Padding(2, 2, 0, 2), s.NoShrink(true)).Children(func() {
-					ui.Dynamic(func() {
-						_ = c.Locale()
-						ui.Checkbox(u.autoDownloadSig, locales.UpdaterAutoDownloadLabel())
-					})
+				ui.Button(locales.UpdaterRemindLaterBtn).Ref(&u.laterBtnEl).Style(obSecondaryButton).OnClick(u.closeWindow)
+				ui.PrimaryButton(locales.UpdaterInstallBtn).Style(obPrimaryButton).Disabled(u.installBusySig.Get).OnClick(u.startInstallFromUI)
+			})
+			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseReady }, func() {
+				ui.Button(locales.UpdaterLaterBtn).Ref(&u.laterBtnEl).Style(obSecondaryButton).OnClick(u.closeWindow)
+				ui.PrimaryButton(locales.UpdaterRelaunchBtn).Style(obPrimaryButton).OnClick(u.relaunchNow)
+			})
+		})
+	})
+}
+
+// releaseSheetView renders the Apple Setup-Assistant update sheet aligned with
+// Myaoi's Onboarding guide: centered haloed emblem + title + capsule mode
+// switcher, frosted reading card, and borderless capsule footer with zero-jump
+// inline download progress.
+func (u *appUpdater) releaseSheetView() {
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(0)).Children(func() {
+		// Centered Hero (non-button sub-column carries DragWindow + heroDragEl
+		// so direct-touch clicks on the capsule switcher never trigger drag).
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 36, 0, 36), s.NoShrink(true)).Children(func() {
+			ui.Column().Ref(&u.heroDragEl).DragWindow().Style(
+				s.Width(s.Fill), s.Align(s.Center), s.Gap(0),
+			).Children(func() {
+				ui.Box().Style(updSquircleStyle).Children(func() {
+					ui.Icon(iconBrandMark).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 				})
+				ui.Text(u.titleText).Style(
+					s.Margin(11, 0, 0, 0),
+					s.FontSize(22), s.FontWeight(s.Bold),
+					s.TextColor(s.Palette.Text), s.TextAlign(s.Center),
+				)
+				ui.Text(u.subtitleText).Style(
+					s.Margin(4, 0, 0, 0),
+					s.FontSize(13), s.TextColor(s.Palette.TextMuted),
+					s.TextAlign(s.Center),
+				)
+			})
+
+			// Centered full-capsule reading mode switcher.
+			ui.Row().Style(updCapsuleTrack, s.Margin(12, 0, 0, 0)).Children(func() {
+				ui.Button(locales.UpdaterTabOriginal).Style(s.Dynamic(func() s.Attr {
+					if u.notesModeSig.Get() == updaterNotesModeOriginal {
+						return updCapsuleBtnActive
+					}
+					return updCapsuleBtn
+				})).OnClick(func() { u.selectNotesMode(updaterNotesModeOriginal, false) })
+
+				ui.Button(locales.UpdaterTabTranslate).Style(s.Dynamic(func() s.Attr {
+					if u.notesModeSig.Get() == updaterNotesModeTranslate {
+						return updCapsuleBtnActive
+					}
+					return updCapsuleBtn
+				})).OnClick(func() { u.selectNotesMode(updaterNotesModeTranslate, false) })
+
+				ui.Button(locales.UpdaterTabSummary).Style(s.Dynamic(func() s.Attr {
+					if u.notesModeSig.Get() == updaterNotesModeSummary {
+						return updCapsuleBtnActive
+					}
+					return updCapsuleBtn
+				})).OnClick(func() { u.selectNotesMode(updaterNotesModeSummary, false) })
 			})
 		})
 
-		// Footer action bar.
+		ui.Show(func() bool { return u.rolledBackSig.Get() != "" }, func() {
+			ui.Box().Style(s.Width(s.Fill), s.Padding(10, 36, 0, 36), s.NoShrink(true)).Children(u.rolledBackBanner)
+		})
+
+		// Frosted reading stage card (obCard sibling).
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(14, 36, 0, 36)).Children(func() {
+			u.releaseNotesCard()
+		})
+
+		// Borderless Onboarding-style footer with zero-jump inline progress.
 		ui.Row().Style(updFooterStyle).Children(func() {
 			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseAvailable }, func() {
-				ui.Button(locales.UpdaterSkipVersionBtn).Ref(&u.skipBtnEl).Style(smallButton).OnClick(u.skipCurrentVersion)
+				ui.Button(locales.UpdaterRemindLaterBtn).Ref(&u.laterBtnEl).Style(obQuietButton).OnClick(u.closeWindow)
 				ui.Spacer()
-				ui.Button(locales.UpdaterRemindLaterBtn).Ref(&u.laterBtnEl).Style(smallButton).OnClick(u.closeWindow)
-				ui.PrimaryButton(locales.UpdaterInstallBtn).Style(smallButton).Disabled(u.installBusySig.Get).OnClick(u.startInstallFromUI)
-			})
-			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseChecking || u.phaseSig.Get() == updaterPhaseDownloading }, func() {
-				ui.Spacer()
-				ui.Button(locales.UpdaterCancelBtn).Style(smallButton).OnClick(u.cancelActiveOrClose)
-			})
-			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseInstalling }, func() {
-				ui.Spacer()
-				ui.Button(locales.UpdaterCancelBtn).Style(smallButton).Disabled(true)
-			})
-			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseReady }, func() {
-				ui.Spacer()
-				ui.Button(locales.UpdaterLaterBtn).Ref(&u.laterBtnEl).Style(smallButton).OnClick(u.closeWindow)
-				ui.PrimaryButton(locales.UpdaterRelaunchBtn).Style(smallButton).OnClick(u.relaunchNow)
+				ui.PrimaryButton(locales.UpdaterInstallBtn).Style(obPrimaryButton).Disabled(u.installBusySig.Get).OnClick(u.startInstallFromUI)
 			})
 			ui.Show(func() bool {
 				p := u.phaseSig.Get()
-				return p == updaterPhaseUpToDate || p == updaterPhaseUnavailable || p == updaterPhaseError
+				return p == updaterPhaseDownloading || p == updaterPhaseInstalling
 			}, func() {
-				ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseError }, func() {
-					ui.Button(locales.UpdaterRecheckBtn).Ref(&u.recheckBtnEl).Style(smallButton).OnClick(u.CheckForUpdates)
+				ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Box().Style(
+						s.Width(168), s.Height(6), s.Radius(999),
+						s.Background(s.Palette.Text.Alpha(0.08)),
+						s.Overflow(s.Clip), s.NoShrink(true),
+					).Children(func() {
+						ui.Box().Style(s.Dynamic(func() s.Attr {
+							p := u.progressSig.Get()
+							pct := float32(36)
+							if p >= 0 {
+								pct = float32(min(max(p, 0.05), 1.0) * 100)
+							}
+							return s.Of(s.Width(s.Percent(pct)), s.Height(6), s.Radius(999), s.Background(s.Palette.Accent))
+						}))
+					})
+					ui.Text(func() string {
+						if u.phaseSig.Get() == updaterPhaseInstalling {
+							return locales.UpdaterInstallingTitle()
+						}
+						if txt := u.progressTextSig.Get(); txt != "" {
+							return txt
+						}
+						return locales.UpdaterCheckingSub()
+					}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
 				})
+				ui.Button(locales.UpdaterCancelBtn).Style(obSecondaryButton).
+					Disabled(func() bool { return u.phaseSig.Get() == updaterPhaseInstalling }).
+					OnClick(u.cancelActiveOrClose)
+			})
+			ui.Show(func() bool { return u.phaseSig.Get() == updaterPhaseReady }, func() {
+				ui.Button(locales.UpdaterLaterBtn).Ref(&u.laterBtnEl).Style(obQuietButton).OnClick(u.closeWindow)
 				ui.Spacer()
-				ui.PrimaryButton(locales.UpdaterOKBtn).Style(smallButton).OnClick(u.closeWindow)
+				ui.PrimaryButton(locales.UpdaterRelaunchBtn).Style(obPrimaryButton).OnClick(u.relaunchNow)
 			})
 		})
 	})
@@ -2182,138 +2338,18 @@ func (u *appUpdater) releaseNotesCard() {
 		u.lastSelParts = nil
 	})
 
-	ui.Column().Style(updNotesCardStyle).Children(func() {
-		// Card Header: mode pills + language picker + copy/send-to-panel actions.
-		ui.Row().Style(updNotesHeaderStyle).Children(func() {
-			ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Wrap(true)).Children(func() {
-				ui.Button(locales.UpdaterTabOriginal).Style(s.Dynamic(func() s.Attr {
-					if u.notesModeSig.Get() == updaterNotesModeOriginal {
-						return updModePillActive
-					}
-					return updModePill
-				})).OnClick(func() { u.selectNotesMode(updaterNotesModeOriginal, false) })
+	showCornerRow := ui.NewMemo(func() bool {
+		return u.notesModeSig.Get() != updaterNotesModeOriginal || hasSelSig.Get() || u.notesBusySig.Get()
+	})
 
-				ui.Button(func() string { return "✦ " + locales.UpdaterTabTranslate() }).Style(s.Dynamic(func() s.Attr {
-					if u.notesModeSig.Get() == updaterNotesModeTranslate {
-						return updModePillActive
-					}
-					return updModePill
-				})).OnClick(func() { u.selectNotesMode(updaterNotesModeTranslate, false) })
-
-				ui.Button(func() string { return "✦ " + locales.UpdaterTabSummary() }).Style(s.Dynamic(func() s.Attr {
-					if u.notesModeSig.Get() == updaterNotesModeSummary {
-						return updModePillActive
-					}
-					return updModePill
-				})).OnClick(func() { u.selectNotesMode(updaterNotesModeSummary, false) })
-
-				ui.Select(u.targetLangSig, u.targetLangOptionsSig.Get).Label(locales.UpdaterTargetLangLabel).Style(
-					s.FontSize(11.5), s.MinHeight(0), s.Padding(3, 8), s.NoShrink(true),
-				)
-
-				ui.Show(func() bool {
-					return u.notesModeSig.Get() != updaterNotesModeOriginal && u.notesCachedSig.Get() && !u.notesBusySig.Get()
-				}, func() {
-					ui.Text(locales.UpdaterCachedBadge).Style(
-						s.Padding(2, 7), s.Radius(999), s.FontSize(10.5),
-						s.Background(s.Palette.Accent.Alpha(0.12)), s.TextColor(s.Palette.Accent),
-						s.NoShrink(true), s.NoWrap(true),
-					)
-				})
-
-				ui.Show(func() bool {
-					return u.notesModeSig.Get() != updaterNotesModeOriginal && !u.notesBusySig.Get()
-				}, func() {
-					ui.Button("").Label(locales.UpdaterRefreshTranslationTip).Tooltip(locales.UpdaterRefreshTranslationTip).
-						Style(updActionBtn, s.Padding(4, 6)).Children(func() {
-						ui.Icon(iconRefresh).Style(s.Width(12), s.Height(12))
-					}).OnClick(func() { u.selectNotesMode(u.notesModeSig.Peek(), true) })
-				})
-			})
-
-			ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.NoShrink(true)).Children(func() {
-				ui.Button("").Label(func() string {
-					if hasSelSig.Get() {
-						return locales.UpdaterTranslateSelectionBtn()
-					}
-					return locales.UpdaterSendToPanelBtn()
-				}).Style(s.Dynamic(func() s.Attr {
-					if hasSelSig.Get() {
-						return updActionBtnAccent
-					}
-					return updActionBtn
-				})).Children(func() {
-					ui.Icon(iconSparkles).Style(s.Width(12), s.Height(12), s.NoShrink(true))
-					ui.Text(func() string {
-						if hasSelSig.Get() {
-							return locales.UpdaterTranslateSelectionBtn()
-						}
-						return locales.UpdaterSendToPanelBtn()
-					}).Style(s.NoWrap(true), s.MaxLines(1))
-				}).OnClick(func() {
-					u.sendTextToPanel(u.activeNotesForCopy())
-				})
-
-				ui.Button("").Label(func() string {
-					if u.copiedSig.Get() {
-						return locales.UpdaterCopiedBtn()
-					}
-					if hasSelSig.Get() {
-						return locales.UpdaterCopySelectionBtn()
-					}
-					return locales.UpdaterCopyBtn()
-				}).Style(s.Dynamic(func() s.Attr {
-					if u.copiedSig.Get() {
-						return s.Of(updActionBtn, s.Background(s.RGB(34, 150, 84)), s.BorderColor(s.Transparent), s.TextColor(s.RGB(255, 255, 255)))
-					}
-					return updActionBtn
-				})).Children(func() {
-					ui.Icon(func() *ui.SVG {
-						if u.copiedSig.Get() {
-							return iconCheck
-						}
-						return iconCopy
-					}).Style(s.Width(12), s.Height(12), s.NoShrink(true))
-					ui.Text(func() string {
-						if u.copiedSig.Get() {
-							return locales.UpdaterCopiedBtn()
-						}
-						if hasSelSig.Get() {
-							return locales.UpdaterCopySelectionBtn()
-						}
-						return locales.UpdaterCopyBtn()
-					}).Style(s.NoWrap(true), s.MaxLines(1))
-				}).OnClick(func() {
-					u.copySelectionOrAll()
-				})
-			})
-		})
-
-		// Streaming status ribbon when translating or summarizing.
-		ui.Show(u.notesBusySig, func() {
-			ui.Row().Style(
-				s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8),
-				s.Padding(6, 12), s.Background(s.Palette.Accent.Alpha(0.08)),
-				s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Accent.Alpha(0.20)),
-				s.NoShrink(true),
-			).Children(func() {
-				ui.Icon(iconSparkles).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
-				ui.Text(func() string {
-					if u.notesModeSig.Get() == updaterNotesModeSummary {
-						return locales.UpdaterSummarizingStatus()
-					}
-					return locales.UpdaterTranslatingStatus()
-				}).Style(s.FontSize(11.5), s.TextColor(s.Palette.Accent), s.Grow(1))
-			})
-		})
-
-		// Calm inline error / unconfigured provider banner inside the notes card.
+	ui.Column().Style(updFrostedCard).Children(func() {
+		// Calm inline error / unconfigured provider notice strip.
 		ui.Show(func() bool { return u.notesErrSig.Get() != "" }, func() {
 			ui.Row().Style(
 				s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8),
-				s.Padding(8, 12),
-				s.Background(s.Palette.Warning.Alpha(0.09)),
-				s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Warning.Alpha(0.28)),
+				s.Padding(10, 18),
+				s.Background(s.Palette.Warning.Alpha(0.08)),
+				s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border.Alpha(0.65)),
 				s.NoShrink(true),
 			).Children(func() {
 				ui.Column().Style(s.Grow(1), s.Width(0), s.Gap(2)).Children(func() {
@@ -2322,25 +2358,71 @@ func (u *appUpdater) releaseNotesCard() {
 						ui.Text(locales.UpdaterNeedProviderBanner).Style(caption)
 					})
 				})
-				ui.Button(locales.UpdaterConfigureProviderBtn).Style(smallButton).OnClick(func() {
-					if u.a != nil && u.a.openSettings != nil {
-						u.a.openSettings(tabProviders, "")
-					}
+				ui.Show(u.notesNeedProviderSig, func() {
+					ui.Button(locales.UpdaterConfigureProviderBtn).Style(updGhostChipAccent).OnClick(func() {
+						if u.a != nil && u.a.openSettings != nil {
+							u.a.openSettings(tabProviders, "")
+						}
+					})
 				})
-				ui.Button(locales.UpdaterRetryBtn).Style(smallButton).OnClick(func() {
+				ui.Button(locales.UpdaterRetryBtn).Style(updGhostChip).OnClick(func() {
 					u.selectNotesMode(u.notesModeSig.Peek(), true)
 				})
 			})
 		})
 
+		// Whisper-quiet top-right utility row: hidden completely in idle Original
+		// mode; shows faint language picker in AI modes, streaming status while
+		// generating, and contextual selection chips only while text is highlighted.
+		ui.Show(showCornerRow.Get, func() {
+			ui.Row().Style(
+				s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(6),
+				s.Padding(9, 18, 0, 22), s.NoShrink(true),
+			).Children(func() {
+				ui.Show(u.notesBusySig, func() {
+					ui.Text(func() string {
+						if u.notesModeSig.Get() == updaterNotesModeSummary {
+							return locales.UpdaterSummarizingStatus()
+						}
+						return locales.UpdaterTranslatingStatus()
+					}).Style(s.FontSize(11.5), s.TextColor(s.Palette.Accent))
+				})
+				ui.Spacer()
+				ui.Show(hasSelSig, func() {
+					ui.Button(locales.UpdaterTranslateSelectionBtn).Style(updGhostChipAccent).OnClick(func() {
+						u.sendTextToPanel(u.activeNotesForCopy())
+					})
+					ui.Button(func() string {
+						if u.copiedSig.Get() {
+							return locales.UpdaterCopiedBtn()
+						}
+						return locales.UpdaterCopySelectionBtn()
+					}).Style(updGhostChip).OnClick(func() {
+						u.copySelectionOrAll()
+					})
+				})
+				ui.Show(func() bool { return u.notesModeSig.Get() != updaterNotesModeOriginal }, func() {
+					ui.Select(u.targetLangSig, u.targetLangOptionsSig.Get).Label(locales.UpdaterTargetLangLabel).Style(updLangSelect)
+				})
+			})
+		})
+
 		// Unified cross-paragraph selectable Markdown body.
-		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Padding(12, 16)).Children(func() {
+		ui.ScrollView().Style(s.Dynamic(func() s.Attr {
+			top := float32(16)
+			if showCornerRow.Get() {
+				top = 6
+			}
+			return s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0), s.Padding(top, 22, 18, 22))
+		})).Children(func() {
 			mdOpts := markdown.Options{
 				Reveal: &markdown.Reveal{Unit: markdown.AtOnce, Fade: -1},
 				Theme: &markdown.Theme{
-					FontSize:   13,
-					LineHeight: 1.55,
-					Link:       s.Palette.Accent,
+					FontSize:       13,
+					LineHeight:     1.65,
+					Link:           s.Palette.Accent,
+					Code:           s.Palette.Text,
+					CodeBackground: s.Palette.Text.Alpha(0.06),
 				},
 				Menu: func(m *ui.Menu, selection string) {
 					if strings.TrimSpace(selection) == "" {
@@ -2351,7 +2433,7 @@ func (u *appUpdater) releaseNotesCard() {
 						keyHint = keysText(u.a.config().PanelShortcut)
 					}
 					m.Separator()
-					m.Item("✦ " + locales.UpdaterMenuTranslateSelection(keyHint)).OnClick(func() {
+					m.Item(locales.UpdaterMenuTranslateSelection(keyHint)).OnClick(func() {
 						u.sendTextToPanel(selection)
 					})
 				},

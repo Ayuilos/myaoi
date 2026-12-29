@@ -3,6 +3,12 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.7] - 2026-12-29
+
+### Improved & Fixed
+- **Apple Setup-Assistant Update Window Redesign**: Rebuilt the native Update Window to share Myaoi's Onboarding visual language — theme-reactive `155°` Oklab ambient canvas, dynamic `c.TitleBar()` traffic-light drag band (eliminating macOS traffic-light overlap), centered haloed Book-Cat squircle emblem, dedicated `376 × 266` centered vertical status sheets (`Up to Date`, `Checking`, `Check Failed`, `Unavailable`) with zero excess vertical whitespace, and a `580 × 564` update sheet with a centered `Original / Translate / Summary` capsule switcher, translucent `18px` frosted reading card, contextual selection actions, and zero-jump inline footer download progress.
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.17` to `v1.0.0-beta.18` (including upstream cross-block release-notes selection unification and macOS resize frame synchronization).
+
 ## [0.3.6] - 2026-12-29
 
 ### Added

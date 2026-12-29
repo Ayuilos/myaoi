@@ -14214,37 +14214,49 @@ func (msgs Messages) UpdaterAvailableTitle(version string) string {
 	return Catalog.Format(msgs.locale, "updaterAvailableTitle", map[string]any{"version": version})
 }
 
-// UpdaterAvailableSub says "Currently running v{current}. Read, translate, or summarize the release notes below."
+// UpdaterAvailableSub says "Current version v{current}"
 // in the language the app shows.
 func UpdaterAvailableSub(current string) string {
 	return Catalog.Say("updaterAvailableSub", map[string]any{"current": current})
 }
 
-// UpdaterAvailableSub says "Currently running v{current}. Read, translate, or summarize the release notes below."
+// UpdaterAvailableSub says "Current version v{current}"
 // in the language of msgs.
 func (msgs Messages) UpdaterAvailableSub(current string) string {
 	return Catalog.Format(msgs.locale, "updaterAvailableSub", map[string]any{"current": current})
 }
 
-// UpdaterDownloadingTitle says "Downloading v{version}…"
+// UpdaterDownloadingTitle says "Downloading v{version}"
 // in the language the app shows.
 func UpdaterDownloadingTitle(version string) string {
 	return Catalog.Say("updaterDownloadingTitle", map[string]any{"version": version})
 }
 
-// UpdaterDownloadingTitle says "Downloading v{version}…"
+// UpdaterDownloadingTitle says "Downloading v{version}"
 // in the language of msgs.
 func (msgs Messages) UpdaterDownloadingTitle(version string) string {
 	return Catalog.Format(msgs.locale, "updaterDownloadingTitle", map[string]any{"version": version})
 }
 
-// UpdaterDownloadProgress says "{done} of {total}"
+// UpdaterDownloadingSub says "You will be prompted to relaunch when ready"
+// in the language the app shows.
+func UpdaterDownloadingSub() string {
+	return Catalog.Say("updaterDownloadingSub", nil)
+}
+
+// UpdaterDownloadingSub says "You will be prompted to relaunch when ready"
+// in the language of msgs.
+func (msgs Messages) UpdaterDownloadingSub() string {
+	return Catalog.Format(msgs.locale, "updaterDownloadingSub", nil)
+}
+
+// UpdaterDownloadProgress says "{done} / {total}"
 // in the language the app shows.
 func UpdaterDownloadProgress(done string, total string) string {
 	return Catalog.Say("updaterDownloadProgress", map[string]any{"done": done, "total": total})
 }
 
-// UpdaterDownloadProgress says "{done} of {total}"
+// UpdaterDownloadProgress says "{done} / {total}"
 // in the language of msgs.
 func (msgs Messages) UpdaterDownloadProgress(done string, total string) string {
 	return Catalog.Format(msgs.locale, "updaterDownloadProgress", map[string]any{"done": done, "total": total})
@@ -14310,25 +14322,25 @@ func (msgs Messages) UpdaterTabOriginal() string {
 	return Catalog.Format(msgs.locale, "updaterTabOriginal", nil)
 }
 
-// UpdaterTabTranslate says "Translate Notes"
+// UpdaterTabTranslate says "Translate"
 // in the language the app shows.
 func UpdaterTabTranslate() string {
 	return Catalog.Say("updaterTabTranslate", nil)
 }
 
-// UpdaterTabTranslate says "Translate Notes"
+// UpdaterTabTranslate says "Translate"
 // in the language of msgs.
 func (msgs Messages) UpdaterTabTranslate() string {
 	return Catalog.Format(msgs.locale, "updaterTabTranslate", nil)
 }
 
-// UpdaterTabSummary says "Quick Summary"
+// UpdaterTabSummary says "Summary"
 // in the language the app shows.
 func UpdaterTabSummary() string {
 	return Catalog.Say("updaterTabSummary", nil)
 }
 
-// UpdaterTabSummary says "Quick Summary"
+// UpdaterTabSummary says "Summary"
 // in the language of msgs.
 func (msgs Messages) UpdaterTabSummary() string {
 	return Catalog.Format(msgs.locale, "updaterTabSummary", nil)
