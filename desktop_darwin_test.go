@@ -735,3 +735,46 @@ func TestTouchSelectionTrackerLifecycle(t *testing.T) {
 		}
 	})
 }
+
+func TestMacVisionDetectBarcodesAndMixedRecognizeRich(t *testing.T) {
+	d := macDesktop{}
+
+	// 1. Pure URL QR code decoded by Apple Vision VNDetectBarcodesRequest.
+	urlPayload := "https://github.com/ayuilos/myaoi/releases/tag/v0.3.7"
+	qrPNG := encodeTestPNG(t, renderTestQRImage(t, urlPayload, 260, false))
+	codes, err := d.detectBarcodes(context.Background(), qrPNG)
+	if err != nil {
+		t.Fatalf("detectBarcodes: %v", err)
+	}
+	if len(codes) != 1 || codes[0].Payload != urlPayload || codes[0].Host != "github.com" {
+		t.Fatalf("macOS Vision detectBarcodes = %+v, want %q", codes, urlPayload)
+	}
+
+	// 2. Mixed poster (rendered text + QR code) via single-pass recognizeRich.
+	qrBmp, err := ui.DecodeBitmap(qrPNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")), s.Padding(28), s.Gap(24), s.Align(s.Center)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Gap(10)).Children(func() {
+				ui.Text("Tokyo Desktop AI Meetup").Style(s.FontSize(26), s.TextColor(s.Hex("#000000")))
+				ui.Text("Native macOS OCR & QR").Style(s.FontSize(22), s.TextColor(s.Hex("#000000")))
+			})
+			ui.Image(qrBmp).Style(s.Width(200), s.Height(200), s.NoShrink(true))
+		})
+	}, 720, 280)
+	defer tt.Close()
+	mixedPNG := encodeTestPNG(t, tt.Image())
+
+	text, richCodes, err := d.recognizeRich(context.Background(), mixedPNG)
+	if err != nil {
+		t.Fatalf("recognizeRich: %v", err)
+	}
+	if !strings.Contains(text, "Tokyo Desktop") || !strings.Contains(text, "Native macOS OCR") {
+		t.Fatalf("expected body text from mixed poster, got %q", text)
+	}
+	if len(richCodes) != 1 || richCodes[0].Payload != urlPayload {
+		t.Fatalf("expected QR code from mixed poster, got %+v", richCodes)
+	}
+}

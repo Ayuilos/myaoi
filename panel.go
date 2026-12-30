@@ -261,6 +261,7 @@ type panelHeightMeasure struct {
 	tabsBodyH    float32
 	splitHeadH   map[string]float32
 	splitBranchH map[string]float32
+	qrStripH     float32
 	dividerH     float32
 	footerH      float32
 }
@@ -269,6 +270,7 @@ type panelHeightState struct {
 	historyOpen    bool
 	listShown      bool
 	working        bool
+	pureQR         bool
 	branchIDs      []string
 	parallelLayout int
 }
@@ -324,9 +326,13 @@ func computeDesiredPanelHeight(st panelHeightState, m *panelHeightMeasure) (int,
 		if m.singleBodyH <= 0 {
 			return 0, false
 		}
-		bodyH = panelResultBoxPadY + max(m.singleBodyH, panelResultMinContentH) + panelHeightSlack
+		boxPadY := float32(panelResultBoxPadY)
+		if st.pureQR {
+			boxPadY = 0
+		}
+		bodyH = boxPadY + max(m.singleBodyH, panelResultMinContentH) + panelHeightSlack
 	}
-	h := int(math.Ceil(float64(chrome + m.resultTopH + bodyH)))
+	h := int(math.Ceil(float64(chrome + m.resultTopH + bodyH + m.qrStripH)))
 	return min(max(h, panelHeightCompact), panelHeight), true
 }
 
@@ -354,16 +360,19 @@ type stepView struct {
 // output is one generated answer, kept by the key of the function,
 // its parameters and the input that made it.
 type output struct {
-	label         string
-	text          string
-	flowID        string
-	stopped       bool
-	maskedCount   int
-	maskedItems   []core.PrivacyMaskItem
-	maskedInput   string
-	sentImageToAI bool
-	steps         []stepView
-	branches      []stepView // steps of the latest active stage; len > 1 => parallel
+	label            string
+	text             string
+	flowID           string
+	stopped          bool
+	maskedCount      int
+	maskedItems      []core.PrivacyMaskItem
+	maskedInput      string
+	sentImageToAI    bool
+	codes            []core.Barcode
+	qrShortCircuited bool
+	elapsedMs        int64
+	steps            []stepView
+	branches         []stepView // steps of the latest active stage; len > 1 => parallel
 }
 
 func cloneOutput(o output) output {
@@ -375,6 +384,9 @@ func cloneOutput(o output) output {
 	}
 	if len(o.maskedItems) > 0 {
 		o.maskedItems = append([]core.PrivacyMaskItem(nil), o.maskedItems...)
+	}
+	if len(o.codes) > 0 {
+		o.codes = append([]core.Barcode(nil), o.codes...)
 	}
 	return o
 }
@@ -431,6 +443,13 @@ type panel struct {
 	privacyDrawerOpen *ui.Signal[bool]
 	privacyShowMasked *ui.Signal[bool]
 	privacyAllowToast *ui.Signal[string]
+	codes             *ui.Memo[[]core.Barcode]
+	qrShortCircuited  *ui.Memo[bool]
+	activeQRIndex     *ui.Signal[int]
+	qrRevealSecret    *ui.Signal[bool]
+	qrConfirmScheme   *ui.Signal[string]
+	qrInspectOverlay  *ui.Signal[bool]
+	openURL           func(string)
 	stepIDs           *ui.Memo[[]string]
 	branchIDs         *ui.Memo[[]string]
 	err, status       *ui.Signal[string]
@@ -605,7 +624,11 @@ func newPanel(cfg config) *panel {
 		privacyDrawerOpen: ui.NewSignal(false),
 		privacyShowMasked: ui.NewSignal(false),
 		privacyAllowToast: ui.NewSignal(""),
-		sessions:           map[string]*slotSession{},
+		activeQRIndex:     ui.NewSignal(0),
+		qrRevealSecret:    ui.NewSignal(false),
+		qrConfirmScheme:   ui.NewSignal(""),
+		qrInspectOverlay:  ui.NewSignal(false),
+		sessions:          map[string]*slotSession{},
 		slotScroll:         ui.NewScrollState(),
 		workTopScroll:      ui.NewScrollState(),
 		resultTopScroll:    ui.NewScrollState(),
@@ -778,6 +801,14 @@ func (p *panel) findPinnedSlotForFlow(flowID string) (core.PanelSlot, bool) {
 }
 
 func (p *panel) enterEphemeral(flowID, keys string) {
+	p.enterEphemeralWithFocus(flowID, keys, true)
+}
+
+func (p *panel) enterEphemeralQuiet(flowID, keys string) {
+	p.enterEphemeralWithFocus(flowID, keys, false)
+}
+
+func (p *panel) enterEphemeralWithFocus(flowID, keys string, focus bool) {
 	if flowID == "" {
 		return
 	}
@@ -793,7 +824,9 @@ func (p *panel) enterEphemeral(flowID, keys string) {
 	p.copied.Set(false)
 	p.err.Set("")
 	p.status.Set("")
-	p.focus()
+	if focus {
+		p.focus()
+	}
 }
 
 func (p *panel) clearEphemeral() {
@@ -933,6 +966,7 @@ func (p *panel) latestOutputOfSlot(slotID string) string {
 // sources even if the same value was synced before.
 func (p *panel) loadSessionIntoActive(sl core.PanelSlot, forceRefresh bool) {
 	sess := p.sessionFor(sl)
+	p.resetQRTransientState()
 	p.style.Set(sess.style)
 	p.custom.Set(sess.custom)
 	p.template.Set(sess.template)
@@ -1210,6 +1244,7 @@ func (p *panel) activateSlotState(slotID string, forceRefresh bool) (core.PanelS
 	}
 	curID := p.activeSlotID.Peek()
 	if curID == sl.ID {
+		p.resetQRTransientState()
 		if sl.Kind == core.SlotKindLibrary && p.template.Peek() != "" {
 			p.template.Set("")
 			p.query.Set("")
@@ -1523,6 +1558,7 @@ func (a *app) useTemplate(id string) {
 	p.privacyDrawerOpen.Set(false)
 	p.privacyShowMasked.Set(false)
 	p.privacyAllowToast.Set("")
+	p.resetQRTransientState()
 	p.err.Set("")
 	p.saveActiveSession()
 	p.focus()
@@ -1564,7 +1600,7 @@ func (a *app) panelView() {
 		}
 	})
 	p.motionEpoch = c.Now()
-	p.post, p.clip = c.Post, c.Clipboard()
+	p.post, p.clip, p.openURL = c.Post, c.Clipboard(), c.OpenURL
 	p.readClip = func() string {
 		if t := p.clip.Text(); t != "" {
 			return t
@@ -1603,6 +1639,8 @@ func (a *app) panelView() {
 	p.maskedItems = ui.NewMemoFunc(func() []core.PrivacyMaskItem { return p.outputs.Get()[p.key()].maskedItems }, privacyItemsEqual)
 	p.maskedInput = ui.NewMemo(func() string { return p.outputs.Get()[p.key()].maskedInput })
 	p.sentImageToAI = ui.NewMemo(func() bool { return p.outputs.Get()[p.key()].sentImageToAI })
+	p.codes = ui.NewMemoFunc(func() []core.Barcode { return p.outputs.Get()[p.key()].codes }, barcodesEqual)
+	p.qrShortCircuited = ui.NewMemo(func() bool { return p.outputs.Get()[p.key()].qrShortCircuited })
 	p.stepIDs = ui.NewMemoFunc(func() []string {
 		o := p.outputs.Get()[p.key()]
 		if len(o.steps) <= 1 {
@@ -1651,13 +1689,19 @@ func (a *app) panelView() {
 	ui.Watch(p.result.Get, func(r, prev string) {
 		a.syncCopyMenuItem()
 	})
+	ui.WatchFunc(p.codes.Get, func(_, _ []core.Barcode) {
+		a.syncCopyMenuItem()
+	}, barcodesEqual)
+	ui.Watch(p.key, func(_, _ string) {
+		p.resetQRTransientState()
+	})
 	m := &panelHeightMeasure{
 		splitHeadH:   map[string]float32{},
 		splitBranchH: map[string]float32{},
 	}
 	p.measure = m
 	workingPeek := func() bool {
-		if p.result.Peek() != "" || p.hereBusy.Peek() {
+		if p.result.Peek() != "" || p.hereBusy.Peek() || len(p.codes.Peek()) > 0 {
 			return true
 		}
 		o := p.outputs.Peek()[p.keyPeek()]
@@ -1668,6 +1712,7 @@ func (a *app) panelView() {
 			historyOpen:    p.historyOpen.Peek(),
 			listShown:      p.listShownPeek(),
 			working:        workingPeek(),
+			pureQR:         (p.qrShortCircuited.Peek() || p.qrInspectOverlay.Peek()) && len(p.codes.Peek()) > 0,
 			branchIDs:      p.branchIDs.Peek(),
 			parallelLayout: p.parallelLayout.Peek(),
 		}
@@ -1684,11 +1729,21 @@ func (a *app) panelView() {
 		_ = p.outputs.Get()[p.key()]
 		_ = p.branchIDs.Get()
 		_ = p.parallelLayout.Get()
+		_ = p.codes.Get()
+		_ = p.qrShortCircuited.Get()
+		_ = p.qrInspectOverlay.Get()
 		p.syncHeight()
 	})
 	ui.Shortcut(0, ui.KeyEscape, a.escape)
 	ui.Shortcut(0, ui.KeyEnter, func() {
+		if c.FocusInOverlay() || c.PopoverMenuOpen() {
+			return
+		}
 		if p.historyOpen.Peek() || p.listShownPeek() || p.busy.Peek() {
+			return
+		}
+		if !p.sourceOpen.Peek() && (p.qrShortCircuited.Peek() || p.qrInspectOverlay.Peek()) && len(p.codes.Peek()) > 0 {
+			a.handleQRPrimaryAction()
 			return
 		}
 		if strings.TrimSpace(p.input.Peek()) == "" && len(p.lastImage) == 0 {
@@ -1708,10 +1763,7 @@ func (a *app) panelView() {
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyR, a.regenerate)
 	ui.Shortcut(ui.Cmd, ui.KeyC, func() {
-		// The input copies its own selection; without one the result.
-		if p.result.Peek() != "" {
-			a.smartCopy()
-		}
+		a.smartCopy()
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, a.replaceSource)
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyC, a.copySource)
@@ -2267,7 +2319,7 @@ func (a *app) workView() {
 	p := a.panel
 	c := ui.Current()
 	working := func() bool {
-		if p.result.Get() != "" || p.hereBusy.Get() {
+		if p.result.Get() != "" || p.hereBusy.Get() || len(p.codes.Get()) > 0 {
 			return true
 		}
 		o := p.outputs.Get()[p.key()]
@@ -2366,48 +2418,54 @@ func (a *app) workView() {
 				})
 			})
 			// The input, a card above the result once there is one.
-			ui.Show(func() bool { return working() && !p.sourceOpen.Get() }, func() {
-				ui.Column().Style(s.Dynamic(func() s.Attr {
-					r := panelCardRadius(p.cornerRadius.Get())
-					if p.glassActive != nil && p.glassActive() {
-						sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
-						return s.Of(sourceCard, s.Radius(r), s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
-					}
-					return s.Of(sourceCard, s.Radius(r))
-				})).Children(func() {
-					ui.Row().Style(cardHead).Children(func() {
-						ui.Text(a.sourceTitle).Style(cardTitle)
-						ui.Show(func() bool { return cmdHeld(c) && strings.TrimSpace(p.input.Get()) != "" }, func() {
-							ui.Text(func() string {
-								return locales.PanelKeyCopySource(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC))
-							}).Style(kbdBadge)
-						})
-						a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
-						ui.Button(locales.PanelEdit).Style(linkButton).OnClick(func() {
-							p.sourceOpen.Set(true)
-							p.focus()
-						})
-					})
-					ui.Text(func() string { return firstLine(p.input.Get()) }).Style(preview)
-				})
+			// In Pure-QR local short-circuit mode, hide the redundant source box
+			// unless the user explicitly expands it.
+			ui.Show(func() bool {
+				return !(p.qrShortCircuited.Get() && len(p.codes.Get()) > 0 && !p.sourceOpen.Get())
 			}, func() {
-				ui.Show(working, func() {
-					ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16), s.Align(s.Center), s.Gap(6)).Children(func() {
-						ui.Text(a.sourceTitle).Style(cardTitle)
-						a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
-						ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
-					})
-				})
-				p.field = ui.TextArea(p.input).Lines(1, 6).
-					Placeholder(func() string {
-						if isScreenshotActive() {
-							return locales.PanelPlaceholderOCR()
+				ui.Show(func() bool { return working() && !p.sourceOpen.Get() }, func() {
+					ui.Column().Style(s.Dynamic(func() s.Attr {
+						r := panelCardRadius(p.cornerRadius.Get())
+						if p.glassActive != nil && p.glassActive() {
+							sa, ba := panelGlassAlphasForMaterial(runtime.GOOS, p.glassMaterial.Get(), p.glassFrost.Get())
+							return s.Of(sourceCard, s.Radius(r), s.Background(s.Palette.Surface.Alpha(sa)), s.BorderColor(s.Palette.Border.Alpha(ba)))
 						}
-						return locales.PanelPlaceholderText()
-					}).
-					OnTextKey(func(k ui.TextKey) bool { return a.inputKey(k) }).
-					OnSubmit(a.replaceSource)
-				p.field.Label(locales.PanelSourceLabel).Style(sourceBox).AutoFocus()
+						return s.Of(sourceCard, s.Radius(r))
+					})).Children(func() {
+						ui.Row().Style(cardHead).Children(func() {
+							ui.Text(a.sourceTitle).Style(cardTitle)
+							ui.Show(func() bool { return cmdHeld(c) && strings.TrimSpace(p.input.Get()) != "" }, func() {
+								ui.Text(func() string {
+									return locales.PanelKeyCopySource(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyC))
+								}).Style(kbdBadge)
+							})
+							a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
+							ui.Button(locales.PanelEdit).Style(linkButton).OnClick(func() {
+								p.sourceOpen.Set(true)
+								p.focus()
+							})
+						})
+						ui.Text(func() string { return firstLine(p.input.Get()) }).Style(preview)
+					})
+				}, func() {
+					ui.Show(working, func() {
+						ui.Row().Style(s.Direction(s.Horizontal), s.Padding(0, 16), s.Align(s.Center), s.Gap(6)).Children(func() {
+							ui.Text(a.sourceTitle).Style(cardTitle)
+							a.speakButtonView("source", p.input.Get, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyS), true)
+							ui.Button(locales.PanelCollapse).Style(linkButton).OnClick(func() { p.sourceOpen.Set(false) })
+						})
+					})
+					p.field = ui.TextArea(p.input).Lines(1, 6).
+						Placeholder(func() string {
+							if isScreenshotActive() {
+								return locales.PanelPlaceholderOCR()
+							}
+							return locales.PanelPlaceholderText()
+						}).
+						OnTextKey(func(k ui.TextKey) bool { return a.inputKey(k) }).
+						OnSubmit(a.replaceSource)
+					p.field.Label(locales.PanelSourceLabel).Style(sourceBox).AutoFocus()
+				})
 			})
 		})
 		p.workTopEl = workTopEl
@@ -2666,100 +2724,151 @@ func (a *app) speakButtonViewDynamic(targetIDFn func() string, textFn func() str
 func (a *app) resultView() {
 	p := a.panel
 	var resultTopEl ui.Element
+	isPureQRView := func() bool {
+		return (p.qrShortCircuited.Get() || p.qrInspectOverlay.Get()) && len(p.codes.Get()) > 0
+	}
 	ui.Column().Ref(&resultTopEl).TrackScroll(p.resultTopScroll).Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(156), s.Overflow(s.Scroll)).Children(func() {
-		ui.Row().Style(resultHead).Children(func() {
-			ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch, p.motionStyle.Get) })
-			ui.Text(p.resultLabel).Style(resultLabel)
-			shimmerStatusView(func() string {
-				if p.busy.Get() && !p.hereBusy.Get() {
-					return ""
-				}
-				if p.hereBusy.Get() && (isFlowSpeakTarget(p.speakingTarget.Get()) || anySpeakStepRunning(p.outputs.Get()[p.key()].steps)) {
-					if p.speakingPhase.Get() == ttsPhaseSynthesizing {
-						return locales.PanelStatusSynthesizingSpeech()
-					}
-					return locales.PanelStatusSpeaking()
-				}
-				return p.status.Get()
-			}, p.hereBusy.Get, p.motionEpoch, p.motionStyle.Get)
-			ui.Show(func() bool {
-				return !p.hereBusy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
-			}, func() {
-				privacyChipText := func() string {
-					if p.sentImageToAI.Get() {
-						if cnt := p.maskedCount.Get(); cnt > 0 {
-							return locales.PanelPrivacyImageWarn(strconv.Itoa(cnt))
-						}
-						return locales.PanelPrivacyImageOnlyWarn()
-					}
-					return locales.PanelPrivacyChipCollapsed(strconv.Itoa(p.maskedCount.Get()))
-				}
-				ui.Button("").Label(privacyChipText).Style(s.Dynamic(func() s.Attr {
-					base := s.Of(
-						s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.NoShrink(true),
-						s.Padding(2, 8), s.Radius(999), s.MinHeight(0),
-						s.BorderWidth(1), s.Cursor(s.CursorPointer),
-					)
-					if p.sentImageToAI.Get() {
-						return s.Of(base,
-							s.Background(s.Palette.Warning.Alpha(0.14)),
-							s.BorderColor(s.Palette.Warning.Alpha(0.36)),
-							s.TextColor(s.Palette.Warning),
-							s.Hover(s.Background(s.Palette.Warning.Alpha(0.22))),
-						)
-					}
-					bg := privacyChipBg
-					if p.privacyDrawerOpen.Get() {
-						bg = privacyChipBgOpen
-					}
-					return s.Of(base,
-						s.Background(bg),
-						s.BorderColor(privacyChipBorder),
-						s.TextColor(privacyTeal),
-						s.Hover(s.Background(privacyChipBgHover)),
-					)
-				})).Children(func() {
+		ui.Show(isPureQRView, func() {
+			ui.Row().Style(resultHead).Children(func() {
+				ui.Text(locales.PanelQRHeading).Style(resultLabel)
+				ui.Row().Style(
+					s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.NoShrink(true),
+					s.Padding(2, 8), s.Radius(999),
+					s.Background(privacyChipBg), s.BorderWidth(1), s.BorderColor(privacyChipBorder),
+					s.TextColor(privacyTeal),
+				).Children(func() {
 					ui.Icon(iconShield).Style(s.Width(11), s.Height(11), s.NoShrink(true))
-					ui.Text(privacyChipText).Style(s.FontSize(11), s.FontWeight(s.Medium), s.NoWrap(true))
-					ui.Show(func() bool { return len(p.maskedItems.Get()) > 0 }, func() {
-						ui.Text(func() string {
-							if p.privacyDrawerOpen.Get() {
-								return "▾"
-							}
-							return "▸"
-						}).Style(s.FontSize(10), s.NoShrink(true))
+					ui.Text(func() string {
+						if core.BarcodeContainsSensitiveSecret(p.codes.Get()) {
+							return locales.PanelQRBadgeRedacted()
+						}
+						return locales.PanelQRBadgeLocal()
+					}).Style(s.FontSize(11), s.FontWeight(s.Medium), s.NoWrap(true))
+				})
+				ui.Spacer()
+				ui.Show(func() bool { return len(p.codes.Get()) > 1 }, func() {
+					ui.Button(func() string {
+						cs := p.codes.Get()
+						if len(cs) <= 1 {
+							return ""
+						}
+						idx := min(max(p.activeQRIndex.Get(), 0), len(cs)-1)
+						return fmt.Sprintf("%d / %d ▾", idx+1, len(cs))
+					}).Style(
+						s.Height(22), s.Padding(0, 8), s.Radius(999), s.MinHeight(0),
+						s.FontSize(11), s.FontWeight(s.Semibold), s.NoShrink(true),
+						s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+						s.TextColor(s.Palette.TextMuted),
+					).OnClick(func() {
+						cs := p.codes.Peek()
+						if len(cs) > 1 {
+							p.qrRevealSecret.Set(false)
+							p.qrConfirmScheme.Set("")
+							p.activeQRIndex.Set((p.activeQRIndex.Peek() + 1) % len(cs))
+						}
 					})
-				}).OnClick(func() {
-					if len(p.maskedItems.Peek()) == 0 {
-						return
+				})
+				ui.Show(p.qrInspectOverlay, func() {
+					ui.Button(locales.PanelQRBackToTranslationBtn).Style(linkButton, s.NoShrink(true)).OnClick(func() {
+						p.qrInspectOverlay.Set(false)
+					})
+				})
+			})
+		}, func() {
+			ui.Row().Style(resultHead).Children(func() {
+				ui.Show(p.hereBusy, func() { liveDotView(p.motionEpoch, p.motionStyle.Get) })
+				ui.Text(p.resultLabel).Style(resultLabel)
+				shimmerStatusView(func() string {
+					if p.busy.Get() && !p.hereBusy.Get() {
+						return ""
 					}
-					next := !p.privacyDrawerOpen.Peek()
-					p.privacyDrawerOpen.Set(next)
-					if !next {
-						p.privacyShowMasked.Set(false)
+					if p.hereBusy.Get() && (isFlowSpeakTarget(p.speakingTarget.Get()) || anySpeakStepRunning(p.outputs.Get()[p.key()].steps)) {
+						if p.speakingPhase.Get() == ttsPhaseSynthesizing {
+							return locales.PanelStatusSynthesizingSpeech()
+						}
+						return locales.PanelStatusSpeaking()
 					}
+					return p.status.Get()
+				}, p.hereBusy.Get, p.motionEpoch, p.motionStyle.Get)
+				ui.Show(func() bool {
+					return !p.hereBusy.Get() && (p.maskedCount.Get() > 0 || p.sentImageToAI.Get())
+				}, func() {
+					privacyChipText := func() string {
+						if p.sentImageToAI.Get() {
+							if cnt := p.maskedCount.Get(); cnt > 0 {
+								return locales.PanelPrivacyImageWarn(strconv.Itoa(cnt))
+							}
+							return locales.PanelPrivacyImageOnlyWarn()
+						}
+						return locales.PanelPrivacyChipCollapsed(strconv.Itoa(p.maskedCount.Get()))
+					}
+					ui.Button("").Label(privacyChipText).Style(s.Dynamic(func() s.Attr {
+						base := s.Of(
+							s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.NoShrink(true),
+							s.Padding(2, 8), s.Radius(999), s.MinHeight(0),
+							s.BorderWidth(1), s.Cursor(s.CursorPointer),
+						)
+						if p.sentImageToAI.Get() {
+							return s.Of(base,
+								s.Background(s.Palette.Warning.Alpha(0.14)),
+								s.BorderColor(s.Palette.Warning.Alpha(0.36)),
+								s.TextColor(s.Palette.Warning),
+								s.Hover(s.Background(s.Palette.Warning.Alpha(0.22))),
+							)
+						}
+						bg := privacyChipBg
+						if p.privacyDrawerOpen.Get() {
+							bg = privacyChipBgOpen
+						}
+						return s.Of(base,
+							s.Background(bg),
+							s.BorderColor(privacyChipBorder),
+							s.TextColor(privacyTeal),
+							s.Hover(s.Background(privacyChipBgHover)),
+						)
+					})).Children(func() {
+						ui.Icon(iconShield).Style(s.Width(11), s.Height(11), s.NoShrink(true))
+						ui.Text(privacyChipText).Style(s.FontSize(11), s.FontWeight(s.Medium), s.NoWrap(true))
+						ui.Show(func() bool { return len(p.maskedItems.Get()) > 0 }, func() {
+							ui.Text(func() string {
+								if p.privacyDrawerOpen.Get() {
+									return "▾"
+								}
+								return "▸"
+							}).Style(s.FontSize(10), s.NoShrink(true))
+						})
+					}).OnClick(func() {
+						if len(p.maskedItems.Peek()) == 0 {
+							return
+						}
+						next := !p.privacyDrawerOpen.Peek()
+						p.privacyDrawerOpen.Set(next)
+						if !next {
+							p.privacyShowMasked.Set(false)
+						}
+					})
+				})
+				ui.Show(func() bool {
+					return len(p.branchIDs.Get()) <= 1 && ((strings.TrimSpace(p.result.Get()) != "" && !p.hereBusy.Get()) || p.speakingTarget.Get() == "result" || (p.hereBusy.Get() && isFlowSpeakTarget(p.speakingTarget.Get())))
+				}, func() {
+					a.speakButtonView("result", p.result.Get, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
+				})
+				ui.Show(func() bool {
+					return p.hereBusy.Get() && !(isFlowSpeakTarget(p.speakingTarget.Get()) && onlySpeakStepsRunning(p.outputs.Get()[p.key()].steps))
+				}, func() {
+					ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
+				})
+				ui.Show(p.hereStopped, func() {
+					ui.Button(func() string {
+						return locales.PanelStoppedActionHint(ui.ShortcutText(ui.Cmd, ui.KeyR))
+					}).Style(linkButton, s.NoShrink(true)).OnClick(a.regenerate)
 				})
 			})
 			ui.Show(func() bool {
-				return len(p.branchIDs.Get()) <= 1 && ((strings.TrimSpace(p.result.Get()) != "" && !p.hereBusy.Get()) || p.speakingTarget.Get() == "result" || (p.hereBusy.Get() && isFlowSpeakTarget(p.speakingTarget.Get())))
-			}, func() {
-				a.speakButtonView("result", p.result.Get, ui.ShortcutText(ui.Cmd, ui.KeyS), false)
-			})
-			ui.Show(func() bool {
-				return p.hereBusy.Get() && !(isFlowSpeakTarget(p.speakingTarget.Get()) && onlySpeakStepsRunning(p.outputs.Get()[p.key()].steps))
-			}, func() {
-				ui.Button(locales.PanelStop).Style(linkButton).OnClick(a.stop)
-			})
-			ui.Show(p.hereStopped, func() {
-				ui.Button(func() string {
-					return locales.PanelStoppedActionHint(ui.ShortcutText(ui.Cmd, ui.KeyR))
-				}).Style(linkButton, s.NoShrink(true)).OnClick(a.regenerate)
-			})
+				return p.privacyDrawerOpen.Get() && len(p.maskedItems.Get()) > 0
+			}, a.privacyDrawerView)
+			ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
 		})
-		ui.Show(func() bool {
-			return p.privacyDrawerOpen.Get() && len(p.maskedItems.Get()) > 0
-		}, a.privacyDrawerView)
-		ui.Show(func() bool { return len(p.stepIDs.Get()) > 1 }, a.stepProgressView)
 	})
 	p.resultTopEl = resultTopEl
 	if p.measure != nil {
@@ -2770,7 +2879,10 @@ func (a *app) resultView() {
 		})
 		ui.OnCleanup(func() { p.measure.resultTopH = 0 })
 	}
-	ui.Show(func() bool { return len(p.branchIDs.Get()) > 1 }, a.parallelResultView, a.singleResultView)
+	ui.Show(isPureQRView, a.pureQRCardView, func() {
+		ui.Show(func() bool { return len(p.branchIDs.Get()) > 1 }, a.parallelResultView, a.singleResultView)
+	})
+	a.qrCompanionStripView()
 }
 
 func (a *app) privacyDrawerView() {
@@ -3606,6 +3718,16 @@ func (a *app) footerView() {
 					}
 				}
 				switch {
+				case p.qrShortCircuited.Get() && len(p.codes.Get()) > 0:
+					if b, _, _, ok := p.activeBarcodeGet(); ok {
+						switch b.Kind {
+						case core.BarcodeKindURL:
+							return locales.PanelQRFooterURL(ui.ShortcutText(ui.Cmd, ui.KeyC))
+						case core.BarcodeKindWiFi:
+							return locales.PanelQRFooterWiFi(ui.ShortcutText(ui.Cmd, ui.KeyC))
+						}
+					}
+					return locales.PanelQRFooterGeneric()
 				case p.listShown():
 					return locales.PanelFooterList(
 						ui.ShortcutText(ui.Cmd, ui.KeyE),
@@ -3651,7 +3773,13 @@ func (a *app) footerView() {
 				keycapPair("Esc", locales.ShortcutClose)
 			})
 		})
-		ui.Show(func() bool { return p.result.Get() != "" && !p.listShown() }, func() {
+		ui.Show(func() bool { return p.qrShortCircuited.Get() && len(p.codes.Get()) > 0 && !p.listShown() }, func() {
+			ui.Text(func() string {
+				o := p.outputs.Get()[p.key()]
+				return qrElapsedStatsText(o.elapsedMs)
+			}).Style(hint, s.NoShrink(true))
+		})
+		ui.Show(func() bool { return p.result.Get() != "" && !p.listShown() && !(p.qrShortCircuited.Get() && len(p.codes.Get()) > 0) }, func() {
 			copyLabel := func() string {
 				if p.copied.Get() {
 					return locales.PanelCopied()
@@ -3691,7 +3819,7 @@ func (a *app) footerView() {
 			})
 		})
 		ui.Show(func() bool {
-			return !p.listShown() && !p.hereBusy.Get() && (p.result.Get() != "" || p.hereStopped.Get() || p.err.Get() != "")
+			return !p.listShown() && !p.hereBusy.Get() && !(p.qrShortCircuited.Get() && len(p.codes.Get()) > 0) && (p.result.Get() != "" || p.hereStopped.Get() || p.err.Get() != "")
 		}, func() {
 			regenLabel := func() string {
 				if (p.hereStopped.Get() || (p.err.Get() != "" && p.result.Get() == "")) && !cmdHeld(c) {
@@ -4048,6 +4176,7 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 	p.privacyDrawerOpen.Set(false)
 	p.privacyShowMasked.Set(false)
 	p.privacyAllowToast.Set("")
+	p.resetQRTransientState()
 	p.err.Set("")
 	if isCapture {
 		p.status.Set(locales.PanelStatusRecognizing())
@@ -4207,6 +4336,13 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 						if ev.SentImageToAI {
 							o.sentImageToAI = true
 						}
+						if len(ev.Codes) > 0 {
+							o.codes = append([]core.Barcode(nil), ev.Codes...)
+						}
+						if ev.QRShortCircuited {
+							o.qrShortCircuited = true
+							o.label = locales.PanelQRHeading()
+						}
 						return o
 					})
 					pushIslandProgress()
@@ -4341,6 +4477,14 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 				p.updateOutput(activeKey, func(o output) output {
 					o.stopped = false
 					o.text = res.FinalText
+					o.elapsedMs = elapsed.Milliseconds()
+					if len(res.Codes) > 0 {
+						o.codes = append([]core.Barcode(nil), res.Codes...)
+					}
+					if res.QRShortCircuited {
+						o.qrShortCircuited = true
+						o.label = locales.PanelQRHeading()
+					}
 					if len(res.Steps) > 0 {
 						o.steps = stepViewsFromResults(res.Steps)
 					}
@@ -4361,9 +4505,16 @@ func (a *app) runFlowInPanel(slotID string, f core.Flow, input core.FlowInput, i
 					p.status.Set(locales.PanelStatusDone(fmt.Sprintf("%.1f", elapsed.Seconds())))
 				}
 				if a.island != nil {
-					a.island.onRunDone(gen, finalOut, elapsed)
+					if res.QRShortCircuited && len(res.Codes) > 0 {
+						copyVal, _, summary := quickCopyForBarcode(res.Codes[0])
+						a.island.onRunDoneSummary(gen, summary, copyVal, elapsed)
+					} else if core.BarcodeContainsSensitiveSecret(res.Codes) {
+						a.island.onRunDoneSummary(gen, core.RedactBarcodeSecrets(finalOut), finalOut, elapsed)
+					} else {
+						a.island.onRunDone(gen, finalOut, elapsed)
+					}
 				}
-				if !flowHasSpeakBlock(flowCopy) {
+				if !res.QRShortCircuited && !core.BarcodeContainsSensitiveSecret(res.Codes) && !flowHasSpeakBlock(flowCopy) {
 					if autoMode := a.config().EffectiveTTSSettings().AutoSpeak; autoMode != core.TTSAutoOff {
 						srcText := strings.TrimSpace(input.Text)
 						if srcText == "" {
@@ -4420,6 +4571,7 @@ func (a *app) run() {
 
 	if sl.InputSource.Kind == core.InputScreenshot || core.FlowIsImageInput(f) {
 		if text != "" && (len(p.lastImage) == 0 || text != p.lastOCRText) {
+			prevCodes := append([]core.Barcode(nil), p.codes.Peek()...)
 			if cont, ok := flowAfterLeadingOCR(f); ok {
 				a.runFlowInPanel(sl.ID, cont, core.FlowInput{
 					Text:       text,
@@ -4427,15 +4579,30 @@ func (a *app) run() {
 					TargetLang: target,
 					Source:     source,
 				}, false)
+				if rk := p.runKey.Peek(); rk != "" && len(prevCodes) > 0 {
+					p.updateOutput(rk, func(o output) output {
+						o.codes = prevCodes
+						o.qrShortCircuited = false
+						return o
+					})
+				}
 				return
 			}
-			// OCR-only flow with edited text: fall back to builtin.translate.
-			if tr, ok := flowByID(p.flows.Peek(), "builtin.translate"); ok {
+			// OCR-only flow with edited text: fall back to builtin.translate while
+			// preserving the slot's effective flow key so p.key() renders the reply.
+			if tr, ok := inlineTranslateFlowForKey(p.effectiveFlowID(sl, false), p.flows.Peek()); ok {
 				a.runFlowInPanel(sl.ID, tr, core.FlowInput{
 					Text:       text,
 					TargetLang: target,
 					Source:     source,
 				}, false)
+				if rk := p.runKey.Peek(); rk != "" && len(prevCodes) > 0 {
+					p.updateOutput(rk, func(o output) output {
+						o.codes = prevCodes
+						o.qrShortCircuited = false
+						return o
+					})
+				}
 			}
 			return
 		}
@@ -4486,6 +4653,9 @@ func (a *app) stop() {
 // or hides the panel.
 func (a *app) escape() {
 	p := a.panel
+	if p.uiCtx != nil && (p.uiCtx.FocusInOverlay() || p.uiCtx.PopoverMenuOpen()) {
+		return
+	}
 	sl, ok := p.activeSlotPeek()
 	switch {
 	case p.historyOpen.Peek():
@@ -4501,6 +4671,11 @@ func (a *app) escape() {
 		p.cancel()
 	case a.isSpeaking():
 		a.stopTTS()
+	case p.qrConfirmScheme.Peek() != "":
+		p.qrConfirmScheme.Set("")
+	case p.qrInspectOverlay.Peek():
+		p.qrInspectOverlay.Set(false)
+		p.qrRevealSecret.Set(false)
 	case ok && sl.Kind == core.SlotKindLibrary && p.template.Peek() != "":
 		a.selectSlot(sl.ID)
 	case p.listShownPeek():
@@ -4685,6 +4860,7 @@ func (a *app) loadHistoryEntryIntoPanel(entry core.HistoryEntry) {
 	}
 	a.onPanel(func() {
 		p.historyOpen.Set(false)
+		p.resetQRTransientState()
 		if entry.Kind == core.HistoryKindOCR || len(img) > 0 {
 			if sl, _, ok := p.findScreenshotSlot(); ok {
 				p.activateSlotState(sl.ID, false)
@@ -4961,6 +5137,9 @@ func (p *panel) isWorkingPeek() bool {
 		return true
 	}
 	if p.hereBusy != nil && p.hereBusy.Peek() {
+		return true
+	}
+	if p.codes != nil && len(p.codes.Peek()) > 0 {
 		return true
 	}
 	if p.outputs != nil {

@@ -129,6 +129,16 @@ func TestCLIEndToEndCommands(t *testing.T) {
 		t.Fatalf("ocr (%d): out=%q err=%q", code, out, errOut)
 	}
 
+	// ocr --json returns structured OCRResp (including codes when present)
+	code, out, errOut = run("", "cli", "ocr", "--socket", sock, "--json", imgFile)
+	if code != 0 {
+		t.Fatalf("ocr --json (%d): out=%q err=%q", code, out, errOut)
+	}
+	var ocrResp ipc.OCRResp
+	if err := json.Unmarshal([]byte(out), &ocrResp); err != nil || ocrResp.Text != "recognized png text" {
+		t.Fatalf("ocr --json parse failed: out=%q err=%v", out, err)
+	}
+
 	// flow run builtin.parallel_summary --json
 	code, out, errOut = run("article", "cli", "flow", "run", "--socket", sock, "--json", "builtin.parallel_summary")
 	if code != 0 {

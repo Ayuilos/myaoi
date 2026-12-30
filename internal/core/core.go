@@ -39,6 +39,8 @@ func (e *SaveAPIKeyError) Error() string { return fmt.Sprintf("保存 API Key �
 func (e *SaveAPIKeyError) Unwrap() error { return e.Err }
 
 type SystemOCRFunc func(ctx context.Context, png []byte) (string, error)
+type BarcodeDetectorFunc func(ctx context.Context, png []byte) ([]Barcode, error)
+type SystemRichOCRFunc func(ctx context.Context, png []byte) (string, []Barcode, error)
 type StreamFunc func(ctx context.Context, req ChatRequest, onDelta func(string)) error
 type FetchModelsFunc func(ctx context.Context, p Provider, apiKey string) ([]ModelOption, error)
 
@@ -46,12 +48,14 @@ type FetchModelsFunc func(ctx context.Context, p Provider, apiKey string) ([]Mod
 // core needs. DataDir empty means pure memory mode: no config.json and no
 // session-*.enc files are read or written.
 type Options struct {
-	DataDir    string
-	Secrets    SecretStore
-	HTTPClient *http.Client
-	SystemOCR  SystemOCRFunc
-	Speak      SpeakFunc
-	AuthLog    io.Writer
+	DataDir        string
+	Secrets        SecretStore
+	HTTPClient     *http.Client
+	SystemOCR      SystemOCRFunc
+	DetectBarcodes BarcodeDetectorFunc
+	SystemRichOCR  SystemRichOCRFunc
+	Speak          SpeakFunc
+	AuthLog        io.Writer
 
 	// Test seams; non-nil replaces the default network implementation.
 	Stream            StreamFunc
@@ -147,6 +151,11 @@ type Workspace interface {
 	DraftTemplate(ctx context.Context, ask string) (Template, error)
 	RecognizeImage(ctx context.Context, png []byte) (string, error)
 	RecognizeImageWithSource(ctx context.Context, png []byte, source SourceContext) (string, error)
+	RecognizeImageDetail(ctx context.Context, png []byte, source SourceContext) (OCRResult, error)
+	RecognizeImageDetailWithProvider(ctx context.Context, png []byte, providerID string, source SourceContext) (OCRResult, error)
+	RecognizeImageSystemDetail(ctx context.Context, png []byte, source SourceContext) (OCRResult, error)
+	DetectBarcodes(ctx context.Context, png []byte) ([]Barcode, error)
+	RecordBarcodeScan(codes []Barcode, png []byte, source SourceContext, elapsed time.Duration)
 	SynthesizeSpeech(ctx context.Context, req SynthesizeRequest) (SynthesizeResult, error)
 	ListModels(ctx context.Context, providerID string) ([]ModelOption, error)
 	ListTTSModels(ctx context.Context, providerID string) ([]TTSModelInfo, error)
@@ -625,15 +634,115 @@ func (c *Core) RecognizeImage(ctx context.Context, png []byte) (string, error) {
 // RecognizeImageWithSource reads text from a PNG while recording the caller's
 // SourceContext (tagging OriginExternal requests as HistoryKindExternal).
 func (c *Core) RecognizeImageWithSource(ctx context.Context, png []byte, source SourceContext) (string, error) {
+	res, err := c.RecognizeImageDetail(ctx, png, source)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(res.Text) != "" {
+		return res.Text, nil
+	}
+	if len(res.Codes) > 0 {
+		return JoinBarcodePayloads(res.Codes), nil
+	}
+	return "", nil
+}
+
+// DetectBarcodes runs strictly offline 2D matrix code decoding on png without
+// making any network requests or writing a history record.
+func (c *Core) DetectBarcodes(ctx context.Context, png []byte) ([]Barcode, error) {
+	return c.engine.detectLocalBarcodes(ctx, png)
+}
+
+// RecognizeImageSystemDetail runs strictly offline system OCR + 2D barcode
+// decoding without invoking any remote AI provider. When system OCR is
+// unsupported and no 2D codes are found, it returns errors.ErrUnsupported
+// without writing a history record so callers may cleanly fall back or reject.
+func (c *Core) RecognizeImageSystemDetail(ctx context.Context, png []byte, source SourceContext) (OCRResult, error) {
 	if source.Origin == "" {
 		source.Origin = OriginCapture
 	}
 	cfg := c.store.Snapshot().Config
 	start := time.Now()
-	res, usedSystem, recordedPrompt, err := c.engine.recognizeWithSource(ctx, png)
+	res, _, recordedPrompt, err := c.engine.recognizeRichWithSource(ctx, png, "system", "", OCRProtocolAuto)
+	res.Elapsed = time.Since(start)
+	if errors.Is(err, errors.ErrUnsupported) && len(res.Codes) == 0 {
+		return res, err
+	}
+	var p Provider
+	if strings.TrimSpace(res.Text) == "" && len(res.Codes) > 0 {
+		p = Provider{Name: systemOCRName(), Model: "local-barcode"}
+	} else {
+		p = Provider{Name: systemOCRName(), Model: "system-ocr"}
+	}
+	kind := HistoryKindOCR
+	if source.Origin == OriginExternal {
+		kind = HistoryKindExternal
+	}
+	histText := res.Text
+	if strings.TrimSpace(histText) == "" && len(res.Codes) > 0 {
+		histText = JoinBarcodePayloads(res.Codes)
+	}
+	histImg := png
+	if BarcodeContainsSensitiveSecret(res.Codes) {
+		histImg = nil
+	} else if cfg.HistorySaveScreenshots && len(histImg) > 0 && len(res.Codes) == 0 && c.engine.detectBarcodes != nil {
+		probeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if probed, perr := c.engine.detectBarcodes(probeCtx, histImg); perr == nil && BarcodeContainsSensitiveSecret(probed) {
+			histImg = nil
+		}
+		cancel()
+	}
+	c.recordDirectCall(cfg, kind, "截图识别", "", "", source, p, "ocr", "视觉 OCR", histText, recordedPrompt, histText, histImg, false, res.Elapsed, err)
+	return res, err
+}
+
+// RecognizeImageDetail reads text and decodes any 2D matrix codes from png,
+// short-circuiting locally for dominant QR codes without uploading to cloud AI.
+func (c *Core) RecognizeImageDetail(ctx context.Context, png []byte, source SourceContext) (OCRResult, error) {
+	return c.RecognizeImageDetailWithProvider(ctx, png, "", source)
+}
+
+// RecognizeImageDetailWithProvider behaves like RecognizeImageDetail, pinning
+// providerID when non-empty so concurrent configuration changes cannot redirect
+// an already-authorized request onto another provider.
+func (c *Core) RecognizeImageDetailWithProvider(ctx context.Context, png []byte, providerID string, source SourceContext) (OCRResult, error) {
+	if source.Origin == "" {
+		source.Origin = OriginCapture
+	}
+	cfg := c.store.Snapshot().Config
+	var (
+		explicitProv Provider
+		hasExplicit  bool
+	)
+	if pid := strings.TrimSpace(providerID); pid != "" {
+		p, ok := cfg.ProviderExact(pid)
+		if !ok {
+			return OCRResult{}, ErrNoProvider
+		}
+		explicitProv, hasExplicit = p, true
+	}
+	start := time.Now()
+	var (
+		res            OCRResult
+		usedSystem     bool
+		recordedPrompt string
+		err            error
+	)
+	if hasExplicit {
+		res, usedSystem, recordedPrompt, err = c.engine.recognizeRichWithProvider(ctx, png, "auto", "", OCRProtocolAuto, explicitProv, true)
+	} else {
+		res, usedSystem, recordedPrompt, err = c.engine.recognizeRichWithSource(ctx, png, "auto", "", OCRProtocolAuto)
+	}
+	res.Elapsed = time.Since(start)
 	var p Provider
 	if usedSystem {
-		p = Provider{Name: systemOCRName(), Model: "system-ocr"}
+		if strings.TrimSpace(res.Text) == "" && len(res.Codes) > 0 {
+			p = Provider{Name: systemOCRName(), Model: "local-barcode"}
+		} else {
+			p = Provider{Name: systemOCRName(), Model: "system-ocr"}
+		}
+	} else if hasExplicit {
+		p = explicitProv
 	} else {
 		p, _ = cfg.SceneProvider("ocr")
 	}
@@ -641,8 +750,49 @@ func (c *Core) RecognizeImageWithSource(ctx context.Context, png []byte, source 
 	if source.Origin == OriginExternal {
 		kind = HistoryKindExternal
 	}
-	c.recordDirectCall(cfg, kind, "截图识别", "", "", source, p, "ocr", "视觉 OCR", res.Text, recordedPrompt, res.Text, png, res.SentImageToAI, time.Since(start), err)
-	return res.Text, err
+	histText := res.Text
+	if strings.TrimSpace(histText) == "" && len(res.Codes) > 0 {
+		histText = JoinBarcodePayloads(res.Codes)
+	}
+	histImg := png
+	if BarcodeContainsSensitiveSecret(res.Codes) {
+		histImg = nil
+	} else if cfg.HistorySaveScreenshots && len(histImg) > 0 && len(res.Codes) == 0 && c.engine.detectBarcodes != nil {
+		probeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if probed, perr := c.engine.detectBarcodes(probeCtx, histImg); perr == nil && BarcodeContainsSensitiveSecret(probed) {
+			histImg = nil
+		}
+		cancel()
+	}
+	c.recordDirectCall(cfg, kind, "截图识别", "", "", source, p, "ocr", "视觉 OCR", histText, recordedPrompt, histText, histImg, res.SentImageToAI, res.Elapsed, err)
+	return res, err
+}
+
+// RecordBarcodeScan persists a direct offline 2D code scan (for example from
+// the frozen-screen 1-tap highlight) into redacted local history, suppressing
+// screenshot image storage whenever a Wi-Fi password or 2FA secret is present.
+func (c *Core) RecordBarcodeScan(codes []Barcode, png []byte, source SourceContext, elapsed time.Duration) {
+	if len(codes) == 0 {
+		return
+	}
+	if source.Origin == "" {
+		source.Origin = OriginCapture
+	}
+	cfg := c.store.Snapshot().Config
+	payload := JoinBarcodePayloads(codes)
+	if payload == "" {
+		return
+	}
+	histImg := png
+	if BarcodeContainsSensitiveSecret(codes) {
+		histImg = nil
+	}
+	kind := HistoryKindOCR
+	if source.Origin == OriginExternal {
+		kind = HistoryKindExternal
+	}
+	p := Provider{Name: systemOCRName(), Model: "local-barcode"}
+	c.recordDirectCall(cfg, kind, "二维码识别", "", "", source, p, "ocr", "二维码识别", payload, "Local 2D Barcode Decoder", payload, histImg, false, elapsed, nil)
 }
 
 // ListModels lists the models of a configured provider.

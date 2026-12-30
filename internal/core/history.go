@@ -222,6 +222,12 @@ func redactHistorySecrets(s string, known []string) string {
 	s = reHistBearer.ReplaceAllString(s, "${1}[REDACTED]")
 	s = reHistAPIKeyKV.ReplaceAllString(s, "${1}[REDACTED]")
 	s = reHistKeyPrefix.ReplaceAllString(s, "[REDACTED]")
+	if sp := FindWiFiPasswordSpans(s); len(sp) > 0 {
+		s = replaceSpansWith(s, sp, "[REDACTED]")
+	}
+	if sp := FindOTPSecretSpans(s); len(sp) > 0 {
+		s = replaceSpansWith(s, sp, "[REDACTED]")
+	}
 	return s
 }
 

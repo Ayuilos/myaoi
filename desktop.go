@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 )
@@ -85,6 +86,41 @@ type mouseWatchCapability interface {
 // desktop has a usable local/system OCR engine.
 type systemOCRCapability interface {
 	supportsSystemOCR() bool
+}
+
+// barcodeDetector is an optional interface implemented by desktops that have a
+// native OS 2D barcode detector (such as macOS Vision VNDetectBarcodesRequest).
+type barcodeDetector interface {
+	detectBarcodes(ctx context.Context, png []byte) ([]core.Barcode, error)
+}
+
+// richOCRRecognizer is an optional interface implemented by desktops that can
+// run text OCR and 2D barcode detection together and strip OCR noise inside
+// barcode bounding boxes.
+type richOCRRecognizer interface {
+	recognizeRich(ctx context.Context, png []byte) (string, []core.Barcode, error)
+}
+
+func detectDesktopBarcodes(ctx context.Context, d desktop, png []byte) ([]core.Barcode, error) {
+	if len(png) == 0 {
+		return nil, nil
+	}
+	if bd, ok := d.(barcodeDetector); ok {
+		return bd.detectBarcodes(ctx, png)
+	}
+	return decodeBarcodesPureGo(png)
+}
+
+func recognizeDesktopRich(ctx context.Context, d desktop, png []byte) (string, []core.Barcode, error) {
+	if len(png) == 0 {
+		return "", nil, errors.ErrUnsupported
+	}
+	if rr, ok := d.(richOCRRecognizer); ok {
+		return rr.recognizeRich(ctx, png)
+	}
+	codes, _ := detectDesktopBarcodes(ctx, d, png)
+	text, err := d.recognizeText(ctx, png)
+	return text, codes, err
 }
 
 func desktopSupportsMouseWatch(d desktop) bool {

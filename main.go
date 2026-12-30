@@ -21,6 +21,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/permissionflow"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ayuilos/myaoi/internal/cli"
@@ -179,6 +180,9 @@ func newApp(kernel core.Admin, d desktop, cb clipboard) *app {
 		a.lastPanelShowAt = time.Time{}
 		a.stopPanelPosAnim()
 		a.cancelSummon()
+		if a.panel != nil {
+			a.panel.resetQROnHide()
+		}
 		a.panelWin.Hide()
 		if a.island != nil {
 			a.island.setPanelVisible(false)
@@ -708,9 +712,15 @@ func (a *app) CaptureRegion(ctx context.Context, preferredFlowID string) ([]byte
 	if err == nil && p.capCtx.Err() != nil {
 		err = errCaptureCanceled
 	}
+	var directCopyCode *core.Barcode
 	if err == nil {
 		if p.useFreezeOverlay && a.captureOverlay != nil {
-			img, chosenFlowID, err = a.captureOverlay.run(p.capCtx, p.dc, p.resolvedFlowID, p.hudFlows)
+			outcome := a.captureOverlay.runOutcome(p.capCtx, p.dc, p.resolvedFlowID, p.hudFlows)
+			img, chosenFlowID, err = outcome.png, outcome.flowID, outcome.err
+			if err == nil && outcome.action == captureActionCopyQR && outcome.directCode != nil {
+				bc := *outcome.directCode
+				directCopyCode = &bc
+			}
 			if errors.Is(err, errFreezeCaptureUnavailable) && p.capCtx.Err() == nil {
 				if a.showCaptureHUD != nil {
 					a.onPanel(func() {
@@ -739,6 +749,15 @@ func (a *app) CaptureRegion(ctx context.Context, preferredFlowID string) ([]byte
 			}
 			if a.island != nil {
 				a.island.setCaptureActive(false)
+			}
+			if directCopyCode != nil {
+				copyVal, toastTitle, toastSummary := quickCopyForBarcode(*directCopyCode)
+				if copyVal != "" && a.clip != nil {
+					_ = a.clip.Write(transfer.TextData(copyVal))
+				}
+				if a.island != nil {
+					a.island.onQRQuickCopied(toastTitle, toastSummary, copyVal)
+				}
 			}
 			if canceled && p.wasVisible && !a.quitting {
 				a.show()
@@ -1605,6 +1624,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 
 	go func() {
 		var (
+			outcome      captureOverlayResult
 			img          []byte
 			chosenFlowID = resolvedFlow.ID
 			err          error
@@ -1625,7 +1645,8 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 		}
 		if err == nil {
 			if useFreezeOverlay && a.captureOverlay != nil {
-				img, chosenFlowID, err = a.captureOverlay.run(ctx, dc, resolvedFlow.ID, hudFlows)
+				outcome = a.captureOverlay.runOutcome(ctx, dc, resolvedFlow.ID, hudFlows)
+				img, chosenFlowID, err = outcome.png, outcome.flowID, outcome.err
 				if errors.Is(err, errFreezeCaptureUnavailable) && ctx.Err() == nil {
 					if a.showCaptureHUD != nil {
 						a.onPanel(func() {
@@ -1635,6 +1656,7 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 							a.showCaptureHUD(resolvedFlow.ID, hudFlows)
 						})
 					}
+					outcome = captureOverlayResult{}
 					chosenFlowID = resolvedFlow.ID
 					img, err = a.desk.captureRegion(ctx)
 				}
@@ -1644,6 +1666,42 @@ func (a *app) startCaptureWithKey(slotID, flowID, shortcutKeys string) {
 		}
 		if chosenFlowID == "" {
 			chosenFlowID = resolvedFlow.ID
+		}
+		if err == nil && outcome.directCode != nil && (outcome.action == captureActionCopyQR || outcome.action == captureActionOpenQR) {
+			directCode := *outcome.directCode
+			copyOnly := outcome.action == captureActionCopyQR
+			a.onPanel(func() {
+				if !captureCurrent() {
+					return
+				}
+				if a.hideCaptureHUD != nil {
+					a.hideCaptureHUD()
+				}
+				_, targetID, ephemeral := resolveSlot()
+				if ephemeral {
+					if copyOnly {
+						a.panel.enterEphemeralQuiet(chosenFlowID, shortcutKeys)
+					} else {
+						a.panel.enterEphemeral(chosenFlowID, shortcutKeys)
+					}
+					targetID = ephemeralSlotID
+				}
+				if copyOnly {
+					copyVal, toastTitle, toastSummary := quickCopyForBarcode(directCode)
+					if copyVal != "" {
+						_ = a.clip.Write(transfer.TextData(copyVal))
+					}
+					a.presentDirectQRInPanel(targetID, chosenFlowID, img, directCode, false)
+					endCapture()
+					if a.island != nil {
+						a.island.onQRQuickCopied(toastTitle, toastSummary, copyVal)
+					}
+					return
+				}
+				endCapture()
+				a.presentDirectQRInPanel(targetID, chosenFlowID, img, directCode, true)
+			})
+			return
 		}
 		if err != nil {
 			a.onPanel(func() {
@@ -1907,19 +1965,21 @@ func (a *app) newCopyItem() *mygo.MenuItem {
 }
 
 // syncCopyMenuItem keeps macOS's global Edit -> Copy item enabled whenever
-// the Main Panel holds a result or the Update Window is focused with copyable
-// release notes / selection.
+// the Main Panel holds a result or decoded QR code, or the Update Window is
+// focused with copyable release notes / selection.
 func (a *app) syncCopyMenuItem() {
 	if a.copyItem == nil {
 		return
 	}
 	panelHasResult := a.panel != nil && a.panel.result != nil && a.panel.result.Peek() != ""
+	panelHasCodes := a.panel != nil && a.panel.codes != nil && len(a.panel.codes.Peek()) > 0
 	updaterCanCopy := a.updater != nil && a.updater.hasCopyableFocus()
-	a.copyItem.SetEnabled(panelHasResult || updaterCanCopy)
+	a.copyItem.SetEnabled(panelHasResult || panelHasCodes || updaterCanCopy)
 }
 
 // smartCopy is the menu's copy: the update window's selection when focused,
-// else the input's selection when it has one, else the panel's result.
+// else the input's selection when it has one, else the active QR card payload
+// when viewing Pure-QR / QR Inspect overlay, else the panel's result.
 func (a *app) smartCopy() {
 	if a.updater != nil && a.updater.copyIfFocused() {
 		return
@@ -1933,6 +1993,12 @@ func (a *app) smartCopy() {
 				a.flashCopied()
 				return
 			}
+		}
+	}
+	if p := a.panel; p != nil && (p.qrShortCircuited.Peek() || p.qrInspectOverlay.Peek()) && len(p.codes.Peek()) > 0 {
+		if b, ok := p.activeBarcodePeek(); ok {
+			a.copyQRText(b.Payload)
+			return
 		}
 	}
 	a.copyResult()
@@ -2117,8 +2183,10 @@ func main() {
 	desk := newDesktop()
 	var liveApp atomic.Pointer[app]
 	opts := core.Options{
-		SystemOCR: desk.recognizeText,
-		Speak:     makeSpeakHook(&liveApp),
+		SystemOCR:      desk.recognizeText,
+		DetectBarcodes: func(ctx context.Context, png []byte) ([]core.Barcode, error) { return detectDesktopBarcodes(ctx, desk, png) },
+		SystemRichOCR:  func(ctx context.Context, png []byte) (string, []core.Barcode, error) { return recognizeDesktopRich(ctx, desk, png) },
+		Speak:          makeSpeakHook(&liveApp),
 	}
 	var kernel core.Admin
 	dataDir := ""

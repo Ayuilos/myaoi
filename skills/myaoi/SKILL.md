@@ -30,8 +30,9 @@ myaoi cli translate --to English --stream "本地优先的桌面工具"
 echo "pls fix asap" | myaoi cli rewrite --style 0
 echo "pls fix asap" | myaoi cli rewrite --instruction "更礼貌简洁"
 
-# Offline macOS Vision OCR (falls back to authorized AI vision if configured)
+# Offline cross-platform OCR + 2D/QR code decoding (falls back to authorized AI vision if configured)
 myaoi cli ocr /path/to/screenshot.png
+myaoi cli ocr --json /path/to/screenshot.png   # returns {"text":"...","codes":[...]}
 
 # Speech readout (opt-in desktop playback, stop, or AI TTS audio file export)
 myaoi cli tts "你好，喵译"

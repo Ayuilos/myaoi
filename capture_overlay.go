@@ -10,8 +10,10 @@ import (
 	"image/png"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode/utf8"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/locales"
@@ -190,7 +192,10 @@ func captureOverlayHUDWidth(maxW float32, flows []core.Flow) float32 {
 	titleW := approxTextWidth(locales.CaptureHUDTitle(appName()), 12)
 	hintW := max(
 		approxTextWidth(locales.CaptureOverlayHintDraw(), 11),
-		approxTextWidth(locales.CaptureOverlayHintAdjust(), 11),
+		max(
+			approxTextWidth(locales.CaptureOverlayHintAdjust(), 11),
+			approxTextWidth(locales.CaptureOverlayHintDrawOrQR(), 11),
+		),
 	)
 	var flowsW float32
 	for i, f := range flows {
@@ -249,10 +254,27 @@ func cropFrozenPNG(fullPNG []byte, displayW, displayH int, sel captureRect) ([]b
 	return out.Bytes(), nil
 }
 
+type captureDirectAction int
+
+const (
+	captureActionRegion captureDirectAction = iota
+	captureActionOpenQR
+	captureActionCopyQR
+)
+
 type captureOverlayResult struct {
-	png    []byte
-	flowID string
-	err    error
+	action     captureDirectAction
+	directCode *core.Barcode
+	png        []byte
+	flowID     string
+	err        error
+}
+
+type detectedCaptureQR struct {
+	code    core.Barcode
+	rect    captureRect // logical display points with quiet padding
+	cropPNG []byte
+	cropBmp *ui.Bitmap
 }
 
 type captureDisplayPane struct {
@@ -271,6 +293,7 @@ type captureDisplayPane struct {
 	hasCursor    *ui.Signal[bool]
 	hoverMode    *ui.Signal[captureDragMode]
 	activeFlowID *ui.Signal[string]
+	detectedQRs  *ui.Signal[[]detectedCaptureQR]
 	flows        []core.Flow
 
 	dragMode   captureDragMode
@@ -280,6 +303,7 @@ type captureDisplayPane struct {
 
 	onClearOthers func(except *captureDisplayPane)
 	onConfirm     func(p *captureDisplayPane)
+	onSelectQR    func(p *captureDisplayPane, item detectedCaptureQR, copyOnly bool)
 	onCancel      func()
 }
 
@@ -298,8 +322,79 @@ func newCaptureDisplayPane(d mygo.Display, rawPNG []byte, bmp *ui.Bitmap, imgW, 
 		hasCursor:    ui.NewSignal(false),
 		hoverMode:    ui.NewSignal(dragDraw),
 		activeFlowID: ui.NewSignal(activeFlowID),
+		detectedQRs:  ui.NewSignalFunc[[]detectedCaptureQR](nil, nil),
 		flows:        append([]core.Flow(nil), flows...),
 	}
+}
+
+func captureQRPillSummary(b core.Barcode) (primary, secondary string, icon *ui.SVG) {
+	trunc := func(s string, maxR int) string {
+		if utf8.RuneCountInString(s) <= maxR {
+			return s
+		}
+		n := 0
+		for i := range s {
+			if n == maxR {
+				return s[:i] + "…"
+			}
+			n++
+		}
+		return s
+	}
+	switch b.Kind {
+	case core.BarcodeKindURL:
+		return trunc(b.Host, 24), trunc(b.PathSummary, 22), iconLink
+	case core.BarcodeKindWiFi:
+		ssid := b.WiFiSSID
+		if ssid == "" {
+			ssid = locales.PanelQRWiFiHiddenName()
+		}
+		return "Wi‑Fi", " · " + trunc(ssid, 22), iconWifi
+	case core.BarcodeKindOTP:
+		issuer := b.OTPIssuer
+		if issuer == "" {
+			issuer = "2FA"
+		}
+		return "2FA", " · " + trunc(issuer, 20), iconLock
+	case core.BarcodeKindContact:
+		name := b.ContactName
+		if name == "" {
+			name = b.ContactEmail
+		}
+		if name == "" {
+			name = b.ContactPhone
+		}
+		return trunc(name, 26), "", iconUser
+	case core.BarcodeKindCustomURI:
+		if b.Scheme != "" {
+			return b.Scheme + "://", trunc(strings.TrimPrefix(b.Payload, b.Scheme+"://"), 18), iconAlertTriangle
+		}
+		return trunc(b.Payload, 26), "", iconAlertTriangle
+	default:
+		line := strings.TrimSpace(b.Payload)
+		if idx := strings.IndexAny(line, "\r\n"); idx >= 0 {
+			line = line[:idx]
+		}
+		return trunc(line, 28), "", iconQRCode
+	}
+}
+
+func captureQRLogicalRect(b core.Barcode, maxW, maxH float32) (captureRect, bool) {
+	nr := core.NormalizeBarcodeRect(b.Bounds)
+	w := float32(nr.Width) * maxW
+	h := float32(nr.Height) * maxH
+	if w < 20 || h < 20 {
+		return captureRect{}, false
+	}
+	const pad float32 = 6
+	x0 := clampFloat32(float32(nr.X)*maxW-pad, 0, maxW)
+	y0 := clampFloat32(float32(nr.Y)*maxH-pad, 0, maxH)
+	x1 := clampFloat32(float32(nr.X+nr.Width)*maxW+pad, 0, maxW)
+	y1 := clampFloat32(float32(nr.Y+nr.Height)*maxH+pad, 0, maxH)
+	if x1-x0 < 20 || y1-y0 < 20 {
+		return captureRect{}, false
+	}
+	return captureRect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, true
 }
 
 func (p *captureDisplayPane) clearSelection() {
@@ -553,6 +648,105 @@ func (p *captureDisplayPane) view() {
 		hudTop := max(float32(16), float32(topSafe)+12)
 		hudClearBottom := hudTop + 44 + 8
 
+		// Layer 3.5: Auto-detected 2D code cutouts & floating 1-tap capsules
+		// (sibling AFTER Layer 2 so clicks never start a canvas drag; hidden while
+		// drawing or adjusting a manual region selection).
+		ui.Dynamic(func() {
+			if p.hasSel.Get() || p.dragging.Get() {
+				return
+			}
+			qrs := p.detectedQRs.Get()
+			if len(qrs) == 0 {
+				return
+			}
+			for _, qrItem := range qrs {
+				item := qrItem
+				r := item.rect
+				primary, secondary, ico := captureQRPillSummary(item.code)
+
+				// Crisp un-dimmed QR cutout with luminous accent outline
+				ui.Box().Style(
+					s.Position(s.Absolute),
+					s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H),
+					s.Radius(12), s.Overflow(s.Clip),
+					s.Background(s.RGB(255, 255, 255)),
+					s.BorderWidth(2), s.BorderColor(s.Palette.Accent),
+					s.Shadow(
+						s.BoxShadow{Blur: 18, Color: s.RGBA(0, 0, 0, 0.36)},
+						s.BoxShadow{Spread: 3, Color: s.Palette.Accent.Alpha(0.24)},
+					),
+					s.Cursor(s.CursorPointer),
+				).OnClick(func() {
+					if p.onSelectQR != nil {
+						p.onSelectQR(p, item, false)
+					}
+				}).Children(func() {
+					if item.cropBmp != nil {
+						ui.Image(item.cropBmp).Style(s.Width(s.Fill), s.Height(s.Fill))
+					}
+				})
+
+				// Floating dark-glass action capsule anchored 10pt below (or above) cutout
+				const pillH float32 = 34
+				copyW := approxTextWidth(locales.CaptureQRCopyBtn(), 11.5) + 34
+				textW := approxTextWidth(primary+secondary, 12)
+				pillW := clampFloat32(textW+copyW+48, 168, min(float32(340), max(float32(168), maxW-24)))
+				pillX := clampFloat32(r.X+(r.W-pillW)/2, 12, max(12, maxW-pillW-12))
+				pillY := r.Y + r.H + 10
+				if pillY+pillH > maxH-12 {
+					pillY = r.Y - pillH - 10
+				}
+				if pillY < hudClearBottom {
+					pillY = clampFloat32(r.Y+r.H-pillH-10, hudClearBottom, max(hudClearBottom, maxH-pillH-12))
+				}
+
+				ui.Row().Style(
+					s.Position(s.Absolute),
+					s.Left(pillX), s.Top(pillY), s.Width(pillW), s.Height(pillH),
+					s.Padding(0, 5, 0, 10), s.Gap(7), s.Align(s.Center),
+					s.Radius(999), s.Overflow(s.Clip), s.Cursor(s.CursorDefault),
+					s.Background(s.Hex("#201816").Alpha(0.94)),
+					s.BorderWidth(1), s.BorderColor(kakiCream.Alpha(0.22)),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.RGBA(0, 0, 0, 0.42)}),
+				).Children(func() {
+					ui.Button("").Label(primary+secondary).Style(
+						s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
+						s.Grow(1), s.Width(0), s.MinHeight(0), s.Padding(3, 2),
+						s.Background(s.Transparent), s.BorderColor(s.Transparent),
+						s.Cursor(s.CursorPointer),
+					).OnClick(func() {
+						if p.onSelectQR != nil {
+							p.onSelectQR(p, item, false)
+						}
+					}).Children(func() {
+						ui.Icon(ico).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent), s.NoShrink(true))
+						ui.Row().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Grow(1), s.Width(0), s.Overflow(s.Clip)).Children(func() {
+							ui.Text(primary).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)), s.SingleLine(true), s.NoShrink(true))
+							if secondary != "" {
+								ui.Text(secondary).Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.64)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+							}
+						})
+					})
+					ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.RGBA(255, 255, 255, 0.16)), s.NoShrink(true))
+					ui.Button("").Label(locales.CaptureQRCopyBtn).Style(
+						s.Height(25), s.Padding(0, 10), s.Radius(999), s.MinHeight(0),
+						s.Gap(4), s.Align(s.Center), s.NoShrink(true),
+						s.Background(s.Palette.Accent.Alpha(0.22)), s.BorderColor(s.Transparent),
+						s.TextColor(kakiCream), s.FontSize(11.5), s.FontWeight(s.Semibold),
+						s.Cursor(s.CursorPointer),
+						s.Hover(s.Background(s.Palette.Accent.Alpha(0.36)), s.TextColor(s.RGB(255, 255, 255))),
+					).OnClick(func() {
+						if p.onSelectQR != nil {
+							p.onSelectQR(p, item, true)
+						}
+					}).Children(func() {
+						ui.Icon(iconCopy).Style(s.Width(11), s.Height(11), s.NoShrink(true))
+						ui.Text(locales.CaptureQRCopyBtn).Style(s.NoWrap(true), s.MaxLines(1))
+					})
+				})
+			}
+		})
+
 		// Layer 4: Top branded HUD pill (hidden while actively dragging so top edge is unobstructed)
 		ui.Show(func() bool { return !p.dragging.Get() }, func() {
 			ui.Row().Style(
@@ -576,6 +770,9 @@ func (p *captureDisplayPane) view() {
 				ui.Text(func() string {
 					if p.hasSel.Get() {
 						return locales.CaptureOverlayHintAdjust()
+					}
+					if len(p.detectedQRs.Get()) > 0 {
+						return locales.CaptureOverlayHintDrawOrQR()
 					}
 					return locales.CaptureOverlayHintDraw()
 				}).Style(s.FontSize(11), s.TextColor(s.RGB(225, 225, 228)), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
@@ -740,10 +937,12 @@ type captureOverlay struct {
 	active *captureOverlaySession
 
 	// Optional hooks for deterministic headless lifecycle tests.
-	displaysFn      func() []mygo.Display
-	cursorDisplayFn func() mygo.Display
-	openWindowsFn   func(ctx context.Context, sess *captureOverlaySession, panes []*captureDisplayPane, cursorDisplay mygo.Display)
-	closeWindowsFn  func([]*captureDisplayPane)
+	displaysFn       func() []mygo.Display
+	cursorDisplayFn  func() mygo.Display
+	openWindowsFn    func(ctx context.Context, sess *captureOverlaySession, panes []*captureDisplayPane, cursorDisplay mygo.Display)
+	closeWindowsFn   func([]*captureDisplayPane)
+	detectBarcodesFn func(ctx context.Context, png []byte) ([]core.Barcode, error)
+	deliverQRsFn     func(pane *captureDisplayPane, items []detectedCaptureQR)
 }
 
 func newCaptureOverlay(a *app) *captureOverlay {
@@ -769,6 +968,11 @@ func (co *captureOverlay) cancelActive() {
 }
 
 func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlowID string, flows []core.Flow) ([]byte, string, error) {
+	res := co.runOutcome(ctx, dc, activeFlowID, flows)
+	return res.png, res.flowID, res.err
+}
+
+func (co *captureOverlay) runOutcome(ctx context.Context, dc displayCapturer, activeFlowID string, flows []core.Flow) captureOverlayResult {
 	co.mu.Lock()
 	co.gen++
 	prev := co.active
@@ -792,7 +996,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	}
 	if len(displays) == 0 {
 		co.clearIfActive(sess)
-		return nil, activeFlowID, errors.New("no displays found")
+		return captureOverlayResult{flowID: activeFlowID, err: errors.New("no displays found")}
 	}
 
 	// Capture every display in parallel for instantaneous screen freeze ("时停").
@@ -823,7 +1027,7 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	if ctx.Err() != nil || sess.canceled.Load() {
 		co.clearIfActive(sess)
 		sess.cancel()
-		return nil, activeFlowID, errCaptureCanceled
+		return captureOverlayResult{flowID: activeFlowID, err: errCaptureCanceled}
 	}
 
 	var panes []*captureDisplayPane
@@ -866,9 +1070,9 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 	if len(panes) == 0 {
 		co.clearIfActive(sess)
 		if firstErr != nil {
-			return nil, activeFlowID, fmt.Errorf("%w: %v", errFreezeCaptureUnavailable, firstErr)
+			return captureOverlayResult{flowID: activeFlowID, err: fmt.Errorf("%w: %v", errFreezeCaptureUnavailable, firstErr)}
 		}
-		return nil, activeFlowID, errCaptureCanceled
+		return captureOverlayResult{flowID: activeFlowID, err: errCaptureCanceled}
 	}
 
 	clearOthers := func(except *captureDisplayPane) {
@@ -877,7 +1081,12 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 				continue
 			}
 			o := other
-			o.win.Update(func() { o.clearSelection() })
+			o.win.Update(func() {
+				if o.win == nil || o.win.IsDestroyed() {
+					return
+				}
+				o.clearSelection()
+			})
 		}
 	}
 
@@ -886,6 +1095,30 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 		p.onCancel = func() {
 			co.clearIfActive(sess)
 			sess.cancel()
+		}
+		p.onSelectQR = func(chosen *captureDisplayPane, item detectedCaptureQR, copyOnly bool) {
+			if !sess.finished.CompareAndSwap(false, true) {
+				sess.closeWindowsAsync()
+				return
+			}
+			sess.canceled.Store(true)
+			co.clearIfActive(sess)
+			fid := chosen.activeFlowID.Peek()
+			sess.closeWindowsAsync()
+			act := captureActionOpenQR
+			if copyOnly {
+				act = captureActionCopyQR
+			}
+			bc := item.code
+			select {
+			case sess.resCh <- captureOverlayResult{
+				action:     act,
+				directCode: &bc,
+				png:        append([]byte(nil), item.cropPNG...),
+				flowID:     fid,
+			}:
+			default:
+			}
 		}
 		p.onConfirm = func(chosen *captureDisplayPane) {
 			sel := chosen.sel.Peek()
@@ -986,14 +1219,84 @@ func (co *captureOverlay) run(ctx context.Context, dc displayCapturer, activeFlo
 		})
 	}
 
+	// Launch non-blocking background 2D barcode scans on each frozen pane so
+	// QR highlights appear within milliseconds without delaying the screen freeze.
+	detectFn := co.detectBarcodesFn
+	if detectFn == nil && co.a != nil && co.a.desk != nil {
+		desk := co.a.desk
+		detectFn = func(dctx context.Context, raw []byte) ([]core.Barcode, error) {
+			return detectDesktopBarcodes(dctx, desk, raw)
+		}
+	}
+	if detectFn != nil {
+		for _, p := range panes {
+			pane := p
+			raw := pane.rawPNG
+			dw, dh := pane.display.Bounds.Width, pane.display.Bounds.Height
+			headless := co.openWindowsFn != nil
+			go func() {
+				if sess.canceled.Load() || sess.finished.Load() || ctx.Err() != nil {
+					return
+				}
+				codes, err := detectFn(ctx, raw)
+				if err != nil || len(codes) == 0 || sess.canceled.Load() || sess.finished.Load() || ctx.Err() != nil {
+					return
+				}
+				const maxHighlightQRs = 8
+				items := make([]detectedCaptureQR, 0, min(len(codes), maxHighlightQRs))
+				for _, c := range codes {
+					if len(items) >= maxHighlightQRs {
+						break
+					}
+					lr, ok := captureQRLogicalRect(c, float32(dw), float32(dh))
+					if !ok {
+						continue
+					}
+					cropped, cerr := cropFrozenPNG(raw, dw, dh, lr)
+					if cerr != nil {
+						continue
+					}
+					var bmp *ui.Bitmap
+					if !headless {
+						bmp, _ = ui.DecodeBitmap(cropped)
+					}
+					items = append(items, detectedCaptureQR{
+						code:    c,
+						rect:    lr,
+						cropPNG: cropped,
+						cropBmp: bmp,
+					})
+				}
+				if len(items) == 0 || sess.canceled.Load() || sess.finished.Load() || ctx.Err() != nil {
+					return
+				}
+				if !headless {
+					mygo.RunOnMain(func() {
+						if sess.canceled.Load() || sess.finished.Load() || pane.win == nil || pane.win.IsDestroyed() {
+							return
+						}
+						pane.win.Update(func() {
+							if sess.canceled.Load() || sess.finished.Load() || pane.win == nil || pane.win.IsDestroyed() {
+								return
+							}
+							pane.detectedQRs.Set(items)
+						})
+					})
+				} else if co.deliverQRsFn != nil {
+					co.deliverQRsFn(pane, items)
+				}
+			}()
+		}
+	}
+
 	select {
 	case res := <-sess.resCh:
 		co.clearIfActive(sess)
-		return res.png, res.flowID, res.err
+		return res
 	case <-ctx.Done():
 		co.clearIfActive(sess)
 		sess.cancel()
 		res := <-sess.resCh
-		return res.png, res.flowID, res.err
+		return res
 	}
 }

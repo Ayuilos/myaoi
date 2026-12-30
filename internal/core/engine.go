@@ -32,6 +32,8 @@ type engine struct {
 	store          *Store
 	client         *http.Client
 	systemOCR      SystemOCRFunc
+	detectBarcodes BarcodeDetectorFunc
+	systemRichOCR  SystemRichOCRFunc
 	speak          SpeakFunc
 	stream         StreamFunc
 	fetchModels    FetchModelsFunc
@@ -48,14 +50,16 @@ func (e *engine) setSecretProvider(fn func() []string) {
 
 func newEngine(store *Store, opts Options) *engine {
 	e := &engine{
-		store:       store,
-		client:      opts.HTTPClient,
-		systemOCR:   opts.SystemOCR,
-		speak:       opts.Speak,
-		stream:      opts.Stream,
-		fetchModels: opts.FetchModels,
-		wbEndpoint:  opts.WorkBuddyEndpoint,
-		authLog:     opts.AuthLog,
+		store:          store,
+		client:         opts.HTTPClient,
+		systemOCR:      opts.SystemOCR,
+		detectBarcodes: opts.DetectBarcodes,
+		systemRichOCR:  opts.SystemRichOCR,
+		speak:          opts.Speak,
+		stream:         opts.Stream,
+		fetchModels:    opts.FetchModels,
+		wbEndpoint:     opts.WorkBuddyEndpoint,
+		authLog:        opts.AuthLog,
 	}
 	if e.client == nil {
 		e.client = &http.Client{Transport: loopbackDirectTransport()}
@@ -467,24 +471,230 @@ func (e *engine) recognizeImage(ctx context.Context, p Provider, tempAPIKey stri
 	}
 }
 
-func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (RunResult, bool, string, error) {
-	cfg := e.store.Snapshot().Config
-	if cfg.OCREngine != OCRAI && e.systemOCR != nil {
-		text, err := e.systemOCR(ctx, png)
-		if err == nil || !errors.Is(err, errors.ErrUnsupported) {
-			return RunResult{Text: text}, true, systemOCRName() + " (system OCR)", err
+func stripEchoedBarcodeLines(text string, codes []Barcode) string {
+	if strings.TrimSpace(text) == "" || len(codes) == 0 {
+		return strings.TrimSpace(text)
+	}
+	payloads := make(map[string]struct{}, len(codes))
+	for _, c := range codes {
+		if c.Kind == BarcodeKindNaturalText {
+			continue
+		}
+		if p := strings.TrimSpace(c.Payload); p != "" {
+			payloads[p] = struct{}{}
 		}
 	}
-	p, ok := cfg.SceneProvider("ocr")
+	if len(payloads) == 0 {
+		return strings.TrimSpace(text)
+	}
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, l := range lines {
+		if _, match := payloads[strings.TrimSpace(l)]; match {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	return strings.TrimSpace(strings.Join(kept, "\n"))
+}
+
+func (e *engine) recognizeRichWithSource(ctx context.Context, png []byte, modeOverride, customPrompt string, stepProto OCRProtocol) (OCRResult, bool, string, error) {
+	return e.recognizeRichWithProvider(ctx, png, modeOverride, customPrompt, stepProto, Provider{}, false)
+}
+
+func (e *engine) recognizeRichWithProvider(ctx context.Context, png []byte, modeOverride, customPrompt string, stepProto OCRProtocol, explicitProv Provider, hasExplicitProv bool) (OCRResult, bool, string, error) {
+	start := time.Now()
+	cfg := e.store.Snapshot().Config
+	mode := strings.ToLower(strings.TrimSpace(modeOverride))
+	if mode == "" {
+		mode = "auto"
+	}
+	useSystem := mode == "system" || (mode == "auto" && cfg.OCREngine != OCRAI)
+
+	var (
+		codes        []Barcode
+		text         string
+		ranLocalText bool
+	)
+	if useSystem {
+		if e.systemRichOCR != nil {
+			ranLocalText = true
+			t, cs, err := e.systemRichOCR(ctx, png)
+			if err == nil {
+				return OCRResult{
+					Text:    strings.TrimSpace(t),
+					Codes:   cs,
+					Elapsed: time.Since(start),
+				}, true, systemOCRName() + " (system OCR)", nil
+			}
+			codes = cs
+			if mode == "system" || !errors.Is(err, errors.ErrUnsupported) {
+				if len(codes) > 0 {
+					return OCRResult{Codes: codes, Elapsed: time.Since(start)}, true, "Local 2D Barcode Decoder (system OCR)", nil
+				}
+				return OCRResult{Codes: cs, Elapsed: time.Since(start)}, true, systemOCRName() + " (system OCR)", err
+			}
+		} else {
+			if e.detectBarcodes != nil {
+				if cs, derr := e.detectBarcodes(ctx, png); derr == nil && len(cs) > 0 {
+					codes = cs
+				}
+			}
+			if e.systemOCR != nil {
+				ranLocalText = true
+				t, err := e.systemOCR(ctx, png)
+				if err == nil {
+					return OCRResult{
+						Text:    stripEchoedBarcodeLines(t, codes),
+						Codes:   codes,
+						Elapsed: time.Since(start),
+					}, true, systemOCRName() + " (system OCR)", nil
+				}
+				if mode == "system" || !errors.Is(err, errors.ErrUnsupported) {
+					if len(codes) > 0 {
+						return OCRResult{Codes: codes, Elapsed: time.Since(start)}, true, "Local 2D Barcode Decoder (system OCR)", nil
+					}
+					return OCRResult{Codes: codes, Elapsed: time.Since(start)}, true, systemOCRName() + " (system OCR)", err
+				}
+			} else if mode == "system" {
+				if len(codes) > 0 {
+					return OCRResult{Codes: codes, Elapsed: time.Since(start)}, true, "Local 2D Barcode Decoder (system OCR)", nil
+				}
+				return OCRResult{Elapsed: time.Since(start)}, true, systemOCRName() + " (system OCR)", errors.ErrUnsupported
+			}
+		}
+	} else if e.detectBarcodes != nil {
+		if cs, derr := e.detectBarcodes(ctx, png); derr == nil && len(cs) > 0 {
+			codes = cs
+		}
+	} else if e.systemRichOCR != nil {
+		// Even when OCRAI is selected, probe local barcode detection if no
+		// standalone detector was wired.
+		if _, cs, _ := e.systemRichOCR(ctx, png); len(cs) > 0 {
+			codes = cs
+		}
+	}
+
+	// Privacy & token guard: when AI OCR would run on a tightly cropped pure QR
+	// code (dominant barcode area >= 36% of image and no custom AI prompt),
+	// short-circuit completely offline so pure QR codes never leave the device.
+	if len(codes) > 0 && strings.TrimSpace(customPrompt) == "" && BarcodeTotalAreaRatio(codes) >= 0.36 {
+		return OCRResult{
+			Text:          "",
+			Codes:         codes,
+			Elapsed:       time.Since(start),
+			SentImageToAI: false,
+		}, true, "Local 2D Barcode Decoder (system OCR)", nil
+	}
+
+	var (
+		p  Provider
+		ok bool
+	)
+	if hasExplicitProv {
+		p, ok = explicitProv, true
+	} else {
+		p, ok = cfg.SceneProvider("ocr")
+	}
 	if !ok {
-		return RunResult{}, false, "", ErrNoProvider
+		if len(codes) > 0 {
+			return OCRResult{
+				Text:          "",
+				Codes:         codes,
+				Elapsed:       time.Since(start),
+				SentImageToAI: false,
+			}, true, "Local 2D Barcode Decoder (system OCR)", nil
+		}
+		return OCRResult{Elapsed: time.Since(start)}, false, "", ErrNoProvider
+	}
+
+	// Hard privacy boundary: images containing a Wi-Fi password or 2FA OTP QR
+	// must NEVER be uploaded to a remote cloud AI vision provider regardless of
+	// crop ratio or custom prompt. Stay completely offline (opportunistically
+	// extracting surrounding text via local system OCR if available).
+	if BarcodeContainsSensitiveSecret(codes) && !IsOnDeviceLocalProvider(p) {
+		var localText string
+		if !ranLocalText {
+			if e.systemRichOCR != nil {
+				if t, cs, err := e.systemRichOCR(ctx, png); err == nil {
+					localText = strings.TrimSpace(t)
+					if len(cs) > len(codes) {
+						codes = cs
+					}
+				}
+			} else if e.systemOCR != nil {
+				if t, err := e.systemOCR(ctx, png); err == nil {
+					localText = stripEchoedBarcodeLines(t, codes)
+				}
+			}
+		}
+		return OCRResult{
+			Text:          localText,
+			Codes:         codes,
+			Elapsed:       time.Since(start),
+			SentImageToAI: false,
+		}, true, "Local 2D Barcode Decoder (system OCR)", nil
+	}
+
+	proto := stepProto
+	if proto == "" || proto == OCRProtocolAuto {
+		if p.ID != "" && p.ID == cfg.OCRProvider {
+			proto = NormalizeOCRProtocol(cfg.OCRProtocol)
+		}
 	}
 	recordedPrompt := ""
-	result, err := e.recognizeImage(ctx, p, "", NormalizeOCRProtocol(cfg.OCRProtocol), "", png, "截图识别", func(pr string) {
+	result, err := e.recognizeImage(ctx, p, "", proto, customPrompt, png, "截图识别", func(pr string) {
 		recordedPrompt = pr
 	}, nil)
-	result.Text = strings.TrimSpace(result.Text)
-	return result, false, recordedPrompt, err
+	if err != nil {
+		if len(codes) > 0 {
+			// Preserve locally decoded QR codes rather than discarding them if remote AI OCR fails.
+			return OCRResult{
+				Text:          "",
+				Codes:         codes,
+				Elapsed:       time.Since(start),
+				SentImageToAI: result.SentImageToAI,
+			}, true, recordedPrompt, nil
+		}
+		return OCRResult{ProviderID: result.ProviderID, Elapsed: time.Since(start), SentImageToAI: result.SentImageToAI}, false, recordedPrompt, err
+	}
+	text = stripEchoedBarcodeLines(result.Text, codes)
+	return OCRResult{
+		Text:          text,
+		Codes:         codes,
+		ProviderID:    result.ProviderID,
+		Elapsed:       time.Since(start),
+		SentImageToAI: result.SentImageToAI,
+	}, false, recordedPrompt, nil
+}
+
+func (e *engine) detectLocalBarcodes(ctx context.Context, png []byte) ([]Barcode, error) {
+	if len(png) == 0 {
+		return nil, nil
+	}
+	if e.detectBarcodes != nil {
+		return e.detectBarcodes(ctx, png)
+	}
+	if e.systemRichOCR != nil {
+		if _, cs, _ := e.systemRichOCR(ctx, png); len(cs) > 0 {
+			return cs, nil
+		}
+	}
+	return nil, nil
+}
+
+func (e *engine) recognizeWithSource(ctx context.Context, png []byte) (RunResult, bool, string, error) {
+	res, usedSystem, recordedPrompt, err := e.recognizeRichWithSource(ctx, png, "auto", "", OCRProtocolAuto)
+	text := res.Text
+	if strings.TrimSpace(text) == "" && len(res.Codes) > 0 {
+		text = JoinBarcodePayloads(res.Codes)
+	}
+	return RunResult{
+		Text:          text,
+		ProviderID:    res.ProviderID,
+		Elapsed:       res.Elapsed,
+		SentImageToAI: res.SentImageToAI,
+	}, usedSystem, recordedPrompt, err
 }
 
 // signInWorkBuddy runs WorkBuddy's browser sign-in and stores the session

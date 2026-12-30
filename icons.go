@@ -193,6 +193,36 @@ var (
 	iconStopSquare = svgIcon(
 		`<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>`,
 	)
+	iconQRCode = svgIcon(
+		`<rect x="3" y="3" width="7" height="7" rx="1.2"/>` +
+			`<rect x="14" y="3" width="7" height="7" rx="1.2"/>` +
+			`<rect x="3" y="14" width="7" height="7" rx="1.2"/>` +
+			`<rect x="14" y="14" width="3" height="3" rx="0.5"/>` +
+			`<path d="M21 14v7h-7"/>`,
+	)
+	iconLink = svgIcon(
+		`<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>` +
+			`<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
+	)
+	iconWifi = svgIcon(
+		`<path d="M5 12.55a11 11 0 0 1 14.08 0"/>` +
+			`<path d="M1.42 9a16 16 0 0 1 21.16 0"/>` +
+			`<path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>` +
+			`<line x1="12" y1="20" x2="12.01" y2="20"/>`,
+	)
+	iconLock = svgIcon(
+		`<rect x="3" y="11" width="18" height="11" rx="2"/>` +
+			`<path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,
+	)
+	iconAlertTriangle = svgIcon(
+		`<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>` +
+			`<line x1="12" y1="9" x2="12" y2="13"/>` +
+			`<line x1="12" y1="17" x2="12.01" y2="17"/>`,
+	)
+	iconUser = svgIcon(
+		`<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>` +
+			`<circle cx="12" cy="7" r="4"/>`,
+	)
 	iconBrandMark = ui.MustParseSVG([]byte(
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">` +
 			`<path fill="none" stroke="currentColor" stroke-width="86" stroke-linecap="round" stroke-linejoin="round" d="M 228 228 C 336 272 428 348 512 444 C 596 348 688 272 796 228 C 858 386 864 562 828 718 C 728 672 606 688 512 796 C 418 688 296 672 196 718 C 160 562 166 386 228 228 Z"/>` +

@@ -325,14 +325,14 @@ func cmdOCR(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return err
 	}
 	client := ipc.NewClient(ipc.ResolveSocketPath(*sock))
-	text, err := client.RecognizeImage(ctx, png)
+	resp, err := client.RecognizeImageDetail(ctx, png)
 	if err != nil {
 		return err
 	}
 	if *asJSON {
-		return writeJSONOut(stdout, ipc.OCRResp{Text: text})
+		return writeJSONOut(stdout, resp)
 	}
-	fmt.Fprintln(stdout, text)
+	fmt.Fprintln(stdout, resp.Text)
 	return nil
 }
 

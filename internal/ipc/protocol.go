@@ -73,6 +73,7 @@ type DesktopCaptureResp struct {
 	Canceled   bool            `json:"canceled,omitempty"`
 	FlowID     string          `json:"flowID,omitempty"`
 	OCRText    string          `json:"ocrText,omitempty"`
+	Codes      []core.Barcode  `json:"codes,omitempty"`
 	FlowResult *FlowResultJSON `json:"flowResult,omitempty"`
 }
 
@@ -135,7 +136,8 @@ type OCRReq struct {
 }
 
 type OCRResp struct {
-	Text string `json:"text"`
+	Text  string         `json:"text"`
+	Codes []core.Barcode `json:"codes,omitempty"`
 }
 
 type RunFlowReq struct {
@@ -190,50 +192,58 @@ type StreamEvent struct {
 
 // FlowEventJSON is the JSON-serializable wire representation of core.FlowEvent.
 type FlowEventJSON struct {
-	Kind       core.FlowEventKind `json:"kind"`
-	StageIndex int                `json:"stageIndex"`
-	StepID     string             `json:"stepID,omitempty"`
-	StepName   string             `json:"stepName,omitempty"`
-	Block      string             `json:"block,omitempty"`
-	Delta      string             `json:"delta,omitempty"`
-	Output     string             `json:"output,omitempty"`
-	ElapsedMs  int64              `json:"elapsedMs,omitempty"`
-	Error      string             `json:"error,omitempty"`
+	Kind             core.FlowEventKind `json:"kind"`
+	StageIndex       int                `json:"stageIndex"`
+	StepID           string             `json:"stepID,omitempty"`
+	StepName         string             `json:"stepName,omitempty"`
+	Block            string             `json:"block,omitempty"`
+	Delta            string             `json:"delta,omitempty"`
+	Output           string             `json:"output,omitempty"`
+	ElapsedMs        int64              `json:"elapsedMs,omitempty"`
+	Codes            []core.Barcode     `json:"codes,omitempty"`
+	QRShortCircuited bool               `json:"qrShortCircuited,omitempty"`
+	Error            string             `json:"error,omitempty"`
 }
 
 // StepResultJSON is the JSON-serializable wire representation of core.StepResult.
 type StepResultJSON struct {
-	StageIndex int    `json:"stageIndex"`
-	StepID     string `json:"stepID"`
-	StepName   string `json:"stepName,omitempty"`
-	Block      string `json:"block"`
-	ProviderID string `json:"providerID,omitempty"`
-	Output     string `json:"output,omitempty"`
-	Skipped    bool   `json:"skipped,omitempty"`
-	ElapsedMs  int64  `json:"elapsedMs,omitempty"`
-	Error      string `json:"error,omitempty"`
+	StageIndex       int            `json:"stageIndex"`
+	StepID           string         `json:"stepID"`
+	StepName         string         `json:"stepName,omitempty"`
+	Block            string         `json:"block"`
+	ProviderID       string         `json:"providerID,omitempty"`
+	Output           string         `json:"output,omitempty"`
+	Skipped          bool           `json:"skipped,omitempty"`
+	ElapsedMs        int64          `json:"elapsedMs,omitempty"`
+	Codes            []core.Barcode `json:"codes,omitempty"`
+	QRShortCircuited bool           `json:"qrShortCircuited,omitempty"`
+	Error            string         `json:"error,omitempty"`
 }
 
 // FlowResultJSON is the JSON-serializable wire representation of core.FlowResult.
 type FlowResultJSON struct {
-	FlowID    string           `json:"flowID"`
-	FlowName  string           `json:"flowName"`
-	FinalText string           `json:"finalText"`
-	Branches  []StepResultJSON `json:"branches,omitempty"`
-	Steps     []StepResultJSON `json:"steps,omitempty"`
-	ElapsedMs int64            `json:"elapsedMs,omitempty"`
+	FlowID           string           `json:"flowID"`
+	FlowName         string           `json:"flowName"`
+	FinalText        string           `json:"finalText"`
+	Branches         []StepResultJSON `json:"branches,omitempty"`
+	Steps            []StepResultJSON `json:"steps,omitempty"`
+	ElapsedMs        int64            `json:"elapsedMs,omitempty"`
+	Codes            []core.Barcode   `json:"codes,omitempty"`
+	QRShortCircuited bool             `json:"qrShortCircuited,omitempty"`
 }
 
 func toFlowEventJSON(ev core.FlowEvent) FlowEventJSON {
 	out := FlowEventJSON{
-		Kind:       ev.Kind,
-		StageIndex: ev.StageIndex,
-		StepID:     ev.StepID,
-		StepName:   ev.StepName,
-		Block:      ev.Block,
-		Delta:      ev.Delta,
-		Output:     ev.Output,
-		ElapsedMs:  ev.Elapsed.Milliseconds(),
+		Kind:             ev.Kind,
+		StageIndex:       ev.StageIndex,
+		StepID:           ev.StepID,
+		StepName:         ev.StepName,
+		Block:            ev.Block,
+		Delta:            ev.Delta,
+		Output:           ev.Output,
+		ElapsedMs:        ev.Elapsed.Milliseconds(),
+		Codes:            append([]core.Barcode(nil), ev.Codes...),
+		QRShortCircuited: ev.QRShortCircuited,
 	}
 	if ev.Err != nil {
 		out.Error = ev.Err.Error()
@@ -243,14 +253,16 @@ func toFlowEventJSON(ev core.FlowEvent) FlowEventJSON {
 
 func toStepResultJSON(r core.StepResult) StepResultJSON {
 	out := StepResultJSON{
-		StageIndex: r.StageIndex,
-		StepID:     r.StepID,
-		StepName:   r.StepName,
-		Block:      r.Block,
-		ProviderID: r.ProviderID,
-		Output:     r.Output,
-		Skipped:    r.Skipped,
-		ElapsedMs:  r.Elapsed.Milliseconds(),
+		StageIndex:       r.StageIndex,
+		StepID:           r.StepID,
+		StepName:         r.StepName,
+		Block:            r.Block,
+		ProviderID:       r.ProviderID,
+		Output:           r.Output,
+		Skipped:          r.Skipped,
+		ElapsedMs:        r.Elapsed.Milliseconds(),
+		Codes:            append([]core.Barcode(nil), r.Codes...),
+		QRShortCircuited: r.QRShortCircuited,
 	}
 	if r.Err != nil {
 		out.Error = r.Err.Error()
@@ -260,10 +272,12 @@ func toStepResultJSON(r core.StepResult) StepResultJSON {
 
 func toFlowResultJSON(r core.FlowResult) FlowResultJSON {
 	out := FlowResultJSON{
-		FlowID:    r.FlowID,
-		FlowName:  r.FlowName,
-		FinalText: r.FinalText,
-		ElapsedMs: r.Elapsed.Milliseconds(),
+		FlowID:           r.FlowID,
+		FlowName:         r.FlowName,
+		FinalText:        r.FinalText,
+		ElapsedMs:        r.Elapsed.Milliseconds(),
+		Codes:            append([]core.Barcode(nil), r.Codes...),
+		QRShortCircuited: r.QRShortCircuited,
 	}
 	if len(r.Branches) > 0 {
 		out.Branches = make([]StepResultJSON, len(r.Branches))

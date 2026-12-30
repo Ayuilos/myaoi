@@ -434,3 +434,76 @@ func TestCaptureOverlayHUDNoOverflowInEnglish(t *testing.T) {
 		t.Fatalf("static effects in English HUD: %v", se)
 	}
 }
+
+func TestCaptureOverlayQRHighlightClickOpenAndQuickCopy(t *testing.T) {
+	disp := mygo.Display{
+		ID:       1,
+		Bounds:   mygo.Rectangle{X: 0, Y: 0, Width: 960, Height: 600},
+		WorkArea: mygo.Rectangle{X: 0, Y: 0, Width: 960, Height: 600},
+	}
+	rawPNG := makeTestPNG(960, 600)
+	bmp, err := ui.DecodeBitmap(rawPNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pane := newCaptureDisplayPane(disp, rawPNG, bmp, 960, 600, "builtin.ocr_translate", nil)
+	var gotCode core.Barcode
+	var gotCopyOnly bool
+	selectCalls := 0
+	pane.onSelectQR = func(_ *captureDisplayPane, item detectedCaptureQR, copyOnly bool) {
+		selectCalls++
+		gotCode = item.code
+		gotCopyOnly = copyOnly
+	}
+
+	urlCode := core.ClassifyBarcode(core.SymbologyQR, "https://github.com/ayuilos/myaoi", core.BarcodeRect{X: 0.62, Y: 0.30, Width: 0.18, Height: 0.28})
+	lr, ok := captureQRLogicalRect(urlCode, 960, 600)
+	if !ok {
+		t.Fatal("captureQRLogicalRect rejected valid QR")
+	}
+	pane.detectedQRs.Set([]detectedCaptureQR{{
+		code:    urlCode,
+		rect:    lr,
+		cropPNG: rawPNG,
+	}})
+
+	tt := ui.NewTester(pane.view, 960, 600)
+	defer tt.Close()
+	tt.Frame()
+
+	joined := strings.Join(tt.Texts(), "\n")
+	if !strings.Contains(joined, "github.com") || !strings.Contains(joined, locales.CaptureQRCopyBtn()) {
+		t.Fatalf("expected QR highlight pill in frozen overlay, got texts: %v", tt.Texts())
+	}
+
+	// Clicking "复制" fires 1-tap quick copy without starting a region drag.
+	if err := tt.Click(locales.CaptureQRCopyBtn()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if selectCalls != 1 || !gotCopyOnly || gotCode.Payload != urlCode.Payload {
+		t.Fatalf("Copy click: calls=%d copyOnly=%v code=%+v", selectCalls, gotCopyOnly, gotCode)
+	}
+	if pane.hasSel.Peek() {
+		t.Fatalf("clicking QR Copy button must not start a canvas drag")
+	}
+
+	// Clicking the QR domain summary fires direct Panel open (copyOnly=false).
+	if err := tt.Click("github.com"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if selectCalls != 2 || gotCopyOnly {
+		t.Fatalf("QR open click: calls=%d copyOnly=%v", selectCalls, gotCopyOnly)
+	}
+
+	// Dragging outside creates a normal selection and hides the QR floating pill.
+	tt.Drag(ui.Point{X: 60, Y: 120}, ui.Point{X: 300, Y: 300})
+	tt.Frame()
+	if !pane.hasSel.Peek() {
+		t.Fatal("expected manual drag selection to remain active")
+	}
+	if strings.Contains(strings.Join(tt.Texts(), "\n"), "github.com") {
+		t.Fatalf("QR floating pill should hide once manual selection is active, got texts: %v", tt.Texts())
+	}
+}

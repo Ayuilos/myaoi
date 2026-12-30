@@ -379,3 +379,69 @@ func TestMCPDynamicExposureForOptInCapabilities(t *testing.T) {
 		t.Fatalf("myaoi_speak stop failed: %s", raw7)
 	}
 }
+
+func TestMCPOCRStructuredBarcodes(t *testing.T) {
+	dir := t.TempDir()
+	cfg := core.DefaultConfig()
+	cfg.Providers = []core.Provider{{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "http://127.0.0.1:1", Model: "m"}}
+	cfg.TextProvider, cfg.OCRProvider, cfg.TemplateProvider = "openai", "openai", "openai"
+	cfg.ExternalAPIEnabled = true
+	cfg.ExternalProviders = []string{"openai"}
+	secrets := &memSecrets{m: map[string][]byte{"provider.openai": []byte("sk-mcp-qr")}}
+
+	qrCode := core.ClassifyBarcode(core.SymbologyQR, "https://lu.ma/myaoi-tokyo-2027", core.BarcodeRect{X: 0.7, Y: 0.6, Width: 0.2, Height: 0.25})
+	k, err := core.NewWithConfig(cfg, core.Options{
+		Secrets: secrets,
+		SystemRichOCR: func(context.Context, []byte) (string, []core.Barcode, error) {
+			return "Tokyo AI Meetup", []core.Barcode{qrCode}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(dir, "myaoi.sock")
+	ipcSrv := ipc.NewServer(k, sock)
+	if err := ipcSrv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ipcSrv.Close() })
+
+	imgFile := filepath.Join(dir, "poster.png")
+	if err := os.WriteFile(imgFile, []byte("fake-poster-png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := NewServer(ipc.NewClient(sock), "0.3.7")
+	reqs := []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"myaoi_ocr","arguments":{"image_path":` + jsonQuote(imgFile) + `,"format":"json"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"myaoi_ocr","arguments":{"image_path":` + jsonQuote(imgFile) + `}}}`,
+	}
+	var out bytes.Buffer
+	if err := srv.Serve(context.Background(), strings.NewReader(strings.Join(reqs, "\n")+"\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	raw := out.String()
+	if !strings.Contains(raw, "lu.ma") || !strings.Contains(raw, "Tokyo AI Meetup") || !strings.Contains(raw, "structuredContent") {
+		t.Fatalf("expected structured barcode output in myaoi_ocr MCP responses under 2025-06-18, got: %s", raw)
+	}
+
+	// Older protocol negotiation ("2025-03-26") must omit structuredContent.
+	srvOld := NewServer(ipc.NewClient(sock), "0.3.7")
+	reqsOld := []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"myaoi_ocr","arguments":{"image_path":` + jsonQuote(imgFile) + `,"format":"json"}}}`,
+	}
+	var outOld bytes.Buffer
+	if err := srvOld.Serve(context.Background(), strings.NewReader(strings.Join(reqsOld, "\n")+"\n"), &outOld); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(outOld.String(), "structuredContent") {
+		t.Fatalf("2025-03-26 client must NOT receive structuredContent, got: %s", outOld.String())
+	}
+}
+
+func jsonQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}

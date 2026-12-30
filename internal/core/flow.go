@@ -108,50 +108,56 @@ const (
 
 // FlowEvent is one serialized progress callback of a flow execution.
 type FlowEvent struct {
-	Kind          FlowEventKind
-	StageIndex    int
-	StepID        string
-	StepName      string
-	Block         string
-	Delta         string
-	Output        string
-	Elapsed       time.Duration
-	MaskedCount   int
-	MaskedItems   []PrivacyMaskItem `json:"-"`
-	MaskedInput   string            `json:"-"`
-	SentImageToAI bool              `json:"-"`
-	Err           error
+	Kind             FlowEventKind
+	StageIndex       int
+	StepID           string
+	StepName         string
+	Block            string
+	Delta            string
+	Output           string
+	Elapsed          time.Duration
+	MaskedCount      int
+	MaskedItems      []PrivacyMaskItem `json:"-"`
+	MaskedInput      string            `json:"-"`
+	SentImageToAI    bool              `json:"-"`
+	Codes            []Barcode         `json:"codes,omitempty"`
+	QRShortCircuited bool              `json:"qrShortCircuited,omitempty"`
+	Err              error
 }
 
 // StepResult is the deterministic result record of one step.
 type StepResult struct {
-	StageIndex    int
-	StepID        string
-	StepName      string
-	Block         string
-	ProviderID    string
-	Output        string
-	Skipped       bool
-	Elapsed       time.Duration
-	MaskedCount   int
-	MaskedItems   []PrivacyMaskItem `json:"-"`
-	MaskedInput   string            `json:"-"`
-	SentImageToAI bool              `json:"-"`
-	Err           error
+	StageIndex       int
+	StepID           string
+	StepName         string
+	Block            string
+	ProviderID       string
+	Output           string
+	Skipped          bool
+	Elapsed          time.Duration
+	MaskedCount      int
+	MaskedItems      []PrivacyMaskItem `json:"-"`
+	MaskedInput      string            `json:"-"`
+	SentImageToAI    bool              `json:"-"`
+	Codes            []Barcode         `json:"codes,omitempty"`
+	QRShortCircuited bool              `json:"qrShortCircuited,omitempty"`
+	Err              error
 }
 
 // FlowResult is the complete deterministic execution trace of a flow.
 type FlowResult struct {
-	FlowID        string
-	FlowName      string
-	FinalText     string
-	Branches      []StepResult
-	Steps         []StepResult
-	Elapsed       time.Duration
-	MaskedCount   int
-	MaskedItems   []PrivacyMaskItem `json:"-"`
-	MaskedInput   string            `json:"-"`
-	SentImageToAI bool              `json:"-"`
+	FlowID           string
+	FlowName         string
+	FinalText        string
+	Branches         []StepResult
+	Steps            []StepResult
+	Elapsed          time.Duration
+	MaskedCount      int
+	MaskedItems      []PrivacyMaskItem `json:"-"`
+	MaskedInput      string            `json:"-"`
+	SentImageToAI    bool              `json:"-"`
+	Codes            []Barcode         `json:"codes,omitempty"`
+	QRShortCircuited bool              `json:"qrShortCircuited,omitempty"`
 }
 
 // TemplateToFlow maps a legacy single-step template onto the unified flow
@@ -413,9 +419,24 @@ func copyFlows(in []Flow) []Flow {
 	return out
 }
 
+func copyBarcodes(in []Barcode) []Barcode {
+	if in == nil {
+		return nil
+	}
+	return append([]Barcode(nil), in...)
+}
+
 func copyStepResults(in []StepResult) []StepResult {
 	if in == nil {
 		return nil
 	}
-	return append([]StepResult(nil), in...)
+	out := make([]StepResult, len(in))
+	for i, r := range in {
+		out[i] = r
+		out[i].Codes = copyBarcodes(r.Codes)
+		if len(r.MaskedItems) > 0 {
+			out[i].MaskedItems = append([]PrivacyMaskItem(nil), r.MaskedItems...)
+		}
+	}
+	return out
 }

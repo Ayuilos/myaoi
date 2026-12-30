@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image/png"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"math"
 	"net/url"
@@ -25,6 +27,7 @@ import (
 	"time"
 	"unsafe"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo"
 )
@@ -879,17 +882,28 @@ func (linuxDesktop) supportsSystemOCR() bool {
 	return bin != "" && langs != ""
 }
 
-func (linuxDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, error) {
+func (linuxDesktop) detectBarcodes(_ context.Context, pngBytes []byte) ([]core.Barcode, error) {
+	return decodeBarcodesPureGo(pngBytes)
+}
+
+func (linuxDesktop) recognizeRich(ctx context.Context, pngBytes []byte) (string, []core.Barcode, error) {
 	if len(pngBytes) == 0 {
-		return "", errors.ErrUnsupported
+		return "", nil, errors.ErrUnsupported
 	}
+	codes, _ := decodeBarcodesPureGo(pngBytes)
 	bin, langs := detectTesseract()
 	if bin == "" || langs == "" {
-		return "", errors.ErrUnsupported
+		if len(codes) > 0 {
+			return "", codes, nil
+		}
+		return "", nil, errors.ErrUnsupported
 	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(pngBytes))
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(pngBytes))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
-		return "", errors.ErrUnsupported
+		if len(codes) > 0 {
+			return "", codes, nil
+		}
+		return "", nil, errors.ErrUnsupported
 	}
 	cmd := exec.CommandContext(ctx, bin, "stdin", "stdout", "-l", langs, "--psm", "3", "tsv")
 	cmd.Stdin = bytes.NewReader(pngBytes)
@@ -897,13 +911,25 @@ func (linuxDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string,
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("tesseract: %w (%s)", err, strings.TrimSpace(stderr.String()))
+		return "", codes, fmt.Errorf("tesseract: %w (%s)", err, strings.TrimSpace(stderr.String()))
 	}
 	lines := parseTesseractTSV(stdout.Bytes(), cfg.Width, cfg.Height)
+	lines = filterOCRLinesOutsideBarcodes(lines, codes)
 	if len(lines) == 0 {
-		return "", nil
+		return "", codes, nil
 	}
-	return formatOCRLines(lines), nil
+	return formatOCRLines(lines), codes, nil
+}
+
+func (d linuxDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, error) {
+	text, codes, err := d.recognizeRich(ctx, pngBytes)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(text) != "" {
+		return text, nil
+	}
+	return core.JoinBarcodePayloads(codes), nil
 }
 
 // X11 pure-Go global mouse watcher (selection trigger).

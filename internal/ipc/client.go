@@ -153,11 +153,16 @@ func (c *Client) Rewrite(ctx context.Context, req RewriteReq) (core.RunResult, e
 	return out, err
 }
 
-func (c *Client) RecognizeImage(ctx context.Context, png []byte) (string, error) {
+func (c *Client) RecognizeImageDetail(ctx context.Context, png []byte) (OCRResp, error) {
 	var out OCRResp
 	err := c.doJSON(ctx, http.MethodPost, "/v1/ocr", OCRReq{
 		ImageBase64: base64.StdEncoding.EncodeToString(png),
 	}, &out)
+	return out, err
+}
+
+func (c *Client) RecognizeImage(ctx context.Context, png []byte) (string, error) {
+	out, err := c.RecognizeImageDetail(ctx, png)
 	return out.Text, err
 }
 

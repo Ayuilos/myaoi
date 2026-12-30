@@ -13,12 +13,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/ayuilos/myaoi/internal/ipc"
 )
 
-const supportedProtocolVersion = "2025-03-26"
+const supportedProtocolVersion = "2025-06-18"
 
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -51,12 +52,21 @@ type Server struct {
 	client  *ipc.Client
 	version string
 
+	protoVer atomic.Value // negotiated MCP protocolVersion string
+
 	writeMu sync.Mutex
 	out     io.Writer
 
 	cancelMu sync.Mutex
 	inFlight map[string]context.CancelFunc
 	wg       sync.WaitGroup
+}
+
+func (s *Server) negotiatedProtocolVersion() string {
+	if v, ok := s.protoVer.Load().(string); ok && v != "" {
+		return v
+	}
+	return supportedProtocolVersion
 }
 
 // NewServer creates a thin MCP stdio adapter over client.
@@ -226,9 +236,11 @@ func (s *Server) handleInitialize(params json.RawMessage) map[string]any {
 	}
 	_ = json.Unmarshal(params, &p)
 	ver := supportedProtocolVersion
-	if p.ProtocolVersion == "2024-11-05" || p.ProtocolVersion == "2025-03-26" {
+	switch p.ProtocolVersion {
+	case "2024-11-05", "2025-03-26", "2025-06-18":
 		ver = p.ProtocolVersion
 	}
+	s.protoVer.Store(ver)
 	return map[string]any{
 		"protocolVersion": ver,
 		"capabilities": map[string]any{
@@ -624,15 +636,16 @@ func (s *Server) handleToolsList(ctx context.Context) map[string]any {
 		},
 		{
 			"name":        "myaoi_ocr",
-			"description": "Recognize text from a local PNG file or base64 PNG image (prefers local system OCR offline).",
+			"description": "Recognize text and decode 2D matrix codes (QR / Aztec / DataMatrix, plus MicroQR on macOS Vision) from a local PNG file or base64 PNG image (prefers local offline system OCR and 2D barcode decoding).",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"image_path":   map[string]any{"type": "string", "description": "Path to a local PNG image file"},
 					"image_base64": map[string]any{"type": "string", "description": "Base64-encoded PNG image bytes"},
+					"format":       map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "Output format: text (default) or json (returns {text, codes})"},
 				},
 			},
-			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+			"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
 		},
 		{
 			"name":        "myaoi_run_flow",
@@ -826,6 +839,7 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 		var a struct {
 			ImagePath   string `json:"image_path"`
 			ImageBase64 string `json:"image_base64"`
+			Format      string `json:"format"`
 		}
 		if err := json.Unmarshal(p.Arguments, &a); err != nil {
 			return toolTextResult("invalid arguments", true), nil
@@ -842,11 +856,50 @@ func (s *Server) handleToolsCall(ctx context.Context, params json.RawMessage) (m
 		if err != nil {
 			return toolTextResult(err.Error(), true), nil
 		}
-		text, err := s.client.RecognizeImage(ctx, png)
+		resp, err := s.client.RecognizeImageDetail(ctx, png)
 		if err != nil {
 			return toolTextResult(err.Error(), true), nil
 		}
-		return toolTextResult(text, false), nil
+		emitStructured := s.negotiatedProtocolVersion() >= "2025-06-18"
+		if strings.EqualFold(strings.TrimSpace(a.Format), "json") {
+			raw, _ := json.Marshal(resp)
+			res := toolTextResult(string(raw), false)
+			if emitStructured {
+				res["structuredContent"] = resp
+			}
+			return res, nil
+		}
+		outText := resp.Text
+		if len(resp.Codes) > 0 {
+			joined := core.JoinBarcodePayloads(resp.Codes)
+			if strings.TrimSpace(outText) == "" {
+				outText = joined
+			} else if joined != "" && outText != joined {
+				var sb strings.Builder
+				sb.WriteString(outText)
+				sb.WriteString("\n\n[Detected QR/2D Codes]")
+				seen := make(map[string]struct{}, len(resp.Codes))
+				for _, c := range resp.Codes {
+					p := strings.TrimSpace(c.Payload)
+					if p == "" {
+						continue
+					}
+					if _, dup := seen[p]; dup {
+						continue
+					}
+					seen[p] = struct{}{}
+					sb.WriteString("\n- ")
+					sb.WriteString(p)
+				}
+				outText = sb.String()
+			}
+			res := toolTextResult(outText, false)
+			if emitStructured {
+				res["structuredContent"] = resp
+			}
+			return res, nil
+		}
+		return toolTextResult(outText, false), nil
 
 	case "myaoi_run_flow":
 		var a struct {

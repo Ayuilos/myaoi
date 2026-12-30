@@ -531,6 +531,68 @@ func (s *Server) handleRewrite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func ocrRespFromDetail(res core.OCRResult) OCRResp {
+	text := strings.TrimSpace(res.Text)
+	if text == "" && len(res.Codes) > 0 {
+		text = core.JoinBarcodePayloads(res.Codes)
+	}
+	return OCRResp{
+		Text:  text,
+		Codes: append([]core.Barcode(nil), res.Codes...),
+	}
+}
+
+func (s *Server) runExternalOCR(ctx context.Context, png []byte, src core.SourceContext) (OCRResp, int, error) {
+	cfg := s.ws.Snapshot().Config
+	if cfg.OCREngine != core.OCRAI {
+		// Run purely offline system OCR + 2D barcode decoding without consuming
+		// the 4-slot remote LLM concurrency semaphore.
+		res, err := s.ws.RecognizeImageSystemDetail(ctx, png, src)
+		if err == nil {
+			return ocrRespFromDetail(res), http.StatusOK, nil
+		}
+		if !errors.Is(err, errors.ErrUnsupported) {
+			return OCRResp{}, http.StatusBadRequest, err
+		}
+		// System OCR unavailable: fall through to cloud AI OCR check below.
+	}
+
+	if allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider); allowErr != nil {
+		// Still allow strictly offline 2D barcode decoding without polluting
+		// history when returning 403 Forbidden.
+		if codes, derr := s.ws.DetectBarcodes(ctx, png); derr == nil && len(codes) > 0 {
+			s.ws.RecordBarcodeScan(codes, png, src, 0)
+			return OCRResp{
+				Text:  core.JoinBarcodePayloads(codes),
+				Codes: append([]core.Barcode(nil), codes...),
+			}, http.StatusOK, nil
+		}
+		return OCRResp{}, http.StatusForbidden, allowErr
+	}
+
+	release, err := s.acquire(ctx)
+	if err != nil {
+		return OCRResp{}, http.StatusServiceUnavailable, err
+	}
+	defer release()
+
+	// Re-check provider allowlist after acquiring the semaphore and pin the
+	// authorized provider ID to prevent TOCTOU swaps while queued.
+	cfg = s.ws.Snapshot().Config
+	if allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider); allowErr != nil {
+		return OCRResp{}, http.StatusForbidden, allowErr
+	}
+	pinnedID := cfg.OCRProvider
+	if p, ok := cfg.SceneProvider("ocr"); ok && p.ID != "" {
+		pinnedID = p.ID
+	}
+	res, err := s.ws.RecognizeImageDetailWithProvider(ctx, png, pinnedID, src)
+	if err != nil {
+		return OCRResp{}, http.StatusBadRequest, err
+	}
+	return ocrRespFromDetail(res), http.StatusOK, nil
+}
+
 func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 	var req OCRReq
 	if err := decodeBody(w, r, maxMediaBodyBytes, &req); err != nil {
@@ -546,62 +608,12 @@ func (s *Server) handleOCR(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Source.AppName) == "" {
 		req.Source.AppName = "CLI / MCP"
 	}
-	cfg := s.ws.Snapshot().Config
-	if cfg.OCREngine == core.OCRAI {
-		if err := checkProviderAllowed(cfg, "", cfg.OCRProvider); err != nil {
-			writeErr(w, http.StatusForbidden, err)
-			return
-		}
-		release, err := s.acquire(r.Context())
-		if err != nil {
-			writeErr(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		defer release()
-		text, err := s.ws.RecognizeImageWithSource(r.Context(), png, req.Source)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, OCRResp{Text: text})
-		return
-	}
-	allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider)
-	if allowErr == nil {
-		release, err := s.acquire(r.Context())
-		if err != nil {
-			writeErr(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		defer release()
-		text, err := s.ws.RecognizeImageWithSource(r.Context(), png, req.Source)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, OCRResp{Text: text})
-		return
-	}
-	sysOCR := core.Flow{
-		ID: "ipc.ocr_system", Name: "系统文字识别", Input: core.MediaImage, Enabled: true,
-		Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Config: map[string]any{"engine": "system"}}}}},
-	}
-	res, err := s.ws.RunFlow(r.Context(), core.FlowRequest{
-		Inline: &sysOCR,
-		Input: core.FlowInput{
-			Image:  png,
-			Source: req.Source,
-		},
-	}, nil)
+	resp, code, err := s.runExternalOCR(r.Context(), png, req.Source)
 	if err != nil {
-		if errors.Is(err, errors.ErrUnsupported) {
-			writeErr(w, http.StatusForbidden, allowErr)
-			return
-		}
-		writeErr(w, http.StatusBadRequest, err)
+		writeErr(w, code, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, OCRResp{Text: res.FinalText})
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleRunFlow(w http.ResponseWriter, r *http.Request) {
@@ -1114,64 +1126,20 @@ func (s *Server) handleDesktopCapture(w http.ResponseWriter, r *http.Request) {
 		if req.ShowPanel && strings.TrimSpace(res.FinalText) != "" {
 			_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: res.FinalText, Run: false})
 		}
-		writeJSON(w, http.StatusOK, DesktopCaptureResp{FlowID: execFlowID, FlowResult: &rj})
+		writeJSON(w, http.StatusOK, DesktopCaptureResp{FlowID: execFlowID, Codes: rj.Codes, FlowResult: &rj})
 		return
 	}
 
 	// OCR-only capture: honor the same allowlist / offline-system-OCR rules as handleOCR.
-	cfg := s.ws.Snapshot().Config
-	var text string
-	if cfg.OCREngine == core.OCRAI {
-		if err := checkProviderAllowed(cfg, "", cfg.OCRProvider); err != nil {
-			writeErr(w, http.StatusForbidden, err)
-			return
-		}
-		release, err := s.acquire(r.Context())
-		if err != nil {
-			writeErr(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		defer release()
-		text, err = s.ws.RecognizeImageWithSource(r.Context(), png, src)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, err)
-			return
-		}
-	} else if allowErr := checkProviderAllowed(cfg, "", cfg.OCRProvider); allowErr == nil {
-		release, err := s.acquire(r.Context())
-		if err != nil {
-			writeErr(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		defer release()
-		text, err = s.ws.RecognizeImageWithSource(r.Context(), png, src)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, err)
-			return
-		}
-	} else {
-		sysOCR := core.Flow{
-			ID: "ipc.ocr_system", Name: "系统文字识别", Input: core.MediaImage, Enabled: true,
-			Stages: []core.FlowStage{{ID: "s1", Steps: []core.FlowStep{{ID: "ocr", Block: "ocr", Config: map[string]any{"engine": "system"}}}}},
-		}
-		res, err := s.ws.RunFlow(r.Context(), core.FlowRequest{
-			Inline: &sysOCR,
-			Input:  core.FlowInput{Image: png, Source: src},
-		}, nil)
-		if err != nil {
-			if errors.Is(err, errors.ErrUnsupported) {
-				writeErr(w, http.StatusForbidden, allowErr)
-				return
-			}
-			writeErr(w, http.StatusBadRequest, err)
-			return
-		}
-		text = res.FinalText
+	ocrResp, statusCode, err := s.runExternalOCR(r.Context(), png, src)
+	if err != nil {
+		writeErr(w, statusCode, err)
+		return
 	}
-	if req.ShowPanel && strings.TrimSpace(text) != "" {
-		_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: text, Run: false})
+	if req.ShowPanel && strings.TrimSpace(ocrResp.Text) != "" {
+		_, _ = s.desktop.OpenPanel(r.Context(), DesktopOpenReq{Text: ocrResp.Text, Run: false})
 	}
-	writeJSON(w, http.StatusOK, DesktopCaptureResp{OCRText: text})
+	writeJSON(w, http.StatusOK, DesktopCaptureResp{OCRText: ocrResp.Text, Codes: ocrResp.Codes})
 }
 
 func (s *Server) handleTTS(w http.ResponseWriter, r *http.Request) {

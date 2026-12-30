@@ -14693,3 +14693,615 @@ func TrayCheckUpdatesAvailable(version string) string {
 func (msgs Messages) TrayCheckUpdatesAvailable(version string) string {
 	return Catalog.Format(msgs.locale, "trayCheckUpdatesAvailable", map[string]any{"version": version})
 }
+
+// CaptureOverlayHintDrawOrQR says "Drag to capture text, or click a highlighted QR code"
+// in the language the app shows.
+func CaptureOverlayHintDrawOrQR() string {
+	return Catalog.Say("captureOverlayHintDrawOrQR", nil)
+}
+
+// CaptureOverlayHintDrawOrQR says "Drag to capture text, or click a highlighted QR code"
+// in the language of msgs.
+func (msgs Messages) CaptureOverlayHintDrawOrQR() string {
+	return Catalog.Format(msgs.locale, "captureOverlayHintDrawOrQR", nil)
+}
+
+// CaptureQRCopyBtn says "Copy"
+// in the language the app shows.
+func CaptureQRCopyBtn() string {
+	return Catalog.Say("captureQRCopyBtn", nil)
+}
+
+// CaptureQRCopyBtn says "Copy"
+// in the language of msgs.
+func (msgs Messages) CaptureQRCopyBtn() string {
+	return Catalog.Format(msgs.locale, "captureQRCopyBtn", nil)
+}
+
+// IslandQRCopiedLink says "QR Link Copied"
+// in the language the app shows.
+func IslandQRCopiedLink() string {
+	return Catalog.Say("islandQRCopiedLink", nil)
+}
+
+// IslandQRCopiedLink says "QR Link Copied"
+// in the language of msgs.
+func (msgs Messages) IslandQRCopiedLink() string {
+	return Catalog.Format(msgs.locale, "islandQRCopiedLink", nil)
+}
+
+// IslandQRCopiedWiFi says "Wi-Fi Password Copied"
+// in the language the app shows.
+func IslandQRCopiedWiFi() string {
+	return Catalog.Say("islandQRCopiedWiFi", nil)
+}
+
+// IslandQRCopiedWiFi says "Wi-Fi Password Copied"
+// in the language of msgs.
+func (msgs Messages) IslandQRCopiedWiFi() string {
+	return Catalog.Format(msgs.locale, "islandQRCopiedWiFi", nil)
+}
+
+// IslandQRCopiedContent says "QR Content Copied"
+// in the language the app shows.
+func IslandQRCopiedContent() string {
+	return Catalog.Say("islandQRCopiedContent", nil)
+}
+
+// IslandQRCopiedContent says "QR Content Copied"
+// in the language of msgs.
+func (msgs Messages) IslandQRCopiedContent() string {
+	return Catalog.Format(msgs.locale, "islandQRCopiedContent", nil)
+}
+
+// PanelQRHeading says "QR & 2D Code"
+// in the language the app shows.
+func PanelQRHeading() string {
+	return Catalog.Say("panelQRHeading", nil)
+}
+
+// PanelQRHeading says "QR & 2D Code"
+// in the language of msgs.
+func (msgs Messages) PanelQRHeading() string {
+	return Catalog.Format(msgs.locale, "panelQRHeading", nil)
+}
+
+// PanelQRBadgeLocal says "Decoded offline · Not sent to cloud"
+// in the language the app shows.
+func PanelQRBadgeLocal() string {
+	return Catalog.Say("panelQRBadgeLocal", nil)
+}
+
+// PanelQRBadgeLocal says "Decoded offline · Not sent to cloud"
+// in the language of msgs.
+func (msgs Messages) PanelQRBadgeLocal() string {
+	return Catalog.Format(msgs.locale, "panelQRBadgeLocal", nil)
+}
+
+// PanelQRBadgeRedacted says "Decoded offline · Redacted in history"
+// in the language the app shows.
+func PanelQRBadgeRedacted() string {
+	return Catalog.Say("panelQRBadgeRedacted", nil)
+}
+
+// PanelQRBadgeRedacted says "Decoded offline · Redacted in history"
+// in the language of msgs.
+func (msgs Messages) PanelQRBadgeRedacted() string {
+	return Catalog.Format(msgs.locale, "panelQRBadgeRedacted", nil)
+}
+
+// PanelQRURLSub says "{scheme} Web Link · {sym}"
+// in the language the app shows.
+func PanelQRURLSub(scheme string, sym string) string {
+	return Catalog.Say("panelQRURLSub", map[string]any{"scheme": scheme, "sym": sym})
+}
+
+// PanelQRURLSub says "{scheme} Web Link · {sym}"
+// in the language of msgs.
+func (msgs Messages) PanelQRURLSub(scheme string, sym string) string {
+	return Catalog.Format(msgs.locale, "panelQRURLSub", map[string]any{"scheme": scheme, "sym": sym})
+}
+
+// PanelQRPunycodeWarn says "Internationalized Punycode domain ({host}) — verify before opening."
+// in the language the app shows.
+func PanelQRPunycodeWarn(host string) string {
+	return Catalog.Say("panelQRPunycodeWarn", map[string]any{"host": host})
+}
+
+// PanelQRPunycodeWarn says "Internationalized Punycode domain ({host}) — verify before opening."
+// in the language of msgs.
+func (msgs Messages) PanelQRPunycodeWarn(host string) string {
+	return Catalog.Format(msgs.locale, "panelQRPunycodeWarn", map[string]any{"host": host})
+}
+
+// PanelQRCopyLinkBtn says "Copy Link"
+// in the language the app shows.
+func PanelQRCopyLinkBtn() string {
+	return Catalog.Say("panelQRCopyLinkBtn", nil)
+}
+
+// PanelQRCopyLinkBtn says "Copy Link"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyLinkBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyLinkBtn", nil)
+}
+
+// PanelQROpenLinkBtn says "Open Link ↗"
+// in the language the app shows.
+func PanelQROpenLinkBtn() string {
+	return Catalog.Say("panelQROpenLinkBtn", nil)
+}
+
+// PanelQROpenLinkBtn says "Open Link ↗"
+// in the language of msgs.
+func (msgs Messages) PanelQROpenLinkBtn() string {
+	return Catalog.Format(msgs.locale, "panelQROpenLinkBtn", nil)
+}
+
+// PanelQROpenShortBtn says "Open ↗"
+// in the language the app shows.
+func PanelQROpenShortBtn() string {
+	return Catalog.Say("panelQROpenShortBtn", nil)
+}
+
+// PanelQROpenShortBtn says "Open ↗"
+// in the language of msgs.
+func (msgs Messages) PanelQROpenShortBtn() string {
+	return Catalog.Format(msgs.locale, "panelQROpenShortBtn", nil)
+}
+
+// PanelQRWiFiSub says "Wi-Fi Network · {sym}"
+// in the language the app shows.
+func PanelQRWiFiSub(sym string) string {
+	return Catalog.Say("panelQRWiFiSub", map[string]any{"sym": sym})
+}
+
+// PanelQRWiFiSub says "Wi-Fi Network · {sym}"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiSub(sym string) string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiSub", map[string]any{"sym": sym})
+}
+
+// PanelQRWiFiHiddenName says "Hidden Network"
+// in the language the app shows.
+func PanelQRWiFiHiddenName() string {
+	return Catalog.Say("panelQRWiFiHiddenName", nil)
+}
+
+// PanelQRWiFiHiddenName says "Hidden Network"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiHiddenName() string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiHiddenName", nil)
+}
+
+// PanelQRWiFiSSIDLabel says "Network"
+// in the language the app shows.
+func PanelQRWiFiSSIDLabel() string {
+	return Catalog.Say("panelQRWiFiSSIDLabel", nil)
+}
+
+// PanelQRWiFiSSIDLabel says "Network"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiSSIDLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiSSIDLabel", nil)
+}
+
+// PanelQRWiFiAuthLabel says "Security"
+// in the language the app shows.
+func PanelQRWiFiAuthLabel() string {
+	return Catalog.Say("panelQRWiFiAuthLabel", nil)
+}
+
+// PanelQRWiFiAuthLabel says "Security"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiAuthLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiAuthLabel", nil)
+}
+
+// PanelQRWiFiPwdLabel says "Password"
+// in the language the app shows.
+func PanelQRWiFiPwdLabel() string {
+	return Catalog.Say("panelQRWiFiPwdLabel", nil)
+}
+
+// PanelQRWiFiPwdLabel says "Password"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiPwdLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiPwdLabel", nil)
+}
+
+// PanelQRCopyPwdBtn says "Copy Password"
+// in the language the app shows.
+func PanelQRCopyPwdBtn() string {
+	return Catalog.Say("panelQRCopyPwdBtn", nil)
+}
+
+// PanelQRCopyPwdBtn says "Copy Password"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyPwdBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyPwdBtn", nil)
+}
+
+// PanelQRCopyAllBtn says "Copy All"
+// in the language the app shows.
+func PanelQRCopyAllBtn() string {
+	return Catalog.Say("panelQRCopyAllBtn", nil)
+}
+
+// PanelQRCopyAllBtn says "Copy All"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyAllBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyAllBtn", nil)
+}
+
+// PanelQRCopyContentBtn says "Copy Content"
+// in the language the app shows.
+func PanelQRCopyContentBtn() string {
+	return Catalog.Say("panelQRCopyContentBtn", nil)
+}
+
+// PanelQRCopyContentBtn says "Copy Content"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyContentBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyContentBtn", nil)
+}
+
+// PanelQRCopyFieldBtn says "Copy"
+// in the language the app shows.
+func PanelQRCopyFieldBtn() string {
+	return Catalog.Say("panelQRCopyFieldBtn", nil)
+}
+
+// PanelQRCopyFieldBtn says "Copy"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyFieldBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyFieldBtn", nil)
+}
+
+// PanelQRShowSecretBtn says "Show"
+// in the language the app shows.
+func PanelQRShowSecretBtn() string {
+	return Catalog.Say("panelQRShowSecretBtn", nil)
+}
+
+// PanelQRShowSecretBtn says "Show"
+// in the language of msgs.
+func (msgs Messages) PanelQRShowSecretBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRShowSecretBtn", nil)
+}
+
+// PanelQRHideSecretBtn says "Hide"
+// in the language the app shows.
+func PanelQRHideSecretBtn() string {
+	return Catalog.Say("panelQRHideSecretBtn", nil)
+}
+
+// PanelQRHideSecretBtn says "Hide"
+// in the language of msgs.
+func (msgs Messages) PanelQRHideSecretBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRHideSecretBtn", nil)
+}
+
+// PanelQROTPTitle says "2FA Authenticator · {issuer}"
+// in the language the app shows.
+func PanelQROTPTitle(issuer string) string {
+	return Catalog.Say("panelQROTPTitle", map[string]any{"issuer": issuer})
+}
+
+// PanelQROTPTitle says "2FA Authenticator · {issuer}"
+// in the language of msgs.
+func (msgs Messages) PanelQROTPTitle(issuer string) string {
+	return Catalog.Format(msgs.locale, "panelQROTPTitle", map[string]any{"issuer": issuer})
+}
+
+// PanelQROTPDefaultIssuer says "2FA Authenticator"
+// in the language the app shows.
+func PanelQROTPDefaultIssuer() string {
+	return Catalog.Say("panelQROTPDefaultIssuer", nil)
+}
+
+// PanelQROTPDefaultIssuer says "2FA Authenticator"
+// in the language of msgs.
+func (msgs Messages) PanelQROTPDefaultIssuer() string {
+	return Catalog.Format(msgs.locale, "panelQROTPDefaultIssuer", nil)
+}
+
+// PanelQROTPSub says "Account {account} · Secret masked & stays local"
+// in the language the app shows.
+func PanelQROTPSub(account string) string {
+	return Catalog.Say("panelQROTPSub", map[string]any{"account": account})
+}
+
+// PanelQROTPSub says "Account {account} · Secret masked & stays local"
+// in the language of msgs.
+func (msgs Messages) PanelQROTPSub(account string) string {
+	return Catalog.Format(msgs.locale, "panelQROTPSub", map[string]any{"account": account})
+}
+
+// PanelQROTPSubNoAccount says "Secret masked by default & stays local"
+// in the language the app shows.
+func PanelQROTPSubNoAccount() string {
+	return Catalog.Say("panelQROTPSubNoAccount", nil)
+}
+
+// PanelQROTPSubNoAccount says "Secret masked by default & stays local"
+// in the language of msgs.
+func (msgs Messages) PanelQROTPSubNoAccount() string {
+	return Catalog.Format(msgs.locale, "panelQROTPSubNoAccount", nil)
+}
+
+// PanelQROTPSecretLabel says "Secret"
+// in the language the app shows.
+func PanelQROTPSecretLabel() string {
+	return Catalog.Say("panelQROTPSecretLabel", nil)
+}
+
+// PanelQROTPSecretLabel says "Secret"
+// in the language of msgs.
+func (msgs Messages) PanelQROTPSecretLabel() string {
+	return Catalog.Format(msgs.locale, "panelQROTPSecretLabel", nil)
+}
+
+// PanelQRCopySecretBtn says "Copy Secret"
+// in the language the app shows.
+func PanelQRCopySecretBtn() string {
+	return Catalog.Say("panelQRCopySecretBtn", nil)
+}
+
+// PanelQRCopySecretBtn says "Copy Secret"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopySecretBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopySecretBtn", nil)
+}
+
+// PanelQRCopyURIBtn says "Copy URI"
+// in the language the app shows.
+func PanelQRCopyURIBtn() string {
+	return Catalog.Say("panelQRCopyURIBtn", nil)
+}
+
+// PanelQRCopyURIBtn says "Copy URI"
+// in the language of msgs.
+func (msgs Messages) PanelQRCopyURIBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRCopyURIBtn", nil)
+}
+
+// PanelQRContactSub says "Contact Card · {sym}"
+// in the language the app shows.
+func PanelQRContactSub(sym string) string {
+	return Catalog.Say("panelQRContactSub", map[string]any{"sym": sym})
+}
+
+// PanelQRContactSub says "Contact Card · {sym}"
+// in the language of msgs.
+func (msgs Messages) PanelQRContactSub(sym string) string {
+	return Catalog.Format(msgs.locale, "panelQRContactSub", map[string]any{"sym": sym})
+}
+
+// PanelQRContactNameLabel says "Name"
+// in the language the app shows.
+func PanelQRContactNameLabel() string {
+	return Catalog.Say("panelQRContactNameLabel", nil)
+}
+
+// PanelQRContactNameLabel says "Name"
+// in the language of msgs.
+func (msgs Messages) PanelQRContactNameLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRContactNameLabel", nil)
+}
+
+// PanelQRContactOrgLabel says "Org"
+// in the language the app shows.
+func PanelQRContactOrgLabel() string {
+	return Catalog.Say("panelQRContactOrgLabel", nil)
+}
+
+// PanelQRContactOrgLabel says "Org"
+// in the language of msgs.
+func (msgs Messages) PanelQRContactOrgLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRContactOrgLabel", nil)
+}
+
+// PanelQRContactPhoneLabel says "Phone"
+// in the language the app shows.
+func PanelQRContactPhoneLabel() string {
+	return Catalog.Say("panelQRContactPhoneLabel", nil)
+}
+
+// PanelQRContactPhoneLabel says "Phone"
+// in the language of msgs.
+func (msgs Messages) PanelQRContactPhoneLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRContactPhoneLabel", nil)
+}
+
+// PanelQRContactEmailLabel says "Email"
+// in the language the app shows.
+func PanelQRContactEmailLabel() string {
+	return Catalog.Say("panelQRContactEmailLabel", nil)
+}
+
+// PanelQRContactEmailLabel says "Email"
+// in the language of msgs.
+func (msgs Messages) PanelQRContactEmailLabel() string {
+	return Catalog.Format(msgs.locale, "panelQRContactEmailLabel", nil)
+}
+
+// PanelQRCustomURISub says "External app scheme · Copy-only by default to prevent accidental launch"
+// in the language the app shows.
+func PanelQRCustomURISub() string {
+	return Catalog.Say("panelQRCustomURISub", nil)
+}
+
+// PanelQRCustomURISub says "External app scheme · Copy-only by default to prevent accidental launch"
+// in the language of msgs.
+func (msgs Messages) PanelQRCustomURISub() string {
+	return Catalog.Format(msgs.locale, "panelQRCustomURISub", nil)
+}
+
+// PanelQRCustomURIBlockedSub says "Unsafe URI scheme ({scheme}:) · Blocked from launching"
+// in the language the app shows.
+func PanelQRCustomURIBlockedSub(scheme string) string {
+	return Catalog.Say("panelQRCustomURIBlockedSub", map[string]any{"scheme": scheme})
+}
+
+// PanelQRCustomURIBlockedSub says "Unsafe URI scheme ({scheme}:) · Blocked from launching"
+// in the language of msgs.
+func (msgs Messages) PanelQRCustomURIBlockedSub(scheme string) string {
+	return Catalog.Format(msgs.locale, "panelQRCustomURIBlockedSub", map[string]any{"scheme": scheme})
+}
+
+// PanelQRCustomURIHint says "Only http / https links open in one click"
+// in the language the app shows.
+func PanelQRCustomURIHint() string {
+	return Catalog.Say("panelQRCustomURIHint", nil)
+}
+
+// PanelQRCustomURIHint says "Only http / https links open in one click"
+// in the language of msgs.
+func (msgs Messages) PanelQRCustomURIHint() string {
+	return Catalog.Format(msgs.locale, "panelQRCustomURIHint", nil)
+}
+
+// PanelQRWiFiAuthOpen says "Open"
+// in the language the app shows.
+func PanelQRWiFiAuthOpen() string {
+	return Catalog.Say("panelQRWiFiAuthOpen", nil)
+}
+
+// PanelQRWiFiAuthOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) PanelQRWiFiAuthOpen() string {
+	return Catalog.Format(msgs.locale, "panelQRWiFiAuthOpen", nil)
+}
+
+// PanelQRLaunchAnywayBtn says "Launch anyway…"
+// in the language the app shows.
+func PanelQRLaunchAnywayBtn() string {
+	return Catalog.Say("panelQRLaunchAnywayBtn", nil)
+}
+
+// PanelQRLaunchAnywayBtn says "Launch anyway…"
+// in the language of msgs.
+func (msgs Messages) PanelQRLaunchAnywayBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRLaunchAnywayBtn", nil)
+}
+
+// PanelQRConfirmLaunchBtn says "Confirm open {scheme}"
+// in the language the app shows.
+func PanelQRConfirmLaunchBtn(scheme string) string {
+	return Catalog.Say("panelQRConfirmLaunchBtn", map[string]any{"scheme": scheme})
+}
+
+// PanelQRConfirmLaunchBtn says "Confirm open {scheme}"
+// in the language of msgs.
+func (msgs Messages) PanelQRConfirmLaunchBtn(scheme string) string {
+	return Catalog.Format(msgs.locale, "panelQRConfirmLaunchBtn", map[string]any{"scheme": scheme})
+}
+
+// PanelQRTextTitle says "Decoded QR Text"
+// in the language the app shows.
+func PanelQRTextTitle() string {
+	return Catalog.Say("panelQRTextTitle", nil)
+}
+
+// PanelQRTextTitle says "Decoded QR Text"
+// in the language of msgs.
+func (msgs Messages) PanelQRTextTitle() string {
+	return Catalog.Format(msgs.locale, "panelQRTextTitle", nil)
+}
+
+// PanelQRTranslateTextBtn says "Translate Text"
+// in the language the app shows.
+func PanelQRTranslateTextBtn() string {
+	return Catalog.Say("panelQRTranslateTextBtn", nil)
+}
+
+// PanelQRTranslateTextBtn says "Translate Text"
+// in the language of msgs.
+func (msgs Messages) PanelQRTranslateTextBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRTranslateTextBtn", nil)
+}
+
+// PanelQRDetectedTag says "QR Detected"
+// in the language the app shows.
+func PanelQRDetectedTag() string {
+	return Catalog.Say("panelQRDetectedTag", nil)
+}
+
+// PanelQRDetectedTag says "QR Detected"
+// in the language of msgs.
+func (msgs Messages) PanelQRDetectedTag() string {
+	return Catalog.Format(msgs.locale, "panelQRDetectedTag", nil)
+}
+
+// PanelQRViewCardBtn says "Details"
+// in the language the app shows.
+func PanelQRViewCardBtn() string {
+	return Catalog.Say("panelQRViewCardBtn", nil)
+}
+
+// PanelQRViewCardBtn says "Details"
+// in the language of msgs.
+func (msgs Messages) PanelQRViewCardBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRViewCardBtn", nil)
+}
+
+// PanelQRBackToTranslationBtn says "Back to Translation"
+// in the language the app shows.
+func PanelQRBackToTranslationBtn() string {
+	return Catalog.Say("panelQRBackToTranslationBtn", nil)
+}
+
+// PanelQRBackToTranslationBtn says "Back to Translation"
+// in the language of msgs.
+func (msgs Messages) PanelQRBackToTranslationBtn() string {
+	return Catalog.Format(msgs.locale, "panelQRBackToTranslationBtn", nil)
+}
+
+// PanelQRFooterURL says "↵ Open Link · {copy} Copy · Esc Close"
+// in the language the app shows.
+func PanelQRFooterURL(copy string) string {
+	return Catalog.Say("panelQRFooterURL", map[string]any{"copy": copy})
+}
+
+// PanelQRFooterURL says "↵ Open Link · {copy} Copy · Esc Close"
+// in the language of msgs.
+func (msgs Messages) PanelQRFooterURL(copy string) string {
+	return Catalog.Format(msgs.locale, "panelQRFooterURL", map[string]any{"copy": copy})
+}
+
+// PanelQRFooterWiFi says "↵ Copy Password · {copy} Copy All · Esc Close"
+// in the language the app shows.
+func PanelQRFooterWiFi(copy string) string {
+	return Catalog.Say("panelQRFooterWiFi", map[string]any{"copy": copy})
+}
+
+// PanelQRFooterWiFi says "↵ Copy Password · {copy} Copy All · Esc Close"
+// in the language of msgs.
+func (msgs Messages) PanelQRFooterWiFi(copy string) string {
+	return Catalog.Format(msgs.locale, "panelQRFooterWiFi", map[string]any{"copy": copy})
+}
+
+// PanelQRFooterGeneric says "↵ Copy · Esc Close"
+// in the language the app shows.
+func PanelQRFooterGeneric() string {
+	return Catalog.Say("panelQRFooterGeneric", nil)
+}
+
+// PanelQRFooterGeneric says "↵ Copy · Esc Close"
+// in the language of msgs.
+func (msgs Messages) PanelQRFooterGeneric() string {
+	return Catalog.Format(msgs.locale, "panelQRFooterGeneric", nil)
+}
+
+// PanelQRFooterStats says "{ms} ms · 0 Token"
+// in the language the app shows.
+func PanelQRFooterStats(ms string) string {
+	return Catalog.Say("panelQRFooterStats", map[string]any{"ms": ms})
+}
+
+// PanelQRFooterStats says "{ms} ms · 0 Token"
+// in the language of msgs.
+func (msgs Messages) PanelQRFooterStats(ms string) string {
+	return Catalog.Format(msgs.locale, "panelQRFooterStats", map[string]any{"ms": ms})
+}

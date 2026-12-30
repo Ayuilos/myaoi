@@ -26,6 +26,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 )
 
@@ -752,28 +753,34 @@ $payload = @{
 $payload | ConvertTo-Json -Depth 4 -Compress
 `
 
-// recognizeText uses Windows 10/11's built-in Windows.Media.Ocr engine via
-// PowerShell WinRT projection (ABI-safe on amd64 & arm64, zero cgo).
-func (winDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, error) {
+func (winDesktop) detectBarcodes(_ context.Context, pngBytes []byte) ([]core.Barcode, error) {
+	return decodeBarcodesPureGo(pngBytes)
+}
+
+func (winDesktop) recognizeRich(ctx context.Context, pngBytes []byte) (string, []core.Barcode, error) {
 	if len(pngBytes) == 0 {
-		return "", errors.ErrUnsupported
+		return "", nil, errors.ErrUnsupported
 	}
+	codes, _ := decodeBarcodesPureGo(pngBytes)
 	ps := detectPowerShell()
 	if ps == "" {
-		return "", errors.ErrUnsupported
+		if len(codes) > 0 {
+			return "", codes, nil
+		}
+		return "", nil, errors.ErrUnsupported
 	}
 	dir, err := os.MkdirTemp("", "myaoi-win-ocr")
 	if err != nil {
-		return "", err
+		return "", codes, err
 	}
 	defer os.RemoveAll(dir)
 	imgPath := filepath.Join(dir, "input.png")
 	if err := os.WriteFile(imgPath, pngBytes, 0o600); err != nil {
-		return "", err
+		return "", codes, err
 	}
 	scriptPath := filepath.Join(dir, "ocr.ps1")
 	if err := os.WriteFile(scriptPath, []byte(winOCRScript), 0o600); err != nil {
-		return "", err
+		return "", codes, err
 	}
 
 	cmd := exec.CommandContext(ctx, ps,
@@ -787,18 +794,35 @@ func (winDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, e
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 3 {
-			return "", errors.ErrUnsupported
+			if len(codes) > 0 {
+				return "", codes, nil
+			}
+			return "", nil, errors.ErrUnsupported
 		}
-		return "", fmt.Errorf("windows ocr: %w (%s)", err, strings.TrimSpace(stderr.String()))
+		return "", codes, fmt.Errorf("windows ocr: %w (%s)", err, strings.TrimSpace(stderr.String()))
 	}
 	lines, err := parseWindowsOCRJSON(stdout.Bytes())
 	if err != nil {
+		return "", codes, err
+	}
+	lines = filterOCRLinesOutsideBarcodes(lines, codes)
+	if len(lines) == 0 {
+		return "", codes, nil
+	}
+	return formatOCRLines(lines), codes, nil
+}
+
+// recognizeText uses Windows 10/11's built-in Windows.Media.Ocr engine via
+// PowerShell WinRT projection (ABI-safe on amd64 & arm64, zero cgo).
+func (d winDesktop) recognizeText(ctx context.Context, pngBytes []byte) (string, error) {
+	text, codes, err := d.recognizeRich(ctx, pngBytes)
+	if err != nil {
 		return "", err
 	}
-	if len(lines) == 0 {
-		return "", nil
+	if strings.TrimSpace(text) != "" {
+		return text, nil
 	}
-	return formatOCRLines(lines), nil
+	return core.JoinBarcodePayloads(codes), nil
 }
 
 type winMouseEvent struct {

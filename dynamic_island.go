@@ -1055,6 +1055,10 @@ func (di *dynamicIsland) onRunStopped(gen int) {
 }
 
 func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Duration) {
+	di.onRunDoneSummary(gen, finalText, finalText, elapsed)
+}
+
+func (di *dynamicIsland) onRunDoneSummary(gen int, displayText, copyText string, elapsed time.Duration) {
 	if di.closed.Load() {
 		return
 	}
@@ -1072,7 +1076,7 @@ func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Durat
 		return
 	}
 	di.phase = islandDone
-	di.finalText = finalText
+	di.finalText = copyText
 	di.stopCopiedTimer()
 	di.copiedSig.Set(false)
 	di.phaseSig.Set(islandDone)
@@ -1081,10 +1085,37 @@ func (di *dynamicIsland) onRunDone(gen int, finalText string, elapsed time.Durat
 	} else {
 		di.titleSig.Set(locales.IslandDoneTitle())
 	}
-	di.finalTextSig.Set(islandCollapseSnippet(finalText, 200))
+	di.finalTextSig.Set(islandCollapseSnippet(displayText, 200))
 	di.elapsedSig.Set(fmt.Sprintf("%.1fs", elapsed.Seconds()))
 	di.startCountdown(islandDoneDuration, false)
 	di.reconcile()
+}
+
+// onQRQuickCopied shows a brief hover-pausable emerald confirmation card on
+// the Dynamic Island after 1-tap QR copy from the frozen capture overlay.
+// summary must already be safe to display (never a raw Wi-Fi password or 2FA secret).
+func (di *dynamicIsland) onQRQuickCopied(title, summary, copiedText string) {
+	if di.closed.Load() || !di.supported {
+		return
+	}
+	di.onUI(func() {
+		if di.closed.Load() || di.captureActive || !di.supported || di.mode == core.DynamicIslandModeOff {
+			return
+		}
+		di.stopTimers()
+		di.runGen++
+		di.phase = islandDone
+		di.hovered = false
+		di.finalText = copiedText
+		di.phaseSig.Set(islandDone)
+		di.copiedSig.Set(true)
+		di.titleSig.Set(title)
+		di.runLabelSig.Set(title)
+		di.finalTextSig.Set(islandCollapseSnippet(summary, 160))
+		di.elapsedSig.Set("")
+		di.startCountdown(3200*time.Millisecond, false)
+		di.reconcile()
+	})
 }
 
 func (di *dynamicIsland) onRunError(gen int, errText string, elapsed time.Duration) {

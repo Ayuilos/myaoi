@@ -24,6 +24,7 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 
+	core "github.com/ayuilos/myaoi/internal/core"
 	"github.com/egoist/mygo"
 )
 
@@ -2185,33 +2186,183 @@ func yieldPanelKeyFocus(win *mygo.Window) {
 
 func raiseDynamicIslandWindow(*mygo.Window) {}
 
-func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, err error) {
+func macVisionSymbologyToCore(sym string) string {
+	switch sym {
+	case "VNBarcodeSymbologyMicroQR":
+		return core.SymbologyMicroQR
+	case "VNBarcodeSymbologyAztec":
+		return core.SymbologyAztec
+	case "VNBarcodeSymbologyDataMatrix":
+		return core.SymbologyDataMatrix
+	default:
+		return core.SymbologyQR
+	}
+}
+
+// macVision2DSymbologies configures req to scan ONLY 2D matrix codes
+// (QR / MicroQR / Aztec / DataMatrix) supported by the running macOS Vision
+// runtime, keeping 1D barcodes disabled so desktop stripes never false-trigger.
+func macVision2DSymbologies(req objc.ID) {
+	if req == 0 {
+		return
+	}
+	wanted := []string{
+		"VNBarcodeSymbologyQR",
+		"VNBarcodeSymbologyMicroQR",
+		"VNBarcodeSymbologyAztec",
+		"VNBarcodeSymbologyDataMatrix",
+	}
+	var supported objc.ID
+	if objc.Send[bool](req, sel("respondsToSelector:"), sel("supportedSymbologiesAndReturnError:")) {
+		var nsErr objc.ID
+		supported = req.Send(sel("supportedSymbologiesAndReturnError:"), unsafe.Pointer(&nsErr))
+	} else {
+		cls := class("VNDetectBarcodesRequest")
+		if cls != 0 && objc.Send[bool](cls, sel("respondsToSelector:"), sel("supportedSymbologies")) {
+			supported = cls.Send(sel("supportedSymbologies"))
+		}
+	}
+	picked := make([]objc.ID, 0, len(wanted))
+	if supported == 0 {
+		// On runtimes that do not expose supported symbologies, only pass the
+		// universally available QR symbology (MicroQR requires macOS 12+).
+		picked = append(picked, nsString("VNBarcodeSymbologyQR"))
+	} else {
+		for _, name := range wanted {
+			ns := nsString(name)
+			if objc.Send[bool](supported, sel("containsObject:"), ns) {
+				picked = append(picked, ns)
+			}
+		}
+	}
+	if len(picked) > 0 {
+		arr := class("NSArray").Send(sel("arrayWithObjects:count:"), unsafe.Pointer(&picked[0]), uint(len(picked)))
+		runtime.KeepAlive(picked)
+		req.Send(sel("setSymbologies:"), arr)
+	}
+}
+
+func macExtractVisionBarcodes(barcodeReq objc.ID) []core.Barcode {
+	if barcodeReq == 0 {
+		return nil
+	}
+	results := barcodeReq.Send(sel("results"))
+	if results == 0 {
+		return nil
+	}
+	n := objc.Send[uint](results, sel("count"))
+	if n == 0 {
+		return nil
+	}
+	out := make([]core.Barcode, 0, n)
+	for i := range n {
+		obs := results.Send(sel("objectAtIndex:"), i)
+		if obs == 0 {
+			continue
+		}
+		payload := strings.TrimSpace(goString(obs.Send(sel("payloadStringValue"))))
+		if payload == "" {
+			continue
+		}
+		sym := macVisionSymbologyToCore(goString(obs.Send(sel("symbology"))))
+		var rect core.BarcodeRect
+		if msgRect != nil {
+			box := msgRect(obs, sel("boundingBox"))
+			rect = core.NormalizeBarcodeRect(core.BarcodeRect{
+				X:      box.Origin.X,
+				Y:      1.0 - (box.Origin.Y + box.Size.Height),
+				Width:  box.Size.Width,
+				Height: box.Size.Height,
+			})
+		}
+		out = append(out, core.ClassifyBarcode(sym, payload, rect))
+	}
+	return dedupeAndSortBarcodes(out)
+}
+
+func (macDesktop) detectBarcodes(ctx context.Context, png []byte) (codes []core.Barcode, err error) {
+	if len(png) == 0 {
+		return nil, nil
+	}
+	if loadMac() == nil && visionLoaded {
+		withPool(func() {
+			req := class("VNDetectBarcodesRequest").Send(sel("alloc")).Send(sel("init"))
+			if req == 0 {
+				return
+			}
+			defer req.Send(sel("release"))
+			macVision2DSymbologies(req)
+			data := class("NSData").Send(sel("dataWithBytes:length:"), unsafe.Pointer(&png[0]), uint(len(png)))
+			runtime.KeepAlive(png)
+			handler := class("VNImageRequestHandler").Send(sel("alloc")).Send(sel("initWithData:options:"), data, class("NSDictionary").Send(sel("dictionary")))
+			defer handler.Send(sel("release"))
+			var nsErr objc.ID
+			if objc.Send[bool](handler, sel("performRequests:error:"), class("NSArray").Send(sel("arrayWithObject:"), req), unsafe.Pointer(&nsErr)) {
+				codes = macExtractVisionBarcodes(req)
+			}
+		})
+	}
+	if len(codes) == 0 {
+		codes, _ = decodeBarcodesPureGo(png)
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	return codes, err
+}
+
+func (macDesktop) recognizeRich(ctx context.Context, png []byte) (text string, codes []core.Barcode, err error) {
 	if err := loadMac(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if !visionLoaded || len(png) == 0 {
-		return "", errors.ErrUnsupported
+		return "", nil, errors.ErrUnsupported
 	}
 	withPool(func() {
-		request := class("VNRecognizeTextRequest").Send(sel("alloc")).Send(sel("init"))
-		if request == 0 {
+		textReq := class("VNRecognizeTextRequest").Send(sel("alloc")).Send(sel("init"))
+		if textReq == 0 {
 			err = errors.ErrUnsupported
 			return
 		}
-		defer request.Send(sel("release"))
-		request.Send(sel("setRecognitionLevel:"), 0) // accurate
-		request.Send(sel("setUsesLanguageCorrection:"), true)
+		defer textReq.Send(sel("release"))
+		textReq.Send(sel("setRecognitionLevel:"), 0) // accurate
+		textReq.Send(sel("setUsesLanguageCorrection:"), true)
 		langs := []objc.ID{nsString("zh-Hans"), nsString("zh-Hant"), nsString("en-US"), nsString("ja-JP"), nsString("ko-KR")}
-		request.Send(sel("setRecognitionLanguages:"), class("NSArray").Send(sel("arrayWithObjects:count:"), unsafe.Pointer(&langs[0]), uint(len(langs))))
+		textReq.Send(sel("setRecognitionLanguages:"), class("NSArray").Send(sel("arrayWithObjects:count:"), unsafe.Pointer(&langs[0]), uint(len(langs))))
+		runtime.KeepAlive(langs)
+
+		barcodeReq := class("VNDetectBarcodesRequest").Send(sel("alloc")).Send(sel("init"))
+		if barcodeReq != 0 {
+			defer barcodeReq.Send(sel("release"))
+			macVision2DSymbologies(barcodeReq)
+		}
+
 		data := class("NSData").Send(sel("dataWithBytes:length:"), unsafe.Pointer(&png[0]), uint(len(png)))
+		runtime.KeepAlive(png)
 		handler := class("VNImageRequestHandler").Send(sel("alloc")).Send(sel("initWithData:options:"), data, class("NSDictionary").Send(sel("dictionary")))
 		defer handler.Send(sel("release"))
+
+		var reqArr objc.ID
+		if barcodeReq != 0 {
+			reqs := []objc.ID{textReq, barcodeReq}
+			reqArr = class("NSArray").Send(sel("arrayWithObjects:count:"), unsafe.Pointer(&reqs[0]), uint(len(reqs)))
+			runtime.KeepAlive(reqs)
+		} else {
+			reqArr = class("NSArray").Send(sel("arrayWithObject:"), textReq)
+		}
 		var nsErr objc.ID
-		if !objc.Send[bool](handler, sel("performRequests:error:"), class("NSArray").Send(sel("arrayWithObject:"), request), unsafe.Pointer(&nsErr)) {
+		if !objc.Send[bool](handler, sel("performRequests:error:"), reqArr, unsafe.Pointer(&nsErr)) {
+			codes, _ = decodeBarcodesPureGo(png)
 			err = fmt.Errorf("Vision: %s", goString(nsErr.Send(sel("localizedDescription"))))
 			return
 		}
-		results := request.Send(sel("results"))
+
+		codes = macExtractVisionBarcodes(barcodeReq)
+		if len(codes) == 0 {
+			codes, _ = decodeBarcodesPureGo(png)
+		}
+
+		results := textReq.Send(sel("results"))
 		n := objc.Send[uint](results, sel("count"))
 		if msgRect != nil {
 			ocrLines := make([]ocrLine, 0, n)
@@ -2237,6 +2388,7 @@ func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, e
 					Height: box.Size.Height,
 				})
 			}
+			ocrLines = filterOCRLinesOutsideBarcodes(ocrLines, codes)
 			text = formatOCRLines(ocrLines)
 		} else {
 			var lines []byte
@@ -2256,7 +2408,18 @@ func (macDesktop) recognizeText(ctx context.Context, png []byte) (text string, e
 	if err == nil {
 		err = ctx.Err()
 	}
-	return text, err
+	return text, codes, err
+}
+
+func (d macDesktop) recognizeText(ctx context.Context, png []byte) (string, error) {
+	text, codes, err := d.recognizeRich(ctx, png)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(text) != "" {
+		return text, nil
+	}
+	return core.JoinBarcodePayloads(codes), nil
 }
 
 type objcPoint struct {

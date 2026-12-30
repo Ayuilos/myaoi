@@ -649,3 +649,89 @@ func TestIPCOptInCapabilitiesAndDefaultOffGuards(t *testing.T) {
 		t.Fatalf("desktop capture cancel = %+v err=%v", ccancel, err)
 	}
 }
+
+func TestExternalOCRRegressions(t *testing.T) {
+	// 1. OCRAI with unauthorized provider returning 403 must NOT pollute history,
+	// while still returning locally decoded QR codes when present.
+	dir := t.TempDir()
+	secrets := &memSecretStore{m: map[string][]byte{"provider.openai": []byte("sk-ipc-test-123456")}}
+	k, err := core.OpenDataDir(dir, secrets, core.Options{
+		DataDir: dir,
+		Secrets: secrets,
+		DetectBarcodes: func(_ context.Context, raw []byte) ([]core.Barcode, error) {
+			if string(raw) == "qr-img" {
+				return []core.Barcode{core.ClassifyBarcode(core.SymbologyQR, "https://myaoi.ayuilos.me", core.BarcodeRect{X: 0.1, Y: 0.1, Width: 0.8, Height: 0.8})}, nil
+			}
+			return nil, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.SaveProvider(core.Provider{ID: "openai", Kind: core.KindOpenAI, Name: "OpenAI", BaseURL: "https://api.example.com/v1", Model: "m1"}, "sk-ipc-test-123456"); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetSceneProviders("openai", "openai", "openai"); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetOCREngine(core.OCRAI); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetExternalAPI(true, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	sockDir, err := os.MkdirTemp("", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(sockDir) })
+	sock := filepath.Join(sockDir, "s.sock")
+	srv := NewServer(k, sock)
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	cli := NewClient(sock)
+
+	// Non-QR image under unauthorized OCRAI -> 403 error and ZERO history entries written.
+	if _, err := cli.RecognizeImageDetail(context.Background(), []byte("plain-img")); err == nil {
+		t.Fatal("expected 403 error for unauthorized OCRAI non-QR image")
+	}
+	if hist := k.ListHistory(core.HistoryQuery{Limit: 10}); len(hist) != 0 {
+		t.Fatalf("403 OCRAI rejection must not write history entries, got %+v", hist)
+	}
+
+	// QR image under unauthorized OCRAI -> succeeds offline and tags history as HistoryKindExternal.
+	qrResp, err := cli.RecognizeImageDetail(context.Background(), []byte("qr-img"))
+	if err != nil || len(qrResp.Codes) != 1 || qrResp.Codes[0].Host != "myaoi.ayuilos.me" {
+		t.Fatalf("expected offline QR decode to succeed under unauthorized OCRAI: resp=%+v err=%v", qrResp, err)
+	}
+	hist := k.ListHistory(core.HistoryQuery{Limit: 10})
+	if len(hist) != 1 || hist[0].Kind != core.HistoryKindExternal {
+		t.Fatalf("expected 1 external history entry for offline QR scan, got %+v", hist)
+	}
+
+	// 2. Offline OCRSystem must succeed immediately even when all 4 LLM semaphore slots are held.
+	if err := k.SetOCREngine(core.OCRSystem); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetExternalAPI(true, []string{"openai"}); err != nil {
+		t.Fatal(err)
+	}
+	// Saturate all 4 semaphore slots.
+	for range cap(srv.sem) {
+		srv.sem <- struct{}{}
+	}
+	defer func() {
+		for range cap(srv.sem) {
+			<-srv.sem
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	offResp, err := cli.RecognizeImageDetail(ctx, []byte("qr-img"))
+	if err != nil || len(offResp.Codes) != 1 {
+		t.Fatalf("offline OCRSystem should not block on LLM semaphore: resp=%+v err=%v", offResp, err)
+	}
+}

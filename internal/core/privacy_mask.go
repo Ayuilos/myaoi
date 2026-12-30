@@ -900,6 +900,12 @@ func (s *privacyMaskSession) Mask(text string) (string, int) {
 				add(m[2], m[3], "TOKEN", false)
 			}
 		}
+		for _, sp := range FindWiFiPasswordSpans(text) {
+			add(sp[0], sp[1], "PASSWORD", true)
+		}
+		for _, sp := range FindOTPSecretSpans(text) {
+			add(sp[0], sp[1], "TOKEN", true)
+		}
 		for _, m := range rePMURLPassword.FindAllStringSubmatchIndex(text, -1) {
 			if len(m) >= 4 && m[2] >= 0 && !isPlaceholderSecretValue(text[m[2]:m[3]]) {
 				add(m[2], m[3], "PASSWORD", false)

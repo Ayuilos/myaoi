@@ -172,7 +172,7 @@ func flowStepProvider(cfg Config, step FlowStep) (Provider, bool) {
 	return cfg.SceneProvider("text")
 }
 
-func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int, recordPrompt func(string), recordRunMeta func(RunResult)) BlockInput {
+func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target string, defaultOCREngine string, outputs map[string]string, step FlowStep, prov Provider, hasProv bool, streaming bool, emitter *flowEventEmitter, stageIndex int, recordPrompt func(string), recordRunMeta func(RunResult), recordBarcodes func([]Barcode, bool)) BlockInput {
 	var emitDelta func(string)
 	if streaming {
 		emitDelta = func(delta string) {
@@ -220,9 +220,27 @@ func (fe *FlowEngine) blockInput(input FlowInput, currentText string, target str
 			}
 			return res, err
 		},
-		SystemOCR:  fe.engine.systemOCR,
-		Speak:      fe.engine.speak,
-		HTTPClient: fe.engine.client,
+		RecognizeRich: func(ctx context.Context, mode, customPrompt string, image []byte) (OCRResult, bool, error) {
+			override := OCRProtocolAuto
+			if stepProto := stringParam(step.Config, "protocol"); stepProto != "" && ValidOCRProtocol(stepProto) {
+				override = NormalizeOCRProtocol(stepProto)
+			}
+			res, usedSystem, recPrompt, err := fe.engine.recognizeRichWithProvider(ctx, image, mode, customPrompt, override, prov, hasProv)
+			if recordPrompt != nil && recPrompt != "" {
+				recordPrompt(recPrompt)
+			}
+			if recordBarcodes != nil && len(res.Codes) > 0 {
+				recordBarcodes(res.Codes, false)
+			}
+			if recordRunMeta != nil {
+				recordRunMeta(RunResult{ProviderID: res.ProviderID, Elapsed: res.Elapsed, SentImageToAI: res.SentImageToAI})
+			}
+			return res, usedSystem, err
+		},
+		RecordBarcodes: recordBarcodes,
+		SystemOCR:      fe.engine.systemOCR,
+		Speak:          fe.engine.speak,
+		HTTPClient:     fe.engine.client,
 	}
 }
 
@@ -243,13 +261,15 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		result.Elapsed = time.Since(start)
 		if emitDone {
 			emitter.emit(FlowEvent{
-				Kind:          EventFlowDone,
-				Elapsed:       result.Elapsed,
-				MaskedCount:   result.MaskedCount,
-				MaskedItems:   result.MaskedItems,
-				MaskedInput:   result.MaskedInput,
-				SentImageToAI: result.SentImageToAI,
-				Err:           err,
+				Kind:             EventFlowDone,
+				Elapsed:          result.Elapsed,
+				MaskedCount:      result.MaskedCount,
+				MaskedItems:      result.MaskedItems,
+				MaskedInput:      result.MaskedInput,
+				SentImageToAI:    result.SentImageToAI,
+				Codes:            copyBarcodes(result.Codes),
+				QRShortCircuited: result.QRShortCircuited,
+				Err:              err,
 			})
 			if fe.history != nil && !histCfg.HistoryPaused {
 				fe.recordFlowHistory(histCfg, f, input, histTarget, histOCRIn, histSteps, result, err)
@@ -382,6 +402,9 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 							res.MaskedInput = rr.MaskedInput
 							hs.RedactedRequest = rr.MaskedInput
 						}
+					}, func(codes []Barcode, shortCircuit bool) {
+						res.Codes = copyBarcodes(codes)
+						res.QRShortCircuited = shortCircuit
 					})
 					output, runErr := handler(ctx, in)
 					res.Elapsed = time.Since(stepStart)
@@ -399,7 +422,11 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 				if step.Block == "ocr" && strings.Contains(hs.Prompt, "system OCR") {
 					hs.ProviderID = ""
 					hs.ProviderName = systemOCRName()
-					hs.Model = "system-ocr"
+					if res.QRShortCircuited {
+						hs.Model = "local-barcode"
+					} else {
+						hs.Model = "system-ocr"
+					}
 				}
 				if step.Block == "speak" && !stepHasProv[i] {
 					hs.ProviderID = ""
@@ -409,16 +436,24 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 				results[i] = res
 				stageHist[i] = hs
 				if res.Err != nil {
-					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI, Err: res.Err})
+					emitter.emit(FlowEvent{Kind: EventStepError, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI, Codes: copyBarcodes(res.Codes), QRShortCircuited: res.QRShortCircuited, Err: res.Err})
 				} else {
-					emitter.emit(FlowEvent{Kind: EventStepDone, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Output: res.Output, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI})
+					emitter.emit(FlowEvent{Kind: EventStepDone, StageIndex: stageIndex, StepID: step.ID, StepName: res.StepName, Block: step.Block, Output: res.Output, Elapsed: res.Elapsed, MaskedCount: res.MaskedCount, MaskedItems: res.MaskedItems, MaskedInput: res.MaskedInput, SentImageToAI: res.SentImageToAI, Codes: copyBarcodes(res.Codes), QRShortCircuited: res.QRShortCircuited})
 				}
 			}()
 		}
 		wg.Wait()
+		stageShortCircuit := false
 		for _, r := range results {
 			if r.SentImageToAI {
 				result.SentImageToAI = true
+			}
+			if len(r.Codes) > 0 {
+				result.Codes = append(result.Codes, copyBarcodes(r.Codes)...)
+			}
+			if r.QRShortCircuited {
+				result.QRShortCircuited = true
+				stageShortCircuit = true
 			}
 			if len(r.MaskedItems) > 0 {
 				result.MaskedItems = MergePrivacyMaskItems(result.MaskedItems, r.MaskedItems)
@@ -475,6 +510,22 @@ func (fe *FlowEngine) run(ctx context.Context, f Flow, input FlowInput, allowEle
 		currentText = mainOutput
 		currentKind = MediaText
 		finalText = mainOutput
+		if stageShortCircuit {
+			for remIdx := stageIndex + 1; remIdx < len(f.Stages); remIdx++ {
+				for _, remStep := range f.Stages[remIdx].Steps {
+					remProv, _ := flowStepProvider(cfg, remStep)
+					sk := skippedStepResult(remIdx, remStep, remProv.ID)
+					result.Steps = append(result.Steps, sk)
+					histSteps = append(histSteps, HistoryStep{
+						StageIndex: remIdx, StepID: remStep.ID, StepName: sk.StepName, Block: remStep.Block,
+						ProviderID: remProv.ID, ProviderName: remProv.Name, Model: remProv.Model,
+						StartMs: time.Since(start).Milliseconds(), Status: "skipped",
+					})
+					emitter.emit(FlowEvent{Kind: EventStepSkip, StageIndex: remIdx, StepID: remStep.ID, StepName: stepDisplayName(remStep), Block: remStep.Block})
+				}
+			}
+			break
+		}
 	}
 	result.FinalText = finalText
 	return finish(nil)
@@ -544,6 +595,11 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 		}
 	}
 
+	if result.QRShortCircuited && model == "" {
+		provName = systemOCRName()
+		model = "local-barcode"
+	}
+
 	inText := input.Text
 	if strings.TrimSpace(inText) == "" && ocrIn != "" {
 		inText = ocrIn
@@ -552,6 +608,9 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 	if title == "" {
 		title = f.ID
 	}
+	if result.QRShortCircuited {
+		title = "二维码识别"
+	}
 
 	var maskedKinds map[string]int
 	if len(result.MaskedItems) > 0 {
@@ -559,6 +618,16 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 		for _, it := range result.MaskedItems {
 			maskedKinds[it.Kind]++
 		}
+	}
+	histImg := input.Image
+	if BarcodeContainsSensitiveSecret(result.Codes) {
+		histImg = nil
+	} else if cfg.HistorySaveScreenshots && len(histImg) > 0 && len(result.Codes) == 0 && fe.engine.detectBarcodes != nil {
+		probeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if probed, perr := fe.engine.detectBarcodes(probeCtx, histImg); perr == nil && BarcodeContainsSensitiveSecret(probed) {
+			histImg = nil
+		}
+		cancel()
 	}
 	fe.history.Append(HistoryEntry{
 		Kind:          kind,
@@ -579,5 +648,5 @@ func (fe *FlowEngine) recordFlowHistory(cfg Config, f Flow, input FlowInput, tar
 		SentImageToAI: result.SentImageToAI,
 		MaskedItems:   result.MaskedItems,
 		Steps:         steps,
-	}, input.Image, cfg)
+	}, histImg, cfg)
 }

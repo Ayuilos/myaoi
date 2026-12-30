@@ -3,6 +3,19 @@
 All notable changes to Myaoi (喵译) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release notes in the in-app updater are read directly from each version heading below.
 
+## [0.3.8] - 2026-12-30
+
+### Added
+- **Offline Cross-Platform QR & 2D Matrix Code Recognition**:
+  - **Live Frozen-Screen 2D/QR Auto-Highlight (`⌥⇧M` / `Alt+Shift+M`)**: Asynchronously scans frozen displays offline for 2D matrix codes (Apple Vision `QR` / `MicroQR` / `Aztec` / `DataMatrix` on macOS; pure-Go zero-cgo `QR` / `Aztec` / `DataMatrix` including inverted dark-mode and multi-QR canvases on Windows and Linux) with luminous cutouts and floating summary capsules — click a code to jump directly to the Panel's structured QR Card, or click **Copy** for instant 1-tap copy & exit with a Dynamic Island confirmation card while dragging anywhere outside still draws a normal region selection.
+  - **0-Token Local Short-Circuit & Structured Panel Cards**: Dominant structured QR codes short-circuit locally at 0 tokens and zero cloud upload into dedicated cards for **URLs** (ASCII `http`/`https` 1-click open; Punycode `xn--` & raw UTF-8 IDN homograph domains show an amber warning and require 2-step confirmation), **Wi-Fi** (SSID, security type, password masked by default with 1-click copy), **2FA `otpauth://`** (issuer, account, masked secret), **Contacts** (`vCard` / `MeCard` / `mailto:` / `tel:`), **External App Schemes** (copy-only by default with inline 2-step launch confirmation; dangerous `javascript:` / `file:` / `data:` / `smb:` / `ms-appinstaller:` schemes strictly blocked), and **Plain Text** (foreign natural-language prose flows automatically into translation; opaque codes/tokens offer 1-click **Translate Text**).
+  - **Dual-Track Mixed-Poster Translation**: Screenshots combining body text and QR codes strip stray OCR noise inside QR bounding boxes so translations stay free of raw URLs, while docking a frosted **QR Companion Strip** above the panel footer (with multi-QR `1 / N` switching and a **Details** card overlay).
+  - **End-to-End Secret & Cloud-Upload Guards**: Screenshots containing Wi-Fi passwords or 2FA secrets never upload to remote cloud AI OCR regardless of crop ratio, suppress `AutoSpeak` readout, mask transient Dynamic Island completion summaries, scrub secrets from `history/YYYY-MM.jsonl` and pre-send privacy masking, and suppress raw screenshot PNG archival on disk.
+  - **CLI & MCP Structured Output**: `myaoi cli ocr --json` and `myaoi_ocr` MCP (`format: "json"` and MCP `2025-06-18` `structuredContent`) now return structured decoded `codes` metadata alongside recognized `text`.
+
+### Improved & Fixed
+- **MyGo Runtime Upgrade**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.18` to `v1.0.0-beta.19`.
+
 ## [0.3.7] - 2026-12-29
 
 ### Improved & Fixed

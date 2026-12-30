@@ -5,7 +5,65 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	core "github.com/ayuilos/myaoi/internal/core"
 )
+
+// filterOCRLinesOutsideBarcodes drops stray OCR character observations (such as
+// "口", "回", or center-logo glyphs) whose bounding boxes fall inside any
+// detected 2D barcode region, while preserving captions and body text outside.
+func filterOCRLinesOutsideBarcodes(lines []ocrLine, codes []core.Barcode) []ocrLine {
+	if len(lines) == 0 || len(codes) == 0 {
+		return lines
+	}
+	type visionBox struct{ x0, y0, x1, y1, w float64 }
+	boxes := make([]visionBox, 0, len(codes))
+	for _, c := range codes {
+		r := core.NormalizeBarcodeRect(c.Bounds)
+		if r.Width <= 0 || r.Height <= 0 {
+			continue
+		}
+		// Convert top-left [0..1] barcode rect to Vision bottom-left [0..1] coords.
+		const pad = 0.012
+		x0 := max(0.0, r.X-pad)
+		x1 := min(1.0, r.X+r.Width+pad)
+		y0 := max(0.0, 1.0-(r.Y+r.Height)-pad)
+		y1 := min(1.0, 1.0-r.Y+pad)
+		boxes = append(boxes, visionBox{x0: x0, y0: y0, x1: x1, y1: y1, w: r.Width})
+	}
+	if len(boxes) == 0 {
+		return lines
+	}
+	out := make([]ocrLine, 0, len(lines))
+	for _, l := range lines {
+		lx0, ly0 := l.X, l.Y
+		lx1, ly1 := l.X+l.Width, l.Y+l.Height
+		cx, cy := l.X+l.Width/2, l.Y+l.Height/2
+		lArea := l.Width * l.Height
+		drop := false
+		for _, b := range boxes {
+			if l.Width > 1.35*b.w {
+				continue
+			}
+			if cx >= b.x0 && cx <= b.x1 && cy >= b.y0 && cy <= b.y1 {
+				drop = true
+				break
+			}
+			ix0, iy0 := max(lx0, b.x0), max(ly0, b.y0)
+			ix1, iy1 := min(lx1, b.x1), min(ly1, b.y1)
+			if ix1 > ix0 && iy1 > iy0 && lArea > 0 {
+				if ((ix1 - ix0) * (iy1 - iy0) / lArea) >= 0.55 {
+					drop = true
+					break
+				}
+			}
+		}
+		if !drop {
+			out = append(out, l)
+		}
+	}
+	return out
+}
 
 // ocrLine is one recognized text line with its normalized bounding box in
 // Vision coordinates (origin at bottom-left, Y increasing upward).

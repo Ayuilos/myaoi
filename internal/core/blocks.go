@@ -53,11 +53,13 @@ type BlockInput struct {
 	Params             map[string]any
 	EmitDelta          func(string)
 	RecordPrompt       func(string)
-	RunLLM             func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
-	RunOCR             func(ctx context.Context, customPrompt string, image []byte, onDelta func(string)) (RunResult, error)
-	SystemOCR          func(ctx context.Context, image []byte) (string, error)
-	Speak              SpeakFunc
-	HTTPClient         *http.Client
+	RunLLM         func(ctx context.Context, system, user string, image []byte, onDelta func(string)) (RunResult, error)
+	RunOCR         func(ctx context.Context, customPrompt string, image []byte, onDelta func(string)) (RunResult, error)
+	RecognizeRich  func(ctx context.Context, mode, customPrompt string, image []byte) (OCRResult, bool, error)
+	RecordBarcodes func(codes []Barcode, shortCircuit bool)
+	SystemOCR      func(ctx context.Context, image []byte) (string, error)
+	Speak          SpeakFunc
+	HTTPClient     *http.Client
 }
 
 // BlockHandler executes one block and returns its text output.
@@ -437,6 +439,18 @@ func llmText(result RunResult, err error) (string, error) {
 	return result.Text, nil
 }
 
+func allBarcodesNaturalText(codes []Barcode) bool {
+	if len(codes) == 0 {
+		return false
+	}
+	for _, c := range codes {
+		if c.Kind != BarcodeKindNaturalText {
+			return false
+		}
+	}
+	return true
+}
+
 func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	if len(in.Image) == 0 {
 		return "", ErrOCRImageRequired
@@ -444,6 +458,35 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 	mode := stringParam(in.Params, "engine")
 	if mode == "" {
 		mode = "auto"
+	}
+	customPrompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))
+	if in.RecognizeRich != nil {
+		res, _, err := in.RecognizeRich(ctx, mode, customPrompt, in.Image)
+		if err != nil {
+			return "", err
+		}
+		text := strings.TrimSpace(res.Text)
+		if len(res.Codes) == 0 {
+			if text == "" {
+				return "", ErrEmptyOCR
+			}
+			return text, nil
+		}
+		if text != "" {
+			if in.RecordBarcodes != nil {
+				in.RecordBarcodes(res.Codes, false)
+			}
+			return text, nil
+		}
+		shortCircuit := !allBarcodesNaturalText(res.Codes)
+		if in.RecordBarcodes != nil {
+			in.RecordBarcodes(res.Codes, shortCircuit)
+		}
+		joined := JoinBarcodePayloads(res.Codes)
+		if joined == "" {
+			return "", ErrEmptyOCR
+		}
+		return joined, nil
 	}
 	useSystem := mode == "system" || (mode == "auto" && in.DefaultOCREngine != OCRAI)
 	if useSystem && in.SystemOCR != nil {
@@ -470,7 +513,6 @@ func handleOCRBlock(ctx context.Context, in BlockInput) (string, error) {
 		}
 		return "", errors.ErrUnsupported
 	}
-	customPrompt := strings.TrimSpace(interpolateFlowText(stringParam(in.Params, "prompt"), in))
 	var (
 		result RunResult
 		err    error
