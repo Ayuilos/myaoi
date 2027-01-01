@@ -4057,3 +4057,80 @@ pre {
 .mobile-teaser-section {
   margin-top: 1.25rem;
 }
+
+.download-all-packages {
+  margin-top: 20px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.download-all-packages-title {
+  margin: 0 0 14px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.download-pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.download-pkg-group-title {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.download-pkg-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.download-pkg-link {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent-brand);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.download-pkg-link:hover {
+  text-decoration: underline;
+}
+
+.mobile-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 10px 0 6px;
+  font-size: 0.84rem;
+}
+
+.mobile-footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.mobile-footer-links a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+  .download-pkg-grid {
+    grid-template-columns: 1fr;
+  }
+}

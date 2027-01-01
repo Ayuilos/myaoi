@@ -196,8 +196,20 @@ export const DOWNLOADS = {
   githubReleasesPage: `${GITHUB_RELEASE_BASE}/tag/${RELEASE_TAG}`,
 } as const
 
+const AUTOMATED_CRAWLER_UA_RE =
+  /(?:googlebot|bingbot|baiduspider|yandexbot|duckduckbot|slurp|applebot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|anthropic-ai|perplexitybot|ccbot|facebookexternalhit|twitterbot|linkedinbot|discordbot|telegrambot|whatsapp)/i
+
+export function isAutomatedCrawler(): boolean {
+  if ((globalThis as { __MYAOI_PRERENDER__?: boolean }).__MYAOI_PRERENDER__ === true) {
+    return true
+  }
+  if (typeof navigator === "undefined") return false
+  return AUTOMATED_CRAWLER_UA_RE.test(navigator.userAgent || "")
+}
+
 export function triggerFileDownload(url: string) {
   if (typeof document === "undefined") return
+  if (isAutomatedCrawler()) return
   // Avoid jsdom's unimplemented navigation warning during unit tests.
   if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return
   const link = document.createElement("a")

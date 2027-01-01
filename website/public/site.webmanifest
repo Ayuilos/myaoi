@@ -1,0 +1,14 @@
+{
+  "name": "Myaoi 喵译",
+  "short_name": "Myaoi",
+  "description": "原生桌面 AI 翻译、定格截屏 OCR 与模块化流水线面板",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F5F7",
+  "theme_color": "#141210",
+  "icons": [
+    { "src": "/favicon-48x48.png", "sizes": "48x48", "type": "image/png" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

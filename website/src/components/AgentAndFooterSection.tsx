@@ -23,8 +23,13 @@ import {
   preferredTargetForOs,
   SHOWCASE_TAG,
 } from "../lib/downloads"
-import { downloadHref, handleSpaNav, navigateToDownloadForOs } from "../lib/router"
-import { appendTrace, copy, toaster } from "../lib/store"
+import {
+  alternateLocaleHref,
+  downloadHref,
+  handleSpaNav,
+  navigateToDownloadForOs,
+} from "../lib/router"
+import { appendTrace, copy, locale, toaster, toggleLocale } from "../lib/store"
 import { BookCatMark } from "./BookCatMark"
 
 async function copyText(text: string, message: string, traceLabel?: string) {
@@ -251,6 +256,13 @@ export function SiteFooter() {
           </div>
 
           <div class="footer-colophon-links">
+            <a
+              href={alternateLocaleHref()}
+              lang={locale() === "zh" ? "en" : "zh-CN"}
+              onClick={(e) => handleSpaNav(e, () => toggleLocale())}
+            >
+              {copy().switchLangLinkLabel}
+            </a>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer">
               GitHub
             </a>

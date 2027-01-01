@@ -7,8 +7,9 @@ import {
   resolveDemoOutput,
   type SlotId,
 } from "./demoData"
-import { getCopy, type Locale } from "./i18n"
+import { getCopy } from "./i18n"
 import { detectVisitorOs } from "./platform"
+import { locale, setLocale, toggleLocale } from "./router"
 
 export type ThemeMode = "light" | "dark"
 
@@ -50,7 +51,6 @@ function detectInitialTheme(): ThemeMode {
 
 export const toaster = createToaster()
 
-const [locale, setLocale] = createSignal<Locale>("zh")
 const [theme, setThemeSignal] = createSignal<ThemeMode>(detectInitialTheme())
 const [slotOrder, setSlotOrder] = createSignal<SlotId[]>([
   "translate",
@@ -89,14 +89,6 @@ export function setTheme(next: ThemeMode) {
 
 export function toggleTheme() {
   setTheme(theme() === "light" ? "dark" : "light")
-}
-
-export function toggleLocale() {
-  const next: Locale = locale() === "zh" ? "en" : "zh"
-  setLocale(next)
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = next === "zh" ? "zh-CN" : "en"
-  }
 }
 
 export function copy() {
@@ -215,4 +207,5 @@ export {
   spotlightSource,
   spotlightTab,
   theme,
+  toggleLocale,
 }

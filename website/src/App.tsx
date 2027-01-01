@@ -11,6 +11,7 @@ import { FreezeOcrOverlay } from "./components/FreezeOcrOverlay"
 import { Header } from "./components/Header"
 import { HeroPlayground } from "./components/HeroPlayground"
 import { MobileView } from "./components/MobileView"
+import { NotFoundPage } from "./components/NotFoundPage"
 import { PipelineStudioSection } from "./components/PipelineStudioSection"
 import { PrivacyXRaySection } from "./components/PrivacyXRaySection"
 import { SpotlightDialog } from "./components/SpotlightDialog"
@@ -20,6 +21,7 @@ import {
   applyThemeToDom,
   copy,
   freezeOpen,
+  locale,
   openSpotlightWith,
   replaceActiveHeroSentence,
   replacedSentenceIds,
@@ -33,6 +35,7 @@ import {
   toaster,
 } from "./lib/store"
 import { page } from "./lib/router"
+import { syncDocumentSeo } from "./lib/seo"
 import { createIsMobile } from "./lib/viewport"
 
 export function App() {
@@ -47,6 +50,13 @@ export function App() {
     () => theme(),
     (currentTheme) => {
       applyThemeToDom(currentTheme)
+    }
+  )
+
+  createEffect(
+    () => [page(), locale()] as const,
+    ([currentPage, currentLocale]) => {
+      syncDocumentSeo(currentPage, currentLocale)
     }
   )
 
@@ -149,8 +159,12 @@ export function App() {
       <Header />
 
       <Show
-        when={page() !== "download"}
-        fallback={<DownloadPage />}
+        when={page() === "home"}
+        fallback={
+          <Show when={page() === "download"} fallback={<NotFoundPage />}>
+            <DownloadPage />
+          </Show>
+        }
       >
         <Show when={!isMobile()} fallback={<MobileView />}>
           <main class="apple-main">

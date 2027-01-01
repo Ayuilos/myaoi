@@ -24,14 +24,30 @@ function readLlmsTxt(): string {
 }
 
 function llmsTxtPlugin(): Plugin {
-  const handle = (rawReq: unknown, rawRes: unknown, next: () => void) => {
+  const spaDevRoutes = new Set([
+    "/en",
+    "/en/",
+    "/download",
+    "/download/",
+    "/en/download",
+    "/en/download/",
+  ])
+
+  const handle = (rawReq: unknown, rawRes: unknown, next: () => void, isDevServer: boolean) => {
     const req = rawReq as HttpReqLike
     const res = rawRes as HttpResLike
-    const pathname = req.url?.split("?")[0]
+    const rawUrl = req.url ?? ""
+    const qIdx = rawUrl.indexOf("?")
+    const pathname = qIdx >= 0 ? rawUrl.slice(0, qIdx) : rawUrl
+    const search = qIdx >= 0 ? rawUrl.slice(qIdx) : ""
+
     if (pathname === "/llms.txt" && (req.method === "GET" || req.method === "HEAD")) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8")
       res.end(req.method === "HEAD" ? undefined : readLlmsTxt())
       return
+    }
+    if (isDevServer && spaDevRoutes.has(pathname) && (req.method === "GET" || req.method === "HEAD")) {
+      req.url = `/index.html${search}`
     }
     next()
   }
@@ -39,10 +55,10 @@ function llmsTxtPlugin(): Plugin {
   return {
     name: "serve-root-llms-txt",
     configureServer(server) {
-      server.middlewares.use((req, res, next) => handle(req, res, next))
+      server.middlewares.use((req, res, next) => handle(req, res, next, true))
     },
     configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => handle(req, res, next))
+      server.middlewares.use((req, res, next) => handle(req, res, next, false))
     },
   }
 }

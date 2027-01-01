@@ -6,7 +6,7 @@ import type { MaskKind } from "./privacyMask"
 
 export type Locale = "zh" | "en"
 
-export type MobileFeatureId = "select" | "split" | "privacy" | "ocr"
+export type MobileFeatureId = "select" | "split" | "privacy" | "ocr" | "studio" | "cli"
 
 export interface MobileFeatureItem {
   id: MobileFeatureId
@@ -227,6 +227,12 @@ export interface Copy {
   filmPause: string
   filmPlay: string
   filmReplay: string
+  dlAllPackagesTitle: string
+  notFoundBadge: string
+  notFoundTitle: string
+  notFoundDesc: string
+  notFoundDownloadCta: string
+  switchLangLinkLabel: string
 }
 
 function buildZhCopy(os: DesktopOs): Copy {
@@ -401,7 +407,17 @@ function buildZhCopy(os: DesktopOs): Copy {
     {
       id: "ocr",
       title: "定格屏幕框选翻译，记录本地随时找回",
-      desc: `视频字幕、图片文字或选不中的界面，按 ${sc.ocr} 定格框选即刻识别翻译；查过的每一条都安静保存在本机。`,
+      desc: `视频字幕、图片文字、离线二维码或选不中的界面，按 ${sc.ocr} 定格框选即刻识别翻译；查过的每一条都安静保存在本机。`,
+    },
+    {
+      id: "studio",
+      title: "外观工坊：6 套明暗主题与原生液态毛玻璃",
+      desc: "内置 6 套 WCAG AA 对比度校验明暗主题，支持清透玻璃、毛玻璃与实底实时切换，还能用一句话让 AI 定制主题。",
+    },
+    {
+      id: "cli",
+      title: "轻量原生（<10 MB），支持 CLI、MCP 与自由选模型",
+      desc: "纯 Go + MyGo 原生构建，无 Electron 臃肿；直连 OpenAI、Claude、Gemini、DeepSeek、Ollama 与 LM Studio，内置 myaoi cli 与 myaoi mcp 供 AI 工具调用。",
     },
   ],
   dlPageTitle: `正在下载 Myaoi 喵译 · ${RELEASE_TAG}`,
@@ -538,6 +554,12 @@ function buildZhCopy(os: DesktopOs): Copy {
   filmPause: "暂停",
   filmPlay: "播放",
   filmReplay: "重播",
+  dlAllPackagesTitle: "全部平台与架构安装包直链",
+  notFoundBadge: "404",
+  notFoundTitle: "页面未找到",
+  notFoundDesc: "你访问的地址不存在或已移动。可返回官网首页了解功能，或前往下载页获取安装包。",
+  notFoundDownloadCta: "前往下载页",
+  switchLangLinkLabel: "English",
   }
 }
 
@@ -716,7 +738,17 @@ function buildEnCopy(os: DesktopOs): Copy {
     {
       id: "ocr",
       title: "Freeze the screen to translate images, keep local history",
-      desc: `Press ${sc.ocr} to freeze videos, charts, or unselectable menus and translate any region; every lookup stays saved privately on your machine.`,
+      desc: `Press ${sc.ocr} to freeze videos, charts, offline QR codes, or unselectable menus and translate any region; every lookup stays saved privately on your machine.`,
+    },
+    {
+      id: "studio",
+      title: "Appearance Studio: 6 paired themes & native Liquid Glass",
+      desc: "Switch live between Clear Liquid Glass, Frosted, and Solid surfaces across 6 WCAG AA Light & Dark presets, or describe a custom palette to the AI Theme Studio.",
+    },
+    {
+      id: "cli",
+      title: "Tiny native build (<10 MB) with BYOK, CLI & MCP",
+      desc: "Built natively in Go + MyGo with zero Electron bloat. Connect directly to OpenAI, Claude, Gemini, DeepSeek, Ollama, or LM Studio, and automate with myaoi cli & myaoi mcp.",
     },
   ],
   dlPageTitle: `Downloading Myaoi · ${RELEASE_TAG}`,
@@ -856,6 +888,13 @@ function buildEnCopy(os: DesktopOs): Copy {
   filmPause: "Pause",
   filmPlay: "Play",
   filmReplay: "Replay",
+  dlAllPackagesTitle: "All platform & architecture direct installers",
+  notFoundBadge: "404",
+  notFoundTitle: "Page not found",
+  notFoundDesc:
+    "The address you visited doesn't exist or has moved. Return to the overview or browse all desktop installers.",
+  notFoundDownloadCta: "Go to Downloads",
+  switchLangLinkLabel: "简体中文",
   }
 }
 

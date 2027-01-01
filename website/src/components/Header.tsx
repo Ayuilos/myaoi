@@ -6,6 +6,7 @@ import { detectVisitorOs } from "../lib/platform"
 import {
   downloadHref,
   handleSpaNav,
+  homeHref,
   navigateHome,
   navigateToDownloadForOs,
   page,
@@ -368,7 +369,7 @@ export function Header() {
       <div class="container site-header-inner">
         <a
           ref={brandRef}
-          href="/"
+          href={homeHref()}
           class="site-brand"
           onClick={(e) => handleSpaNav(e, () => navigateHome())}
         >
@@ -388,11 +389,11 @@ export function Header() {
         <div class="site-header-right">
           <div class="site-header-docked-items" ref={dockedItemsRef}>
             <Show
-              when={page() !== "download"}
+              when={page() === "home"}
               fallback={
                 <nav class="site-nav-links" aria-label="Page sections">
                   <a
-                    href="/"
+                    href={homeHref()}
                     class="site-nav-link"
                     onClick={(e) => handleSpaNav(e, () => navigateHome())}
                   >

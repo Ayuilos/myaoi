@@ -4,6 +4,7 @@ import { createEffect, For, Show } from "solid-js"
 import { LLMS_TXT, XATTR_CMD } from "../lib/demoData"
 import {
   DOWNLOAD_TARGETS,
+  isAutomatedCrawler,
   LINUX_INSTALL_SH_CMD,
   OS_TARGETS,
   preferredTargetForOs,
@@ -28,7 +29,7 @@ export function DownloadPage() {
   createEffect(
     () => (hasExplicitDownloadTarget() || isVisitorArchReady() ? downloadTarget() : null),
     (targetId) => {
-      if (!targetId) return
+      if (!targetId || isAutomatedCrawler()) return
       if (!hasExplicitDownloadTarget() && typeof window !== "undefined") {
         window.history.replaceState({}, "", downloadHref(targetId))
       }
@@ -274,6 +275,34 @@ export function DownloadPage() {
             </ol>
           </TabsPanel>
         </Tabs>
+
+        <section class="download-all-packages" aria-label={copy().dlAllPackagesTitle}>
+          <h2 class="download-all-packages-title">{copy().dlAllPackagesTitle}</h2>
+          <div class="download-pkg-grid">
+            <For each={OS_LIST}>
+              {(os) => (
+                <div class="download-pkg-group">
+                  <h3 class="download-pkg-group-title">{copy().dlOsTabLabel(os)}</h3>
+                  <ul class="download-pkg-list">
+                    <For each={OS_TARGETS[os]}>
+                      {(id) => (
+                        <li>
+                          <a
+                            class="download-pkg-link"
+                            href={DOWNLOAD_TARGETS[id].cf}
+                            download={DOWNLOAD_TARGETS[id].filename}
+                          >
+                            {DOWNLOAD_TARGETS[id].filename}
+                          </a>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </div>
+              )}
+            </For>
+          </div>
+        </section>
 
         <div class="download-page-actions">
           <Button class="btn" onClick={() => navigateHome()}>
